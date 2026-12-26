@@ -570,16 +570,39 @@ skill-broken = '''engine real 9 | A skill that is broken says so when it is turn
 file .agents/skills/bad/SKILL.md ---\nname: [\n
 say $bad Hello
 read bad/SKILL.md'''
+held-up = '''providers window 9 | While no reply comes he reads first that furb goes on by itself and when, and the reason of each account behind it
+try home 'a=limit 3600' 'b=limit 7200'
+open 140x42
+send Go
+see/20 furb asks again by itself at
+see and nothing is lost. a: at its
+see b: at its
+size 70x42
+see furb asks again by itself at
+see b: at its'''
+sign-in = '''providers window 9 | When a sign-in ends in the work he reads what to do as a word that he presses, and once it goes on only what had held it, above the answer
+try home "a=$(printf 'status 401 OAuth token has expired\nstatus 401 OAuth token has expired\nstatus 401 OAuth token has expired\ntext say("I am here")')"
+open 140x42
+send Go
+see/20 It waits for you: /login claude a. a: OAuth token has expired
+see Stuck
+gone not asked yet
+send Are you there?
+see/40 It went on after
+see What had held it: a: OAuth token has expired
+gone It waits for you
+see I am here'''
 service = '''providers window 9 | When a service answers nobody one row says since when and when it is asked again, however many agents wait
-try home 'a=status 503 busy\nstatus 503 busy\nstatus 503 busy\nstatus 503 busy\n'
+try home 'a=status 503 busy\nstatus 503 busy\nstatus 503 busy\nstatus 503 busy\nstatus 503 busy\n'
 open
 begin two
 in two: say Also
 window 1
 send Go
-see/9 No reply from a since
-see asked again at
-see/40 It goes on after'''
+see/20 furb asks again by itself in
+see No reply from a since
+gone not asked yet
+see/40 It went on after'''
 
 [work-in-sight]
 changed = '''client window 9 | The files that changed say in their head how many lines came and went in all, and a press there shows each of many
@@ -671,8 +694,8 @@ send Go
 see/9 Stuck
 see the network is away
 see over
-see It goes on after
-see What held it: the network is away
+see It went on after
+see What had held it: the network is away
 see Done'''
 
 [calls-me]
@@ -802,23 +825,23 @@ model q = "Which way shall the discount go?" + chr(10) + chr(10).join(f"The fact
 open 70x28
 send Go
 see 1 way 0
-see Send
+see Submit
 see 4 more answers
 wait 1
 press more rows
 see THE END OF IT.
 press back
-see Send
+see Submit
 press 4 more answers
 see 6 way 5
 press 4 more answers
 see 9 way 8
-see Send
+see Submit
 press more  72
 see NAME 8
 see GOOD 8.
 press back
-press Send
+press Submit
 see so way 8'''
 choices = '''choose window 1 | A question has choices and room for his own words, and its answers are in sight, on a phone and on a wide screen
 model d = "```py" + chr(10) + chr(10).join(f"row = {n}" for n in range(12)) + chr(10) + "```"\nv = await choose("Which color?", {n: [w, f"**Pro:** {n} is bold." + chr(10) * 2 + f"**Con:** {n} fades.", d] for n, w in (("red", 82), ("blue", 76), ("green", 58))})\nsay("so " + v)
@@ -3393,7 +3416,7 @@ say three
 holds/30 grep three done
 wait 2
 say four
-state/30 a: invalid bearer token. It goes on once
+state/30 /login claude a. a: invalid bearer token
 holds test "$(tr '\n' ' ' < done)" = "one two three "'''
 none = '''choose real 9 | /away begins a task that asks nobody: each choice takes what is recommended, and he reads which ones
 model v = await choose("Which color?", {"red": [60, "It is bold"], "blue": [55, "It is calm"]})\nsay("so " + v)

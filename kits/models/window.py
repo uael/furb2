@@ -42,8 +42,8 @@ class Accounts(Sheet):
 
 @draws("account")
 def _(below, a):
-  """What the side says of an account whose limits nobody told yet."""
-  return ("not asked yet", "faint") if a["of"] in ("claude", "codex") and not a.get("why") and not a["limits"] else None
+  """What the side says of an account while no limit of it is known: why it does not answer, or just that."""
+  return None if a["limits"] else (short(a["why"], 60), "warn") if a.get("why") else ("limits unknown", "faint") if a["of"] in ("claude", "codex") else None
 
 @on("signs")
 def _(x):

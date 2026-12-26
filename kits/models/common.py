@@ -175,14 +175,17 @@ class Account:
 
   def answers(self, began):
     """It answers, so its limit is over for all. An answer that began before the limit says nothing of it."""
-    known = self.known()
-    if (known.get("full") or known.get("why")) and known.get("parked", 0) < began:
-      with self.changes() as known: known.update(full={}, why="")
+    known, down = self.known(), stands("down", self.of)
+    if (known.get("full") or known.get("why") or known.get("no")) and known.get("parked", 0) < began:
+      with self.changes() as known: known.update(full={}, why="", no="")
+    if touched(down): tidy(lambda: os.remove(down))
 
   def fails(self, no, name):
     """Learn from a fault that another account may not meet."""
     now = time.time()
-    if no.kind == "person": self.out = self.out[0] + 1, now, str(no)
+    if no.kind == "person":
+      self.out = self.out[0] + 1, now, str(no)
+      with self.changes() as known: known["no"] = str(no)  # what the window says of it, and nothing that stops another reply
     else:
       with self.changes() as known:
         known["why"] = str(no)

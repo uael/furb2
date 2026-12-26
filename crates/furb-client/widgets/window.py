@@ -929,7 +929,7 @@ class Talk:
     runs = {r["name"]: r for r in self.state.get("runs", ())}  # one that is here before its row, and has no text, waits for that row
     for r in was.get("runs", ()):  # what held a reply up, and holds it no more
       went = r["name"] in runs or (a := self.acts.get(r["name"])) and a.code and not a.error  # it can be over already
-      if r.get("stuck") and went and not runs.get(r["name"], {}).get("stuck"): self.log.append(Said(self, self.last + 0.5, me.now, "", f"It goes on after {seconds(me.now - r['since'])}. What held it: {r['stuck']['why']}", sort="note", sign="done"))
+      if r.get("stuck") and went and not runs.get(r["name"], {}).get("stuck"): self.log.append(Said(self, min([x.row for x in [*self.log, *self.acts.values()] if x.by == r["name"]], default=self.last + 1) - 0.5, me.now, "", f"It went on after {seconds(me.now - r['since'])}. What had held it: " + re.sub(r"^(/|\S+ goes on with ).*?\. ", "", r["stuck"]["why"]), sort="note", sign="done"))
     for name, r in runs.items():
       if name not in self.acts and self.come and r["text"]: a = self.acts[name] = Act(self, name, re.match(r"[a-z_]*", name)[0], r["by"], r.get("line"), [r.get("to"), "", r["text"]] if r.get("to") else [r["text"]], r["since"], int(re.search(r"\d+$", name)[0])); self.open.add(name)
       if name in self.acts and self.acts[name].last <= self.state.get("row", 0): self.acts[name].runs, self.acts[name].end = r, None  # a row can have come since that says its end

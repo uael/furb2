@@ -620,7 +620,7 @@ def standing(below):
   if own_ := [b for b in running() if b.kind == "bash" and b.by]: why = worded(own_[-1], max(24, me.width // 3)).partition(" ")[2]
   if does == "waits": return [("Paused", "warn") if s.get("held") else ("Waiting", "dim"), ago(begun), (f"  {'' if s.get('held') else 'for '}{why}" if why else "", "dim")]
   writes_ = [a for a in running() if a.kind == "reply" and a.wrote is None]
-  if stuck := next((a.runs["stuck"] for a in writes_ if a.runs.get("stuck")), None): return [("Stuck", "warn"), ago(writes_[0].at), (f"  {short(stuck['why'], 60)}", "dim")]
+  if stuck := next((a.runs["stuck"] for a in writes_ if a.runs.get("stuck")), None): return [("Waiting" if stuck.get("until") else "Stuck", "warn"), ago(writes_[0].at), "  ", *held_up(stuck, False)]
   return [*shine("Thinking" if writes_ and not any(a.code for a in writes_) and len(running()) == len(writes_) else "Working"), ago(begun)]
 
 TIME = re.compile(r" \d[\w ]*")

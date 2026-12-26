@@ -185,7 +185,7 @@ def patient(t):
       except queue.Empty:
         if told or quiet >= stall: raise Fault("hangs", "no word for %d seconds" % stall)
         told = True
-        say(waits="No word from %s for %d seconds. It is asked again at %s" % (t.account.name, quiet, CLOCK(time.time() + stall - quiet)), until=time.time() + stall - quiet)
+        say(waits="No word from %s for %d seconds" % (t.account.name, quiet), until=time.time() + stall - quiet)
         continue
       if told: say(waits="", until=None)
       told = False
@@ -265,6 +265,11 @@ def wait(why, until, sooner, **more):
     time.sleep(0.5)
 
 
+def helps(account, why):
+  """What a person can do when nothing but he brings it back, as a command that he presses."""
+  return "/model" if re.search("has no effort|no model|selected model|tokens there", why) else "/login %s %s" % (account.of, account.name)
+
+
 def pick(all_, settings, ask, soonest):
   """The first model that can answer, there the account that has this past in its cache, else the one of the list, or the one whose rest is lost first. One at its limit is tried each half hour, and after `soonest` while nothing else answers."""
   listing, warm = settings["order"] == "list", {way.model: Try(ask, way).warm().get("account") for way in {way.model: way for way in all_}.values()} if len(all_) > 1 else {}
@@ -282,10 +287,14 @@ def main():
   while True:
     way, soonest = pick(all_, settings, ask, soonest), 60
     if not way:
-      whys = {one.account.name: "%s: %s" % (one.account.name, one.account.out[2] or one.account.known().get("why")) for one in all_}
-      ends = [end for end in (one.account.ends(one.name) for one in all_) if end > time.time()]
-      wait("%s. %s" % ("; ".join(whys.values()) or "no account answers for %s: /login" % ask["model"], "It goes on by itself then, or a minute after the limit is lifted" if ends else "It goes on once that is there"),
-        min(ends, default=None), lambda: any(one.account.ready(one.name, 60) for one in all_), **{"down": round(min(ends) / 600) * 600} if ends else {})
+      # The window says first from `until` that it goes on by itself, and when. With none he has to act, so the command stands first. The reason of the maker comes last, since that is what a narrow row cuts.
+      ends, whys, does = [end for end in (one.account.ends(one.name) for one in all_) if end > time.time()], {}, "/login"
+      for one in reversed(all_):
+        why = one.account.out[2] or one.account.known().get("why") or "nobody is signed in"
+        his, why = "" if one.account.ends(one.name) > time.time() else helps(one.account, why), re.sub(r"[.,]? /login( [\w.-]+){0,2}$", "", why)
+        whys[one.account.name], does = "%s: %s%s" % (one.account.name, why, ", " + his if his and ends else ""), his or does
+      why = "; ".join(reversed(whys.values())) or "No account answers for %s" % ask["model"]
+      wait(why if ends else "%s. %s" % (does, why), min(ends, default=None), lambda: any(one.account.ready(one.name, 60) for one in all_), **{"down": round(min(ends) / 600) * 600} if ends else {})
       continue
     program, t = Program(), Try(ask, way)
     try:
@@ -318,7 +327,7 @@ def main():
     known = load(path)
     since = known["since"] if time.time() - known.get("last", 0) < 900 else t.since  # one moment for all that this host leaves alone
     tidy(lambda: save(path, {"since": since, "last": time.time()}))
-    wait("No reply from %s since %s, asked again at %s: %s. Nothing is lost" % (way.account.name, CLOCK(since), time.strftime("%H:%M:%S", time.localtime(until)), no), until, lambda: time.time() >= until, down=round(since))
+    wait("No reply from %s since %s: %s" % (way.account.name, CLOCK(since), str(no).rstrip(".")), until, lambda: time.time() >= until, down=round(since))
 
 
 def sweep():
@@ -341,11 +350,13 @@ def models():
       try: all_.update(maker(service).models(account, settings))
       except (Fault, ValueError, KeyError, *LOST) as no: account.out = 1, time.time(), str(no if isinstance(no, Fault) else far(account.name, no))
     if settings["order"] != "list": own.sort(key=Account.lost)
+    down = load(stands("down", service))
+    down = "no reply since %s" % CLOCK(down["since"]) if time.time() - down.get("last", 0) < 90 else None
     for account in own:
       known, end = account.known(), account.ends("")
       limits = {name: [share, until] if (until or end) > time.time() else [0, None] for name, (share, until) in (known.get("limits") or {}).items()}
       if account.free(): limits["free reset"] = 0, min(account.free())
-      rows.append({"name": account.name, "of": service, "who": known.get("who"), "why": account.out[2] or known.get("why") if account.out[0] or end > time.time() else None, "until": end if end > time.time() else None, "limits": limits})
+      rows.append({"name": account.name, "of": service, "who": known.get("who"), "why": account.out[2] or end > time.time() and known.get("why") or known.get("no") or down, "until": end if end > time.time() else None, "limits": limits})
     for name, one in (all_ or listed(service)).items():
       able = [account for account in own if account.ready(name, 1e9)]
       told[name if service == "claude" else "%s/%s" % (service, name)] = {"efforts": one.get("efforts") or [], "reads": one.get("reads"), "model": one.get("model"), "by": able[0].name if able else None, "why": None if able else "; ".join(account.out[2] or account.known().get("why") or "" for account in own)}
@@ -374,7 +385,7 @@ def login(service, name=""):
     if getattr(no, "code", 0) != 404: return say(done=str(no if isinstance(no, Fault) else far(service, no)))
   own = [given if one is known else one for one in own] if known in own else own + [given]
   if own + others != settings["accounts"]: say(set={"accounts": own + others})
-  with Account(service, given).changes() as kept: kept.update(signed=time.time(), full={}, shut=0, why="")
+  with Account(service, given).changes() as kept: kept.update(signed=time.time(), full={}, shut=0, why="", no="")
   say(done="", says="%s is signed in" % name)
 
 

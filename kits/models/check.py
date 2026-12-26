@@ -5,7 +5,7 @@ python3 -B kits/models/check.py home a="SCRIPT" b=    puts such accounts of Clau
 
 A script has a line for each reply of its account, and with none left it writes say("NAME"). Its steps stand between ` | `:
   text CODE, thinks WORDS, words WORDS (beside a call), pause 2, told (how much is used), limit SECONDS [of that model alone], status 503 WORDS, refused, cut, torn"""
-import base64, concurrent.futures, contextlib, fcntl, http.server, json, os, shutil, signal, subprocess, sys, tempfile, threading, time
+import base64, concurrent.futures, contextlib, fcntl, http.server, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
 sys.dont_write_bytecode = True
 KIT = os.path.dirname(os.path.abspath(__file__))
 from common import Door, load, save
@@ -244,7 +244,7 @@ def cut(world):
   """What broke off before its first line is asked again, and what ran is never written twice."""
   w = world(a='thinks x | cut\nstatus 503 overloaded\ntorn\ntext x = 1\\ny | cut')
   one = w.ask().done("cut", 30)
-  holds(one.text == "x = 1\n" and len(w.asked()) == 4 and "Nothing is lost" in one.waits, one.rows)
+  holds(one.text == "x = 1\n" and len(w.asked()) == 4 and "No reply from a since" in one.waits, one.rows)
 
 
 @play("claude", "codex", "desk")
@@ -289,7 +289,7 @@ def signed_out(world):
   """It waits with what to do, and goes on once he signed in."""
   w = world(a="status 401 invalid bearer token\nstatus 401 invalid bearer token")
   one = w.ask().until(lambda one: one.last("waits"))
-  holds("goes on once" in one.waits, one.rows)
+  holds(re.match("/login %s a[.] a: ." % w.of, one.waits), one.rows)
   save(w.known, {"signed": time.time()})
   one.done()
 
