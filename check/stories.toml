@@ -243,6 +243,20 @@ see two
 see sleep 67.1'''
 
 [sees-why]
+unasked = '''engine window 9 | When no model could be asked he reads why, and each answer of his is one more try
+model done no such account
+model done no such account
+model say("It goes on")
+open
+send Go
+see/20 No model answers: no such account. Try again?
+wait 1
+send yes
+wait 2
+gone It goes on
+see No model answers: no such account. Try again?
+send yes
+see/20 It goes on'''
 cause = '''client window 1 | At each reply he can see what made the model be asked, and what is still open
 model bash("sleep 20.3")\nprint("inner note")
 model say("second")\nv = await bash("echo here")
