@@ -434,7 +434,7 @@ def sends():
     return notice(f"The question for which you wrote this is over. {keyed('enter')} again {'answers the one that waits now' if q else f'sends it to {view.talk.name}'}", "warn")
   if emit("says", said): keeps(said); return empties()  # a kit had a use for it, as one message for several questions
   slash = re.match(r"/([\w:-]+)(\s|$)", said)
-  if slash and (why := refuses(said)):  # and his words stay
+  if slash and (why := why_not(said)):  # and his words stay
     if said == slash[0] and command_of(slash[1]): fills(f"{said} ")
     return None if nobody() or found() else notice(why, "warn")
   if q and said[0] != "/":
@@ -448,7 +448,7 @@ def sends():
   to_end()  # what he sent stands at the end, and so does its answer
   if slash: order(said)
   else: send("say", text=said)
-def refuses(line):
+def why_not(line):
   """Why a line that begins with a slash cannot run as it stands, or nothing."""
   name, _, rest = line[1:].partition(" ")
   if not (c := command_of(name)):

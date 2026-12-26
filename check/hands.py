@@ -171,12 +171,16 @@ def fault(f, kits, change=()):
     return f"{pathlib.Path(at.filename).name}:{at.lineno}: {str(why) or 'it does not hold'}"
 
 def twice():
-  """The names that two files of the widgets define, and each constant that stands twice in one: in one space the later one takes the place of the other for all who call it."""
-  at = {}
+  """The names that two files of the widgets define, and each constant or def that stands twice in one: in one space the later one takes the place of the other for all who call it. So does a press of one name in two files, of kits too."""
+  at, defs = {}, set()
   for file in sorted((ROOT / WIDGETS).glob("*.py")):
     for node in ast.parse(file.read_text()).body if file.name != "kernel.py" else ():
+      if hasattr(node, "name"): defs.add(node.name)
       for name in [node.name] if hasattr(node, "name") else [one.id for to in getattr(node, "targets", ()) for one in ast.walk(to) if isinstance(one, ast.Name)]: at.setdefault(name, []).append(file.name)
-  return [f"{name} in {' and '.join(sorted(files))}" for name, files in at.items() if len({*files}) > 1 and name != "_" or len(files) > 1 and name.isupper() and len(name) > 1]
+  for file in [*(ROOT / WIDGETS).glob("*.py"), *ROOT.glob("kits/*/window.py")]:
+    for names in re.findall(r'\bpress\(((?:"[a-z]+"(?:, )?)+)', file.read_text()):
+      for name in re.findall("[a-z]+", names): at.setdefault(f"the press {name}", []).append(f"{file.parent.name}/{file.name}")
+  return [f"{name} in {' and '.join(sorted(files))}" for name, files in at.items() if name != "_" and len(files) > 1 and (len({*files}) > 1 or name.isupper() and len(name) > 1 or name in defs)]
 
 def early():
   """Where `[x[0]] * bool(x)` reads what `bool(x)` says is not there: Python works the left side out first."""
@@ -617,7 +621,7 @@ def many_rows(hand):
 
 # What stands over it.
 
-@law((INPUT, "if slash and (why := refuses(said)):", "if 0:"), (INPUT, "difflib.get_close_matches(low, [w[0] for w in those], 2)", "()"), (INPUT, 'f". Did you mean', 'f"'), (INPUT, 'if said == slash[0] and command_of(slash[1]): fills(f"{said} ")', "pass"), (INPUT, "if names_ and said_ not in", "if 0 and said_ not in"))
+@law((INPUT, "if slash and (why := why_not(said)):", "if 0:"), (INPUT, "difflib.get_close_matches(low, [w[0] for w in those], 2)", "()"), (INPUT, 'f". Did you mean', 'f"'), (INPUT, 'if said == slash[0] and command_of(slash[1]): fills(f"{said} ")', "pass"), (INPUT, "if names_ and said_ not in", "if 0 and said_ not in"))
 def refused(hand):
   """A command that cannot run as he wrote it stays in the input and says why, or opens the list of what it needs. One that he mistyped names the one that is near."""
   h = hand(); h.state(commands=[{"name": "allow", "kit": "people", "about": "Give a person a right", "words": [{"name": "who", "type": "str", "must": True}, {"name": "may", "type": "", "must": True, "choices": ["read", "write"]}]}])

@@ -195,8 +195,8 @@ def _(below, wide, whole=False):
 # The page: each part with its text.
 
 ROWS, MOST = 60, 40  # a long part that is open alone is cut into pieces of so many rows, and among others only so many of its rows show
+@functools.lru_cache(60)
 def lined(said, name): return by_line(code(said, name))
-lined = functools.lru_cache(60)(lined)
 class Context(Page):
   """What the model reads, all of it, one kind or one part. Only the parts near the screen are asked for and drawn. He goes on writing below it, and what he sends brings the talk back."""
   writes, finds = True, False  # finds: what he types is what he seeks here
