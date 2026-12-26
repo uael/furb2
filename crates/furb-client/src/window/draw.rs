@@ -824,16 +824,19 @@ impl<'a> Frame<'_, 'a> {
   ///
   /// One row of the frame before stays where it stood, whatever grows or shrinks around it. Only what a person does moves it: a turn of the wheel by so
   /// many rows, or what he seeks. Who reads the end sees rows go up alone: what gets shorter there leaves empty rows under it, and what comes next fills them.
+  ///
+  /// With `top` it is a page that is read from its first row on, and hides so many above.
   fn feed(&mut self, node: Tree<'a>, wide: usize, high: Option<usize>) -> Rows<'a> {
     let opts = node.at(1);
     let (skip, high) = (opts.get("skip").size(), high.unwrap_or(usize::MAX / 4));
     let (hit, to, full) = (opts.get("hit"), opts.get("to").yes(), opts.get("full").yes());
+    let top = if let top @ Tree::Number(_) = opts.get("top") { Some(top.size().cast_signed()) } else { None };
     self.seek = self.all(opts.get("seek").text().chars().flat_map(char::to_lowercase));
     let (mut parts, mut tall, mut met) = (self.list(), 0, false);
     for one in node.at(2).list().iter().rev() {
       let (key, lines) = (one.at(0).text(), self.block(one.at(1), wide, None));
       self.laid.push((key, lines.len()));
-      let shown = tall < high + skip || to && !met;
+      let shown = top.is_some() || tall < high + skip || to && !met;
       met |= key == hit.at(0).text();
       tall += lines.len();
       if shown {
@@ -859,7 +862,9 @@ impl<'a> Frame<'_, 'a> {
     let any = stays(&|id| id.0 != 0);
     // Another page has none of the empty rows that stood under the one before.
     let free = any.map_or(0, |_| rest.free);
-    let below = if let Some(row) = sought {
+    let below = if let Some(top) = top {
+      (most - top).max(0)
+    } else if let Some(row) = sought {
       // In the middle, or where it is in sight already.
       any.filter(|below| (most - below..most - below + rows).contains(&row)).unwrap_or((most - row + rows / 2).max(0))
     } else if let Some(held) = held {
@@ -1267,6 +1272,12 @@ mod tests {
     let news: Value = serde_json::from_str(painter.news().unwrap()).unwrap();
     assert_eq!((&news[1][0], news[1].as_array().unwrap().len()), (&json!(["i49", 2]), 5));
     assert_eq!(painter.news(), None);
+  }
+
+  #[test]
+  fn a_page_is_read_from_its_first_row_on() {
+    let page = |top: usize| drawn(&json!(["f", {"top": top}, [["page", ["t", {}, [["1\n2\n3\n4\n5", ""]]]]]]), 9, 3).1;
+    assert_eq!([page(0), page(1), page(9)], [["1", "2", "3"], ["2", "3", "4"], ["3", "4", "5"]]);
   }
 
   /// Each place of a tall item in turn, from its end back and one step more, then one that is in sight already.
