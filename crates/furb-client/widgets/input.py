@@ -630,9 +630,15 @@ def effort(level: "effort"):
 @command
 def reload():
   """Take the newest furb: this window begins anew, and what runs goes on."""
-  if me.newer not in ("", me.root): send("restart", "")
-  do("anew")
+  do("anew", True)
 key("f7")(reload)
+@on("ended")
+def _(name, why):
+  """The newest furb has drawn a page beside this window, or this one stays as it is."""
+  if name != "anew": return
+  if why: return notice(f"The newest furb does not run, so this window stays in the one that it has: {why}", "bad", 60)
+  if me.newer not in ("", me.root): his(send, "restart", "")
+  do("anew")
 @command
 def quit():
   """Close this window. When it is the last one and something runs, you say what becomes of it."""

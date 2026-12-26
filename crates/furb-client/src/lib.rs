@@ -7,7 +7,8 @@
 //! A window waits for a key, for a line of the daemon or for the next moment at which something is due. The widgets then make one step and give the whole
 //! page as a tree, and the face shows what changed. The light under the pointer, what a drag marks and what moves by itself need no step.
 //!
-//! The window keeps nothing. What must outlive it, such as a draft, the widgets give to the daemon, so a window that was killed stands there again as it was.
+//! The window keeps nothing but what the daemon has not answered yet, in `waits` of the home, which the next one says. All else that must outlive it, such as a
+//! draft, the widgets give to the daemon, so a window that was killed stands there again as it was.
 
 pub use furb_machine::{Fault, Result};
 

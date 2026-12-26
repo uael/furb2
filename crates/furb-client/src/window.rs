@@ -30,6 +30,8 @@ const FUEL: u64 = 10_000_000_000;
 /// After so many faults of its widgets, each within so many seconds of the one before, a window ends and says why.
 const FAULTS: u32 = 3;
 const CALM: f64 = 30.0;
+/// What stands in `HANDED` for a furb that a window tries before it goes on in it: that one draws its first page for nobody, and its end says whether it can.
+const TRIES: &str = "tries";
 /// So many snapshots of widgets stay, those that were used last. Each is some 25 MB.
 const SNAPSHOTS: usize = 3;
 
@@ -143,6 +145,11 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let place = here.place;
   let cache = &place.cache;
   fs::create_dir_all(cache).map_err(Fault::at(cache))?;
+  if env::var_os(HANDED).is_some_and(|how| how == TRIES) {
+    let mut sandbox = fresh(cache, &Interpreter::new(&place.interpreter, cache)?.with_fuel(FUEL), &texts(&place.root)?)?;
+    let open = json!([["open", {"id": TRIES, "folder": place.root, "width": 120, "height": 40, "cell": null}]]);
+    return sandbox.hear(now(), 1, open.to_string().as_bytes()).map(drop).map_err(|(Stopped::Cut(why) | Stopped::Raised(why))| Fault(why));
+  }
   // The terminal first, so that what he types meanwhile comes as it was typed.
   let (mut face, link, texts) = ((here.face)()?, Link::start(here.place)?, texts(&here.place.root)?);
   let room = face.room();
@@ -356,6 +363,7 @@ impl Window<'_> {
       "editor" => self.edits(text()?)?,
       "start" => self.link.starts(text()?, &serde_json::from_str::<Vec<String>>(more)?)?,
       "give" => self.link.says(text()?, more)?,
+      "anew" if one == "true" => self.link.starts("anew", &["env".to_owned(), format!("{HANDED}={TRIES}"), self.here.place.program.display().to_string()])?,
       "anew" => self.goes = Goes::Anew,
       "quit" => self.goes = Goes::Out(text()?.to_owned()),
       _ => return Err(Fault("nothing here has that name".to_owned())),

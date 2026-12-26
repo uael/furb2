@@ -260,6 +260,13 @@ def bound(hand):
   h.sends("/skills git"); assert h.of("run")[-1]["code"] == "__builtins__['skills']('git')", h.said
   h.begins("run", "@ada", h.of("run")[-1]["code"]); assert "/skills git" in h.page and "__builtins__" not in h.page, h.page
 
+@law((INPUT, 'if why: return notice(f"The newest furb', 'if 0: return notice(f"The newest furb'), (INPUT, 'do("anew", True)', 'do("anew")'))
+def stays(hand):
+  """A window takes the newest furb only once that one has drawn a page, and else it stays with his draft and says why."""
+  h = hand(); h.types("a long plan"); h.key("f7"); goes = lambda: [one for kind, one, _ in h.did if kind == "anew"]
+  h.step(["ended", "anew", "dyld: Library not loaded"]); assert goes() == [True] and "dyld" in h.page and h.draft == "a long plan", (goes(), h.page)
+  h.key("f7"); h.step(["ended", "anew", ""]); assert goes() == [True, True, None], goes()
+
 @law((INPUT, 'startswith(draft.text.lower())]', 'startswith(draft.text.lower()[:1])]'), (INPUT, "fault_in(a) for a in reversed", "None for a in reversed"), (INPUT, "any(got is not None and path not in", "any(0 and path not in"))
 def grey(hand):
   """The grey rest is what followed the last time that he began so, but for a command that failed or a file that is gone. The arrow to the right takes it."""

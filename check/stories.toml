@@ -1164,6 +1164,10 @@ see/3 keep this
 key ctrl+u
 send Hello
 see heard: Hello'''
+tries = '''client window 4 | A window takes a newer furb only once that one drew a page beside it, and stays with his draft when it does not run
+$ mkdir ../new && cp -R $R/crates $R/kits ../new && ln -s $R/interpreter ../new/interpreter; FURB_LEFT=tries furb && echo "it draws"; echo 'raise ValueError("torn")' >> ../new/crates/furb-client/widgets/widgets.py; cd ../new && FURB_ROOT=$PWD FURB_LEFT=tries furb 2>&1
+see it draws
+see torn'''
 clears = '''tui window 7 | He clears the kept draft before the window stands, and only what he writes after it is sent
 open
 type keep this
