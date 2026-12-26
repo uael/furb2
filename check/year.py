@@ -10,7 +10,7 @@ DAY, KIT = 86400, engine.HOME.parent.parent / "kits/compact"
 SETTINGS = {name: one["default"] for name, one in tomllib.loads((KIT / "kit.toml").read_text())["settings"].items()}
 engine.KITS = {"watch": engine.KITS["watch"], "compact": (KIT / "agent.py").read_text()}
 BOUNDS = {  # the worst that a day may show, in this Python: that of the closed box takes some three times as long
-  "past after a compact, characters": 60_000,
+  "past after a compact, characters": 180_000,  # the story past-fits.first allows 90,000 tokens, some 225,000 of them. No setting of the kit that is judged here moves it
   "what crosses into a new memory, bytes": 6_000_000,
   "log that a start plays, bytes": 12_000_000,
   "steps that a start plays": 6_000,
@@ -137,6 +137,7 @@ class Disk(Year):
   def starts(self):
     if self.child: self.child.kill(), self.child.wait()
     os.environ |= {"FURB_INTERPRETER": str(pathlib.Path.home() / ".cache/furb/interpreter")} | os.environ | {"FURB_HOME": str(self.home), "FURB_ROOT": str(self.root), "FURB_KITS": str(self.home / "kits/watch")}  # for each look.py too, which plays in here
+    if not self.child: subprocess.run([self.root / "target/debug/examples/year", self.home / "first"], input=json.dumps([self.now, ["say", "@ada", "Hello"]]).encode(), stdout=subprocess.DEVNULL, check=True)  # it compiles the interpreter, which a release brings
     self.child, self.spent, self.again = subprocess.Popen([self.root / "target/debug/examples/year", self.home], stdin=-1, stdout=-1), 0, self.day + 10
     size = sum(one.stat().st_size for one in (self.home / "sessions").rglob("*") if one.is_file())
     if self.day: self.sees("what a day adds to the disk, kB", (size - self.size) / 10240)
@@ -148,7 +149,7 @@ class Disk(Year):
     said = json.loads(self.child.stdout.readline())
     assert not said["why"], f"{event}: {said['why']}"
     (spent, memory), cut = used(self.child.pid), any(row["did"] == "cut" for row in said["rows"])
-    if not new or self.day: self.sees("a start with no saved memory, ms" if new else "a new memory, ms" if cut else "one step, ms", spent - self.spent)  # the first of all compiles the interpreter
+    self.sees("a start with no saved memory, ms" if new else "a new memory, ms" if cut else "one step, ms", spent - self.spent)
     self.sees("memory, MB", memory / (1 << 20))
     stand = said["stand"]
     self.spent, self.state = spent, {"asks": stand["owes"], "clock": stand["clock"]}
