@@ -97,6 +97,18 @@ def long(w):
   w.settle()
   assert w.log.count(None) == 2 and "a" * 300 not in w.past() and "l" * 300 in w.past(), len(w.past())
 
+def rests(w):
+  """One at rest is asked shortly before its past leaves the cache, as its maker says when, and never where he says nothing"""
+  w.step("set", "me.used, me.window = 160000, 1000000")
+  for lasts, more in ((None, "+4000"), (800, "+15")):
+    w.go("@Go on")
+    w.step("wrote", w.last(), "say('so')\n")
+    w.end(w.last(), {"lasts": lasts})
+    w.go("+760")
+    assert not w.state["asks"], lasts
+    w.go(more)
+    assert bool(w.state["asks"]) == bool(lasts), lasts
+
 def key(w):
   """No key goes into what it keeps"""
   w.go("/compact()")
@@ -114,5 +126,6 @@ prove("kits/compact", {
   keeps: ("stay.append(name)", "pass"),
   people: ("if said < 0: history.remove(t)", "pass"),
   long: ('[:8] == "too long"', '[:8] == "too"'),
+  rests: ("lasts - 30", "lasts + 30"),
   key: ("_KEY.sub", '(lambda _, text: text)'),
 })

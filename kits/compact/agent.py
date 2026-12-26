@@ -54,9 +54,9 @@ async def _full(id, value, error, *_):
   most = next((most for name, most in settings["limits"].items() if me.model.startswith(name)), settings["limit"])
   if str(error)[:8] == "too long": forget(_parts([t[0].split()[-1] for t in history], settings["start"] / 2), "Your past was too long for your model, so its older half is gone: past('words') finds it.")
   elif me.used > min(most, 0.6 * (me.window or 1e9)): compact()
-  elif me.used > settings["rest"]:  # before the cache ends
+  elif me.used > settings["rest"] and (lasts := (value or {}).get("lasts")):  # as its maker says how long the past stays in the cache
     sent = me.sent
-    await asyncio.sleep(3300)
+    await asyncio.sleep(max(0, lasts - 30))
     if me.sent == sent: compact()
 
 @on("begin")

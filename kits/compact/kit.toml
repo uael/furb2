@@ -20,7 +20,7 @@ title = "Shrink one at rest above"
 type = "number"
 default = 150000
 words = { "*" = "* tokens" }
-about = "After an hour the next reply would pay the whole past again, so one that is longer shrinks before that"
+about = "Some minutes after the last reply its past leaves the cache of the maker, and the next reply would pay all of it again. One that is longer shrinks right before that"
 
 [settings.start]
 title = "Leave at most"
