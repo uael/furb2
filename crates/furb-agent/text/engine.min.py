@@ -74,7 +74,7 @@ def pause(name=''):'Hold a program, call, ask or yourself until resume(name).';h
 def resume(name=''):held.remove(str(name));send('resume',str(name))
 def forget(keep=(),text=''):'Cut your past: text stands for what goes. Words of people, what you owe or have not read, what runs and the parts that keep names stay. Once no program runs you begin anew with your calls, defs, plain values and Texts.';stay={'first','names',*keep,*asks,*news,*running}-{program.get()};transcript[:]=[t for t in transcript if t[0][0]=='@'or t[0].split()[-1]in stay];tell('past',text);me.sent,me.anew=0,loop.row
 async def begin(own):
-	me.sent=me.anew=0;program.set('first');running['first']=asyncio.current_task();alike=await asyncio.gather(*map(starts,kits));del running['first'];share();rows=[['first',one]for one in(ran(f"me.cwd, me.zone = {me.cwd!r}, {me.zone}"),*sum(alike,[]))]+[['names','\n'.join([ran(f"me.name, me.model = {me.name!r}, {me.model!r}"),*own])]]
+	me.sent=me.anew=0;program.set('first');running['first']=asyncio.current_task();alike=await asyncio.gather(*map(starts,kits));del running['first'];share();rows=[['first',one]for one in(ran(f"me.cwd, me.zone = {me.cwd!r}, {me.zone}"),*sum(alike,[]))if one]+[['names','\n'.join([ran(f"me.name, me.model = {me.name!r}, {me.model!r}"),*own])]]
 	for row in rows:send('told',*row)
 	transcript[:0]=rows;history.clear()
 	for(_,one)in transcript:one[:15]=='history.append('and ran(one)

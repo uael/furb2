@@ -167,7 +167,7 @@ async def begin(own):  # what all agents of a folder read alike, then your own n
   alike = await asyncio.gather(*map(starts, kits))
   del running["first"]
   share()
-  rows = [["first", one] for one in (ran(f"me.cwd, me.zone = {me.cwd!r}, {me.zone}"), *sum(alike, []))] + [["names", "\n".join([ran(f"me.name, me.model = {me.name!r}, {me.model!r}"), *own])]]
+  rows = [["first", one] for one in (ran(f"me.cwd, me.zone = {me.cwd!r}, {me.zone}"), *sum(alike, [])) if one] + [["names", "\n".join([ran(f"me.name, me.model = {me.name!r}, {me.model!r}"), *own])]]
   for row in rows: send("told", *row)
   transcript[:0] = rows  # your past is these lines, the start in front
   history.clear()

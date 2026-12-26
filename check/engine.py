@@ -355,6 +355,16 @@ def _():
   w.reply("page\n")
   assert "NameError" in w.past() and w.past("kit web") == "kits.pop('web', 0)\n"
 
+@law("A kit that shows a model nothing leaves no empty row in its past, from a start or a load", " if one] + [[", "] + [[")
+def _():
+  KITS["quiet"] = "_kept = 1\n"
+  try: w, _ = start()
+  finally: del KITS["quiet"]
+  assert w.log.count(None) == 1 and all(line for _, line in w.heap.furb.transcript), w.heap.furb.transcript
+  w.load("quiet", "_kept = 2\n")
+  w.load("quiet")
+  assert all(line for _, line in w.heap.furb.transcript) and not w.past("kit quiet"), w.past()
+
 @law("What is bound and what is unread crosses into the next heap", "*asks, *news,", "*asks,")
 def _():
   w, _ = start("def two(x):\n  'Twice.'\n  return x * 2\nclass C: pass\nc, t, N = C(), [Text('p', 'q'), two], 4\nme.web, me.c = {'at': 2.5}, c\ndef eight(x=N): return t[1](x)\nprint('old')\nlong = bash('long')\n", who="@ada")
