@@ -110,6 +110,8 @@ impl Open {
     };
     let whole = call.kind() == "ask";
     let form = match call.kind() {
+      // Another agent reads the type as it was written, and a face as data.
+      "ask" if !call.text(1).starts_with('@') => json!({"type": call.text(2)}),
       "ask" => call.said.get(4).filter(|form| form.is_object()).cloned().unwrap_or_else(|| form(call.text(2))),
       "furb" => call.said.get(1).cloned().unwrap_or_default(),
       "look" => json!({"do": "look", "kit": call.text(1), "name": call.text(2), "words": call.said.get(3)}),

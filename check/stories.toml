@@ -1456,6 +1456,14 @@ see a green door'''
 pipe = '''core real 7 | A long text by a pipe arrives whole, and who waits for an answer gets it however often the daemon begins anew
 $ python3 -c "print('a' * 200000, 'the', 'end')" > long; furb begin one && furb ask one - < long
 see the end'''
+typed = '''core real 9 | An agent that asks another one gets the type that it asked for: the other one reads it, and a value of another type is refused to him
+begin judge
+model got = await ask(bool, "Is the door cheap?", "judge"); say(f"it is {got!r}")
+model try: answer("no", [*asks][0])\nexcept Refused as x: print("so not:", x)\nanswer(True, [*asks][0])
+say Go
+see it is True
+holds furb log judge | grep "asks and waits for bool"
+holds furb log judge | grep "'no' is no answer to main.ask"'''
 stop = '''core real 7 | A stop holds also when the link was cut before it arrived, and a message that he stopped before it arrived never starts
 model await bash("sleep 3; echo x >> ran")
 say Go
