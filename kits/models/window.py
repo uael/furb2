@@ -25,8 +25,8 @@ class Accounts(Sheet):
   def begins(self, service, name=""):
     self.leaves()
     self.doing = d = types.SimpleNamespace(at=f"{service} {name}".strip(), key="", page="", says="Asking for the page")
-    send("login", "", then=lambda value, why: self.over(d, value, why), service=service, name=name)
-  def over(self, d, value, why):
+    send("login", "", then=lambda value, why: self.came(d, value, why), service=service, name=name)
+  def came(self, d, value, why):
     if self.doing is not d: return
     self.doing = self.field = None
     seen.clear()
