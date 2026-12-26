@@ -4880,6 +4880,12 @@ key enter
 see/9 enter turn off
 key esc
 see On tone How to sound
+key esc
+run forget([], "A cut")
+say Again
+see/30 heard: Again
+send /skills
+see/9 On tone How to sound
 key enter
 gone/9 On tone
 see enter turn on'''

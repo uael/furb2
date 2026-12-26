@@ -5,7 +5,7 @@ def on_():
   s, reads = view.talk.state, {}
   came = [getattr(one, "printed", "") or getattr(one, "text", "") for one in view.talk.log if one.row > s.get("read", 0)]
   for said, tokens in [*[(part_.get("head", ""), part_["size"] / 4) for part_ in given("context", 5) or []], *[(said, len(said) / 4) for said in came]]:
-    if m := re.search(r"(?:^|: )The skill ([\w:.-]+), ", said): reads[m[1]] = tokens
+    if m := re.search(r"""(?:^|: |["'])The skill ([\w:.-]+), """, said): reads[m[1]] = tokens
     elif m := re.match(r"([\w:.-]+) is off$", said.strip()): reads.pop(m[1], None)
   return reads
 draws("skills")(lambda below: [[name, about] for name, (_, about, _) in known().items()])
