@@ -81,11 +81,20 @@ def parts_read():
   for n, p in enumerate(made_): p.at, p.tokens = n, p.size * (used / whole_ if used and whole_ else 1 / 3)  # all of them together are what the panel says
   known.got, known.of, known.parts = got, of, made_
   return made_
+worked = types.SimpleNamespace(of=None, wide=0, got={})
+def once(key_, f):
+  """What is worked out of these parts, one time for as long as they and the width stay: each turn of the wheel asks for it again."""
+  if worked.of is not known.parts or worked.wide != me.width or len(worked.got) > 400: worked.of, worked.wide, worked.got = known.parts, me.width, {}
+  if key_ not in worked.got: worked.got[key_] = f()
+  return worked.got[key_]
 def filling():
   """Those parts, and how many tokens each kind has."""
-  those, all_ = parts_read(), dict.fromkeys(KINDS, 0)
-  for p in those: all_[p.kind] += 0 if p.late else p.tokens
-  return those, {kind: n for kind, n in all_.items() if n}
+  those = parts_read()
+  def counts_():
+    all_ = dict.fromkeys(KINDS, 0)
+    for p in those: all_[p.kind] += 0 if p.late else p.tokens
+    return {kind: n for kind, n in all_.items() if n}
+  return those, once("counts", counts_)
 def fresh_cut():
   """The cut of the past after which no reply was asked yet: what the last one read is gone by then."""
   for x in reversed(view.talk.log):
@@ -129,13 +138,13 @@ def panel(wide):
   def kind_row(kind, n, ink_, on_, many_=0): return text((kind, "bold" if on_ else ""), (f"  {many_}" * bool(many_), "faint"), lead=icon("swatch", ink_), right=right(n, on_), cut=True, fill="mark" if on_ else "", on=f"kind {kind}")
   rows = []
   if here and breadth():
-    largest = sorted(sorted(by_file(p for p in those if v.kind in ("", p.kind) and not p.late), key=lambda p: -p.tokens)[:6], key=lambda p: p.at)  # in the order in which they are read, as all else here
+    largest = once(("largest", v.kind), lambda: sorted(sorted(by_file(p for p in those if v.kind in ("", p.kind) and not p.late), key=lambda p: -p.tokens)[:6], key=lambda p: p.at))  # in the order in which they are read, as all else here
     rows += [text(("Largest" + f" in {v.kind}" * bool(v.kind), "dim")), *[text((tailed(p.title, wide - 10) if "/" in p.title else p.first if p.kind == "Results" and p.first else p.title, "bold" if p.at == v.part else ""), lead="  ", right=(size(max(1, p.tokens)), "" if p.at == v.part else "dim"), cut=True, fill="mark" if p.at == v.part else "", on=f"reading {p.at}") for p in largest], ""]
   if cuts_: rows += [text(("Earlier pasts", "dim"), right=(str(len(cuts_)), "faint")), *[text((f"the past until {clock(at)}" if not n else f"{clock(cuts_[n - 1][1])} to {clock(at)}", "dim"), lead="  ", cut=True, on=f"past {row_}") for n, (row_, at) in [*enumerate(cuts_)][-5:]], ""]
   way = lambda name: (f"  {name}  ", "bold tab" if reads.by == name else "dim", f"by {name}")
   rows += [text(way("Kind"), way("Cache")), ""]
   if reads.by == "Kind":
-    count_ = lambda kind: len({p.title for p in those if p.kind == kind}) if kind in ("Skills", "Memory files", "Files") else 0
+    count_ = lambda kind: once(("count", kind), lambda: len({p.title for p in those if p.kind == kind})) if kind in ("Skills", "Memory files", "Files") else 0
     all_on = here and not v.kind and v.part is None
     rows += [text((short(s.get("model") or "no model", wide), "dim", "view model")), text(("Everything", "bold" if all_on else ""), lead=icon("swatch", "dim"), right=[(size(used), "" if all_on else "dim"), (f" of {size(whole_)}" if whole_ else "", "faint")], cut=True, fill="mark" if all_on else "", on="kind Everything")]
     rows += [kind_row(kind, n, KINDS[kind][0], here and v.kind == kind, count_(kind)) for kind, n in all_.items()]
@@ -167,14 +176,14 @@ def lined(said, name): return by_line(code(said, name))
 lined = functools.lru_cache(60)(lined)
 class Context(Page):
   """What the model reads, all of it, one kind or one part. Only the parts near the screen are asked for and drawn."""
-  kind, sought, part, at, hid, came = "", "", None, 0, 0, ()  # at: the item at the top of the screen, and hid how many of its rows are above it. came: where he stood before he opened one part
+  kind, sought, part, at, hid, low, came = "", "", None, 0, 0, False, ()  # at: the item at the top of the screen, and hid how many of its rows are above it. low: he went to the end. came: where he stood before he opened one part
   def those(self):
     all_ = parts_read()
     if self.part is not None and self.part < len(all_): return [p for p in all_ if p.at == self.part or p.kind == "Files" == all_[self.part].kind and p.title == all_[self.part].title]
     some = [p for p in all_ if self.kind in ("", p.kind)]
     holds = lambda said: all(word_ in said.lower() for word_ in self.sought.lower().split())
     if self.sought: some = [p for p in some if holds(f"{p.title} {p.name}")] or [p for p in some if holds(p.said or "")]  # those that are named so, or else those that say it
-    return by_file(some) if self.kind == "Files" else some
+    return once(("files", self.sought), lambda: by_file(some)) if self.kind == "Files" else some
   def items(self):
     """What the page is made of, each as its key and what draws it."""
     those, alone_, made_ = self.those(), self.part is not None, []
@@ -195,6 +204,10 @@ class Context(Page):
     said, alone_ = said_of(p), self.part is not None
     head = [text(("Comes with the next reply", "bold")), ""] * late + [self.head_of(p), ""] if not k else []
     if said is None: return column(*head, text(*shine("loading", "dim"), lead="  "), "")
+    return once((p.at, k, late, alone_), lambda: self.written(p, k, said, head))
+  def written(self, p, k, said, head):
+    """The same once its text is there."""
+    alone_ = self.part is not None
     said = plain(said).strip("\n")
     rows, lo = said.split("\n"), k * ROWS
     hi = lo + (ROWS if alone_ else MOST)
@@ -235,21 +248,23 @@ class Context(Page):
     all_ = sum(rows)
     return column(paged(self.head()), "", ["f", {"top": self.hid, "left": edge(), "inset": edge(), **({"bar": [sum(rows[:self.at]) + self.hid, me.room, all_]} if all_ > me.room else {})}, made_], grow=True)
   def moves(self, rows):
-    """Down by so many rows, to the last one at most."""
+    """Down by so many rows, to the last one at most, where it stays while the text of the last part comes in."""
     if not getattr(self, "shown", None): return
-    tall_, last = lambda n: self.tall(n) or 4, len(self.shown) - 1
-    if rows >= 1 << 20: self.at, rows = last, 0
+    last, high = len(self.shown) - 1, lambda n: self.tall(n) or tall(self.shown[n][1](), me.width)  # one that no frame has shown yet is measured here
+    if rows: self.low = rows >= 1 << 20
+    if self.low: self.at, self.hid, rows = last, high(last), 0
     if rows <= -1 << 20: self.at = self.hid = rows = 0
     self.hid += rows
-    under = sum(map(tall_, range(self.at, last + 1))) - self.hid
-    if under < me.room - 1 and all(self.tall(n) for n in range(self.at, last + 1)): self.hid -= me.room - 1 - under
-    while self.hid < 0 and self.at: self.at -= 1; self.hid += tall_(self.at)
+    under, n = -self.hid, self.at
+    while n <= last and under < me.room - 1: under += high(n); n += 1
+    if under < me.room - 1: self.hid -= me.room - 1 - under
+    while self.hid < 0 and self.at: self.at -= 1; self.hid += high(self.at)
     self.hid = max(0, self.hid)
-    while self.at < last and self.hid >= tall_(self.at): self.hid -= tall_(self.at); self.at += 1
+    while self.at < last and self.hid >= high(self.at): self.hid -= high(self.at); self.at += 1
   def opens(self, kind=None, part=None):
     """Another part of it, from its first row on."""
     if part is not None and self.part is None: self.came = self.kind, self.sought, self.at, self.hid
-    self.kind, self.part, self.at, self.hid = self.kind if kind is None else kind, part, 0, 0
+    self.kind, self.part, self.at, self.hid, self.low = self.kind if kind is None else kind, part, 0, 0, False
     if part is None: self.sought = ""
   def steps(self):
     those = ["", *filling()[1]]
@@ -258,7 +273,7 @@ class Context(Page):
     then = self.next()
     return [*super().keys()[:-2], ("tab", "next part" if then else "one kind", (lambda: self.opens(part=then.at)) if then else self.steps), ("esc", "back" if not self.sought else "all", self.ends), ("ctrl+c", "", self.ends)]
   def type(self, name, said):
-    if self.part is None: self.sought, self.at, self.hid = edit_by(self.sought, len(self.sought), name, said)[0], 0, 0
+    if self.part is None: self.sought, self.at, self.hid, self.low = edit_by(self.sought, len(self.sought), name, said)[0], 0, 0, False
   def ends(self):
     if self.part is not None and self.came: self.part = None; self.kind, self.sought, self.at, self.hid = self.came; self.came = ()
     elif self.sought: self.sought, self.at, self.hid = "", 0, 0

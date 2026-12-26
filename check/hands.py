@@ -491,6 +491,14 @@ def one_file(hand):
   h.key("tab"); h.rests(); assert "def tax" in h.page and "total2" not in h.page, h.page
   h.key("esc"); h.rests(); assert "3 times" in h.page and "def tax" not in h.page and "Output of a program" not in h.page, h.page
 
+@law((CONTEXT, "if self.low: self.at, self.hid, rows = last, high(last), 0", "if self.low: self.at, self.hid, rows = last, 0, 0"), (CONTEXT, "if rows <= -1 << 20: self.at = self.hid = rows = 0", "if rows <= -1 << 20: rows = 0"))
+def far(hand):
+  """In a long context one key goes to its last row and one to its first, with the page full of rows at once, and only the parts near the screen are drawn."""
+  h = filled(hand); h.gives["context"] += [{"name": f"bash{n}", "head": f"$ echo part {n}", "size": 20, "text": f"$ echo part {n}\nso it says"} for n in range(10, 400)]; h.gives["context"][-1]["text"] += "\n" * 90 + "the end"
+  h.state(used=30000); h.rests(30); h.press("Everything"); h.rests(); assert "Repair the total" in h.page and "part 399" not in h.page, h.page
+  h.key("end"); h.rests(); v = h.own["one"]("Context"); assert "part 399" in h.page and "Repair the total" not in h.page and v.at == len(v.shown) - 1 and v.hid > 0, (v.at, len(v.shown), v.hid)
+  h.key("home"); h.rests(); assert "Repair the total" in h.page and "part 399" not in h.page, h.page
+
 @law((CONTEXT, 'if not breadth() and not alone_: made_.append', 'if 0: made_.append'), (CONTEXT, 'elif self.sought: self.sought, self.at, self.hid = "", 0, 0', 'elif 0: pass'))
 def narrow(hand):
   """In a narrow window the page begins with the same rows as the side of a wide one, letters find a part by what it says, and esc takes one step back at a time."""
