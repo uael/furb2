@@ -25,7 +25,7 @@ class Kit(engine.World):
     self.settle()
   def loads(self, name, code, **settings):
     about = tomllib.loads((self.kits[name] / "kit.toml").read_text())
-    values = {k: one.get("default") for k, one in about.get("settings", {}).items()} | settings
+    values = {"shown": about.get("shown", False)} | {k: one.get("default") for k, one in about.get("settings", {}).items()} | settings
     return f"load({name!r}, {code!r}, settings={values!r}, folder={str(self.kits[name])!r})"
   def put(self, path, text):
     path = self.folder / path

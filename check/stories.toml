@@ -4889,6 +4889,22 @@ type 2 hours
 key enter
 holds grep -q 7200 "$FURB_HOME/furb.toml"
 see 2 hours'''
+shown = '''core real 9 | A kit says of itself whether its verbs are shown from the start, he sets that for any of them, and its agent has it at once
+file ../h/kits/loud/kit.toml title = "Loud"\nabout = "It hums"\nshown = true\n
+file ../h/kits/loud/agent.py def hums(): return 1\n
+file ../h/kits/low/kit.toml title = "Low"\nabout = "It waits"\n
+file ../h/kits/low/agent.py def rests(): return 1\n
+run print("loud", kits["loud"]["settings"]["shown"], "low", kits["low"]["settings"]["shown"])
+see loud True low False
+set kits.loud.shown false
+set kits.low.shown true
+wait 1
+run print("loud", kits["loud"]["settings"]["shown"], "low", kits["low"]["settings"]["shown"])
+see loud False low True
+run try: print("TAKEN", await call("furb", {"do": "set", "name": "kits.low.shown", "value": 3, "place": "person"}))\nexcept Exception as x: print(x)
+see kits.low.shown takes yes or no, and not 3
+run await call("furb", {"do": "set", "name": "kits.loud.shown", "value": True, "place": "session"}); await fork("twin")
+holds/20 furb run twin 'print("twin", kits["loud"]["settings"]["shown"])' | grep "twin True"'''
 groups = '''client window 5 | /kits says how many are on, a kit that he turns moves to the other group at once and he with it, in each window, and one that could not be loaded stands above them with the reason
 file ../h/kits/bad/kit.toml title = "Bad"\nabout = "It fails"\n
 file ../h/kits/bad/window.py 1/0\n

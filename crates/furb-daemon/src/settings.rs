@@ -30,14 +30,21 @@ pub(crate) fn known(kits: &BTreeMap<String, (PathBuf, Value)>) -> Vec<Setting> {
     let text = |of: &Value, key: &str| of.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
     let whole = Setting { key: format!("kits.{name}.on"), title: text(kit, "title"), value: true.into(), default: true.into(), about: text(kit, "about"), kind: "yes or no".to_owned(), words: json!({}), fields: Value::Null, file: None };
     let from = Setting { key: format!("kits.{name}.from"), title: "Its folder".to_owned(), value: json!(folder), default: Value::Null, about: String::new(), kind: "text".to_owned(), ..whole.clone() };
+    let default = json!(starts_shown(kit));
+    let about = "An agent reads all that this kit gives it as it begins, and else one line of it until it needs more".to_owned();
+    let shown = Setting { key: format!("kits.{name}.shown"), title: "Show its verbs from the start".to_owned(), value: default.clone(), default, about, ..whole.clone() };
     all.extend([whole, from]);
     for (key, one) in kit.get("settings").and_then(Value::as_object).into_iter().flatten() {
       let default = one.get("default").cloned().unwrap_or(Value::Null);
       all.push(Setting { key: format!("kits.{name}.{key}"), title: text(one, "title"), value: default.clone(), default, about: text(one, "about"), kind: text(one, "type"), words: one.get("words").cloned().unwrap_or_else(|| json!({})), fields: one.get("fields").cloned().unwrap_or(Value::Null), file: None });
     }
+    all.extend(folder.join("agent.py").exists().then_some(shown));
   }
   all
 }
+
+/// Whether a kit says of itself that an agent reads its verbs as it begins.
+fn starts_shown(kit: &Value) -> bool { kit.get("shown").and_then(Value::as_bool).unwrap_or(false) }
 
 /// Whether a setting can hold a key or a token, itself or in one of its fields.
 pub(crate) fn secret(kind: &str, fields: &Value) -> bool { kind == "secret" || fields.as_object().is_some_and(|all| all.values().any(|one| one.get("type").is_some_and(|kind| kind == "secret"))) }
@@ -228,7 +235,7 @@ impl Joined {
 
   /// What a kit reads: its own table, over the defaults that its `kit.toml` names.
   pub(crate) fn kit(&self, name: &str, kit: &Value) -> Value {
-    let mut given = Map::new();
+    let mut given = Map::from_iter([("shown".to_owned(), starts_shown(kit).into())]);
     for (key, one) in kit.get("settings").and_then(Value::as_object).into_iter().flatten() {
       given.insert(key.clone(), one.get("default").cloned().unwrap_or(Value::Null));
     }

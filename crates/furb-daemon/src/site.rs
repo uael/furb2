@@ -198,6 +198,8 @@ impl Site {
       };
       let own = self.folder(&info.id);
       fs::create_dir_all(&own).map_err(Fault::at(&own))?;
+      // What its source set for itself alone holds for it too.
+      there(fs::copy(self.folder(&of).join("furb.toml"), own.join("furb.toml"))).map_err(Fault::at(&own))?;
       log.copy(&own.join("log"), log.calls(row)?.last().map_or(row, |call| call.row))?;
     }
     Ok(folder)
