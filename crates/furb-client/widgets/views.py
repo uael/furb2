@@ -97,15 +97,18 @@ def _(below, wide):
 def _(below, wide):
   """What each account has left, by the limit that comes first."""
   those = [(a, max(a.get("limits") or [], key=lambda one_: one_[1], default=None), show("account", a)) for a in me.accounts]
-  those = [one_ for one_ in those if any(one_[1:])]
+  silent = {}
+  for a, most, says in those:
+    if says and not most: silent.setdefault(str(says), (says, []))[1].append(a["name"])
+  those = [(a["name"], most, says) for a, most, says in those if most] + [(names_[0] if len(names_) == 1 else many(len(names_), "account"), None, says) for says, names_ in silent.values()]
   if not those: return None
-  first = min(max(len(a["name"]) for a, *_ in those), wide // 3)
-  line = wide - first - 20
+  first = min(max(len(name) for name, *_ in those), wide // 3)
+  line = wide - first - (20 if any(most and most[1] > 0.8 for _, most, _ in those) else 9)
   def left_(most, says):
     if not most: return text(says)
     _, share, until = most
     return text(*(bar([(share, "bad" if share >= 1 else "warn" if share > 0.8 else "accent")], line) if line > 3 else []), right=[(f"  {clock(until)}" if until and share > 0.8 else "", "faint"), (f"  {min(share, 1):.0%}", "warn" if share > 0.8 else "dim")], cut=True)
-  return column(text(("Accounts", "bold"), right=("used", "faint")), *[row(text(short(a["name"], first), w=first + 2), left_(most, says)) for a, most, says in those], "")
+  return column(text(("Accounts", "bold"), right=("used", "faint")), *[row(text(short(name, first), w=first + 2), left_(most, says)) for name, most, says in those], "")
 @draws("side")
 def _(below):
   """What stands at the right of a wide window."""
@@ -240,11 +243,11 @@ class Projects(Sheet):
     return made + [item(path, path, ("folder", "faint"), [("enter", "begin there", lambda path=path: begins_in(path.replace("~", me.home, 1)))], find=self.sought) for path in typed_]
 @draws("place")
 def _(below):
-  """Where a session with no word yet works and with what, in the row of the input. Each is a press away from another one."""
+  """Where a session with no word yet works and with what, in the row of the input. Each is a press away from another one. In a narrow window its name stands in the first row alone."""
   if not fresh(): return []
   on_ = sum(bool(k["on"]) for k in me.kits.values())
-  those = [("this machine", "sessions")] * bool(show("elsewhere")) + [(top_of(view.talk.state).rpartition("/")[2] or "/", "projects"), (view.talk.name, "sessions"), (many(on_, "kit"), "kits")]
-  return [one_ for word_, name in those for one_ in ((word_, "", f"view {name}"), (" ▾   ", "faint", f"view {name}"))]
+  those = [("this machine", "sessions")] * bool(show("elsewhere")) + [(top_of(view.talk.state).rpartition("/")[2] or "/", "projects"), *[(view.talk.name, "sessions")] * (me.width > 90), (many(on_, "kit"), "kits")]
+  return [one_ for word_, name in those for one_ in (("  ", ""), (word_, "", f"view {name}"), (" ▾", "faint", f"view {name}"))]
 
 # What he sent before.
 
