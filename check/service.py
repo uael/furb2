@@ -90,11 +90,13 @@ class Claude:
     self.puts = {chain[at]: now + LIFE[marks.get(at, "5m")] for at in [*marks, *([hit] if hit >= 0 else [])]}
     self.asked.update(read=read, written=max(0, upto - read), plain=total[-1] - max(upto, read), total=total[-1], weight=round(read * of(READS, self.model, 0.1) + max(0, upto - read) * WRITES[marks.get(last, "5m")] + total[-1] - max(upto, read)), bare=bare, heads=heads, until=now + LIFE[marks.get(last, "5m")])
 
-  def begins(self):
-    """The reply begins, so what this request marks stands in the cache from here on."""
-    time.sleep(0.2)
+  def begins(self, kind, **more):
+    """The reply begins in a moment, and what this request marks can be read from there on. It is told only once that is settled, since `passes` then moves the clock by minutes at once."""
+    at = time.time() + 0.2
     with held(self.folder, "cache") as cache:
-      for one, until in self.puts.items(): cache[one] = {"ready": min(cache.get(one, {}).get("ready", 1e12), time.time()), "until": max(cache.get(one, {}).get("until", 0), until)}
+      for one, until in self.puts.items(): cache[one] = {"ready": min(cache.get(one, {}).get("ready", 1e12), at), "until": max(cache.get(one, {}).get("until", 0), until)}
+    self.note(kind, **more)
+    time.sleep(0.2)
     self.part("message_start", message={"model": self.model, "usage": {"cache_read_input_tokens": self.asked["read"], "cache_creation_input_tokens": self.asked["written"], "input_tokens": self.asked["plain"]}})
 
   def tell(self, kind, **event): print(json.dumps(dict(event, type=kind)), flush=True)
@@ -116,8 +118,7 @@ class Claude:
     took = "" if again else next((text for one in sorted(self.folder.glob("answer[0-9]*")) if (text := self.takes(one))), "")
     fault, slow, text = json.loads(took or '["", 0, "pass\\n"]')
     if fault == "busy": return self.note("busy", read=0, written=0, plain=0, weight=0) or self.tell("system", subtype="api_retry", error="overloaded", error_status=529)
-    self.note("kept" if again else "reply", more=not took and not again)
-    self.begins()
+    self.begins("kept" if again else "reply", more=not took and not again)
     if fault == "refuses": return self.part("message_delta", delta={"stop_reason": "refusal"})
     self.tell("assistant", message={"content": [{"type": "thinking", "thinking": "", "signature": f"{self.who} {self.model} {self.chain[-1]} 300"}]})
     begun, lines = time.time(), text.splitlines(True)
