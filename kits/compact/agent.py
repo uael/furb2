@@ -1,6 +1,6 @@
 """compact: you choose what stays of a past that grew too long. me.used says how many tokens it had at your last reply."""
 COMMANDS = {"compact": "Make the past of the agent shorter, and say what must stay", "clear": "Begin anew: the agent forgets what stands here, and you can still read it"}
-vars(me).update({"used": 0, "window": 0, "cut": None, "tried": 0, "forgets": 0} | vars(me))  # cut: the row at which this past began anew. tried: its size when it was asked last. forgets: when its maker does so
+vars(me).update({"used": 0, "window": 0, "cut": None, "tried": 0, "forgets": 0} | vars(me))  # cut: the row at which this past began anew. tried: its size when it was asked last, or as it began. forgets: when its maker does so
 _must, _why = [], set()  # what must stay, and what woke the agent, while it is asked
 _KEY = re.compile(r"\b(?:sk|pk|hf|npm|glpat|gh[pousr]|github_pat|xox[abprs])[-_](?=[\w-]*\d)[\w-]{12,}|\b(?:AKIA|AIza|eyJ)[\w.-]{12,}")
 _IMAGE = re.compile(r"(?m)^\[(image [\w-]+\.\w+)\]$")
@@ -75,13 +75,14 @@ By themselves stay the newest {work:,.0f} tokens of work, what you owe, the last
     stay = _parts(keep, a.id)
     lost = [name for name in dict.fromkeys(keep) if name in sizes and name not in (*stay, *asks)]
     forget(stay, "What people said above is done, but for what is open here.\n" + f"These found no room, and past('words') finds them: {', '.join(lost)}\n" * bool(lost) + _KEY.sub("[a key]", re.sub(r"(?m)^\W*(keep|off):.*\n?", "", got)) + "".join(f"\nSaid after that: {one}" for one in late))
-    me.tried = 0
+    me.tried = -1
   finally: _must.clear(), _why.clear()
 
 @on("done")
 async def _full(id, value, error, *_):
   if id[:5] != "reply" or int(id[5:]) < me.anew: return  # asked before the cut
   if _must: _why.update(me.why)
+  if me.tried < 0 and not error: me.tried = me.used  # it can begin over the limit, and no cut mends that
   me.forgets = loop.time() + lasts - 30 if (lasts := (value or {}).get("lasts")) else 0
   if str(error)[:8] == "too long": forget(_parts(_sizes()), "Your past was too long for your model, so its older part is gone: past('words') finds it.")
   else: await _due()
@@ -98,7 +99,7 @@ start(_due)
 
 @on("begin")
 def _large(state="", rows={}, *_):
-  if state: me.cut, me.used, me.tried = loop.row, 0, 0
+  if state: me.cut, me.used, me.tried = loop.row, 0, -1
   sizes = collections.Counter({k: len(data) for k, (_, data) in rows.items() if k[:3] != "me."})
   if bound := [k for k in sizes if not re.fullmatch(r"[a-z]+\d+", k)]: tell("past", shorten(f"Bound still: {', '.join(bound[::-1])}", 3000))
   if sizes.total() > 1000000: tell("past", f"Each compact carries your names. del what is over, largest first: {sizes.most_common(20)}")

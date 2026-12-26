@@ -7,8 +7,8 @@ def chosen(w, keep="", text="The number is 42"):
   [id] = w.state["asks"]
   w.go(f"say('so')\nanswer({f'keep: {keep}{chr(10)}{text}'!r}, {id!r})")
 
-def used(w, n):
-  w.step("set", f"me.used, me.window = {n}, 1000000")
+def used(w, n, window=1000000):
+  w.step("set", f"me.used, me.window = {n}, {window}")
   w.go("print('work', 'done')")
 
 def begins(w):
@@ -37,8 +37,9 @@ def once(w):
   used(w, 260000)
   chosen(w)
   w.go("@Go on")
-  assert not w.state["asks"]
   used(w, 260000)
+  assert not w.state["asks"]
+  used(w, 310000)
   chosen(w, text="The door is blue")
   assert "The door is blue" in w.past() and "work done" in w.past() and w.log.count(None) == 1, w.past()
 
@@ -71,12 +72,13 @@ def heavy(w):
   assert "Bound still: big, price" in w.past("past") and "largest first: [('big', 1" in w.past("past"), w.past("past")
 
 def keeps(w):
-  """A part that it names stays word for word, and what a person said must stay is in the question"""
+  """A part that it names stays word for word, what a person said must stay is in the question, and a kit that fails there is told"""
+  w.step("set", "load('bad', 'def BEFORE(): return 1/0')")
   w.go("print('all', 'here')")
   w.go("later = 1")
   part = [who for who, text in w.heap.furb.history if "all here" in text][-1]
   w.go("/compact('the color')")
-  assert "This must stay: the color" in w.past("ask")
+  assert "This must stay: the color" in w.past("ask") and "ZeroDivisionError" in w.past("kit bad")
   w.go("/compact('the size')")
   chosen(w, part)
   assert "all here" in w.past() and "Said after that: the size" in w.past() and "no room" not in w.past(), w.past()
@@ -130,17 +132,18 @@ def newest(w):
   assert "fresh work" in w.past() and rows and not any(who.startswith("program") for who in rows) and "is cut now" not in w.past(), rows
 
 def small(w):
-  """A model that reads less than the limit is asked at 0.6 of that, a past begins with half of what it may have, and the longest name in the limits counts"""
-  w.step("set", "me.used, me.window = 40000, 60000")
-  w.go("print('work', 'done')")
-  chosen(w)
-  w.go("later = 1")
+  """A model that reads less than the limit is asked at 0.6 of that, a past begins with half of what it may have, and the longest name in the limits counts. One that begins over it is cut once it grew by a sixth"""
+  for n, cut in (40000, 1), (40000, 0), (46000, 0), (48000, 1):
+    used(w, n, 60000)
+    assert len(w.state["asks"]) == cut, n
+    if cut: chosen(w), w.go("later = 1")
+  used(w, 100)
   w.load("compact", engine.KITS["compact"], limits={"scripted": 300000, "scripted/echo": 40000})
   used(w, 41000)
   assert "newest 6,667 tokens" in w.past("ask")
 
 def loads(w):
-  """A past that is too long is asked for also when this kit loads, and one at rest when it loads meanwhile"""
+  """One at rest is asked also when this kit loads meanwhile"""
   w.go("@Go on")
   w.step("wrote", w.last(), "say('so')\n")
   w.step("set", "me.used, me.window = 160000, 1000000")
@@ -149,18 +152,7 @@ def loads(w):
   w.go("+700")
   assert not w.state["asks"]
   w.go("+100")
-  [id] = w.state["asks"]
-  w.step("run", f"stop({id!r})")
-  w.step("set", "me.used = 260000")
-  assert not w.state["asks"]
-  w.load("compact", engine.KITS["compact"])
   assert w.state["asks"]
-
-def fails(w):
-  """A kit that fails in what it asks before is told, and stops no compact"""
-  w.step("set", "load('bad', 'def BEFORE(): return 1/0')")
-  w.go("/compact()")
-  assert w.state["asks"] and "ZeroDivisionError" in w.past("kit bad"), w.past()
 
 def off(w):
   """A skill that it names as off is gone after the cut, and one that is on stands there once"""
@@ -208,19 +200,18 @@ def walks(w):
 
 prove("kits/compact", {
   begins: [("me.used > _most()", "me.used > 9 * _most()"), ("me.tried * 7 / 6", "0")],
-  once: ("int(id[5:]) < me.anew", "me.anew"),
+  once: [("int(id[5:]) < me.anew", "me.anew"), ("me.tried = -1\n", "me.tried = 0\n")],
   goes_on: [("news.update(", "set("), (' and a.id not in source(who))', ")")],
   finds: [("if state: me.cut", "if 0: me.cut"), ("history[:] = [t for t in history if t[0] in asks]", "pass")],
   heavy: [("> 1000000", "> 10000000"), ("if bound :=", "if 0 and")],
-  keeps: ("stay.append(name)", "pass"),
+  keeps: [("stay.append(name)", "pass"), ("except Exception as x: tell(f", "except KeyError as x: tell(f")],
   people: [("if said < 0: history.remove(t)", "pass"), ("next(six) < 6", "1")],
   long: ('[:8] == "too long"', '[:8] == "too"'),
   rests: [("lasts - 30", "lasts + 30"), ('me.used > settings["rest"]', "me.used > 0")],
   newest: [("work > 0 and", "0 and"), ('_KEY.sub("[a key]", re.sub', '(lambda _, text: text)("", re.sub')],
-  small: [("key=len, ", "key=lambda one: -len(one), "), ("0.6 * (me.window or 1e9)", "1e9")],
+  small: [("me.tried < 0", "0"), ("me.tried = loop.row, 0, -1", "me.tried = loop.row, 0, 0"), ("key=len, ", "key=lambda one: -len(one), "), ("0.6 * (me.window or 1e9)", "1e9")],
   lost: ("if name in sizes and", "if 0 and"),
   loads: ("\nstart(_due)\n", "\n"),
-  fails: ("except Exception as x: tell(f", "except KeyError as x: tell(f"),
 })
 skill = lambda name, text: f"---\nname: {name}\ndescription: How\n---\n{text}\n"
 prove("kits/compact kits/skills kits/memory", {
