@@ -1,11 +1,15 @@
-"""reds.py [FILE]: what the last push that was played whole by prove.yml turned red, by who owns it, as {owner: [rows]}. It prints nothing while that run holds or none is there.
+"""reds.py COMMIT: waits until the run at GitHub that plays this commit has ended, and writes each story that is red there, with its owner and what stood there. It ends with 0 when all is green.
+reds.py [FILE]: what the last push that was played whole by prove.yml turned red, by who owns it, as {owner: [rows]}. It prints nothing while that run holds or none is there.
 
-A job of `dx` asks it each hour and gives each owner his rows. FILE is a kept log in place of the one at GitHub, and `check/wall.py > FILE` writes one too."""
-import json, re, subprocess, sys
+A job of `dx` asks the second each hour and gives each owner his rows. FILE is a kept log in place of the one at GitHub, and `check/wall.py > FILE` writes one too."""
+import json, os, re, subprocess, sys, time
 
 REPO = "uael/furb2"  # by its name, since the tree has no remote
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def gh(*words): return subprocess.run(["gh", *map(str, words)], check=True, stdout=subprocess.PIPE).stdout.decode(errors="replace")
+
+def pushes(status, limit=30): return json.loads(gh("run", "list", "-R", REPO, "--workflow", "prove.yml", "--event", "push", *status, "--limit", limit, "--json", "databaseId,conclusion,headSha,url,status,startedAt,updatedAt"))
 
 def reds(log, where):
   """The rows `9 core comes-back.build: why` of check/wall.py. A run that is red with none of them broke before its plays, and that is for dx."""
@@ -15,11 +19,39 @@ def reds(log, where):
   last = [row.partition("Z ")[2] or row for row in log.splitlines() if re.search(r"##\[error\]|^error|RED|FAULT|refused", row)][-5:]
   return {who: [where, *rows] for who, rows in (mine or {"dx": last or ["it says no cause"]}).items()}
 
+def ended(commit):
+  """The first push that holds this commit and was not cancelled, once GitHub has played it. It is asked each 15 s, since all here share 5,000 questions an hour."""
+  git, since = lambda *words: subprocess.run(["git", "-C", ROOT, *words], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True), time.time()
+  if not (sha := git("rev-parse", "--verify", commit + "^{commit}").stdout.strip()): sys.exit(f"{commit} is no file and no commit")
+  while True:
+    held = [run for run in pushes([])[::-1] if run["conclusion"] not in ("cancelled", "skipped") and not git("merge-base", "--is-ancestor", sha, run["headSha"]).returncode]
+    if held and held[0]["status"] == "completed": return held[0]
+    if not held and time.time() - since > 60: sys.exit(f"No push to GitHub holds {sha[:9]}, so nothing plays it: push main to its branch tmp")
+    time.sleep(15)
+
+def shown(run):
+  """Each red story of this run with what stood there, once, and the end of a job that fell before its plays."""
+  seen = set()
+  for job in json.loads(gh("run", "view", run["databaseId"], "-R", REPO, "--json", "jobs"))["jobs"]:
+    if job["conclusion"] != "failure": continue
+    log = re.sub(r"(?m)^\ufeff?\S+Z ", "", gh("api", f"repos/{REPO}/actions/jobs/{job['databaseId']}/logs")).split("Post job cleanup.")[0]
+    who = {row.partition(":")[0]: owner for owner, rows in reds(log, "").items() for row in rows}
+    stories = [one.partition("\n") for one in re.split(r"(?m)^### ", log)[1:]] or [("", "", "\n".join(log.splitlines()[-25:]))]
+    for name, _, page in stories:
+      stood = page.partition("\n##[group]")[0].strip()[:2500]
+      if name not in seen or not name: print(f"RED {who.get(name, 'dx')} {name or job['name']}, in {job['name']}\n{stood}\n")
+      seen.add(name)
+
 def main():
+  if sys.argv[1:] and not os.path.exists(sys.argv[1]):
+    run = ended(sys.argv[1])
+    if run["conclusion"] != "success": shown(run)
+    took = [time.mktime(time.strptime(run[at], "%Y-%m-%dT%H:%M:%SZ")) for at in ("startedAt", "updatedAt")]
+    print(f"{run['conclusion']} in {took[1] - took[0]:.0f} s: {run['headSha'][:9]} {run['url']}")
+    sys.exit(run["conclusion"] != "success")
   if sys.argv[1:]: log, where = open(sys.argv[1]).read(), sys.argv[1]
   else:
-    runs = json.loads(gh("run", "list", "-R", REPO, "--workflow", "prove.yml", "--event", "push", "--status", "completed", "--limit", 20, "--json", "databaseId,conclusion,headSha,url"))
-    runs = [run for run in runs if run["conclusion"] not in ("cancelled", "skipped")]  # a push that waited gives its place to the next
+    runs = [run for run in pushes(["--status", "completed"], 20) if run["conclusion"] not in ("cancelled", "skipped")]  # a push that waited gives its place to the next
     if not runs or runs[0]["conclusion"] == "success": return
     log, where = gh("run", "view", "-R", REPO, runs[0]["databaseId"], "--log-failed"), f"{runs[0]['headSha'][:9]} {runs[0]['url']}"
   print(json.dumps(reds(log, where), indent=1))

@@ -1,0 +1,76 @@
+"""github.py: plays single stories of the last commit on a machine of GitHub, with your open files, and prints all that stood there. No place of this machine is taken.
+
+python3 -B check/github.py [--mac] [--times=12] way.name .. [-- PATH ..]     these files go along as they lie open in the tree. It is Linux, and with --mac a Mac, only for what Linux cannot say: the account has five
+With --times each story plays so often, as check/times.py does: so ask for a new or a changed one, which may be red by chance.
+With no Rust among them it takes the program that the newest run built, 1 to 2 minutes, else it builds, 3 to 10. It pushes one commit to a branch of its own that goes
+again at the end, and touches neither the tree nor its index. Nobody waits for a place here, so take it for each play of over a minute, and for what is red on Linux alone."""
+import os, pathlib, subprocess, sys, tempfile, time
+from reds import REPO, ROOT
+
+HEAD = """name: linux
+on: { push: { branches: [BRANCH] } }
+permissions: { contents: read, actions: read }
+env: { UV_NO_PROJECT: "1", UV_PYTHON: "3.14", PYTHONDONTWRITEBYTECODE: "1", GH_TOKEN: "${{ github.token }}" }
+jobs:
+  plays:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: curl -LsSf https://astral.sh/uv/install.sh | sh
+"""
+BUILDS = """      - uses: actions/cache@v6
+        with: { path: "~/.cargo/registry\\ntarget", key: "linux-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}" }
+      - run: gh run download RUN -n interpreter -D ~/.cache/furb/interpreter && cargo build -p furb
+"""
+TAKES = """      - run: |
+          gh run download RUN -n furb-Linux -D "$RUNNER_TEMP"
+          tar xzf "$RUNNER_TEMP/furb.tar.gz" -C ~ .cache .cargo && tar xzf "$RUNNER_TEMP/furb.tar.gz" target
+"""
+PLAYS = """      - env: { FURB_PLAYED: "${{ github.workspace }}/target/debug/furb" }
+        run: |
+          ln -s ~/.cache/furb/interpreter interpreter
+          uv run -q --with pyte python -B check/play.py never-lost.kill > /dev/null 2>&1 || true  # the first one compiles the interpreter
+          for one in NAMES; do echo "### $one"; uv run -q --with pyte python -B TIMEScheck/play.py $one || echo "RED $one"; done
+"""
+
+def ran(*words, stdin=None, fails=False, **env):
+  got = subprocess.run([*map(str, words)], input=stdin, capture_output=True, text=True, env={**os.environ, **env}, cwd=ROOT)
+  if got.returncode and not fails: sys.exit(f"{' '.join(map(str, words))[:200]}: {got.stderr.strip()[-600:]}")
+  return got.stdout.strip()
+
+def newest(name):
+  """The newest run that left a file of this name."""
+  return ran("gh", "api", f"repos/{REPO}/actions/artifacts?name={name}&per_page=1", "-q", ".artifacts[0].workflow_run.id")
+
+def main(words):
+  system, times = "macOS" if "--mac" in words else "Linux", next((one[8:] for one in words if one[:8] == "--times="), "")
+  words = [one for one in words if one != "--mac" and one[:8] != "--times="]
+  names, paths = (words[:words.index("--")], words[words.index("--") + 1:]) if "--" in words else (words, [])
+  if not names: sys.exit(__doc__)
+  rust, branch = any(one.endswith((".rs", ".toml")) and one.startswith(("crates/", "Cargo")) for one in paths), f"try-linux-{os.getpid()}"
+  yml = HEAD.replace("BRANCH", branch) + (BUILDS.replace("RUN", newest("interpreter")) if rust else TAKES.replace("RUN", newest(f"furb-{system}")).replace("furb-Linux", f"furb-{system}")) + PLAYS.replace("NAMES", " ".join(names)).replace("TIMES", f"check/times.py {times} python -B " if times else "")
+  if system == "macOS": yml = yml.replace("ubuntu-latest", "macos-15")
+  head = ran("git", "rev-parse", "HEAD")
+  with tempfile.TemporaryDirectory() as at:
+    env = {"GIT_INDEX_FILE": at + "/index"}
+    ran("git", "read-tree", head, **env)
+    for path, text in [(".github/workflows/linux.yml", yml), *((one, pathlib.Path(ROOT, one).read_text()) for one in paths)]:
+      ran("git", "update-index", "--add", "--cacheinfo", f"100644,{ran('git', 'hash-object', '-w', '--stdin', stdin=text)},{path}", **env)
+    ran("git", "update-index", "--force-remove", ".github/workflows/prove.yml", **env)
+    sha = ran("git", "commit-tree", ran("git", "write-tree", **env), "-p", head, "-m", "Single stories play on Linux")
+  push = ["git", "-c", "credential.helper=", "-c", "credential.helper=!gh auth git-credential", "push", "-q", f"https://github.com/{REPO}.git"]
+  ran(*push, f"{sha}:refs/heads/{branch}")
+  try:
+    for _ in range(40):
+      if run := ran("gh", "run", "list", "-R", REPO, "--branch", branch, "--limit", 1, "--json", "databaseId", "--jq", ".[].databaseId"): break
+      time.sleep(3)
+    while ran("gh", "api", f"repos/{REPO}/actions/runs/{run}", "-q", ".status", fails=True) != "completed": time.sleep(15)  # `gh run watch` asks four things each time, and all agents here share 5,000 an hour
+    rows = [row.split("\t", 2)[-1][29:] for row in ran("gh", "run", "view", run, "-R", REPO, "--log").split("\n")]
+  finally: ran(*push, "--delete", branch, fails=True)
+  begin = next((n for n, row in enumerate(rows) if row.startswith("### ")), 0)
+  end = next((n for n in range(begin, len(rows)) if rows[n].startswith(("Post job", " Post job"))), len(rows))
+  print(f"run {run}, on {head[:9]}", *rows[begin:end], sep="\n")
+  sys.exit(any(row.startswith("RED ") for row in rows[begin:end]) or not begin)
+
+if __name__ == "__main__": main(sys.argv[1:])
