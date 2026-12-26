@@ -1309,9 +1309,6 @@ opens = '''shortcuts window 9 | One key opens all that the last command wrote, a
 link = '''reader window 9 | A link to a text opens whole in the window, and esc leads back'''
 
 [dictates]
-words = '''dictation window 6 | He dictates with the words of his trade written right, at the first hold of the key after each restart, or leaves it on with a sign that it listens'''
-views = '''dictation window 9 | It works while another view is open, names its language in the foot, and goes on through a kill and a newer furb'''
-space = '''dictation window 9 | While he types a space is only a space, and enter while his last words are still written sends them once they stand'''
 
 [sessions]
 finds = '''tui window 5 | /sessions finds each past session by its words or its name, with size and age, and opens it
@@ -2508,7 +2505,6 @@ see heard: What is it?
 see no furb answers at nowhere: no machine is named nowhere
 see no session is named "far"'''
 remote = '''tailnet real 9 | /remote opens the way for his devices, a code on the screen lets one in, a press ends one, and no port is open to the world'''
-voice = '''voice model 9 | He talks with a session from his phone, is answered at once, can cut in, and only his voice counts'''
 
 [strangers]
 yes = '''daemon real 9 | A kit, a setting, a server or the code of a skill that comes with a project counts only after he read it and said yes on this machine, and again after a change
