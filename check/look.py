@@ -3,8 +3,8 @@ behind `open` and in front of the steps judges how it goes from one image to the
 
 uv run -q --no-project -p 3.14 --with pyte --with pillow python -B check/look.py [KIT] 'open 70x28' 'wait 1' look 'type /branches' 'key enter' 'png /tmp/a.png' past
 KIT is a folder with a kit.toml, wherever it lies: it is on beside the kits of furb. `past` prints what the model read last. The steps stand at the top of check/play.py, and the model says "heard: .." unless a step `model` gives its program, or FURB_ACCOUNTS names the furb.toml of a real one."""
-import collections, contextlib, functools, os, pathlib, re, sys, time, types
-import play
+import functools, os, pathlib, re, sys, time
+import motion, play
 
 FONTS = "~/.cache/furb-v2/fonts/JetBrainsMono-{}.ttf ~/Library/Fonts/JetBrainsMono-{}.ttf /Library/Fonts/JetBrainsMono-{}.ttf /System/Library/Fonts/Menlo.ttc /usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf".split()
 REST = ["/System/Library/Fonts/Menlo.ttc", "/System/Library/Fonts/Apple Symbols.ttf", "/System/Library/Fonts/Hiragino Sans GB.ttc", "/System/Library/Fonts/Supplemental/Arial Unicode.ttf"]
@@ -57,58 +57,15 @@ def drawn(face, screen=None):
 
 # How it goes from one image to the next.
 
-LATE, BACK, CELLS, NEAR = 0.05, 0.3, 12, 4  # seconds from an input to its frame, seconds within which a cell that comes back was a flash, the fewest cells of one, and the rows below what goes up that go with it
 WAYS = {code: name for name, code in play.KEYS.items()}
 def did(text):
   """What a person did, by the bytes that his terminal sent for it."""
   if m := re.match(r"\x1b\[<(\d+);(\d+);(\d+)", text): return {0: "press", 2: "menu", 32: "drag", 35: "point", 64: "wheel up", 65: "wheel down"}.get(int(m[1]), "mouse") + f" {m[2]},{m[3]}"
   return WAYS.get(text) or (f"ctrl+{chr(ord(text) + 96)}" if len(text) == 1 and text < " " else f"\u2018{text[:30]}\u2019")
-def kept(screen, last=None):
-  """A screen as it stands now. A row that nothing wrote to is that of the one before."""
-  same = last and (last.columns, last.lines) == (screen.columns, screen.lines)
-  rows = [last.buffer[y] if same and y not in screen.dirty else tuple(screen.buffer[y][x] for x in range(screen.columns)) for y in range(screen.lines)]
-  screen.dirty.clear()
-  return types.SimpleNamespace(at=time.monotonic(), columns=screen.columns, lines=screen.lines, buffer=rows, cursor=types.SimpleNamespace(x=screen.cursor.x, y=screen.cursor.y, hidden=screen.cursor.hidden), texts=[last.texts[y] if same and last.buffer[y] is row else "".join(one.data for one in row).rstrip(" \u2590") for y, row in enumerate(rows)])
-class Film:
-  """Each whole frame that a window draws from here on, and what the person did before it."""
-  def __init__(self, face):
-    self.face, self.stream, self.put, self.acts, self.frames = face, face.stream, face.put, [], [kept(face.screen)]
-    face.stream, face.put = self, self.puts
-  def puts(self, text):
-    if not re.match(r"\x1b(\[[?<\d;]*[cRunm]|\[\?|[\]P])", text) or text[:3] == "\x1b[<" and text[-1] == "M": self.acts.append((time.monotonic(), did(text)))  # what the terminal answers by itself is no act, nor is a button that goes up
-    self.put(text)
-  def feed(self, data):
-    self.stream.feed(data)
-    if data[-8:] == b"\x1b[?2026l": self.frames.append(kept(self.face.screen, self.frames[-1]))
-def moves(a, b):
-  """Which rows stand in another place in the next frame, as {how far down: [their text]}. One counts by its text when it stands once in each."""
-  if a.columns != b.columns or a.lines != b.lines: return {}
-  old, new, made = collections.Counter(a.texts), collections.Counter(b.texts), collections.defaultdict(list)
-  for y, text in enumerate(a.texts):
-    if len(re.findall(r"\w", text)) > 9 and old[text] == new[text] == 1 and (to := b.texts.index(text)) != y: made[to - y].append(text)
-  return made
-def soft(one, two):
-  """Whether the ink of a letter goes a small step, as under a light that passes over a word."""
-  return one.data == two.data and one.bg == two.bg and all(re.fullmatch("[0-9a-f]{6}", cell.fg) for cell in (one, two)) and max(abs(int(one.fg[n:n + 2], 16) - int(two.fg[n:n + 2], 16)) for n in (0, 2, 4)) <= 96
-def flashes(frames, acts):
-  """The frames in which cells came back that had changed a moment before with no act between, as {their number: (how many cells, their row)}."""
-  made, was = {}, {}
-  for n, (a, b) in enumerate(zip(frames, frames[1:]), 1):
-    if a.columns != b.columns or a.lines != b.lines: was.clear(); continue
-    went = max((y for texts in moves(a, b).values() for text in texts for y in (a.texts.index(text), b.texts.index(text))), default=-NEAR - 1)
-    was, back = {at: had for at, had in was.items() if at[0] > went + NEAR}, collections.Counter()  # rows that go up pass others by, which is no flash
-    for y, (old, new) in enumerate(zip(a.buffer, b.buffer)):
-      for x, (one, two) in enumerate(zip(old, new) if old is not new else ()):
-        if one == two or {one.data, two.data} & {*"\u28c7\u284f\u281f\u283b\u28b9\u28f8\u28f4\u28e6"} or soft(one, two) or y <= went + NEAR: continue
-        left = [(had, at) for had, at in was.get((y, x), ()) if b.at - at < BACK]
-        back[y] += any(had == two and not any(at - LATE <= then <= b.at for then, _ in acts) for had, at in left)
-        was[y, x] = [*left, (one, b.at)]
-    if back.total() >= CELLS: made[n] = back.total(), (b.texts[back.most_common(1)[0][0]].strip() or a.texts[back.most_common(1)[0][0]].strip())[:60]
-  return made
 def around(those):
   """The part of the screen in which these frames differ, as columns and rows, with some air."""
-  cells = [(x, y) for a, b in zip(those, those[1:]) if a.columns == b.columns and a.lines == b.lines for y, (old, new) in enumerate(zip(a.buffer, b.buffer)) if old is not new for x, (one, two) in enumerate(zip(old, new)) if one != two]
-  if not cells or len({(one.columns, one.lines) for one in those}) > 1: return None
+  cells = [(x, y) for a, b in zip(those, those[1:]) if a.size == b.size for y, (old, new) in enumerate(zip(a.buffer, b.buffer)) if old is not new for x, (one, two) in enumerate(zip(old, new)) if one != two]
+  if not cells or len({one.size for one in those}) > 1: return None
   (left, right), (top, low) = ((min(one), max(one) + 1) for one in zip(*cells))
   return max(0, left - 4), max(0, top - 2), min(those[0].columns, max(right + 4, left + 44)), min(those[0].lines, low + 2)
 def sheet(face, those, path):
@@ -129,24 +86,25 @@ def sheet(face, those, path):
 def judged(film, path):
   """What jumps, flashes or comes late from the first step of a film to its last, as rows of text, and the frames that tell it as one image."""
   time.sleep(0.35)
-  frames, acts, face = [*film.frames], [*film.acts], film.face
-  face.stream, face.put = film.stream, film.put
+  (frames, keys), face = film.cut(), film.w
+  film.ends()
+  acts = [(at, did(key)) for at, key in keys if not re.match(r"\x1b(\[[?<\d;]*[cRunm]|\[\?|[\]P])", key)]  # what the terminal answers by itself is no act, nor is a button that goes up
   since = lambda n: f"{frames[n].at - frames[0].at:.2f} s"
-  jumped = {n: made for n, (a, b) in enumerate(zip(frames, frames[1:]), 1) if (made := moves(a, b))}
-  flashed = flashes(frames, acts)
+  jumped = {n: made for n, (a, b) in enumerate(zip(frames, frames[1:]), 1) if (made := motion.moves(a, b))}
+  flashed = motion.flashes(frames, acts)
   came = {next((n for n, one in enumerate(frames) if one.at >= at), 0): (word, at) for at, word in reversed(acts)}
   took = sorted(((frames[n].at - at, n, word) for n, (word, at) in came.items() if n), reverse=True)
   print(f"-- a film of {len(frames)} frames in {frames[-1].at - frames[0].at:.1f} s: {len(jumped)} move rows, {len(flashed)} flash" + (f", and what he did shows after {1000 * took[len(took) // 2][0]:.0f} ms in the middle and {1000 * took[0][0]:.0f} at most, on {took[0][2]}" if took else ""))
   for n, made in [*jumped.items()][:12]: print(f"   {since(n)}: {', '.join(f'{len(those)} rows go {abs(by)} {chr(100) if by > 0 else chr(117)}{chr(111) + chr(119) + chr(110) if by > 0 else chr(112)}, as {those[0].strip()[:40]!r}' for by, those in made.items())}" + (f"  after {came[n][0]}" if n in came else ""))
   for n, (cells, row) in flashed.items(): print(f"   {since(n)}: FLASH of {cells} cells at {row!r}")
   for ago, n, word in took:
-    if ago > LATE: print(f"   {since(n)}: LATE by {1000 * ago:.0f} ms after {word}")
+    if ago > motion.LATE: print(f"   {since(n)}: LATE by {1000 * ago:.0f} ms after {word}")
   those = sorted({0, len(frames) - 1, *[n + k for n in [*flashed][:3] for k in (-1, 0)], *[*jumped][:3], *[n for n in came if n][:4]})
   sheet(face, [(frames[n], f"{since(n)} {came[n][0] if n in came else ''}") for n in those if n >= 0], path)
 def differs(face, was, path):
   """What a screen shows that the last one did not: its rows as text, and that part alone before and after."""
-  now = kept(face.screen)
-  if not was or (was.columns, was.lines) != (now.columns, now.lines): return print("-- the first look of this size: the next diff tells what differs from it")
+  now = motion.kept(face.screen)
+  if not was or was.size != now.size: return print("-- the first look of this size: the next diff tells what differs from it")
   those = [y for y in range(now.lines) if was.buffer[y] != now.buffer[y]]
   for y in those: print(f"{y + 1:>3} {was.texts[y].strip()[:90]!r} -> {now.texts[y].strip()[:90]!r}" if was.texts[y] != now.texts[y] else f"{y + 1:>3} {now.texts[y].strip()[:90]!r} in another look")
   sheet(face, [(was, "before"), (now, "after")], path) if those else print("-- nothing differs")
@@ -160,18 +118,19 @@ def main(steps):
     for step in [*steps[len(kits):], "wait 0.3", "look"]:
       begun = time.monotonic()
       what, _, path = step.partition(" ")
+      if films: films[0][0].looks()
       try:
         if what == "png": drawn(world.face).save(pathlib.Path(path).expanduser())
         elif what == "film":
           while films: judged(*films.pop())
-          films.append((Film(world.face), path))
+          films.append((motion.Film(world.face), path))
         elif what == "diff": differs(world.face, was, path)
         elif step not in ("look", "past"): world.step(step)
       except (play.Red, OSError) as why: bad = f"RED at `{step}`: {why}"
       print(bad or f"-- {step}" + f", {1000 * (time.monotonic() - begun):.0f} ms" * (step not in ("look", "past")))
       if step == "past": print(world.given())
       if step == "look" or bad: print(shown(world))
-      if world.face and what in ("look", "png", "diff") and hasattr(world.face, "screen"): was = kept(world.face.screen)
+      if world.face and what in ("look", "png", "diff") and hasattr(world.face, "screen"): was = motion.kept(world.face.screen)
       if bad: break
     for one in films: judged(*one)
     faults = world.home / "faults"

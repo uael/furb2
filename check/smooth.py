@@ -151,7 +151,7 @@ def paced(w, name, inputs, rate, tail=0.6):
   time.sleep(tail)
   frames, _ = film.cut()
   film.ends()
-  go = [b for a, b in zip(frames, frames[1:]) if b.at >= sent[0] and a.rows != b.rows]
+  go = [b for a, b in zip(frames, frames[1:]) if b.at >= sent[0] and a.buffer != b.buffer]
   if len(go) < 3: return print(f"{name:16} {len(go)} frames, so nothing moved")
   part = lambda x, p: sorted(x)[min(len(x) - 1, int(len(x) * p))]
   late = [(next((f.at for f in go if f.at >= at), at) - at) * 1000 for at in sent]

@@ -8,7 +8,7 @@ uv run -q --no-project -p 3.14 --with pyte python -B check/motion.py --control [
   late   the time from a key, a turn of the wheel, a move of the pointer or a new size to the frame that shows it
 
 `Film` is for your own scenario too: it keeps each frame of a window of check/play.py whole, with the moment at which it came and with each key before it."""
-import collections, concurrent.futures, contextlib, os, pathlib, random, re, sys, tempfile, time
+import collections, concurrent.futures, contextlib, copy, os, pathlib, random, re, sys, tempfile, time, types
 import play
 
 END = b"\x1b[?2026l"
@@ -17,39 +17,34 @@ BACK = 0.3  # seconds within which a cell that comes back was a flash
 NEAR = 4  # rows below the last one that went up: a message that gets its time as the page goes up is no longer the same text, and its lower edge stands four rows below what is
 CELLS = 12  # the fewest cells of a flash: a word that goes to the next row as the text grows is shorter
 LATE = 0.05  # seconds from an input to its frame, three frames of a display
-Frame = collections.namedtuple("Frame", "at size rows texts")
 
-def look(screen, y):
-  """The cells of a row: sign, ink, paper, and its marks. The second half of a wide sign is empty."""
-  return tuple((c.data, c.fg, c.bg, c.bold, c.reverse, c.italics, c.underscore, c.strikethrough) for c in (screen.buffer[y][x] for x in range(screen.columns)))
+def kept(screen, at=0, last=None):
+  """A frame: each cell as it stood then, and the text of each row without the bar beside the room, whose place changes while the row stays. A row that nothing wrote to is that of the last frame."""
+  size = screen.columns, screen.lines
+  same = last and last.size == size
+  rows = [last.buffer[y] if same and y not in screen.dirty else tuple(screen.buffer[y][x] for x in range(size[0])) for y in range(size[1])]
+  if last: screen.dirty.clear()
+  return types.SimpleNamespace(at=at, size=size, columns=size[0], lines=size[1], buffer=rows, cursor=copy.copy(screen.cursor), texts=[last.texts[y] if same and last.buffer[y] is row else "".join(c.data for c in row).rstrip(" ▐") for y, row in enumerate(rows)])
 
 class Film:
   """Each frame that a window draws from now on. What comes lies on a tape with its time, and is drawn once somebody looks at the window, so a slow drawing here makes no frame late."""
   def __init__(self, w):
-    self.w, self.stream, self.puts, self.tape, self.frames, self.keys, self.loose, self.many = w, w.stream, w.put, collections.deque(), [], [], 0, 0
+    self.w, self.stream, self.puts, self.tape, self.frames, self.keys, self.loose, self.many = w, w.stream, w.put, collections.deque(), [kept(w.screen, time.monotonic())], [], 0, 0
     w.stream, w.put = self, self.put
     for name in ("text", "now", "at", "size"): setattr(w, name, lambda *x, did=getattr(w, name): (self.looks(), did(*x))[1])
-    self.keeps(time.monotonic())
   def feed(self, got):
     self.tape.append((time.monotonic(), got))
     self.many += got[-len(END):] == END
   def put(self, text):
     self.keys.append((time.monotonic(), text))
     self.puts(text)
-  def keeps(self, at):
-    """The text of a row leaves out the bar beside the room, whose place changes while the row stays the same."""
-    screen = self.w.screen
-    last = self.frames[-1] if self.frames and self.frames[-1].size == (screen.columns, screen.lines) else None
-    rows = [last.rows[y] if last and y not in screen.dirty else look(screen, y) for y in range(screen.lines)]
-    screen.dirty.clear()
-    self.frames.append(Frame(at, (screen.columns, screen.lines), rows, [last.texts[y] if last and last.rows[y] is row else "".join(c[0] for c in row).rstrip(" ▐") for y, row in enumerate(rows)]))
   def looks(self):
     """Draw what lies on the tape, for all frames until now."""
     while self.tape:
       at, got = self.tape.popleft()
       self.loose += got.count(b"\x1b[2J")  # a screen that is emptied shows nothing until all of it is drawn again
       self.stream.feed(got)
-      if got[-len(END):] == END: self.keeps(at)
+      if got[-len(END):] == END: self.frames.append(kept(self.w.screen, at, self.frames[-1]))
     return self.frames
   def cut(self):
     """What was filmed until now, and a new film from here on, which begins with the last frame."""
@@ -80,14 +75,14 @@ def soft(one, two):
   return max(abs(int(one[1][i:i + 2], 16) - int(two[1][i:i + 2], 16)) for i in (0, 2, 4)) <= 96
 
 def flashes(frames, keys):
-  """The cells that changed and came back with no key between, as (seconds, how many cells, the row where most of them stand)."""
-  made, was = [], {}  # a cell to each value that it left a moment ago, with when that was
-  for a, b in zip(frames, frames[1:]):
+  """The frames in which cells came back that had changed with no key between, as {their number: (how many cells, the row where most of them stand)}."""
+  made, was = {}, {}  # a cell to each value that it left a moment ago, with when that was
+  for nth, (a, b) in enumerate(zip(frames, frames[1:]), 1):
     if a.size != b.size: was.clear(); continue
     if moved := [y for text in sum(moves(a, b).values(), []) for y in (a.texts.index(text), b.texts.index(text))]:  # rows that scroll pass other rows by, which is no flash
       was = {at: had for at, had in was.items() if at[0] > max(moved) + NEAR}
     back = collections.Counter()
-    for y, (old, new) in enumerate(zip(a.rows, b.rows)):
+    for y, (old, new) in enumerate(zip(a.buffer, b.buffer)):
       if old is new or old == new: continue
       for x, (one, two) in enumerate(zip(old, new)):
         if one == two or one[0] in SPIN or two[0] in SPIN or soft(one, two): continue
@@ -95,7 +90,7 @@ def flashes(frames, keys):
         # one that came back over several others was gone for a moment too, unless a key began it, but a light that goes over a word changes its ink alone
         if any(had == two and (n == len(left) - 2 or any((other[0], other[2]) != (two[0], two[2]) for other, _ in left[n + 1:])) and not any(at - LATE * (n < len(left) - 2) <= t <= b.at for t, _ in keys) for n, (had, at) in enumerate(left[:-1])): back[y] += 1
         if not moved or y > max(moved) + NEAR: was[y, x] = left
-    if back.total() >= CELLS: y = back.most_common(1)[0][0]; made.append((round(b.at - frames[0].at, 2), back.total(), (b.texts[y].strip() or f"{a.texts[y].strip()} which was empty before and after")[:80]))
+    if back.total() >= CELLS: y = back.most_common(1)[0][0]; made[nth] = back.total(), (b.texts[y].strip() or f"{a.texts[y].strip()} which was empty before and after")[:80]
   return made
 
 def waits(frames, inputs):
@@ -110,10 +105,10 @@ def judged(name, frames, keys, took, may=lambda down: False, loose=0):
   if jumped:  # with the page before and after the first one, since a time and a row name no cause
     a, b = next((a, b) for a, b in zip(frames, frames[1:]) if any(not may(down) for down in moves(a, b)))
     broken.append("\n".join([f"jump: {rows} rows moved where none may, as (seconds, rows down, how many, one of them): {jumped[:6]}", "it was", *filter(str.strip, a.texts), "it became", *filter(str.strip, b.texts)]))
-  if flashed or loose: broken.append(f"flash: cells changed and came back, as (seconds, how many, their row): {flashed[:6]}, and the screen was emptied {loose} times")
+  if flashed or loose: broken.append(f"flash: cells changed and came back, as (seconds, how many, their row): {[(round(frames[n].at - frames[0].at, 2), *one) for n, one in flashed.items()][:6]}, and the screen was emptied {loose} times")
   if half >= LATE * 1000 * (1 if free else 4) or free and sum(t > 2 * LATE for t in took) > len(took) // 20:  # a busy machine is late by itself
     broken.append(f"late: {half:.0f} ms at the median, and the slowest {[round(t * 1000) for t in took[-5:]]} ms")
-  return f"{name}: {len(frames)} frames, {rows} rows jump, {sum(n for _, n, _ in flashed)} cells flash, {len(took)} inputs show after {half:.1f} ms at the median and {took[-1] * 1000:.1f} ms at most", broken
+  return f"{name}: {len(frames)} frames, {rows} rows jump, {sum(n for n, _ in flashed.values())} cells flash, {len(took)} inputs show after {half:.1f} ms at the median and {took[-1] * 1000:.1f} ms at most", broken
 
 SOME = "amber basin cedar delta ember fjord grove harbor island jasper kettle lantern meadow nickel orchard pepper quarry ribbon saddle timber umber valley willow yarrow zephyr anchor bridge candle dagger engine feather garnet hammer indigo jungle".split()
 def parts(many, of="answer"):
@@ -209,10 +204,10 @@ def hovers(kit=""):
   with opened(ENDS, kit=kit, steps=("send go", "see/20 All is said", "see/20 Done", "wait 1.5")) as (world, w):
     x, y = w.at("Ran echo one")
     film, moved = Film(w), []
-    rest = tuple(c[1:3] for c in film.frames[-1].rows[y - 1])
+    rest = tuple(c[1:3] for c in film.frames[-1].buffer[y - 1])
     for n in range(20):
       lit = n % 2 == 0
-      moved.append((time.monotonic(), lambda f, lit=lit: (tuple(c[1:3] for c in f.rows[y - 1]) != rest) == lit))
+      moved.append((time.monotonic(), lambda f, lit=lit: (tuple(c[1:3] for c in f.buffer[y - 1]) != rest) == lit))
       w.put(f"\x1b[<35;{x + n % 5};{y if lit else 1}M")
       time.sleep(0.12)
     w.put(f"\x1b[<35;{x};{y}M")
@@ -278,7 +273,7 @@ def main(words):
   bad = 0
   for name, (said, broken) in zip(names, got):
     law = PLANTS[name][0]
-    seen = [one for one in broken if one.startswith(law + ":")]
+    seen = [one for one in broken if law + ": " in one]
     print(said)
     if control: print(f"  {law} sees what was planted: {seen[0][:140]}" if seen else f"  NOT SEEN by {law}, what was planted: {broken}")
     else: print(*broken, sep="\n", end="\n" * bool(broken))
