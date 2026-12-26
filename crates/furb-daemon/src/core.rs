@@ -267,7 +267,7 @@ impl Session {
     Stands {
       id: self.info.id.clone(), name: self.info.name.clone(), project: self.info.project.clone(), folder: self.info.folder.clone(), top: self.top.clone(), by: self.info.by.clone(), does, why, since: stand.since, born: self.info.born, last: stand.last,
       first: stand.first.clone(), said: stand.said.clone(), question: stand.open.values().find(|one| one.asks_people()).map_or_default(|one| one.text.clone()),
-      model: if stand.model.is_empty() { self.info.model.clone() } else { stand.model.clone() }, used: stand.used, cached: stand.cached, window: stand.window, cost: stand.cost,
+      model: if stand.model.is_empty() { self.info.model.clone() } else { stand.model.clone() }, used: stand.used, cached: stand.cached, written: stand.written, lasts: stand.lasts, window: stand.window, cost: stand.cost,
     }
   }
 

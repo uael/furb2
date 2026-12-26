@@ -77,10 +77,10 @@ fn asked(site: &Site, of: &Of, line: &Line) -> Result<Value> {
       rows.reverse();
       Ok(json!(Page { session: info.id.clone(), rows, first: false }))
     }
-    What::Context { part } => {
-      let log = log(site, info)?;
-      let mut parts = log.sent(*top)?;
-      if !parts.is_empty() && let Some(born) = log.born(*top)? {
+    What::Context { part, upto } => {
+      let (log, top) = (log(site, info)?, upto.unwrap_or(*top).min(*top));
+      let mut parts = log.sent(top)?;
+      if !parts.is_empty() && let Some(born) = log.born(top)? {
         parts.insert(0, ("furb".to_owned(), log.text(born.text(2))?));
       }
       Ok(json!(parts.into_iter().enumerate().filter(|(n, _)| part.is_none_or(|part| part == *n)).map(|(_, (name, text))| Part { name, size: text.len() as u64, head: first(&text, 120), text: if part.is_some() { text } else { String::new() } }).collect::<Vec<_>>()))

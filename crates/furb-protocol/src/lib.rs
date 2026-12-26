@@ -101,6 +101,9 @@ pub enum What {
     /// The number of the one part whose text is wanted. Without it each part comes with its size alone.
     #[serde(default)]
     part: Option<usize>,
+    /// The row at which they are wanted, such as one of [`State::cuts`] for what stood before it. Without it those of now.
+    #[serde(default)]
+    upto: Option<i64>,
   },
   /// Speak. Says something to the agent. Words that begin with the name of another one in its project, as `@judge stop that`, are for that one.
   Say {
@@ -413,6 +416,12 @@ pub struct Stands {
   /// How many of them came from the cache of the provider.
   #[serde(default)]
   pub cached: u64,
+  /// How many of them it wrote into that cache.
+  #[serde(default)]
+  pub written: u64,
+  /// Until when that past stays there with nobody at work, or 0 when nobody said so.
+  #[serde(default)]
+  pub lasts: f64,
   /// How many its model can read, or 0 when nobody said so.
   pub window: u64,
   /// What it cost since its birth, in dollars.

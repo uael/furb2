@@ -55,6 +55,8 @@ pub(crate) struct Stand {
   pub(crate) said: Option<Spoken>,
   pub(crate) used: u64,
   pub(crate) cached: u64,
+  pub(crate) written: u64,
+  pub(crate) lasts: f64,
   pub(crate) window: u64,
   pub(crate) cost: f64,
   /// Since when it does what it does.
@@ -184,7 +186,7 @@ impl Stand {
       "done" => {
         if let Some(open) = self.named(event.text(1)).and_then(|row| self.open.remove(&row)) {
           match open.kind.as_str() {
-            "reply" => self.costs(event.said.get(2)),
+            "reply" => self.costs(event.said.get(2), event.at),
             "bash" if event.said.get(3).is_none_or(Value::is_null) => self.takes(open.text, event.at - open.since),
             _ => {}
           }
@@ -270,16 +272,17 @@ impl Stand {
   }
 
   /// What a reply says that it used.
-  fn costs(&mut self, used: Option<&Value>) {
-    let number = |key: &str| used.and_then(|used| used.get(key)).and_then(Value::as_f64).unwrap_or(0.0);
+  fn costs(&mut self, used: Option<&Value>, at: f64) {
+    let number = |key: &str| used.and_then(|used| used.get(key)).and_then(Value::as_f64).unwrap_or(0.0).max(0.0);
     #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "a count of tokens is small and never below zero")]
-    let read = (number("read") + number("written") + number("new")).max(0.0) as u64;
+    let count = |key: &str| number(key) as u64;
+    let read = count("read") + count("written") + count("new");
     if read > 0 {
-      self.used = read;
-      self.cached = used.and_then(|used| used.get("read")).and_then(Value::as_u64).unwrap_or(0);
+      (self.used, self.cached, self.written) = (read, count("read"), count("written"));
+      self.lasts = if number("lasts") > 0.0 { at + number("lasts") } else { 0.0 };
     }
-    self.window = used.and_then(|used| used.get("reads")).and_then(Value::as_u64).unwrap_or(self.window);
-    self.cost += number("usd").max(0.0);
+    self.window = if count("reads") > 0 { count("reads") } else { self.window };
+    self.cost += number("usd");
   }
 
   /// The first call on which it waits. What a kit or the program `first` began by itself is no work of anybody.
@@ -317,5 +320,15 @@ impl Stand {
   /// The questions to people that are open.
   pub(crate) fn asks(&self) -> Vec<Asked> {
     self.open.iter().filter(|(_, one)| one.asks_people()).map(|(row, one)| Asked { name: format!("ask{row}"), to: one.to.clone(), text: one.text.clone(), at: one.since, form: one.form.clone() }).collect()
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  #[test]
+  fn a_past_stays_in_the_cache_until_a_moment() {
+    let mut stand = super::Stand::default();
+    stand.costs(Some(&serde_json::json!({"read": 5, "written": 3, "lasts": 300})), 1000.0);
+    assert_eq!((stand.used, stand.written, stand.lasts), (8, 3, 1300.0));
   }
 }
