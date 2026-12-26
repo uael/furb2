@@ -177,20 +177,27 @@ class Account:
     """It answers, so its limit is over for all. An answer that began before the limit says nothing of it."""
     known, down = self.known(), stands("down", self.of)
     if (known.get("full") or known.get("why") or known.get("no")) and known.get("parked", 0) < began:
-      with self.changes() as known: known.update(full={}, why="", no="")
+      with self.changes() as known: known.update(full={}, why="", no="", lacks={})
     if touched(down): tidy(lambda: os.remove(down))
 
   def fails(self, no, name):
-    """Learn from a fault that another account may not meet."""
-    now = time.time()
+    """Learn from a fault that another account may not meet, and say whether that is new."""
+    now, was = time.time(), self.known()
     if no.kind == "person":
       self.out = self.out[0] + 1, now, str(no)
-      with self.changes() as known: known["no"] = str(no)  # what the window says of it, and nothing that stops another reply
+      with self.changes() as known: known.update(no=str(no), lacks=dict(known.get("lacks") or {}, **{name: now}))  # what the window says of it, and nothing that stops another reply
     else:
       with self.changes() as known:
         known["why"] = str(no)
         if no.kind == "shut": known["shut"] = now + 86400  # no time ends that and each ask only adds to it
         else: known.update(parked=now, tried=now, full=dict(known.get("full") or {}, **{name if no.only != "all" else "all": max(no.until or now + 300, now + 5)}))
+
+    return str(no) not in (was.get("no"), was.get("why"))
+
+  def lacks(self, name):
+    """Whether a reply of the last half hour found nobody signed in there. It stops none, but others come first: see `out`."""
+    known = self.known()
+    return (known.get("lacks") or {}).get(name, 0) > max(known.get("signed", 0), time.time() - 1800)
 
   def free(self): return [end for end in self.known().get("free") or () if end > time.time()]
 

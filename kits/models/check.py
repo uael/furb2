@@ -219,6 +219,14 @@ def limit(world):
   holds(w.ask().done().text == 'say("a")\n', "a did not come back")
 
 
+@play()
+def middle(world):
+  """A limit that comes while a reply is written lets that one end, and the next goes to the next account at once."""
+  w = world(a="text x = 1\\n | limit 3600", b="")
+  w.ask().until(lambda one: one.last("done") is not None)
+  holds(w.ask().done().text == 'say("b")\n' and len(w.asked("a")) == 1, "a was asked at its limit")
+
+
 @play("quill", "codex", "desk")
 def full(world):
   """All are at their limit: it says why for each and until when, goes on by itself, and one alone looks whether a limit was lifted."""
@@ -316,6 +324,33 @@ def signed_out(world):
   for one in both: one.done()
 
 
+@play("quill", "codex", "desk")
+def one_out(world):
+  """Where nobody is signed in to the first account that is said once, and the others come first, until he signs in. Half an hour later it is tried without a word."""
+  w = world(a="status 401 invalid bearer token\n" * 4, b="")
+  holds("b goes on with" in w.ask().done().waits, "nobody says why b answers")
+  once, later = len(w.asked("a")), w.ask("b").done()  # a maker that renews a sign-in asks twice
+  holds(not later.waits and len(w.asked("a")) == once, "it is asked again:", len(w.asked("a")), later.rows)
+  save(w.known, dict(load(w.known), lacks={name: at - 1800 for name, at in load(w.known)["lacks"].items()}))
+  later = w.ask("c").done()
+  holds(not later.waits and len(w.asked("a")) == 2 * once and later.text == 'say("b")\n', later.rows)
+  with open(w.at + "/a", "w"): pass
+  save(w.known, dict(load(w.known), signed=time.time()))
+  holds(w.ask("d").done().text == 'say("a")\n', "he signed in, and it is not asked")
+
+
+@play("quill", "desk")  # the stand-in for ChatGPT renews each sign-in as that of a
+def all_out(world):
+  """Where nobody is signed in to any, the last word is how to sign in to the first, however often each is tried, and the work goes on once he did."""
+  w = world(a="status 401 invalid bearer token\n" * 9, b="status 401 invalid bearer token\n" * 9)
+  one = w.ask().until(lambda _: len(w.asked()) > 3)
+  time.sleep(0.5)
+  holds(one.last("waits").startswith("/login %s a. a: " % w.of) and "b: " in one.last("waits") and one.waits.count("goes on") == 1, one.rows)
+  with open(w.at + "/b", "w"): pass
+  save(w.known.replace("_a.json", "_b.json"), {"signed": time.time()})
+  holds(one.done().text == 'say("b")\n', one.rows)
+
+
 @play()
 def fallback(world):
   """Another model goes on at a limit, and the one before comes back by itself."""
@@ -354,6 +389,34 @@ def made_up(world):
   holds(w.ask().done().text.startswith("# I run it, then you'll see why.\nx = 1\n# furb ended") and "file" not in w.replies[-1].text, w.replies[-1].text)
   holds(w.ask().done().text == "x = 1\n", w.replies[-1].text)
   w.ask().done("cut")
+
+
+@play()
+def in_prose(world):
+  """Words above a program are a comment, also with no line end between them, and words alone are said to the person."""
+  w = world(a="text Both hold.\\nSo it lands, by `x`.x = 1\\ny = 2\\n\ntext It is done.\\nAll of \"it\" holds.")
+  holds(w.ask().done().text == "# Both hold.\n# So it lands, by `x`.\nx = 1\ny = 2\n", w.replies[-1].text)
+  holds(w.ask().done().text == "say('It is done.\\nAll of \"it\" holds.')\n", w.replies[-1].text)
+
+
+@play()
+def missed(world):
+  """A past that its maker had to hold and did not find is told, with what is paid again. A cause that furb knows says nothing: a rest, a cut, another effort or another account."""
+  w = world(a="", b="")
+  def lost(why, model="", **settings):
+    w.goes_on(w.ask().done(), ["@ada", "On"])
+    if why == "rest":
+      for folder, _, names in os.walk(w.at + "/home/models/said"): [os.utime(os.path.join(folder, name), (0, 0)) for name in names]
+    if why == "cut": w.history = [["@ada", "Go"], ["past", "It went on"], ["turn", "9"]]
+    os.remove(w.at + "/asked")
+    said = w.ask(model=model, **settings).done().waits
+    w.settings["accounts"].sort(key=lambda one: one["name"])
+    holds(bool(re.match(r"a had lost 10,\d\d\d tokens", said)) == (not why), why, w.replies[-1].rows)
+  lost("")
+  lost("effort", SMALL[w.of][0] + "/high")
+  lost("account", accounts=w.settings["accounts"][::-1])
+  lost("cut")
+  lost("rest")
 
 
 @play("quill", "codex", "desk")
@@ -587,16 +650,23 @@ FAULTS = [
   ("cache", "ask.py", "t.thought.append(value)", "t.thought[:] = [value]"),
   ("newer", "ask.py", 'self.model = warm.get("model") if', "self.model = None if"),
   ("stays", "ask.py", "way.account.name != warm.get(way.model)", "False"),
+  ("one_out", "ask.py", "cold(way) and way.account.lacks(way.name)", "False"),
+  ("one_out", "common.py", 'max(known.get("signed", 0), time.time() - 1800)', "0"),
+  ("one_out", "common.py", 'str(no) not in (was.get("no"), was.get("why"))', "True"),
+  ("all_out", "ask.py", '      lost = ""', "      pass"),
   ("keeps", "ask.py", """if t.maker.KEEPS and t.settings["keep"]: threading""", "if False: threading"),
   ("unused", "common.py", "now + 86400", "now"),
   ("local", "openai.py", '+ ["local"]', "+ []"),
   ("apart", "ask.py", "except Exception as no:\n      def fails", "except KeyError as no:\n      def fails"),
   ("apart", "ask.py", "one.join(max(0, until - time.time()))", "one.join()"),
   ("made_up", "ask.py", "found = MADE_UP.match(line)", "found = None"),
+  ("in_prose", "ask.py", "if last and self.words and", "if False and"),
+  ("in_prose", "ask.py", "line = line[said.end():]", 'line = ""'),
+  *[("missed", "ask.py", old, new) for old, new in (("lost < 10000 or", "True or"), ("if lost < 10000 or [kept[word]", "if lost < 10000 or False and [kept[word]"), ("and self.stays(self.places[n - 1]) else {}", "else {}"))],
   ("cache", "ask.py", " and line[1] not in self.shown", ""),
   ("images", "ask.py", "while total > most:", "while False:"),
   ("keeps", "ask.py", "      t.shown = set()", "      pass"),
-  ("cache", "ask.py", 'if kept.get("beside") == self.beside(n, *more) else {}', 'if False else {}'),
+  ("cache", "ask.py", 'if kept.get("beside") == self.beside(n, *more) and', 'if False and'),
   ("together", "ask.py", "return fcntl.flock(self.first, fcntl.LOCK_EX | fcntl.LOCK_NB)", "return None"),
   ("together", "ask.py", "*[(0, 0)] * bool(self.start)", ""),
   ("together", "ask.py", "*[(end - 1, -1)] * bool(end), ", ""),

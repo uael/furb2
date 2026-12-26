@@ -202,6 +202,39 @@ see exit 0'''
 maker = '''providers count 9 | A model of another maker steps in last
 try maker
 see exit 0'''
+signed-out = '''providers window 9 | When nobody is signed in to any account the talk says within seconds which one to sign in and how, and goes on by itself once he did
+try home 'a=status 401 expired\nstatus 401 expired\nstatus 401 expired\nstatus 401 expired\nstatus 401 expired\nstatus 401 expired' 'b=text say("fine")\nstatus 401 expired\nstatus 401 expired\nstatus 401 expired\nstatus 401 expired\nstatus 401 expired'
+open 70x40
+send Go
+see/20 fine
+send More
+see/20 It waits for you: /login quill a
+wait 3
+see It waits for you: /login quill a
+gone goes on with
+try home a= b=
+send /login quill a
+see/9 The code that the page shows
+send good
+see/9 a is signed in
+key esc
+see/9 What had held it'''
+one-out = '''providers window 9 | Of two accounts the one that is signed out is told once, the other one answers from then on, and the side says how to sign in
+try home 'a=status 401 expired\nstatus 401 expired' 'b=text say("the first")\ntext say("the second")'
+open 120x40
+send Go
+see/20 the first
+see/9 not signed
+send More
+see/20 the second
+once What had held it'''
+back = '''providers window 9 | An account that gives no answer is told at the side, and no more once it answers
+try home 'a=status 529 Overloaded\nstatus 529 Overloaded\ntext say("it is back")\n'
+open 120x40
+send Go
+see/20 no reply since
+see/40 it is back
+gone/20 no reply since'''
 safe = '''providers real 9 | Nothing that furb does puts his account at risk with its provider
 try home 'a=text say("heard")\n'
 say Go
@@ -3926,6 +3959,17 @@ gone heard: Bare words'''
 own = '''providers count 9 | A model on his own machine is found by itself, takes as many requests at once as he says, and so does the provider of a stranger
 try local at_once limit.desk
 see exit 0'''
+half = '''providers real 9 | A text that the network cuts in its middle five times in a row comes whole and once after it, and nobody asks him
+try home 'a=text say("""The first half,\\n | pause 1 | cut\ntext say("""The first half,\\n | pause 1 | cut\ntext say("""The first half,\\n | pause 1 | cut\ntext say("""The first half,\\n | pause 1 | cut\ntext say("""The first half,\\n | pause 1 | cut\ntext say("""The first half,\\nand the second""")\\n'
+say Go
+see/40 and the second
+holds test $(furb log main | grep -c 'began say') = 1'''
+words = '''providers real 9 | What a model says in plain words, with no program, reaches him and is paid once
+try home 'a=text It is done, and all holds.'
+say Go
+see/20 It is done, and all holds.
+wait 2
+holds test $(cat $(find $FURB_HOME -name asked) | wc -l) = 1'''
 cut = '''providers real 9 | A reply that the network cuts is asked again by itself, and nothing of it runs twice
 try home 'a=cut\nstatus 503 busy\ntext await bash("echo x >> ran")\\none = 1\\n | pause 1 | cut\ntext await bash("echo y >> ran")\\none = 2\\n | pause 1 | cut\ntext await bash("echo z >> ran")\\none = 3\\n | pause 1 | cut\ntext say("whole again")'
 say Go

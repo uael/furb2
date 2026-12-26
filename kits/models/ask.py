@@ -23,7 +23,7 @@ START = "%d %f" % (os.getpid(), time.time())  # by which an agent knows its newe
 HEAD = re.compile(r"^#(?=@|(?:turn|past|fault|start)$|(?:kit|program|by the hand of) |[\w.-]*[a-z]\d+$)", re.M)  # a line of a text that would stand there as a row of its own
 IMAGE = re.compile(r"^\[image ([\w-]+\.(?:png|jpeg|jpg|gif|webp))\]$", re.M)
 MADE_UP = re.compile(r"#(?:(?:bash|read|write|ask|run|reply)\d+|turn|program \w+)\s*$|</?(?:antml:)?(?:function|tool)_(?:result|output)|(<(?:antml:)?invoke name=)")
-PROSE = re.compile(r"[A-Z][\w']*,? [\w'`].*[.:!]\s*$")  # Haiku said a sentence above 3 of 7 programs, and each of them was lost by it
+PROSE = re.compile(r"([A-Z][\w']*,? [\w'`].*[.:!])\s*$|([A-Z][\w']*,? [\w'`].*?[.:!`])(?=(?:await|async|import|from|for|if|with|def|pass)\b|[A-Za-z_]\w* ?=|[A-Za-z_][\w.]*\()")  # Haiku said a sentence above 3 of 7 programs, and each of them was lost by it. 40 of 66,000 replies had no line end behind it
 TEXTS = re.compile(r"""#[^\n]*|(\"\"\"|\'\'\')(?:\\.|(?!\1).)*(\1|\Z)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*\'""", re.S)  # a comment, or a text of a program: the second group of a long one is empty while it is open
 CLOCK = lambda at: time.strftime("%H:%M" if at < time.time() + 43200 else "%a %H:%M", time.localtime(at))
 
@@ -141,10 +141,18 @@ class Try:
       os.utime(place, (self.read, self.read))
     if self.first: self.first.close()
 
+  def missed(self):
+    """Words for a past that its maker should hold and did not find: the same account, model and effort, the same bytes, and in time. So furb or the maker is wrong."""
+    n = len(self.turns) - 1
+    kept = self.before(n, *getattr(self, "context", ())) if n and self.maker.KEEPS and self.stays(self.places[n - 1]) else {}
+    lost = kept.get("held", 0) - self.used.get("read", 0)
+    if lost < 10000 or [kept[word] for word in ("account", "model", "effort")] != [self.account.name, self.used.get("model"), self.effort]: return ""
+    return "%s had lost %s tokens of this past before their time, for no cause that furb knows, and they are paid once more" % (self.account.name, format(lost, ","))
+
   def before(self, n, *more):
-    """What the model thought before its words in turn n. It holds only behind the same images."""
+    """What the model thought before its words in turn n. It holds only behind the same images. `by` is the account that thought it, and `account` the one that has this past in its cache by now."""
     kept = load(self.places[n - 1]) if n and "thought" not in self.way.without else {}
-    return kept if kept.get("beside") == self.beside(n, *more) else {}
+    return kept if kept.get("beside") == self.beside(n, *more) and ("others" not in self.way.without or kept.get("by") == self.account.name) else {}
 
   def marks(self):
     """Behind which pieces a maker marks the past for its cache, as (turn, piece): the end, the turn before, and the row `first`. A mark finds what was marked up to 20 pieces before it, and lets that live on: so many images in one turn lose no past, and what copies, new agents and a past that was cut begin with is written once. Its system text a maker marks itself."""
@@ -183,21 +191,28 @@ class Try:
 
 class Program:
   """The reply by whole lines, with no fence around it. It is over before what a model can only make up: results come from the world alone, and furb has no tools."""
-  def __init__(self): self.text, self.rest, self.fenced, self.begun, self.over = "", "", False, False, ""
+  def __init__(self): self.text, self.rest, self.words, self.fenced, self.begun, self.over = "", "", [], False, False, ""
 
   def add(self, words, last=False):
     self.rest += words
     while not self.over and ("\n" in self.rest or last and self.rest):
       line, _, self.rest = self.rest.partition("\n")
       self.line(line + "\n")
+    if last and self.words and not self.begun and not self.over:  # with no program behind them they are its answer
+      said, self.words = "\n".join(self.words), []
+      self.line("say(%r)\n" % said)
 
   def line(self, line):
     if not self.begun:
       if line.startswith("```"): self.fenced = True
       if line.startswith("```") or not line.strip(): return
-      if PROSE.match(line): line = "# " + line
+      if said := PROSE.match(line):
+        self.words.append(said[0].strip())
+        line = line[said.end():]
+        if not line: return
       self.begun = line[0] != "#"
       line = re.sub(r"^\s*(?=[=,])", "_ ", line)  # Haiku began 1 of 24 programs with `= await read(..)`
+      if self.begun: line = "".join("# %s\n" % one for one in self.words) + line
     if line[0] in "#<`" and not any(one[1] and not one[2] for one in TEXTS.finditer(self.text)):
       if self.fenced and line.strip() == "```":
         self.over = "fence"
@@ -230,9 +245,9 @@ def patient(t):
       except queue.Empty:
         if told or quiet >= stall: raise Fault("hangs", "no word for %d seconds" % stall)
         told = True
-        say(waits="No word from %s for %d seconds" % (t.account.name, quiet), until=time.time() + stall - quiet)
+        tells("No word from %s for %d seconds" % (t.account.name, quiet), time.time() + stall - quiet)
         continue
-      if told: say(waits="", until=None)
+      if told: tells("")
       told = False
       if line is None: return
       if isinstance(line, Exception): raise line
@@ -245,7 +260,7 @@ def listen(t, program):
   ended, over, down = False, threading.Event(), stands("down", t.way.service)
 
   def ends():
-    tidy(lambda: save(t.places[-1], {"account": t.account.name, "model": t.used.get("model"), "thought": t.thought, "beside": t.beside(len(t.turns), *getattr(t, "context", ()))}), lambda: os.utime(t.places[-1], (t.read, t.read)))
+    tidy(lambda: save(t.places[-1], {"account": t.account.name, "by": t.account.name, "model": t.used.get("model"), "effort": t.effort, "held": sum(t.used.get(word, 0) for word in ("read", "written", "new")), "thought": t.thought, "beside": t.beside(len(t.turns), *getattr(t, "context", ()))}), lambda: os.utime(t.places[-1], (t.read, t.read)))
     say(used=t.cost())
     t.kept = 0  # it is told, so the next reply tells only what comes from here on
     say(done="")
@@ -256,15 +271,18 @@ def listen(t, program):
       except ValueError: raise Fault("cut", "a line of the reply came torn")
       for what, value in t.maker.hear(t, event):
         if ended: break
-        if what == "text": program.add(value)
+        if what == "text":
+          tells("")
+          program.add(value)
         elif what == "thinks": say(thinks=value)
         elif what == "thought": t.thought.append(value)
         elif what == "used":
           t.used.update(value)
           say(used=t.cost())
           if not t.heard:
-            t.heard = True
+            t.heard, missed = True, t.missed()
             tidy(lambda: t.account.answers(t.since), lambda: os.path.exists(down) and os.remove(down), t.shares)
+            tells(missed)  # with "" the wait is over, and what the accounts said is looked at anew
             if t.maker.KEEPS and t.settings["keep"]: threading.Thread(target=keeps, args=(t, None, over), daemon=True).start()
         elif what == "end": program.add("", last=True)
         if what == "end" or program.over == "made up":
@@ -298,13 +316,18 @@ def keeps(t, left, over):
       with changes(agent, {}) as known: known.update({"kept": t.kept} if known.get("ask") == START else {})
 
 
-SAID = [None]
+SAID = [{"waits": "", "until": None}]
 
-def wait(why, until, sooner, **more):
-  """Say once why nothing comes, then wait, by the clock of the wall, which also passes while the machine sleeps."""
+def tells(why, until=None, **more):
+  """Say why nothing comes, unless that was the last word."""
   line = dict(waits=why, until=until, **more)
   if SAID[0] != line: say(**line)
   SAID[0] = line
+
+
+def wait(why, until, sooner, **more):
+  """Say it, then wait, by the clock of the wall, which also passes while the machine sleeps."""
+  tells(why, until, **more)
   while not sooner():
     if not os.path.exists("ask.json"): sys.exit()  # nobody reads this any more
     time.sleep(0.5)
@@ -316,11 +339,12 @@ def helps(account, why):
 
 
 def pick(all_, settings, ask, soonest):
-  """The first model that can answer, there the account that has this past in its cache, else the one of the list, or the one whose rest is lost first. One at its limit is tried each half hour, and after `soonest` while nothing else answers."""
+  """The first model that can answer, there the account that has this past in its cache, else the one of the list, or the one whose rest is lost first, and last where nobody is signed in. One at its limit is tried each half hour, and after `soonest` while nothing else answers."""
+  cold = lambda way: way.account.name != warm.get(way.model)
   listing, warm = settings["order"] == "list", {way.model: Try(ask, way).warm().get("account") for way in {way.model: way for way in all_}.values()} if len(all_) > 1 else {}
   for pause in 1800, soonest:
     able = [way for way in all_ if way.account.ready(way.name, pause)]
-    for way in sorted(able, key=lambda way: (way.rank, not listing and (way.account.name != warm.get(way.model) or "key" in way.account.given), 0 if listing else way.account.lost())):
+    for way in sorted(able, key=lambda way: (way.rank, cold(way) and way.account.lacks(way.name), not listing and (cold(way) or "key" in way.account.given), 0 if listing else way.account.lost())):
       if way.account.takes(way.name, pause): return way
 
 
@@ -329,7 +353,7 @@ def main():
   settings, agent = ask["settings"], stands("agents", ask["agent"])
   brings(settings)
   with changes(agent, {}) as known: kept, known["ask"] = known.pop("kept", 0), START
-  all_, tries, before, lost, soonest = [*ways([ask["model"], *settings["fallback"]], settings)], 0, None, None, 10  # a person who lifted a limit says something, and that begins a new reply
+  all_, tries, before, lost, soonest = [*ways([ask["model"], *settings["fallback"]], settings)], 0, None, "", 10  # a person who lifted a limit says something, and that begins a new reply
   while True:
     way, soonest = pick(all_, settings, ask, soonest), 60
     if not way:
@@ -341,11 +365,12 @@ def main():
         whys[one.account.name], does = "%s: %s%s" % (one.account.name, why, ", " + his if his and ends else ""), his or does
       why = "; ".join(reversed(whys.values())) or "No %s answers for %s" % ("account" if named(ask["model"])[1] else "kit that is on", ask["model"])
       wait(why if ends else "%s. %s" % (does, why), min(ends, default=None), lambda: any(one.account.ready(one.name, 60) for one in all_), **{"down": round(min(ends) / 600) * 600} if ends else {})
+      lost = ""  # it is said by now
       continue
     program, t = Program(), Try(ask, way)
     try:
       if t.waits(): continue  # its past is in the cache now, of the account that asked first
-      if before and before is not way: say(waits="%s goes on with %s. %s: %s" % (way.account.name, way.model, before.account.name, lost), until=None)
+      if lost and before is not way: tells("%s goes on with %s. %s: %s" % (way.account.name, way.model, before.account.name, lost))
       before, t.kept = way, kept
       efforts = (listed(way.service).get(way.name) or {}).get("efforts")
       if way.effort and efforts and way.effort not in efforts: raise Fault("person", "%s has no effort %s. There are: %s" % (way.name, way.effort, ", ".join(efforts)))
@@ -357,9 +382,8 @@ def main():
       if no is None: continue  # it is asked in another way at once
     except Fault as fault: no = fault
     except LOST as fault: no = far(way.account.name, fault)
-    lost = str(no)
     if no.kind == "again": continue
-    if no.kind in ("limit", "person", "shut"): way.account.fails(no, way.name)
+    if no.kind not in ("limit", "person", "shut") or way.account.fails(no, way.name): lost = str(no)
     if program.text or no.kind in FINAL:
       others = [one for one in all_ if one.rank > way.rank]
       if no.kind == "refused" and not program.text and others:  # the same words would be stopped again, so a model that he named gives this one reply

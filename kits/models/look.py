@@ -15,7 +15,7 @@ def account(settings, name, free=""):
   if not mine: sys.exit("no account is named %s. There are %s. `/login %s %s` signs in to one more" % (name, ", ".join(one.name for one in all_), all_[0].of, name))
   try: end = free not in ("", "none") and time.mktime(time.strptime(free, "%Y-%m-%d")) + 86400
   except ValueError: sys.exit("%s is no day such as 2026-12-31, and no `none`" % free)
-  with mine.changes() as kept: kept.update({"free": [end] if end else []} if free else {"full": {}, "why": "", "shut": 0, "signed": time.time()})
+  with mine.changes() as kept: kept.update({"free": [end] if end else []} if free else {"full": {}, "why": "", "no": "", "shut": 0, "signed": time.time()})
   if free: return {"set": {}, "says": "%s has a free reset until the end of %s, and with the order `reset` it is used up before" % (name, free) if end else "%s has no free reset" % name}
   first = [one for one in own if one["name"] == name]
   return {"set": {"order": "list", "accounts": first + [one for one in own if one not in first]} if first else {}, "says": "%s answers first from now on, and is tried at once" % name}
