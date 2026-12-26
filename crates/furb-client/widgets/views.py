@@ -5,6 +5,7 @@ def reads_on(name): return (i := next((i for i in holder().seen or () if i.name 
 def _(name):
   """A press on a row of a list does what enter does there, or opens alone what there is to read before."""
   v = holder()
+  if any(name != other and me.now - since_ < STOOD for other, (_, since_) in (v.places or {}).items()): return notice("a row has just moved: press again", "warn", 5)  # it was meant for what stood there before
   v.at, v.field = name, None
   if (i := v.here()) and i.name == name and i.does and not (v.reads and i.below): i.does[0][2]()
 press("field", tip="click to choose it")(lambda n: holder().takes(int(n)))

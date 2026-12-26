@@ -21,9 +21,10 @@ def ended_(said, most):
   """A value cut to its row. A path or a model tells more by its end."""
   return short(said, most) if "/" not in said or ", " in said or len(said) <= most else "…" + said[1 - most:]
 def sets(k, value, place="", holds_=lambda: None):
-  """Change a setting in the file that gives it now, or in his own."""
+  """Change a setting in the file that gives it now, or in his own. It shows at once, and as before when the daemon says no."""
+  was, k["value"] = k["value"], k.get("default") if value is None else value
   def comes(got, why):
-    if why: return notice(f"{k['key']}: {why}", "bad", 30)
+    if why: k["value"] = was; return notice(f"{k['key']}: {why}", "bad", 30)
     form.drafts = {name: v for name, v in form.drafts.items() if name != k["key"]}
     k.update(got or {"value": value}); me.did = me.now
     holds_()
@@ -182,24 +183,24 @@ def _(below):
   """Each kit that is on and could not be loaded, here or by the agent, with the reason."""
   return {name: why for name, why in [*((name, why) for name, (_, why) in loads.last.items()), *me.broken.items()] if why and (me.kits.get(name) or {}).get("on")}
 class Kits(Values):
-  """Each kit in the group in which it stood as he opened the list, so that no row moves as he turns one."""
-  hint, stood = "Search kits by name or by what they are for", None
-  def counts(self): return [(f"{sum(bool(k['on']) and name not in show("broken") for name, k in me.kits.items())} on", "dim")]
+  """Each kit in the group of what it is now. One that he turns goes there at once, and he with it."""
+  hint, on_ = "Search kits by name or by what they are for", 0
+  def counts(self): return [(f"{self.on_} on", "dim")]
   def rows(self):
     those, failed = {k["key"].split(".")[1]: k for k in settings_() if re.fullmatch(r"kits\.[^.]+\.on", k["key"])}, show("broken")
     title_of = lambda name: (me.kits.get(name) or {}).get("title") or name
     stands_ = {name: "off" if not (those[name]["value"] if name in those else me.kits[name]["on"]) else "failed" if name in failed else "on" for name in sorted({*those, *me.kits}, key=lambda name: title_of(name).lower())}
-    self.stood = {**stands_, **(self.stood or {})}
+    self.on_ = [*stands_.values()].count("on")
     long_ = sorted(map(len, map(title_of, stands_))) or [0]
     wide = min(long_[-1 if me.width >= 90 else len(long_) * 3 // 4] + 3, (me.width - 2 * edge() - 4) // 2)  # on a phone the few longest are cut, so that what each is for has its room
     made = [item("", ("From others", "dim")), *[item(f"/{name}", [(f"{name:<{wide}}", ""), (about, "dim")], does=[("enter", "open", f)], said=about) for name, about, f in some]] if (some := show("kits of others")) else []
     for group, head_ in (("failed", "Off, since they could not be loaded"), ("on", "On here"), ("off", "Off")):
-      if group in self.stood.values(): made.append(item("", (head_, "warn" if group == "failed" else "dim")))
+      if group in stands_.values(): made.append(item("", (head_, "warn" if group == "failed" else "dim")))
       for name, now_ in stands_.items():
-        if self.stood[name] != group: continue
+        if now_ != group: continue
         k = those.get(name) or {"key": f"kits.{name}.on", "type": "yes or no", "value": now_ != "off"}
         about = failed[name] if now_ == "failed" else (me.kits.get(name) or {}).get("about") or k.get("about", "")
-        made.append(item(name, [(f"{short(title_of(name), wide - 1):<{wide}}", ""), (about, "warn" if now_ == "failed" else "faint" if now_ == "off" else "dim")], (now_ if now_ != group else "", {"failed": "warn", "on": "accent"}.get(now_, "faint")),
+        made.append(item(name, [(f"{short(title_of(name), wide - 1):<{wide}}", ""), (about, "warn" if now_ == "failed" else "faint" if now_ == "off" else "dim")], "",
           [("enter", "turn on" if now_ == "off" else "turn off", lambda k=k: sets(k, not k["value"])), ("ctrl+s", "its settings", lambda name=name: show_view("Config", sought=f"kits.{name}."))], said=about))
     return made
 @command

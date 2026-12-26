@@ -1097,16 +1097,18 @@ def still_rows(hand):
   for _ in range(6): h.key("down"); assert high() == was, h.page
   h.key("up", "enter"); assert "Number 5.\n" in h.page and high() == was, h.page
 
-@law((SETTINGS, "self.stood = {**stands_, **(self.stood or {})}", "self.stood = stands_"), (SETTINGS, 'sum(bool(k[\'on\'])', "sum(bool(1)"), (SETTINGS, "why in [*((name, why) for name, (_, why) in loads.last.items()), *me.broken.items()]", "why in []"), (WINDOW, "    me.broken[name] = fault(why)\n", ""))
+@law((WINDOW, 'setattr(self, "at", i.name), ', "0, "), (WINDOW, "if share <= 0 or", "if 1 or"), (WINDOW, 'had["got"] = x', "pass"), (VIEWS, "name != other and me.now - since_ < STOOD", "0"), (SETTINGS, 'why in [*((name, why) for name, (_, why) in loads.last.items()), *me.broken.items()]', "why in []"), (WINDOW, "    me.broken[name] = fault(why)\n", ""))
 def grouped(hand):
-  """The kits stand by what is on, with how many in the head. One that he turns keeps its row and says so, and one that failed is no longer told as on, but off with the reason."""
-  h = hand(); kit = lambda name, on, window="": {"name": name, "title": name.capitalize(), "about": f"Does {name}", "on": on, "window": window, "settings": {}, "folder": ""}
-  h.links({"kits": [kit("paint", True), kit("draw", False), kit("cut", True), kit("bad", True, "1/0")]}); h.sends("/kits"); h.rests()
-  row = lambda word: next(n for n, line in enumerate(h.page.split("\n")) if word in line) if word in h.page else 999
+  """Each kit stands in the group of what it is now, with how many are on in the head. One that he turns goes there at once, lit and with him on it, and so does one that another window turned or that failed, there with the reason."""
+  h = hand(); row = lambda word: h.page.index(word) if word in h.page else 9 ** 9; sets = lambda **on: [{"key": f"kits.{name}.on", "type": "yes or no", "about": "", "value": now} for name, now in on.items()]
+  kit = lambda name, on, window="": {"name": name, "title": name.capitalize(), "about": f"Does {name}", "on": on, "window": window, "settings": {}, "folder": ""}
+  h.settings = sets(paint=True, draw=False, cut=True, bad=True); h.links({"kits": [kit("paint", True), kit("draw", False), kit("cut", True), kit("bad", True, "1/0")]}); h.sends("/kits"); h.rests()
   assert row("could not be loaded") < row("Bad  ") < row("On here") < row("Cut  ") < row("Paint  ") < row("Draw  ") and "ZeroDivisionError" in h.page and "2 on" in h.page, h.page
-  was = row("Paint  "); h.press("Paint  "); assert h.of("set")[-1] == {"do": "set", "name": "kits.paint.on", "value": False, "place": "person", "in": "main"} or h.of("set")[-1]["value"] is False, h.said
-  h.links({"kits": [kit("paint", False)]}); h.rests(); assert row("Paint  ") == was and "off" in h.page.split("\n")[was] and "1 on" in h.page, h.page
-  h.key("esc"); h.sends("/kits"); h.rests(); assert row("Paint  ") > row("Cut  ") + 2, h.page
+  h.types("paint"); h.key("enter"); assert h.of("set")[-1]["name"] == "kits.paint.on" and row("Off") < row("Paint  ") and "On here" not in h.page and "1 on" in h.page and not h.lit(), h.page
+  h.key("esc"); h.press("Cut  "); assert len(h.of("set")) == 1 and "just moved" in h.page and row("Cut  ") < row("Draw  ") < row("Paint  "), h.page
+  h.rests(3); assert h.lit() == "sheet paint", h.lit()
+  h.key("enter"); h.rests(3); assert row("Cut  ") < row("Paint  ") < row("Draw  ") and "2 on" in h.page and h.lit() == "sheet paint", h.page
+  h.settings = sets(paint=True, draw=False, cut=False, bad=True); h.step(["told", {"settings": {"keys": h.settings, "wrong": []}}]); h.rests(3); assert row("Paint  ") < row("Cut  ") < row("Draw  ") and "1 on" in h.page and h.lit() == "sheet paint", h.page
 
 @law(("kits/models/window.py", 'f"orders {way[0]}"', '""'), (SIDE, "    if says: silent", "    if says and not most: silent"), kits=("models",))
 def not_signed_in(hand):

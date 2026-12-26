@@ -22,10 +22,11 @@ def _(said):
 class Skills(Sheet):
   empty = "No skill is here: one is a folder in .agents/skills with a SKILL.md, for this project or in your home"
   def rows(self):
-    reads, made = on_(), []
+    reads, made, group = on_(), [], None
     for name, (path, about, _) in sorted(known().items(), key=lambda one: (one[0] not in reads, one[0])):
       now_ = name in reads
-      made.append(item(name, [(f"{name:<20}", "" if now_ else "dim"), (f"  {about}", "dim")], (f"{size(reads[name])} tokens", "accent") if now_ else ("off", "faint"),
+      if now_ != group: group = now_; made.append(item("", ("On" if now_ else "Off", "dim")))
+      made.append(item(name, [(f"{name:<20}", "" if now_ else "dim"), (f"  {about}", "dim")], (f"{size(reads[name])} tokens", "accent") if now_ else ("off" * bool(self.sought), "faint"),
         [("enter", "turn off" if now_ else "turn on", lambda name=name, now_=now_: run("await skill({name}, {on})", name=name, on=not now_)), ("ctrl+s", "open it", lambda path=path: do("open", path))]))
     return made
 @command

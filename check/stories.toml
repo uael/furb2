@@ -4753,14 +4753,20 @@ type 2 hours
 key enter
 holds grep -q 7200 "$FURB_HOME/furb.toml"
 see 2 hours'''
-groups = '''client window 5 | /kits says how many are on, and one that could not be loaded stands above them as off, with the reason
+groups = '''client window 5 | /kits says how many are on, a kit that he turns moves to the other group at once and he with it, in each window, and one that could not be loaded stands above them with the reason
 file ../h/kits/bad/kit.toml title = "Bad"\nabout = "It fails"\n
 file ../h/kits/bad/window.py 1/0\n
 file ../h/kits/worse/kit.toml title = "Worse"\nabout = "It fails"\n
 file ../h/kits/worse/agent.py 2/0\n
-open 120x40
+open 90x40
 send Hi
 see heard: Hi
+open 90x40
+see heard: Hi
+send /kits
+type choose
+see On here Choose
+window 1
 send /kits
 see could not be loaded
 see Bad ZeroDivisionError
@@ -4768,8 +4774,18 @@ see Worse ZeroDivisionError
 see On here
 type choose
 key enter
+see/1 Off Choose
+gone On here Choose
+key esc
 see enter turn on
-holds grep -A1 'kits.choose' "$FURB_HOME/furb.toml" | grep -q false'''
+holds grep -A1 'kits.choose' "$FURB_HOME/furb.toml" | grep -q false
+window 2
+see/9 Off Choose
+window 1
+key enter
+see/1 enter turn off
+window 2
+see/9 On here Choose'''
 forms = '''client window 9 | A setting with parts in its parts is a form, and what he did not save waits there
 open 120x40
 send /config
@@ -4805,18 +4821,21 @@ send /model
 see/20 not ready: nobody is signed in to ChatGPT
 send chatgpt
 see Sign in'''
-skills = '''engine window 2 | /skills has those that are on with their size and then each other one, found by a word and turned by a key
+skills = '''engine window 2 | /skills has those that are on with their size and then each other one, found by a word and turned by a key, which moves it to the others
 file .agents/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it softly.\n
 open
 send /skills
-see tone How to sound off
+see tone How to sound
 type tone
 gone programs
+see How to sound off
 key enter
 see/9 enter turn off
-gone How to sound off
+key esc
+see On tone How to sound
 key enter
-see/9 How to sound off'''
+gone/9 On tone
+see enter turn on'''
 first = '''core real 9 | At the first start his model and effort are those that he set in another program of this machine, as Codex
 try home login= && grep -v '^model' ../h/furb.toml > new && mv new ../h/furb.toml
 file ../u/.quill {"model": "quill-large/medium"}
