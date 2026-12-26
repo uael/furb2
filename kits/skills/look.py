@@ -36,7 +36,7 @@ def skills(cwd, kit):
   while not os.path.exists(up[-1] + "/.git") and up[-1] != os.path.dirname(up[-1]): up.append(os.path.dirname(up[-1]))
   places = [(one, True) for one in (up if os.path.exists(up[-1] + "/.git") else up[:1])] + [("~", False)]
   files = [(f"{one}/{kind}/{rest}", foreign, "") for one, foreign in places for rest in ("skills/*/SKILL.md", "commands/*.md", "prompts/*.md") for kind in kinds]
-  files += [(kit + "/../*/skills/*/SKILL.md", False, "")] + [(folder + "/skills/*/SKILL.md", False, name + ":") for name, folder in plugins()]
+  files += [(one + "/*/skills/*/SKILL.md", False, "") for one in (kit + "/..", os.environ["FURB_HOME"] + "/kits")] + [(folder + "/skills/*/SKILL.md", False, name + ":") for name, folder in plugins()]
   for pattern, foreign, prefix in files:
     for path in sorted(glob.glob(os.path.expanduser(pattern))):
       rows, text, wrong = head(path)
