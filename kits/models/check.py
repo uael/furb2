@@ -61,7 +61,7 @@ class Service(http.server.BaseHTTPRequestHandler):
   def do_GET(self):
     if self.path[:6] == "/late/": time.sleep(1)
     known = {"/v1/models": {"data": [{"id": "m", "context_length": 32000}]}, "/backend-api/wham/rate-limit-reset-credits": {"credits": []},
-      "/backend-api/codex/models": {"models": [{"slug": "gpt-6-luna", "visibility": "list", "context_window": 1000}]}}.get(self.path.partition("?")[0].replace("/late", ""))
+      "/backend-api/codex/models": {"models": [{"slug": one, "visibility": "list", "context_window": 1000} for one in ("gpt-6-sol", "gpt-6-luna", "gpt-6-terra")]}}.get(self.path.partition("?")[0].replace("/late", ""))
     if "wrong" in (self.headers["Authorization"] or ""): return self.gives(401, {"error": {"message": "no such key"}})
     self.gives(200 if known else 404, known)
   def do_POST(self):
@@ -450,6 +450,7 @@ def at_once(world):
 @play("quill", "codex", "desk")
 def models(world):
   w = world(a="limit 3600", b="")
+  if w.of == "codex": save(w.at + "/home/models/lists/codex.json", {"gpt-6-sol": {"price": [5, 30, 0.5, 5]}, "gpt-6-luna": {"price": [1, 6, 0.1, 1]}, "gpt-6-terra": {"price": [2, 12, 0.2, 2]}})
   w.ask().done()
   os.makedirs(w.at + "/codex")
   with open(w.at + "/codex/config.toml", "w") as file: file.write('model = "gpt-6-luna"\nmodel_reasoning_effort = "low"\n[profiles.x]\nmodel = "another"\n')
@@ -503,6 +504,7 @@ FAULTS = [
   ("models", "ask.py", 'says("first") or', ""),
   ("models", "ask.py", "for name in sorted(told, key=lambda name: services.index(named(name)[0]))}", "for name in told}"),
   ("models", "ask.py", "if named(full)[0] != service: continue", "pass"),
+  ("models", "chatgpt.py", "return min((name", "return max((name"),
   ("login", "common.py", "if said[0] != \"/\": say(", "if False: say("),
   ("first", "look.py", '"full": {}, ', ""),
   ("first", "common.py", "self.known().get(\"resets\") or 0, *self.free()", "self.known().get(\"resets\") or 0"),
