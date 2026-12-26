@@ -62,7 +62,7 @@ def main():
   has = now.parent.name if now.parents[1].name == "furb" else ""
   was = has.removesuffix("-open").rpartition("-")[2] or "none"
   core = changed(was, "HEAD") != ""
-  if has[-5:] == "-open" and not OPEN and (lost := {*changed(f"{was}^", was).split()} - {*git(AT, "log", "--format=", "--name-only", f"{was}^..HEAD").split()}):
+  if has[-5:] == "-open" and not OPEN and (lost := {one for one in changed(f"{was}^", was).split() if (TREE / one).exists()} - {*git(AT, "log", "--format=", "--name-only", f"{was}^..HEAD").split()}):
     core = print("He has what lay open in the tree, and HEAD would take it from him: commit it, or bring it by --open.", *sorted(lost))
   those = sorted(KITS.glob("*"))
   with concurrent.futures.ThreadPoolExecutor(8) as pool: kits = [at.name for at, new in zip(those, pool.map(newer, those)) if new]
