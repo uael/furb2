@@ -1,7 +1,7 @@
 """Brings what is committed into the furb of this person, as a stranger gets it.
 
 uv run -q --no-project -p 3.14 --with pyte python -B release/ready.py [--open]
-HEAD is built and packed in target/ready, plays FIRST as it was packed, and comes by install.sh. With --open that is one still copy of the tree:
+HEAD draws the last sessions of this person by check/lives.py, is built and packed in target/ready, plays FIRST as it was packed, and comes by install.sh. With --open that is one still copy of the tree:
 once git holds engine, kernel and bound, that word goes out with `lies` and `lost`.
 Each kit in $FURB_HOME/kits whose origin is a folder of this machine comes from its HEAD, once its check.py holds. What is red says why and reaches nobody."""
 import concurrent.futures, fcntl, os, pathlib, platform, re, shutil, subprocess, sys, tarfile
@@ -69,6 +69,9 @@ def main():
   if not core and not kits: return print(f"Nothing new: {has} stays")
   still = READY / "still" if core else now.parent
   if core:
+    page = subprocess.run([sys.executable, "-B", AT / "check/lives.py"], capture_output=True, text=True)
+    print((page.stdout + page.stderr).strip()[-3000:], flush=True)
+    if page.returncode: sys.exit("So nothing changed for anybody")
     for one in "parts", "out", "still": shutil.rmtree(READY / one, ignore_errors=True)
     make = "nice", "-n", "19", sys.executable, "-B", AT / "release/make.py"
     for words in ("part", TARGET, READY / "parts" / TARGET), ("join", READY / "parts", READY / "out", f"file://{READY / 'out'}"):

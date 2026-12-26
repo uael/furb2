@@ -13,6 +13,7 @@ What counts is the time from a saved file to its verdict. When all waited for on
 | a text for people or agents | `docs/check.py` | 0.2 s | 2 s |
 | anything that git holds | `check/bounds.py`, as the hook does | 2.6 s | 3 s |
 | a kit | its `check.py` | 0.4 to 2.1 s | 10 s |
+| a widget, on the real sessions of this home | `check/lives.py` | 4 s for 19 | 10 s |
 | the engine | `check/engine.py 300` | 12 s | 10 s |
 | all | `check/wall.py`, at GitHub after a push | 30 to 45 minutes here | none yet |
 

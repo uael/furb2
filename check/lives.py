@@ -1,0 +1,60 @@
+"""lives: the page of real sessions, by the widgets alone, in seconds and with no window. Their rows hold what no made-up session thinks of.
+
+uv run -q --no-project -p 3.14 python -B check/lives.py [WORD ..]    the MANY that spoke last in $FURB_HOME, or those whose name holds a word
+Each run first plants a widget that raises and one that computes too long, and names both.
+
+It asks for rows alone, so no session wakes and nothing counts as read. release/ready.py plays it before a new furb comes to this person."""
+import json, os, pathlib, socket, sys, time
+import hands
+
+MANY, ROWS, MOST = 40, 1000, 1.5  # sessions, rows of each, and the seconds that a step takes at most here
+KEYS = ["pageup"] * 6 + ["end", "ctrl+f", "e", "up", "esc", "ctrl+p", "esc", "ctrl+b", "ctrl+b"]
+# By the words that name it.
+PLANTS = {"planted": ((hands.PARTS, "def unsent():", "def unsent():\n  raise ValueError('planted')"),), "of the processor": ((hands.PARTS, "def unsent():", "def unsent():\n  import time\n  end = time.process_time() + 2 * ('slow_' not in globals())\n  globals()['slow_'] = 1\n  while time.process_time() < end: pass"),)}
+LONG = []
+
+def nothing(why): sys.exit(print(f"No real session was judged: {why}"))
+
+def asked(*lines):
+  """What the daemon of this person answers to these lines. An older one that knows them not holds no new furb back."""
+  link, got = socket.socket(socket.AF_UNIX), {}
+  link.settimeout(60)
+  try:
+    link.connect(str(pathlib.Path(os.environ.get("FURB_HOME") or "~/.furb/home").expanduser() / "socket"))
+    link.sendall("".join(json.dumps({"key": f"lives.{n}", **line}) + "\n" for n, line in enumerate(lines)).encode())
+    for line in link.makefile():
+      (kind, x), = json.loads(line).items()
+      if kind == "refused": nothing(f"the daemon refused, {x['why']}")
+      if kind == "given": got[x["key"]] = x["value"]
+      if len(got) == len(lines): return [got[f"lives.{n}"] for n in range(len(lines))]
+  except OSError as why: nothing(f"no daemon answered, {why}")
+  nothing("the daemon ended")
+
+def lives(page, change=(), kits=()):
+  """What fails on the page of a session, or nothing."""
+  h = None
+  try:
+    for act, what in [("open", ""), ("told", {"rows": {**page, "in": "main"}}), *(("key" if key[1:] else "type", key) for key in KEYS)]:
+      begun = time.process_time()
+      if h: h.step([act, what])
+      else: h = hands.Hand(change, kits)
+      LONG.append(took := time.process_time() - begun)
+      if took > MOST: return f"{act} {'its rows' if act == 'told' else what or 'a window'} took {took:.1f} s of the processor"
+  except AssertionError as why: return str(why)
+
+def main():
+  words = sys.argv[1:]
+  those = [one for one in asked({"do": "sessions", "folder": None, "ended": True})[0] if not words or any(word in one["name"] for word in words)]
+  those = sorted(those, key=lambda one: -one["last"])[:MANY]
+  pages = asked(*({"do": "past", "in": one["id"], "before": 1 << 53, "most": ROWS} for one in those)) if those else []
+  if not pages: nothing("none is there")
+  seen = {name: lives(max(pages, key=lambda page: len(page["rows"])), change) for name, change in PLANTS.items()}
+  if blind := [name for name, why in seen.items() if name not in (why or "")]: sys.exit(f"It is blind to a planted fault: {', '.join(blind)}")
+  print(*(f"A planted fault is seen: {why}" for why in seen.values()), sep="\n")
+  LONG.clear()
+  kits = [str(one.parent) for one in sorted(hands.ROOT.glob("kits/*/window.py"))]
+  red = [f"RED {one['name']}: {why}" for one, page in zip(those, pages) if (why := lives(page, (), kits))]
+  print("\n".join([*red, f"{len(pages)} real sessions of up to {max(len(page['rows']) for page in pages)} rows, {len(red)} red, the longest step {max(LONG):.3f} s"]))
+  sys.exit(bool(red))
+
+if __name__ == "__main__": main()
