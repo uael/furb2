@@ -120,6 +120,10 @@ fn hears(on: On<'_>, body: Option<Body>, gives: &mut Stepped, queue: &mut VecDeq
     loads(site, info, &mut stand, now, old).into_iter().rev().for_each(|came| queue.push_front(came));
   }
   while let Some(came) = queue.pop_front() {
+    // Said again while the first one still waits here: that one answers for both, and the log would refuse the whole step for a second one.
+    if came.key.is_some() && steps.iter().any(|step| step.event.key == came.key) {
+      continue;
+    }
     if let Some(key) = &came.key && let Some(old) = body.log.holds(key)? {
       gives.kept.push((key.clone(), old.row, true));
       continue;
