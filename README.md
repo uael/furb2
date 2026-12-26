@@ -47,7 +47,7 @@ That is one reply. The program waits for three agents, collects what they say an
 - **Work begins before the reply ends.** The tests run while the model still writes what to do with their result.
 - **Everything is a value in one language**: the output of a command, the answer of another agent as a `bool` or a list, what you chose when it asked you. The model puts an `if` or a loop around them where others need another round. It helps most when a job has many similar parts.
 - **Variables and functions stay.** The memory of its Python lies in a file. So what the model bound an hour ago is there tomorrow, and a program that waits for a command goes on after a restart of furb. A check kills furb at random moments in the middle of such work, and fails when a command ran twice or a result is lost.
-- **You can read all of it.** What a model reads at its start is [the source of the engine](crates/furb-agent/text/engine.py) that runs its replies, without its comments, and a few lines for each kit. With Claude Sonnet the first request of a new session has 8,700 tokens. Your own `AGENTS.md` and skills come on top, and the window shows what each part takes.
+- **You can read all of it.** What a model reads at its start is [the source of the engine](crates/furb-agent/text/engine.py) that runs its replies, without its comments, and a few lines for each kit. With Claude Sonnet the first request of a new session has 7,500 tokens. Your own `AGENTS.md` and skills come on top, and the window shows what each part takes.
 
 That a model acts better in code than in JSON is not our idea: [CodeAct](https://arxiv.org/abs/2402.01030) showed it in 2024.
 
