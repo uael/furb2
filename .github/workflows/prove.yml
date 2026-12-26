@@ -67,7 +67,7 @@ jobs:
         uses: actions/cache/save@v6
         with: *target
       - name: Without these two no other play can hold, and the first start compiles the interpreter for all
-        env: &played { FURB_PLAYED: "${{ github.workspace }}/target/debug/furb", WALL: "${{ runner.os == 'macOS' && 4 || 6 }}" }
+        env: &played { FURB_PLAYED: "${{ github.workspace }}/target/debug/furb", WALL: "6" }
         run: uv run -q --with pyte python check/wall.py work-day.thin work-day.window
       - &shows
         if: failure() && hashFiles('target/wall.json') != ''
