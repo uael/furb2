@@ -14,13 +14,12 @@ def breadth():
   """How wide the side is, or 0 when the window has no room for it or he hid it."""
   return next((wide for least, wide in ((180, 48), (140, 40), (110, 34)) if me.wide >= least), 0) if view.id and me.notes.get("side") is not False else 0
 def bar(parts, wide, of=1.0):
-  """Shares of one whole as a line, each as (share, look), and what is left of it."""
-  made, at, end = [], 0, 0.0
-  for share, look_ in parts:
-    end += share / (of or 1)
-    n = max(min(round(end * wide), wide) - at, int(share > 0 and at < wide))
-    made.append(("━" * n, look_)); at += n
-  return [*made, ("━" * (wide - at), "line")]
+  """Shares of one whole as a line, each as (share, look), and what is left of it. A cell looks as the share at its middle, so many small ones make it no longer."""
+  ends = [*itertools.accumulate(share for share, _ in parts)]
+  all_ = ends[-1] if ends else 0
+  full = min(wide, max(round(all_ / (of or 1) * wide), int(all_ > 0)))
+  looks = [next(look_ for end, (_, look_) in zip(ends, parts) if (n + 0.5) * all_ < end * full) for n in range(full)]
+  return [*[("━" * len([*some]), look_) for look_, some in itertools.groupby(looks)], ("━" * (wide - full), "line")]
 def called(s): return s.get("name") or short(s.get("first", ""), 40) or "a new session"
 def near():
   """The sessions of this project that are open, each below the one that began it, the newest first."""
