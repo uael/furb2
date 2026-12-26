@@ -153,7 +153,7 @@ class Window:
     self.put(chr(ord(letter) & 31) if kind == "ctrl" else "\x1b" * (kind == "alt") + letter)
   def at(self, text):
     for y, row in enumerate(self.screen.display, 1):
-      if text in row: return row.index(text) + 1 + len(text) // 2, y
+      if text in (row := row.replace("\u00a0", " ")): return row.index(text) + 1 + len(text) // 2, y
   def faint(self, least):
     """The first letters whose contrast to their paper is less, as WCAG counts it."""
     def light(color): return sum(share * (one / 12.92 if one <= 0.04045 else ((one + 0.055) / 1.055) ** 2.4) for share, one in zip((0.2126, 0.7152, 0.0722), (int(color[n:n + 2], 16) / 255 for n in (0, 2, 4))))
@@ -297,7 +297,7 @@ class World:
         name, _, rest = rest.partition(": " if verb == "in" else " ")
         what, _, text = rest.partition(" ")
         self.step("do " + json.dumps({"do": what, "in": name, {"say": "text", "run": "code"}[what]: text.replace("\\n", "\n")} if verb == "in" else {"do": verb, "name": name, "value": json.loads(rest), "place": "person"}))
-      case "paste": self.face.put(f"\x1b[200~{rest}\x1b[201~")
+      case "paste": self.face.put("\x1b[200~" + rest.replace("\\n", "\n") + "\x1b[201~")
       case "key":
         for name in rest.split():
           self.face.key(name)

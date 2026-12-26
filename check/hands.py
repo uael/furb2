@@ -702,6 +702,24 @@ def rests_under(hand):
   h = hand(wide=70); h.says("It stands"); h.types("/context"); h.key("enter"); h.rests()
   was = high(h.tree); h.step(["menu", "", 5, 5]); assert "Copy the last answer" in h.page and high(h.tree) == was > 2, (high(h.tree), was, h.page)
 
+@law((INPUT, "hand.down == at_ and presses_on", "presses_on"), (INPUT, 'hand.down = None; return one("Menu")', 'return one("Menu")'), (INPUT, 'what if kind == "paste" else "$"', "what"), (INPUT, 'lambda at_: of_thing(at_)', '""'), (WORK, "hi + draft.text[hi:hi + 1].isspace()", "hi"), (INPUT, 'if m[0][0] == "$" or m[0][1:] in names', 'if m[0][0] == "$"'))
+def chips(hand):
+  """A thing in his draft is one like on the page: the foot says what it is, a press opens it or turns a paste back into its text, and the second button names it, copies it and takes it out. A press beside an open menu does none of that."""
+  h = hand(); h.stands("kid"); h.knows(); said = "\n".join(f"line {n}" for n in range(9)); hits = lambda at, down=None: (h.step(["caret", at if down is None else down, "down"]), h.step(["caret", at, "press"]))
+  h.types("Look at "); h.step(["paste", said]); h.types("and "); h.step(["paste", "/tmp/door.png"]); h.types("now, @kid and $review it"); whole_ = h.draft
+  shown_ = h.own["laid_out"]()[0]; at = lambda word: shown_.index(word)
+  h.step(["rest", f"caret {at('image-1')}", 1, 1]); assert "/tmp/door.png   click to open it" in h.page, h.page
+  h.step(["rest", f"caret {at('≡')}", 1, 1]); h.rests(); assert "line 0   click to turn it back into text" in h.page, h.page
+  h.step(["rest", f"caret {at('@kid')}", 1, 1]); h.rests(); assert "click to go there" in h.page, h.page
+  h.step(["rest", "caret 2", 1, 1]); h.rests(); assert "click to" not in h.page, h.page
+  hits(at("image-1"), 2); assert "open" not in [did[0] for did in h.did], h.did
+  h.step(["caret", at("image-1"), "down"]); h.step(["menu", f"caret {at('image-1')}", 5, 5]); assert "Copy its path" in h.page and "Take it out" in h.page, h.page
+  hits(at("image-1")); assert "Copy its path" not in h.page and "open" not in [did[0] for did in h.did] and h.draft == whole_, h.did
+  hits(at("image-1")); assert ["open", "/tmp/door.png"] in [[*did[:2]] for did in h.did], h.did
+  h.step(["menu", f"caret {at('image-1')}", 5, 5]); h.press("Take it out"); assert "door.png" not in h.draft and " and now, @kid" in h.draft, h.draft
+  hits(h.own["laid_out"]()[0].index("$review")); assert h.draft.endswith("@kid and $ it"), h.draft
+  hits(at("≡")); assert "<pasted" not in h.draft and "line 8 and now" in h.draft, h.draft
+
 @law((WINDOW, 'if v.type(name, said) is not False or v.name == "Input": return', 'v.type(name, said); return'))
 def menus(hand):
   """A letter that he types while a menu stands goes into his draft."""
@@ -736,7 +754,7 @@ def to_and_fro(hand):
   h.own["place"].key = keys[3]; h.key("back"); assert h.own["place"].key == keys[6] and h.own["view"].id == "kid", h.own["place"].key
   h = hand(); h.stands("kid"); h.state("kid"); h.key("f1"); h.types("pal"); h.own["goes_to"]("kid"); h.key("f1"); h.types("wheel"); h.key("esc", "esc"); h.key("back"); h.rests(); assert h.own["view"].id == "main" and "pal" in h.page and "wheel" not in h.page, h.page
 
-@law((WINDOW, 'if keys.on == "Menu" and what != "picks": return', "if 0: return"), (INPUT, 'if keys.on == "Menu": return one("Menu").ends()', "pass"))
+@law((WINDOW, 'if keys.on == "Menu" and what != "picks": return', "if 0: return"), (INPUT, 'if keys.on == "Menu": hand.down = None; return one("Menu").ends()', "pass"))
 def beside(hand):
   """A press beside an open menu closes it and does nothing else, in his draft too."""
   h = hand(); h.says("It stands"); h.types("abc"); h.step(["menu", "", 5, 5]); assert "Copy the last answer" in h.page, h.page

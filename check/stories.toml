@@ -2302,6 +2302,27 @@ see still here
 key back
 see still here
 gone Everything'''
+in-his-draft = '''client window 2 | A picture, a file, a paste, a session or a skill in his draft is a thing: the foot says what it is, a press opens it or turns a paste back into its text, and the second button copies it or takes it out
+$ mkdir docs && echo a > docs/plan.md
+open 100x40
+type Look at @plan
+see docs/plan.md
+key tab
+paste one\ntwo\nthree\nfour\nfive\nsix\nseven
+see 7 lines
+wait 1
+point docs/plan.md
+see docs/plan.md   click to open it
+point 7 lines
+see one   click to turn it back into text
+menu docs/plan.md
+see Copy its path
+press Take it out
+gone docs/plan.md
+wait 1
+press 7 lines
+see three
+see five'''
 foot = '''client window 2 | The foot says what the pointer rests on before what a press does: the whole path of a file, the address of a link, the date of an hour, and of work when it ran, by which model and why
 $ mkdir docs && echo a > docs/plan.md
 model await bash("echo one")\nsay("See [the plan](docs/plan.md) and https://example.com/a/door")
@@ -3153,6 +3174,8 @@ read heard: The red door'''
 paste = '''tui window 2 | A long paste stands as a few rows and slows no key
 open
 paste aaaa\nbbbb\ncccc\ndddd\neeee\nffff\ngggg\nhhhh\nLAST
+see 9 lines
+gone cccc
 key enter
 read LAST'''
 python = '''client window 2 | The input takes words or Python, and Python runs at once with its result below and a history of its own

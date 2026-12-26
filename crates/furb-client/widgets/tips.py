@@ -28,7 +28,7 @@ def of_work(name):
   first, why = those[0], because(those[0])
   took = max([x.end or me.now for x in those] + [b.end or me.now for x in those for b in x.acts]) - first.at
   model_ = (a.words or [""])[0] if a.kind == "reply" else "you" if a.who == me.who else a.who
-  return in_one(model_, when(first.at), seconds(took) if took >= 1 else "", many(len(those), "program") if those[1:] else "", "".join(p[0] for p in why[2]).strip() if why else "", folds_it(name))
+  return in_one(model_ if len(model_) < 40 else model_.rpartition("/")[2], when(first.at), seconds(took) if took >= 1 else "", many(len(those), "program") if those[1:] else "", "".join(p[0] for p in why[2]).strip() if why else "", folds_it(name))
 def of_words(key_, name=""):
   """What somebody said, or a row that tells what happened: its whole date."""
   s = next((s for s in view.talk.log if s.key == key_), None)
@@ -40,6 +40,14 @@ def of_paste(rest):
   things = parted_in(whole_of(s.row, s.left, s.text, lambda r: r["text"]))[1] if s else []
   first = next((one_.strip() for one_ in things[int(n)][1].split("\n") if one_.strip()), "") if int(n) < len(things) else ""
   return in_one(short(first, max(20, me.width - 40)), folds_it(f"pasted {rest}"))
+def of_thing(at_):
+  """A thing of his draft: the first line of a paste, what a skill is for, a session as it stands, or the whole path of a file."""
+  if not (thing := at_place(at_)): return ""
+  *_, kind, what = thing
+  if kind == "session": return told_of_session(what)
+  if kind == "paste": return in_one(short(next((one_.strip() for one_ in what.split("\n") if one_.strip()), ""), max(20, me.width - 40)), "click to turn it back into text")
+  if kind == "skill": return in_one(next((str(one_[1]) for one_ in show("skills") or [] if one_[0] == what), ""), "click to choose another one")
+  return in_one(homed(opened(what)), "click to open it")
 def of_view(name):
   """The model of the session with its version and who pays for it, or any other list."""
   if name != "model": return "click to open it"

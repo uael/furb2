@@ -2,7 +2,7 @@
 
 draft = state("draft", text="", caret=0, start=None, python=False, things=[], back=0, held=None, aside=None, other=None, beside="", asked="")
 past_ = state("past", said=[])  # what he wrote here, the newest last, with what he let go. A line of Python begins with /run
-hand = types.SimpleNamespace(pick=0, shut=False, halt=0.0, quit=0.0, missed=0.0)
+hand = types.SimpleNamespace(pick=0, shut=False, halt=0.0, quit=0.0, missed=0.0, down=None)
 WIDTH = 6, 800  # so many lines, or letters, of a paste are one thing
 DROPS = re.compile(r"(~|/).*/?[^/]+\.\w{1,8}$|(~|/(Users|home|root|tmp|private|Volumes|mnt|media|opt|var|etc|srv|usr))/.*[^/]|(?i:[^\s:]+/[^/]+\.(png|jpe?g|gif|webp|bmp|tiff?|heic)$)")  # so /api/v1/users stays the words that it is
 # The draft and the things in it.
@@ -509,18 +509,34 @@ def moves(step):
   end = rows[n + step + 1] - 1 if n + step + 1 < len(rows) else at[-1]
   draft.caret, draft.start = max(k for k, x in enumerate(at) if x <= min(to, end)), None
 
+def at_place(at_):
+  """The thing of the draft at a place of its drawn words, or the skill or session that he named there with letters: where it begins and ends, its kind, and what it holds."""
+  shown_, _, at = laid_out()
+  to = max(k for k, x in enumerate(at) if x <= int(at_))
+  if t := thing_at(draft.text[to:to + 1] or " "): return to, to + 1, t[0], t[2] if t[0] == "session" else t[1]
+  return next(((*m.span(), "skill" if m[0][0] == "$" else "session", m[0][1:]) for m in named_in(draft.text) if m.start() <= to < m.end()), None)
+def named_in(said):
+  """Each name in a text of his that means a skill or a session."""
+  names = {one_["name"] for one_ in stands.values()}
+  return [] if draft.python else [m for m in NAMED.finditer(said[:20000]) if m[0][0] == "$" or m[0][1:] in names]
+def presses_on(thing):
+  """What a press on a thing of the draft does."""
+  lo, hi, kind, what = thing
+  if kind in ("paste", "skill"): change(lo, hi, what if kind == "paste" else "$")  # behind $ the list of all skills opens
+  elif kind == "session": doors["press", "goes"][0][1](what)
+  else: do("open", what)
+press("caret", tip=lambda at_: of_thing(at_))(lambda *_: None)
 @on("caret")
 def _(at_, how):
   """The mouse in the draft sets the caret, and marks a part of it."""
-  if keys.on == "Menu": return one("Menu").ends()
+  if keys.on == "Menu": hand.down = None; return one("Menu").ends()
+  if how == "press": return at_place(at_) and hand.down == at_ and presses_on(at_place(at_))  # the button went up where it came down
   _, _, at = laid_out()
   to = max(k for k, x in enumerate(at) if x <= at_)
   if how == "drag": draft.start, draft.caret = draft.caret if draft.start is None else draft.start, to
   elif how == "word": draft.start, draft.caret = jump(draft.text, min(to + 1, len(draft.text)), -1), jump(draft.text, to, 1)
   elif how == "line": draft.start, draft.caret = REACHES["home"](draft.text, to), REACHES["end"](draft.text, to)
-  else:
-    draft.caret, draft.start, keys.on = to, None, keys.on if holder().writes else ""
-    if (t := thing_at(draft.text[to:to + 1] or " ")) and t[0] == "paste": change(to, to + 1, t[1])  # a press turns it back into its text
+  else: draft.caret, draft.start, keys.on, hand.down = to, None, keys.on if holder().writes else "", at_
 @on("marked")
 def _(rows):
   """Copy what a drag went over as it was written: a line over several rows is one again, and all rows begin at one edge."""
@@ -567,13 +583,13 @@ draws("model")(lambda below: [])  # what a kit says behind the name of the model
 def typed(below):
   """What this person types, on the plate that his message will have, and under it where it goes."""
   shown_, inks_, at = laid_out()
-  s, names = view.talk.state, {one_["name"] for one_ in stands.values()}
+  s = view.talk.state
   q, name = asked_here(), s.get("name") or "furb"
   asks_for = {"text": "Type your answer", "number": "Type a number", "many": "Space marks an answer, or write your own words", "yes": "Press enter to answer, or write why not"}
   hint = "You can only read here" if me.may == "read" else f"Python that runs in {s.get('name') or 'this session'}" if draft.python else asks_for.get(q.form.get("kind", "text"), ("Press enter to answer" if stands_at(q) >= 0 else "Choose above") + ", or write your own words" if picks(q) else f"Type {q.form.get('type', 'a value')}") if q else f"Message {name}" if not fresh() else "Describe a task, or ask anything"
   first, _, more_ = rest().partition("\n")
   if draft.back and draft.held.strip(): inks_ += [[*m.span(), "bold accent"] for m in re.finditer(re.escape(draft.held.strip()), shown_, re.I)]
-  if not draft.python: inks_ += [[*m.span(), "chip-skill" if m[0][0] == "$" else "chip-file"] for m in NAMED.finditer(shown_[:20000]) if m[0][0] == "$" or m[0][1:] in names]
+  inks_ += [[*m.span(), "chip-skill" if m[0][0] == "$" else "chip-agent"] for m in named_in(shown_)]
   colors = {"code": [*([len(one_), look_] for one_, look_ in python(shown_[:20000])), [0, ""]]} if draft.python else {}
   mark = {"from": at[draft.start]} if picked() else {}
   way = lambda name, on_: (f"  {name}  ", "bold tab" if on_ else "dim", name.lower())

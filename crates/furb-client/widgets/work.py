@@ -611,6 +611,15 @@ def _(rest):
   if not s: return []
   said = parted_in(whole_of(s.row, s.left, s.text, lambda r: r["text"]))[1][int(n)][1]
   return [(f"Pasted text, {many(said.count(chr(10)) + 1, 'line')}", None), ("fold it" if folds.get(f"pasted {rest}") else "open it", lambda: holds(key_, f"pasted {rest}")), copies(said), ("add it to my message", lambda: one("Input").type("paste", said))]
+@menu("caret")
+def _(at_):
+  """On a thing of his draft."""
+  if not (thing := at_place(at_)): return []
+  lo, hi, kind, what = thing
+  does = lambda words_: (words_, lambda: presses_on(thing))
+  own = {"paste": lambda: [(f"Pasted text, {many(what.count(chr(10)) + 1, 'line')}", None), does("turn it back into text"), copies(what)], "skill": lambda: [(f"${what}", None), does("choose another one"), copies(f"${what}", "its name")],
+    "session": lambda: [(f"@{next((called(s) for s in stands.values() if what in (s['id'], s['name'])), what)}", None), does("go there")]}.get(kind, lambda: [(tailed(what, 40), None), *of_file(what)[:2]])
+  return [*own(), ("take it out", lambda: change(lo, hi + draft.text[hi:hi + 1].isspace()))]
 def of_running(name, runs_):
   way = "resume" if is_held(name) else "pause"
   return [(f"{way} it", lambda: doors["press", way][0][1](" ".join([name, *[b.name for b in runs_ if b.kind == "bash"]]))), ("stop it", lambda: run(f"stop({name})", name=name))] if me.may == "command" and runs_ else []

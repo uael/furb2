@@ -842,7 +842,7 @@ def presses(name, *how):
   if acts and how[2:] and how[2] < STOOD: return notice("it has just moved there: press again", "warn", 5)
   if what == "key": return strikes(rest.partition(" ")[0])  # the first one of esc esc
   for kit, f, _ in reversed(doors.get(("press", what), [])):
-    if guarded(kit, f"a press on {what}", f, *([rest, *how] if what == "caret" else [rest])) is not False: return
+    if guarded(kit, f"a press on {what}", f, rest) is not False: return
 
 # The sessions.
 

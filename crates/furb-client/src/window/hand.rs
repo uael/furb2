@@ -80,7 +80,8 @@ impl Hand {
   }
 
   /// A press that goes nowhere is a click on what it met, also when a hand slips by one cell. One that moves marks a text, and its end
-  /// gives that text. The text that a person types is the exception: there a press sets the caret, and its widgets mark what a drag went over.
+  /// gives that text. The text that a person types is the exception: there a press sets the caret as the button goes down, and its widgets mark
+  /// what a drag went over. A thing in it is one place, whose press ends where it began.
   fn moused(&mut self, what: &str, (x, y): (usize, usize), room: Room, painter: &mut Painter, events: &mut Events) -> Result<()> {
     if what != "wheelup" && what != "wheeldown" {
       self.still = None;
@@ -129,6 +130,7 @@ impl Hand {
           events.add(&("click", from, x / room.column, y, held.as_ref().map_or(0.0, |(_, stood)| *stood)))?;
         }
       }
+      ("up", Some(from)) if from == name && self.presses.0 == 1 => events.add(&("caret", caret, "press"))?,
       ("menu", _) => events.add(&("menu", name, x / room.column, y))?,
       ("wheelup" | "wheeldown", _) => events.add(&("wheel", what, name))?,
       _ => {}
@@ -151,8 +153,7 @@ impl Hand {
     if new {
       (self.redraw, self.later) = (true, None);
     }
-    if now() < self.moves && self.later.is_none() && self.rests != over && !name.is_empty() && !caret && let Some((x, y)) = self.at {
-      self.moves = 0.0;
+    if now() < self.moves && self.later.is_none() && self.rests != over && !name.is_empty() && let Some((x, y)) = self.at {
       self.later = Some((json!(["rest", name, x / room.column, y]), now() + REST));
     }
     if self.rests != 0 && self.rests != over {
@@ -171,7 +172,7 @@ impl Hand {
       self.later = Some((said, at.max(now - PULL) + PULL));
     } else if painter.over != 0 {
       events.add(&said)?;
-      self.rests = painter.over;
+      (self.rests, self.moves) = (painter.over, 0.0);
     }
     Ok(())
   }
