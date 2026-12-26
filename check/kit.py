@@ -16,9 +16,10 @@ class Kit(engine.World):
     self.env = os.environ | {"FURB_HOME": str(self.folder / "home"), "FURB_PROJECT": str(self.folder / "home/project")}
     (self.folder / "home/project").mkdir(parents=True, exist_ok=True)
     if plant:
-      [file] = [file for one in self.kits.values() for file in one.glob("*.py") if plant[0] in file.read_text()]
-      file.write_text(file.read_text().replace(*plant))
-    engine.KITS = {name: (folder / "agent.py").read_text() for name, folder in self.kits.items()}
+      there = [file for one in self.kits.values() for file in one.glob("*.py") if file.name != "check.py" and plant[0] in file.read_text()]
+      if len(there) != 1: raise SystemExit(f"No fault is planted: {plant[0]!r} stands in {len(there)} files of the kit")  # check.py names it too, and no law of any kit ever met its fault
+      there[0].write_text(there[0].read_text().replace(*plant))
+    engine.KITS = {name: file.read_text() if (file := folder / "agent.py").exists() else "" for name, folder in self.kits.items()}
     super().__init__()
     self.step("set", f"me.model = {model!r}")
     self.settle()
@@ -81,11 +82,13 @@ class Kit(engine.World):
 
 def prove(kits, laws, **words):
   """Each law holds on the kit as it stands, and breaks with its planted fault: (old, new) in a file of that kit."""
+  blind = 0
   for law, plant in laws.items():
     law(Kit(*kits.split(), **words))
     try: law(Kit(*kits.split(), plant=plant, **words))
-    except Exception: print(f"holds {law.__doc__}")
-    else: sys.exit(f"BROKEN: {law.__doc__}: it holds with {plant[1]!r} too")
+    except Exception: print(f"holds {law.__doc__}", flush=True)
+    else: blind += 1; print(f"BLIND {law.__name__}: it holds with {plant[1]!r} for {plant[0]!r} too", flush=True)
+  if blind: sys.exit(1)
 
 if __name__ == "__main__":
   w = Kit(*sys.argv[1].split())
