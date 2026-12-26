@@ -88,6 +88,12 @@ When the work of all is slow, begin with `await where_time_goes()` of the skill 
 For memory, on macOS `footprint <pid>` and never RSS, which misses the compressed pages: take the peak of the process and its growth over many repeats. It also holds buffers that the program freed and that macOS takes back only when memory is short: the same work read 147, 203 and 248 MB. So judge a repair by the rows of `vmmap -summary <pid>`, where these stand as `MALLOC_LARGE (empty)`. For allocations, the skill `rust-memory` says how to take one away. When a merge raises a count, find its new line before you move the bound.
 
 ## 5. Tokens and the cache are a cost
+| To know | Command, whose head says how it begins. `--plant` proves each with no model that costs |
+| --- | --- |
+| What the replies of a day cost by kind, how much came from the cache, and what was paid again and why | `check/tokens.py [HOURS] [FURB_HOME]..`, or for each reply of one session with its folder alone |
+| Whether a changed text makes a model do better, or chance did | `check/better.py OTHER [STORY or aware]..` plays the open tree and another commit in turns. Each run costs money |
+| Whether a model understands the engine | `check/aware.py [MODEL] [SESSIONS]` asks 20 questions. sonnet had 19 right in each of three sessions |
+
 - What a reply costs: what is new, what is written into the cache, what comes out, and a tenth or so of what comes from the cache. Give the four apart. The sum of all hides which one moved.
 - The cache holds what stands before the first byte that changed. A time, a count or an order that changes near the front makes all behind it new, at each reply.
 - Judge the cache by how much of the request before it a request reads again, and not by its share of its own input: with all of the past cached, 2,000 new tokens are 95% only from 40,000 on.
@@ -98,11 +104,9 @@ For memory, on macOS `footprint <pid>` and never RSS, which misses the compresse
 
 ### Where agents use furb badly
 Begin with their short programs in the log of a real session, above all several in a row for one task: most often they are one longer program that nobody wrote. Let counts choose what you read, and judge from the programs with what they printed. It ends in a change of a text or of a verb.
-- In a log of the furb before, count only the rows above `upto` in the table `inherited`: a copy of an agent holds each row of its source, so one act was found in three logs. For the last day of all agents find the first row by halves, since `at` grows with `row` and has no index, take the rows by `kind`, and give each log a process: 371 logs took 9 minutes so, and a search by `at` had not ended after 15. Search the kinds `ask`, `answer` and `message` first. A search through `done` took 343 s for three logs and found mostly texts that agents had read, so there match what only the end of the command itself writes.
 
 ### The bench against other harnesses
-`old:xtask/bench/bench.py` plays the same real tasks in furb and in other harnesses, and `old:xtask/bench/runs.jsonl` holds each run. Its first lines say each command.
-- `play` with `--furb`, `--root` and `--label` for the program that you judge, then `table` and `verdict` with that label. `why`, `parts` and `turns` say where the tokens of one run went.
+It is a repository of its own, `../furb-bench`, whose `AGENTS.md` says how a round is played and its room closed.
 - A program that is kept shows its gain on the second task. So measure pairs of tasks in one session that share code too, beside those that begin fresh.
 - Take tasks that are large enough to need a plan: many files, several rounds, a check that fails at first. A small one shows only the price of the start.
 - When furb solves less than another harness on the same model, or a round solves nearly nothing, stop it and find the cause before you pay for more. Look at each task that failed, and first at what the model got back, such as its thinking, or a turn that was cut: a model is to blame only once the harness is not. Repair each cause with no longer standing text, and play those tasks again.
@@ -110,21 +114,13 @@ Begin with their short programs in the log of a real session, above all several 
 - A judge counts only when `prepare` says that it holds: the known solution passes, and no change fails. Judge by the hidden tests that failed before the work: a share of all tests stood at 0.97 for a run that passed 14 of the 24 that counted.
 - **How many tasks.** Costs show soon and solved tasks late. To see a gap of 1.5 to 2 times in tokens, 30 tasks played once find it in 70 % of the draws and ten tasks played three times in 52 %. A gap of 10 points in solved tasks shows only half the time with 30 to 63 tasks ([HarnessTax](https://arxiv.org/abs/2612.05657v1), section 3). So say "solves no fewer by more than N", with N named before.
 - Compare tokens by the mean over the tasks of the log of their ratio, and never by the sums: those named the wrong harness in a quarter of the draws of ten tasks. Count what a task that was solved cost with the failed runs in it, and name what a provider did not tell: a missing number is no zero. Price each write to the cache by its kind, since one kept for an hour costs more than one kept for five minutes.
-- **Read how each one won.** A task of a public benchmark has a public solution: with a network, and with the disk of the machine open, three other harnesses took it, and their runs counted as solved. So close both, as `walls` of `old:xtask/bench/bench.py` does, and throw away the runs from before.
-- With few runs of your own, hold yours against a published count of many tries on the same tasks, model and effort, before you compare two harnesses: `old:xtask/bench/board.json` has 75 tries of each task of `flash`.
+- With few runs of your own, hold yours against a published count of many tries on the same tasks, model and effort, before you compare two harnesses: `../furb-bench/board.json` has 75 tries of each task of `flash`.
 - What others published counts beside furb only when a harness of their board, played here on the same tasks, gets what the board says. The [Harness Leaderboard](https://huggingface.co/spaces/harness-hub/harness-leaderboard) holds the settings of each in its page of harness settings.
 - The login of Claude goes only through the program of Claude, so furb, Claude Code and Pi are compared on `sonnet`, and all but Claude Code and Bionic on `luna-xhigh`, a model of a subscription of ChatGPT whose login the meter holds. On `luna`, the same at medium effort, nearly nobody solves a task.
 - The count that furb shows leaves out what a stopped reply wrote. The bench estimates it.
-- Start a long round as a process of its own: one that ran inside a session was lost with that session. `finish` judges a run that was cut.
 
 ## 6. Keep it
-Guard the number with a count in a test, bounded from both sides, as `held` in `old:crates/count.rs`, which nothing here does yet: under a loose bound the next needless copy passes.
-
-```rust
-assert!(calls <= bound, "a {name} takes {calls} calls of the global allocator, and {bound} at most");
-assert!(calls + LOOSE >= bound, "its bound of {bound} is loose: set it to {}", calls + 1);
-```
-
+Guard the number with a count in a test, bounded from both sides: under a loose bound the next needless copy passes. `rust-memory` brings the counter.
 Bad: `assert!(took < Duration::from_millis(5))`. It fails when somebody builds beside it, and then someone writes 50.
 What no count can hold gets a case that makes the slowness itself, as `slow` in `old:xtask/check/breaks.py` does with a pipe in the place of a file.
 
