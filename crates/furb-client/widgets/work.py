@@ -181,9 +181,11 @@ def parts_of(command):
   loud = any(not quiet for _, quiet in made_)
   return [said for said, quiet in made_ if not (loud and quiet)]
 TELLS = re.compile(r"(?:wc|cat|ls|head|tail|grep|sed|awk|sort|echo|printf|date|uptime|rm)\b")  # what only looks at what came
+BEFORE = re.compile(r"""\A(\S+)(?:\s+(?:-[cCR]|--(?:repo|prefix|git-dir|work-tree|context|namespace|cwd))[ =](?:"[^"]*"|'[^']*'|[^\s"'])+|\s+-\S+)+(?=\s)""")  # options that stand before the word that says what it does
 def program_of(said):
   """A part of a command in one or two words: its program, and what that does."""
   if SCRIPTED.match(said): return "a script"
+  if TWO_WORDS.match(re.match(r"\S*", said)[0].rpartition("/")[2]): said = BEFORE.sub(r"\1", said)
   words_ = [w for w in re.split(r"\d?[<>]+&?\s*[^\s;|&]+|\s+|[;|&]+", said[:300]) if w and not re.match(r"-|\w+=|[(){}]*$", w)]
   while len(words_) > 1 and re.fullmatch(r"python[\d.]*|uv|uvx|npx|run|sh|bash|zsh|node", words_[0].rpartition("/")[2]): words_.pop(0)
   first = (words_ or [""])[0].strip("\"'(),:").rpartition("/")[2]
@@ -253,14 +255,16 @@ def summed(those, most=90):
 @functools.lru_cache(300)
 def remarks(code_):
   """The words that an agent wrote right above its lines, each with the lines that they speak of: to the next words or the next empty line, or to the end of a longer statement."""
-  try: ends_ = {s.lineno: s.end_lineno for s in ast.walk(ast.parse(code_)) if isinstance(s, ast.stmt)}
+  try: parts = [*ast.walk(ast.parse(code_))]
   except (SyntaxError, ValueError): return ()
+  ends_ = {s.lineno: s.end_lineno for s in parts if isinstance(s, ast.stmt)}
+  held_ = {n for s in parts if isinstance(s, (ast.Constant, ast.JoinedStr)) for n in range(s.lineno + 1, s.end_lineno + 1)}  # lines that begin inside of a text
   rows, made_ = code_.split("\n"), []
   for n, end_ in sorted(ends_.items()):
     k = n - 1
-    while k and rows[k - 1].lstrip()[:1] == "#": k -= 1
+    while k and rows[k - 1].lstrip()[:1] == "#" and k not in held_: k -= 1
     if k == n - 1: continue
-    while end_ < len(rows) and rows[end_].strip() and rows[end_].lstrip()[:1] != "#": end_ += 1
+    while end_ < len(rows) and (end_ + 1 in held_ or rows[end_].strip() and rows[end_].lstrip()[:1] != "#"): end_ += 1
     made_.append((n, end_, re.split(r"(?<=[.:;?!])\s", " ".join(r.strip().strip("#").strip() for r in rows[k:n - 1]))[0].rstrip(".:; ")))
   return made_
 TITLED = re.compile(r"""\bgit\b[^\n;|]*?\bcommit\b[^\n;|]*?\s(?:-\w*m|--message)[ =]?(?:"([^"$\n]+)|'([^'\n]+))""")
