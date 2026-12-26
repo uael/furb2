@@ -143,7 +143,8 @@ class Hand:
       case "sessions": return given([self.brief(one) for one in self.sessions])
       case "open":
         rows = [row for row in self.rows.get(name, []) if row["row"] > (line["after"] or 0)]
-        return [{"rows": {"in": name, "rows": rows, "first": True}}, {"state": self.sessions[name]}, *given(None)]
+        few = rows if line["after"] else rows[-line["most"]:]
+        return [{"rows": {"in": name, "rows": few, "first": len(few) == len(rows)}}, {"state": self.sessions[name]}, *given(None)]
       case "note": self.notes[line["name"]] = line["value"]; return [{"kept": {"key": key, "row": 0}}]
       case "settings": return given({"in": name, "keys": self.settings, "wrong": []})
       case "say":
@@ -158,7 +159,9 @@ class Hand:
       case "set":
         self.settings = [k | ({"value": k["default"], "file": None} if line["value"] is None else {"value": line["value"], "file": ["/home/ada/.furb/furb.toml", 1]}) if k["key"] == line["name"] else k for k in self.settings]
         return given(None)
-      case "past": return given({"in": name, "rows": [], "first": True})
+      case "past":
+        rows = [row for row in self.rows.get(name, []) if row["row"] < line["before"]]
+        return given({"in": name, "rows": rows[-line["most"]:], "first": len(rows) <= line["most"]})
       case "look": return given(self.gives.get(f"{line['kit']} {line['name']}"))
       case "context": return given([one for n, one in enumerate(self.gives.get(f"{do} {line['upto']}" if line.get("upto") else do, [])) if line.get("part") in (None, n)])
       case _: return given(self.gives.get(do, [] if do in ("sent", "paths", "models") else None))
@@ -638,6 +641,27 @@ def at_once(hand):
   h = hand(); h.sends("Go"); n = len(h.rows.get("main", [])); h.makes("said", who="@ada", about="", text="Go", ask="")
   row = h.makes("call", name="say#", kind="say", by="", line=None, words=["", "", "\n".join(f"- row {n} of it" for n in range(90))])
   h.tells(last=len(h.rows["main"]) - n); h.step(); assert f'"first": "{row}"' in json.dumps(h.tree), json.dumps(h.tree)[:3000]
+
+@law((PARTS, "if news.opens and reaches(", "if 0 and reaches("), (NEWS, 'return "" if lacks() else news.start', "return news.start"), (NEWS, "if way_ and lacks() and me.linked:", "if 0:"), (PARTS, "[*unknown_, *(", "[*unknown_[:9], *("), (NEWS, "else high_ - 1)", "else high_)"), (NEWS, "'over ' * (sure_ and", "'over ' * (0 and"))
+def opens_at_new(hand):
+  """A session in which hundreds of rows came opens where that begins which he has not seen, and says how much of it is below him, less as he reads. Where it is more than a window holds it opens at the end and says that too, and one press leads there."""
+  h = hand(); own = h.own
+  def feed(node): return node if node[:1] == ["f"] else next((got for one in node if isinstance(one, list) and (got := feed(one))), None)
+  def lies(many=20):
+    for _ in range(many):  # what the painter says of a page whose rows are two lines each
+      _, o, rows = feed(h.tree)[:3]; keys = [key for key, _ in rows]
+      h.step(["laid", [[key, 2] for key, _ in [*rows, *o.get("far", [])]], max(0, 2 * (len(keys) - keys.index(o["first"])) - 34) if o.get("first") else o.get("skip", 0) if isinstance(o.get("skip", 0), int) else 0, [0], 0, 34]); h.rests()
+  def comes(name, n):
+    h.stands(name, by="main"); h.knows(); said = lambda word: h.makes("call", name, name="say#", kind="say", by="", line=None, words=["", "", word])
+    seen = said("Old"); [said(f"Word {k}") for k in range(n)]
+    h.notes[f"window.{name}"] = {"place": {"seen": seen}}; h.step(["told", {"notes": h.notes}]); own["goes_to"](name); h.rests(); return str(seen + 1)
+  more = lambda: int((re.search(r"(\d+) more lines", h.page) or "00")[1])
+  first = comes("kid", 900); assert feed(h.tree)[1]["first"] == first, h.page[:900]
+  lies(); assert more() == 883, h.page[-900:]
+  h.key("pagedown"); lies(1); assert 870 < more() < 880, h.page[-900:]
+  own["lets"].most = 300; first = comes("far", 900); assert not feed(h.tree)[1]["first"], h.page[:900]
+  lies(); assert re.search(r"↑ over \d{3} new lines", h.page), h.page[-900:]
+  h.press("new lines"); h.rests(); assert feed(h.tree)[1]["first"] == first, h.page[:900]
 
 @law((PARTS, "leaves(t.id)", "0"), (PARTS, "[:-200]: del", "[:0]: del"), (WINDOW, "if len(self.log) + sum(bool(a.by) for a in self.acts.values()) <= most: return []", "return []"), (WINDOW, "self.here.difference_update(a.rows)", "None"), (WINDOW, 'case "rows" if x["in"] not in left', 'case "rows"'), (WINDOW, "size > most and", "0 and"), (WINDOW, "if len(a.acts) > most // 4 and not rests(a)]", "if 0]"))
 def lets(hand):

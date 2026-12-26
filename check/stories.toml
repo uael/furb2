@@ -3269,6 +3269,22 @@ open 70x28
 see The end of two
 wait 1
 gone more lines'''
+new-far = '''client window 2 | When hundreds of rows came while he was away, the page begins where they begin, and says how many of them stand below
+open 120x40
+send Go
+see/20 heard: Go
+wait 1
+kill window
+run for i in range(700): say(f"Row {i} of a long day")
+holds/60 furb log main | grep "Row 699 of"
+open 120x40
+see/20 Row 0 of a long day
+see new ──
+name/9 (6\d\d) more lines
+key end
+see Row 699 of a long day
+wait 1
+gone more lines'''
 mouse = '''tui window 2 | What the mouse takes is what was said, with no mark and no gutter
 open
 send Hello

@@ -158,6 +158,7 @@ def room(below):
   keys[last:last] = map(key_of, new)
   if not rows and me.barred and not view.id: return middle(text((me.barred, "warn")))
   if not rows or not new and fresh(): return middle(show("welcome") if t.come else text(*shine("Loading the session", "dim")) if me.now - me.began >= 1 else again(1) or "")
+  if news.opens and reaches(lets.most, lambda: vars(me).update(near=me.now)): return middle(text(*shine("Loading the session", "dim")) if me.now - me.near >= 1 else again(1) or "")
   if folds != sight.folds: sight.folds = {**folds}; sight.drawn.clear()  # what he opens shows at once, and also while the link is cut
   if place.key not in keys: place.key = next((key_of(one_) for one_ in reversed(rows) if isinstance(one_, Said) and is_one(place.key, one_)), "")
   if not place.key: place.skip = 0
@@ -170,7 +171,9 @@ def room(below):
   tall = [*map(me.laid.get, keys, itertools.repeat(4))]
   below_, all_ = sum(tall[at + 1:]) + skip, sum(tall)
   made, left = [], me.height * 3 // 2 + skip
-  far = [[keys[n], with_line(keys[n], drawn_row(rows[n]) or "")] for n in range(at + 1, len(rows)) if keys[n] not in me.laid or isinstance(rows[n], Act)][:60]  # how much stands below
+  unknown_ = [n for n in range(min(at + 1, keys.index(news.start) if news.start in keys else at + 1), len(rows)) if keys[n] not in me.laid]
+  far = [[keys[n], with_line(keys[n], drawn_row(rows[n]) or "")] for n in [*unknown_, *(n for n in range(at + 1, len(rows)) if keys[n] in me.laid and isinstance(rows[n], Act))][:120]]  # how much stands below, and above it of what is new
+  if unknown_[120:]: again(0.05)
   while at >= 0 and left > 0:
     if node := drawn_row(rows[at]): made.append([keys[at], with_line(keys[at], lit_row(keys[at], node))]); left -= me.laid.get(keys[at], 1)
     at -= 1
