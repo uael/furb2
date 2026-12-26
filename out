@@ -1,0 +1,82 @@
+window-16: fails (133.2 s, 79 of processor)
+  lists_far: holds (5.3 s)
+  opens: holds (4.4 s)
+  steps: holds (4.1 s)
+  first_page: holds (19.2 s)
+  reopens: FAULT 'Reopened: the hinge broke' did not come in 90 s:
+    furb  /tmp/furb-client-whpk4joj/room   1.0k  no price known
+    ▕ Make a red door.   04:44
+     ✓ Make a red door   04:44
+     Open it with one hand
+     ▸ Running sleep 600   1m 30s  ■ stop
+     Running 1 command   ■ stop ▾
+     1  if "begun" not in globals():
+     2   begun = True
+     3   await wish("Make a red door"); await wish("")
+     4   await prove_wish("wish1", "true", "Open it with one hand")
+     5   await bash("until [ -e go ]; do sleep .1; done")
+     6   await reopen_wish("wish1", "the hinge broke")
+     ⠟  await bash("sleep 600")   29s
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     Working 1m 30s   esc esc stop   / commands   @ files   ⌃P palette   1 wish
+    came and went: Working         esc esc stop   / commands   @ files   ⌃P palette     1 to review
+    came and went: Working 1s      esc esc stop   / commands   @ files   ⌃P palette     1 to review
+    came and went: Working 9s      esc esc stop   / commands   @ files   ⌃P palette          1 wish
+    came and went: ⣦  await bash("sleep 600")                                                  9s
+    came and went: Working 59s     esc esc stop   / commands   @ files   ⌃P palette          1 wish
+  trial: sees what was planted: 'what\\s+is\\s+newer\\s+does\\s+not\\s+run,\\s+so\\s+this\\s+window\\s+stays(?s:.*)planted' did not come in 15 s:
+  browses: sees what was planted: ('/tmp/furb-client-zlw08eg6/tools/named', '')
+  fulldisk: sees what was planted: 'not\\s+kept\\s+until\\s+the\\s+disk' did not come in 15 s:
+  letters: sees what was planted: '(?s)≡ config\\.rs\\W*\\n.*≡ a/config\\.rs\\W*\\n.*≡ a/b/config\\.rs\\W*\\n.*≡ a/b/c/config\\.rs' did not come in 15 s:
+  quiets: sees what was planted:     Working 3s      / commands   @ files   ⌃P palette
+  stays_put: sees what was planted:   furb  ▪ /tmp/furb-client-1ob5693o/room                                      Sessions                    ⌃B
+  utters: sees what was planted: the raw words stand there:
+  lapses: sees what was planted: 'Message main' did not come in 15 s:
+  shows_deep: sees what was planted: '− …[^\\n]*55\\.5[^\\n]*\\n[^\\n]*\\+ …[^\\n]*77\\.7' did not come in 15 s:
+  leads_far: sees what was planted: it is not archived there: {'archived': None, 'asks': [], 'at': 1798260332.0, 'branch': None, 'by': '@runner', 'does': No
+  colored: sees what was planted: two hues of the program have one ink: {'plain': '989797', 'red': '989797', 'yellow': '989797', 'green': '989797', 'blue'
+  helped: sees what was planted: '(?s)\\A(?!.*(Asks you|Context \\u25b8))' did not come in 15 s:
+  import_session: sees what was planted: '3 messages of yours' did not come in 15 s:
+  28 scenarios, 1 faults
+window-11: fails (182.0 s, 75 of processor)
+  list_keys: FAULT   /tmp/furb-client-idrss59y/room
+  router_in: FAULT 'The sign-in still\\s+waits' did not come in 90 s:
+  kits_cost: FAULT 'to main +script' did not come in 90 s:
+     the agent's.
+     Agents   Sessions   Accounts   Models   Kits   Hours   Limits   Features
+     covered   to pay   no price  share
+     voice  since 26 Dec   ━━━   $4.00   76%
+     learn  since 26 Dec   ━━━   $1.00   19%
+     dictation  since 26 Dec  ━   $0.25   1 use   5%
+     ↑ ↓ move   ← → by what   esc close
+    came and went: pays stand here once they do.
+  themed: FAULT 'to main +script' did not come in 90 s:
+    furb  /tmp/furb-client-6wqvij4a/room   1.0k  no price known
+    ▕ go   04:44
+     ✗ Ran false   exit 1
+     All is said, with code in it.
+     Colors  8   esc go back
+     Furb   warm and calm   now   ████████████
+     Catppuccin   soft pastels   ████████████
+     Gruvbox   earth and ember   ████████████
+     Nord   cold and quiet   ████████████
+     Rosé Pine   dusk and rose   ████████████
+     Tokyo Night   neon on blue   ████████████
+     Two hues   no red beside green   ████████████
+     Mono   one ink, faults in color   ████████████
+     for name in names: print(f"{name}", 42)  +12 −3  waits
+     Done 1m ago   ↑ ↓ try   enter keep   esc go back
+    came and went: Done         ↑ ↓ try   enter keep   esc go back
+  mouse: sees what was planted: nothing shows what the pointer is on
+  bars: sees what was planted: a bar stands in another column: [(2, 2), (2, 3), (2, 4), (3, 33), (3, 34), (3, 35), (3, 36), (3, 37)]
+  finds: sees what was planted: '(?m)^ *≡ window/widgets\\.py' did not come in 15 s:
+  keeps_row: sees what was planted: the row that he pressed moved away under the pointer: [('ash', 2), ('birch', 3), ('cedar', 4), ('doug', 5)] became [('as
+  own_time: sees what was planted: the time began anew:
+  slashes: sees what was planted: '/tidy-up +Tidy a folder.*skill' did not come in 15 s:
+  unqueues: sees what was planted: '(?s)\\A(?!.*queued)' did not come in 15 s:
+  overtaken: sees what was planted: ['go', 'no']
+  few_keys: sees what was planted:   furb  /tmp/furb-client-0xdq_hnh/room                    ≈ 7.5k
+  router_early: sees what was planted: '(?s)OpenRouter +ready.*Your key is in .*mine' did not come in 15 s:
+  carried: sees what was planted: 'main to main@.*Is the barn red.* read ' did not come in 15 s:
+  in_a_pane: sees what was planted: the key opened no pane: {'tabs': [['block:me']], 'focus': 'block:me', 'dead': [], 'made': []}
