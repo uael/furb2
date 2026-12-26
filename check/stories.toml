@@ -2934,7 +2934,8 @@ see heard: Hello
 send /clear
 send Fresh
 see heard: Fresh
-unread Hello'''
+unread Hello
+read past('words') finds it'''
 
 [many-agents]
 crowd = '''client window 5 | Of many agents one row counts those at rest and opens them in place, and the wheel turns the list
