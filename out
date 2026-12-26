@@ -1,0 +1,10 @@
+window-8: holds, and failed before on the same files: chance or a busy machine breaks it (184.5 s, 120 of processor)
+window-2: fails, stopped (243.1 s, 93 of processor)
+  FAULT too slow: window-2 did not end in 240 s, so it was stopped. It is of window, who owns xtask/check/window.py. It used 93 s of processor in 240 s, at a load of 2 on 4 cores
+  it stood at xtask/check/window.py:1324 in one
+  it stood at xtask/check/window.py:1327 in main < xtask/check/window.py:1362 in <module>
+    came and went: ┃ main asks                                                            waits 59s
+  lands: sees what was planted: 'half a word more' did not come in 15 s:
+      resizes: 27 frames, 40 rows jump, 0 cells flash, 10 inputs show after 160.3 ms at the median and 171.7 ms at most
+  resizes: sees what was planted: jump: 40 rows moved where none may, as (seconds, rows down, how many, one of them): [(0.16, -1, 4, '▕ thing 2 of many'),
+  early_orders: sees what was planted: 'it2came' did not come in 15 s:
