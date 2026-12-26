@@ -25,11 +25,13 @@ about = "Tells the agent when a command says something else"
 default = true
 
 [settings.every]
-title = "Seconds between two runs"
+title = "Run it again after"
 type = "seconds"
 default = 60
 about = "How long a watch waits before its next run"
 ```
+
+`/config` shows the value with its unit, so the title names none. A type of `seconds` says `1 minute` by itself. For a number write `words = { "0" = "no bound", "*" = "* tokens" }`: the words for a value, with `*` for each other one, and he can type them too.
 
 `kits/watch/agent.py`
 
@@ -209,7 +211,7 @@ key("f6")(lambda: show_view("Branches"))
 | Door | What the function below it does |
 |---|---|
 | `@draws("top")` | `f(below, *x)` gives what stands in that part, and `below()` is what stands there without you. The parts are below |
-| `class Mine(Sheet)` | a list in the place of the talk: `rows()` gives each `item()`. Arrows, a search by typing and esc are there already. `show_view("Mine")` opens it. `item(name, left, right, does, below=.., find=..)` has rows that show while he stands on it, and more words by which he finds it. `self.asks("New name?", then, text=name)` asks a text there, `those=[(value, words)]` one of some, `hidden=True` a key |
+| `class Mine(Sheet)` | a list in the place of the talk: `rows()` gives each `item()`. Arrows, a search by typing and esc are there already. `show_view("Mine")` opens it. `item(name, left, right, does, below=.., find=..)` has rows that show while he stands on it, and more words by which he finds it. `over = True` lays it over the talk, and `hint` is what its search says before he types. `self.asks("New name?", then, text=name)` asks a text there, `those=[(value, words)]` one of some, `hidden=True` a key |
 | `class Mine(Page)` | one long thing that scrolls: `body()` gives its widgets from the top |
 | `class Mine(View)` | rows over the input that stand as long as `stands()` says so. `draw()` gives them, `keys()` its keys while it has them, by `keys.on = "Mine"` |
 | `@command` | `def name(words)` is `/name`, and its docstring the line in the list. A kind in quotes as its type completes a word, as in `agent.py` |
