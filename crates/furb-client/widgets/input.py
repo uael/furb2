@@ -129,7 +129,7 @@ press("writes", tip="click to write it")(lambda said: change(*(picked() or (draf
 
 # The names behind / and @ and $, and the words of a command.
 
-OLDER = dict(new="clear", reset="clear", abort="stop", cancel="stop", halt="stop", hold="pause", models="model", thinking="effort", resume_session="sessions", settings="config", refresh="reload", restart="reload", keys="help", hotkeys="help",
+OLDER = dict(begin="new", reset="clear", abort="stop", cancel="stop", halt="stop", hold="pause", models="model", thinking="effort", resume_session="sessions", settings="config", refresh="reload", restart="reload", keys="help", hotkeys="help",
   exit="quit", install="kits", publish="kits", plugins="kits", mcp="kits", task="tasks", wishes="tasks", cost="usage", spending="usage", graph="agents", unsay="rewind", undo="rewind", diff="changes", members="invite", tailnet="remote", claude_login="login", codex_login="login", openrouter_login="login", add_provider="login", claude_accounts="usage", accounts="usage", search="find", tokens="context")
 def all_commands():
   """Each command: those of the window, then those that kits bring to the session."""
@@ -187,7 +187,7 @@ def word():
   if (m := re.match(r"/([\w-]+) +(.*)$", said)) and (c := command_of(m[1])) and c["words"]:
     parts = m[2].split(" ")
     return c["words"][min(len(parts), len(c["words"])) - 1], parts[-1], len(said) - len(parts[-1])
-KEYS_ = {"effort": "f3", "stop": "esc esc", "quit": "ctrl+d"}  # keys that do so by another way than the command
+KEYS_ = {"effort": "f3", "stop": "esc esc", "quit": "ctrl+d", "history": "ctrl+r"}  # keys that do so by another way than the command
 def key_for(name):
   """The key that does the same as a command, as it stands on the keys."""
   if name in KEYS_: return keyed(KEYS_[name])

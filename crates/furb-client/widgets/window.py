@@ -1215,7 +1215,7 @@ def draw():
   side = show("side")
   if (wide := me.wide - (side[1].get("w", 0) if side else 0)) != me.width: me.width = wide; me.laid.clear()
   tree = show("screen") or text("no widget draws the screen")
-  if side: tree[1]["grow"] = True; tree = row(tree, side)
+  if side: tree[1]["grow"] = True; tree = row(tree, behind(side) if keys.on and getattr(one(keys.on), "over", False) else side)
   if painted: forgets()
   if (status := show("status")) and status[:2] != me.status:
     me.status = status[:2]

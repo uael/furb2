@@ -1766,6 +1766,16 @@ gone step 1'''
 [dictates]
 
 [sessions]
+new = '''client window 3 | /new begins another session in the same folder and opens it, and the one that he leaves keeps all that it had
+open
+send Remember blue
+see heard: Remember blue
+send /new
+gone heard: Remember blue
+send Say red
+see heard: Say red
+key esc
+see heard: Remember blue'''
 finds = '''client window 5 | /sessions finds each past session by its words or its name, with size and age, and opens it
 open
 send First here
@@ -2338,8 +2348,8 @@ type /pause
 see bash'''
 older = '''client window 2 | A command by its older name, or by that of another harness, offers the one of here
 open
-type /new
-see /clear'''
+type /begin
+see /new'''
 chips = '''client window 2 | What he names keeps its sign and its color until it is sent and after, a file with a blank is one thing, and files that he drops become a chip each
 open
 type @a.p

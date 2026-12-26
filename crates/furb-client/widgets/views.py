@@ -210,8 +210,8 @@ def sessions_(words_=""):
   """Search your sessions: open one, or give it another name."""
   show_view("Sessions", sought=words_)
 @command
-def begin_(name=""):
-  """Begin a new session beside this one."""
+def new_(name=""):
+  """Begin a new session in this folder. The one that you leave stays as it is."""
   begins(name)
 key("ctrl+n")(lambda: begins())
 @command
