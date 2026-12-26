@@ -217,8 +217,9 @@ class Model(Sheet):
       wide = broad if len(name) + 2 <= broad else min(len(name) + 2, room_ - measured(bar_) - 2)
       told_ = about_model(m, now[0])
       now_, left_ = "current  " * (m["name"] == now[0]), room_ - wide - measured(bar_) - 2
+      beside = "  current" * bool(now_ and left_ <= 8 and len(name) + 11 <= wide)  # the levels took the place where it stands else
       name_ = lettered(tailed(name, wide - 2), self.sought.strip(), "", "")
-      made.append(item(m["name"], [*name_, (" " * (wide - measured(name_)), ""), (now_ * (left_ > 8), "accent"), (short(told_, max(1, left_ - len(now_))) * (left_ > 15), "" if lit else "dim")], bar_, self.does(m), said=told_))
+      made.append(item(m["name"], [*name_, (beside, "accent"), (" " * (wide - measured(name_) - len(beside)), ""), (now_ * (left_ > 8), "accent"), (short(told_, max(1, left_ - len(now_))) * (left_ > 15), "" if lit else "dim")], bar_, self.does(m), said=told_))
     return made
   def bar(self, m, lit, now, room_):
     """How much a model can think: each level a button while it is lit, else the one that it has."""
@@ -557,7 +558,7 @@ class Palette(Sheet):
       does_ = lambda one_=one_: (setattr(keys, "on", ""), one_.does())
       made.append(item(one_.slash or one_.name, left, [*[(slash_, "" if lit else "faint")] * (room_ < 86 and bool(one_.slash)), (f"{one_.key:>7}", "" if lit else "faint")], [("enter", one_.says, does_), *[("tab", "edit", one_.edits)] * bool(one_.edits)], said=one_.about))
     return made
-THINKS = {"none": "Answers at once with no thought", "minimal": "Hardly thinks, answers soonest", "low": "Thinks little, answers soon", "medium": "Thinks a while, takes longer", "high": "Thinks hard, takes long", "xhigh": "Thinks harder, takes much longer", "max": "Thinks all it can, slowest of all"}
+THINKS = {"default": "As much as the model takes by itself", "none": "Answers at once with no thought", "minimal": "Hardly thinks, answers soonest", "low": "Thinks little, answers soon", "medium": "Thinks a while, takes longer", "high": "Thinks hard, takes long", "xhigh": "Thinks harder, takes much longer", "max": "Thinks all it can, slowest of all"}
 class Words(Sheet):
   """What a command can be told: what completes its word, or his own words."""
   over, of = True, None
@@ -566,7 +567,8 @@ class Words(Sheet):
     self.title, w = phrase(c["about"]), c["words"][0]
     those = [g for g in values(w, self.sought) if said.lower() in g[0].lower()][:200]
     self.hint = "Type to filter" if those or said else "Type a value, then press enter"
-    now_ = model_now()[1] if c["name"] == "effort" else None
+    now_ = (model_now()[1] or "default") if c["name"] == "effort" else None
+    self.at = self.at or now_ or ""
     wide = min(max((len(g[0]) for g in those), default=0), me.width // 2) + 2
     made = [item(name, [*lettered(short(name, wide - 2), said, ""), (" " * max(2, wide - len(name)), ""), ("current  " * (name == now_), "accent"), (THINKS.get(name, about) if now_ is not None else about, "dim")], "", [("enter", "select", lambda name=name: self.gives(name))], said=c["about"]) for name, about in those]
     if said and said not in [g[0] for g in those]: made.append(item("as typed", f"Use “{short(said, 40)}” as typed", "", [("enter", "select", lambda: self.gives(said))], said=c["about"]))

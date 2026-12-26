@@ -527,6 +527,13 @@ def sought(hand):
   assert "2 lines more" in row and "kid" in row and "paint" not in h.page and any("accent" in h.finds("wall", n, look=True) for n in (0, 1)), h.page
   h.key("enter"); assert h.draft.startswith("Look at this:") and "Messages" not in h.page, (h.draft, h.page)
   h.key("esc"); h.key("ctrl+u"); h.key("ctrl+r"); assert "paint" in h.page, h.page
+@law((INPUT, '["default", *m["efforts"]]', 'm["efforts"]'), (INPUT, 'level if level != "default" else ""', "level"), (VIEWS, "self.at = self.at or now_ or \"\"", "pass"), (VIEWS, "(beside, \"accent\"), ", ""))
+def thinks(hand):
+  """The list of how much a model can think begins at what holds now, also when that is what the model takes by itself, and beside the levels of a model it stands that it is the current one, in a narrow window too."""
+  h = hand(wide=70); h.gives["models"].append(h.gives["models"][-1] | {"name": "one-of-a-longer-name-too"}); h.rests(70); row = lambda name: next((r for r in h.page.split("\n") if name in r), ""); h.rests()
+  h.key("f3"); h.rests(); assert "current" in row("Thinks hard") and h.own["one"]("Words").here().name == "high", h.page
+  h.key("up", "up", "up", "enter"); h.rests(); assert "opus" in json.dumps(h.said) and "opus/" not in json.dumps(h.said), h.said
+  h.key("f2"); h.rests(); assert "current" in row("default"), h.page
 @law((WINDOW, "to % len(those) if turns else ", ""), (WINDOW, "len(those) - 1))]\n  def wheel(self, rows): self.moves(rows)", "len(those) - 1))]\n  def wheel(self, rows): self.moves(1)"), (VIEWS, "44 if room_ >= 86 and one_.slash else", "44 if room_ >= 86 else"), (VIEWS, '*[("tab", "edit", one_.edits)] * bool(one_.edits)', ""))
 def edited(hand):
   """In the list of all that he can do the arrow goes from the first row to the last and the wheel three rows on, a setting shows its value whole, and tab asks a command for the words that it can do without."""

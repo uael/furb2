@@ -154,7 +154,7 @@ def values(w, low):
   return [pair for kit_, f, _ in doors.get(("completes", kind), []) for got in [guarded(kit_, kind, f, low)] if got and got is not FAILED for pair in got]
 def efforts():
   name, _ = model_now()
-  return next((m["efforts"] for m in given("models", 60) or [] if m["name"] == name), [])
+  return next((["default", *m["efforts"]] for m in given("models", 60) or [] if m["name"] == name and m["efforts"]), [])
 
 def sessions_named(name=None):
   """The sessions that he can name, or those of one name: that of this project first, as an agent takes the name too, and then the newest."""
@@ -175,7 +175,7 @@ def callable_():
 def changed_():
   """The three files that the agent of this session changed last."""
   return [inside(str(a.words[0])) for a in sorted((a for a in view.talk.acts.values() if a.kind == "write" and a.end is not None and not a.error), key=lambda a: -a.row)][:3]
-def rows_(): return max(3, min(8, me.height // 2 - 4))  # of the list over the input: eight, so that the talk stays in sight
+def rows_(): return max(3, min(8, me.height // 2 - (9 if is_first() else 4)))  # of the list over the input: eight, so that the talk stays in sight
 def phrase(about): return re.split(r"[,:.;] ", about)[0]  # what a command does, in a list: its first few words. All of it stands in /help
 
 def word():
@@ -285,7 +285,7 @@ def listed(below):
     on_ = n == at
     o = {"fill": "mark" if on_ else "", "on": f"take {name}" + f" {about}" * (about[:11] == "session of ")}
     if kind := sort(about):
-      told_ = f"agent{about[7:]}, {HOW.get((stands.get(id_[0]) or {}).get('does'), 'idle')}" if kind == "agent" and id_ else ""
+      told_ = f"{about}, {HOW.get((stands.get(id_[0]) or {}).get('does'), 'idle')}" if kind == "agent" and id_ else ""
       return row(text("  ", icon(kind), w=4), text(*named(tailed(name, room_ - 4 - len(told_)), kind, low, on_, sign=False), grow=True, cut=True), text((told_, "" if on_ else "dim"), w=len(told_)), text(" ", w=2), **o)
     look_, key_ = "rose " * (sign == "$") + "bold" * on_, (key_for(name) or (command_of(name) or {}).get("kit", "furb") * bool(low)) if sign == "/" else ""
     return row(text(" ", w=2), text((sign, look_), *lettered(tailed(name, wide - 2 - len(sign)), low, look_, look_), w=wide - 2, cut=True), text(" ", w=2), text((says(about), "" if on_ else "dim"), grow=True, cut=True), *[text((f"  {key_}", "" if on_ else "faint"), w=len(key_) + 2)] * bool(key_), text(" ", w=2), **o)
@@ -750,7 +750,7 @@ def cd(folder: "folder"):
 @command
 def effort(level: "effort"):
   """Change how much it thinks, from the next reply on."""
-  takes_model(model_now()[0], level)
+  takes_model(model_now()[0], level if level != "default" else "")
 @command
 def reload():
   """Refresh this window: it takes the newest furb, and what runs goes on."""
