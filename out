@@ -1,0 +1,71 @@
+window-5: fails (118.5 s, 66 of processor)
+  palette: holds (3.0 s)
+  tall: holds (3.1 s)
+  bears: holds (28.2 s)
+  flips: holds (0.9 s)
+  large: FAULT a key over the files took [202.26917199999934, 296.55798200000027, 1082.5798059999997, 1251.3509119999999] million instructions
+  placed: holds (1.1 s)
+  sleeps: holds (6.4 s)
+  unreads: holds (0.9 s)
+  led: holds (3.9 s)
+  accounts: holds (2.4 s)
+  full: holds (12.5 s)
+  holds_all: holds (12.3 s)
+  rewinds_slow: holds (11.0 s)
+  sees: holds (0.8 s)
+  marks: holds (3.1 s)
+  tilde: sees what was planted: 'Shall ~/src go' did not come in 15 s:
+  ages: SKIPPED, no build from before /home/runner/work/furb2/furb2/target/builds/0f1a22ba6/furb stands beside it
+  empties: sees what was planted: ['walrus'] stands there after /clear:
+  homeward: sees what was planted: 'ownroom' did not come in 15 s:
+  one_sign: sees what was planted: a number stands beside the sign:
+  roomless: sees what was planted: '(?m)kid +waits for room +cargo xtask' did not come in 15 s:
+  typing: sees what was planted: '┃ the' did not come in 15 s:
+  above_input: sees what was planted: 'asks you +Which store.*click to answer' did not come in 15 s:
+  signs_in: sees what was planted: 'opus answers once you are signed in to Claude' did not come in 15 s:
+  full: sees what was planted: 'CPU full +main, sleep 41 +\\d+ of \\d+' did not come in 25 s:
+  nowhere: sees what was planted: '▪ No folder.*\\n.* Sew a coat' did not come in 15 s:
+  rewinds_on: sees what was planted: 'esc again to rewind' did not come in 15 s:
+  features: sees what was planted: 'Spending +esc[\\s\\S]*?1 h 20 min from wish to done' did not come in 15 s:
+  added: sees what was planted: 'The theme Sunset stays as it was: acent=#' did not come in 15 s:
+  29 scenarios, 1 faults
+alone-1: holds (118.5 s, 46 of processor)
+alone-47: fails (145.9 s, 41 of processor)
+  none: left out are 112 of 280 cases and 232 of 357 scenarios, which are of a kit
+  none: breaks shown holds (1.7 s)
+  none: breaks notes holds (2.6 s)
+  none: window widget holds (4.6 s)
+  strangers: breaks keys holds (2.0 s)
+  strangers: breaks afterlife holds (6.2 s)
+  strangers: breaks keystays holds (1.9 s)
+  strangers: breaks renamed holds (2.7 s)
+  strangers: window keys holds (4.8 s)
+  strangers: window finds holds (6.1 s)
+  strangers: window rewrites holds (3.5 s)
+  strangers: window puts_off holds (4.4 s)
+  none: window otherform is red, and plays again (47.8 s):   came and went: ┃   Prompt    Python   ⌃Y      to main   script  default effort
+  strangers: window holds_all holds (37.4 s)
+  strangers: window import_takes holds (3.7 s)
+  none: window otherform: FAULT:   came and went: ┃   Prompt    Python   ⌃Y      to main   script  default effort
+  otherform: FAULT '[┃▕] half' did not come in 45 s:
+    /tmp/furb-client-0wmdx5_c/room
+     ▄▀▀   █
+     █▀▀ █  █ █▀▀ █▀▀█
+     █   █▄▄█ █   █▄▄█
+     What shall we do in room?
+     ▕ Describe a task, or ask anything
+     ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     / commands   @ files   ⌃P palette
+     ● this window lost what it kept: its file was torn, or of a furb that keeps it
+     in another form, and is kept beside
+     /tmp/furb-client-0wmdx5_c/home/sessions/23026aa0fda9/slot.1.json
+     Work continues after you close this window.
+    came and went: ┃   Prompt    Python   ⌃Y      to main   script  default effort
+  2 worlds, 14 plays, 1 faults
+alone-25: holds (50.8 s, 133 of processor)
+alone-22: holds (83.0 s, 67 of processor)
+alone-46: holds (36.4 s, 21 of processor)
+alone-14: holds (32.5 s, 21 of processor)
+alone-29: holds (120.6 s, 42 of processor)
+alone-13: holds (29.0 s, 25 of processor)
+alone-50: holds (38.6 s, 27 of processor)
