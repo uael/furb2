@@ -24,6 +24,6 @@ about = "Some minutes after the last reply its past leaves the cache of the make
 [settings.start]
 title = "Leave at most"
 type = "number"
-default = 90000
+default = 60000
 words = { "*" = "* tokens" }
 about = "What a past holds once it shrank"

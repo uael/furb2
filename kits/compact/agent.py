@@ -31,7 +31,7 @@ def _sizes():
 def _rooms(sizes):
   """The tokens for the newest work and for the parts that are named, of what a past may begin with."""
   start = min(settings["start"], _most() / 2)
-  return start / 4.5, max(start / 4.5, start * 0.8 - sum(sizes[name] for name in ("first", *asks)))
+  return start / 3, max(start / 4.5, start * 0.8 - sum(sizes[name] for name in ("first", *asks)))
 
 def _parts(names, mine="none"):
   """What stays: the newest work, whatever is named, and the named parts that fit. Of the words of people some 8,000 tokens, and the newest six images."""

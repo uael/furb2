@@ -137,7 +137,7 @@ def small(w):
   w.go("later = 1")
   w.load("compact", engine.KITS["compact"], limits={"scripted": 300000, "scripted/echo": 40000})
   used(w, 41000)
-  assert "newest 4,444 tokens" in w.past("ask")
+  assert "newest 6,667 tokens" in w.past("ask")
 
 def loads(w):
   """A past that is too long is asked for also when this kit loads, and one at rest when it loads meanwhile"""
