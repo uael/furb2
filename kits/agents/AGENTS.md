@@ -28,7 +28,7 @@ A `consult` that is stopped while its agent begins leaves that agent here. In th
 
 | Decision | Weight, and the strongest other |
 |---|---|
-| `/recap` asks no model: his last wish, each session with what it does, what is paused, what still runs, and what is not committed or pushed. Without a moment it begins at the last time that he asked | 88. A model that reads what each did (40): it is asked most often when a limit is reached |
+| `/recap` asks no model: his last wish with the last word of this session as what came of it, each session with what it does, also one at work with nothing new, what is paused, what still runs, and what is not committed or pushed. Without a moment it begins at the last time that he asked | 88. A model that reads what each did (40): it is asked most often when a limit is reached |
 | Its last row says whether the session can be closed, or what is still open | 86. A command of its own (62): he has to know one more |
 | `/recap red door`: words that are no moment seek who has that work, in each session | 86. A word `about=` (60) |
 | `/btw`: a copy answers and ends, the agent goes on, and nothing of it stays in the past | 88. The agent answers between two steps (40): it can turn the work |

@@ -1,7 +1,7 @@
 """agents: others beside you, each a session that people see. Do your own part yourself, and take one for a judgment, a large reading, or work that would hold you up. A new one knows only what you tell it, so it judges well. A copy knows all that you know. A long list goes to a few, each with a share: await asyncio.gather(*[consult(bool, q, fork()) for q in questions])."""
 COMMANDS = {"agents": "Who works here, on what and since when", "rename": "Give this session another name", "recap": "What happened since 2h, or who has a work, by words of it", "btw": "Ask something aside, while the work goes on"}
 FIRST = ["await bash('uname -srm; pwd')", "await models()"]
-vars(me).update({"began": [], "deep": 0, "by": "", "looked": 0} | vars(me))
+vars(me).update({"began": [], "deep": 0, "by": "", "looked": 0, "wish": "unknown"} | vars(me))
 
 def _furb(do, who="", **words):
   a = call("furb", {"do": do, "in": who, **words})
@@ -69,11 +69,11 @@ async def recap(since=""):
   n = re.fullmatch(r"(\d+) ?([mhd])\w*", since)
   if since and not n: return await agents(since)
   at, me.looked = loop.time() - int(n[1]) * {"m": 60, "h": 3600, "d": 86400}[n[2]] if n else me.looked, loop.time()
-  rows = [one for one in await _furb("sessions", ended=True) if one["last"] > at and one["name"] != me.name]
+  rows = [one if one["last"] > at else one | {"said": {"text": "nothing new"}} for one in await _furb("sessions", ended=True) if one["last"] > at or one["does"] not in "rests ended"]
   runs = [id for id, a in calls.items() if a.program not in ("", program.get()) and not a.done()] + [*asks]
   left = (await bash("{ git status --short | cut -c4-; git log --oneline @{u}..; } 2>&- | head -20", ok=None)).lines
   parts = {"Paused": [one["name"] for one in rows if one["does"] == "paused"], "Still runs": runs, "Not committed or pushed": left}
-  return "\n".join([*[f"The last wish: {text}" for who, text in history if who[0] == "@"][-1:], _told(sorted((one for one in rows if one["does"] != "paused"), key=lambda one: one["does"] not in "asks halted")), *(f"{what}: {', '.join(those)}" for what, those in parts.items() if those)] + ["This session can be closed"] * (not runs and not left))
+  return "\n".join([f"The last wish: {me.wish}", _told(sorted((one for one in rows if one["does"] != "paused"), key=lambda one: (one["name"] != me.name, one["does"] not in "asks halted"))), *(f"{what}: {', '.join(those)}" for what, those in parts.items() if those)] + ["This session can be closed"] * (not runs and not left))
 
 async def btw(question: str):
   """Answer a person aside: a copy of you does it, and nothing of it stays here."""
@@ -82,6 +82,7 @@ async def btw(question: str):
 
 @on("say")
 def _held(who, text, *wants):  # who asks reads it, and it costs him no reply
+  if who[0] == "@": me.wish = text
   if wants and who[0] != "@" and "." in who and "" in held: _furb("run", who.rpartition(".")[0], code=f"tell({me.name!r}, 'It is paused, so your question waits until somebody resumes it')\n")
 
 @on("call")

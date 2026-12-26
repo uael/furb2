@@ -42,14 +42,9 @@ def steps(w):
   assert len(w.sent) > before and "" in w.state["held"]
 
 def seeks(w):
-  """Words of a work find who has it, and a recap says first his last wish and who waits for him, and what is open here"""
+  """Words of a work find who has it"""
   got = w.go("/agents('wall')")
   assert "blue" in got and "red" not in got, got
-  w.put("a.txt", "x")
-  w.go("await bash('git init -q . && git add a.txt')")
-  w.go("@Paint the moon")
-  got = w.go("/recap('1d')")
-  assert got.index("wish: Paint the moon") < got.index("Which blue?") < got.index("Paint the door") and "Not committed or pushed: a.txt" in got, got
 
 def aside(w):
   """A question aside goes to a copy, and its answer to the people alone"""
@@ -108,7 +103,7 @@ prove("kits/agents", {
   bounds: ("me.began.append(name)", "pass"),
   pauses: ("and not name:", "and name:"),
   steps: ("loop.call_later(1, pause)", "pass"),
-  seeks: ('not in "asks halted"', 'in "asks halted"'),
+  seeks: ("find.lower().split()", "()"),
   aside: ("say(await consult(str, question, fork()), \"@people\")", "return await consult(str, question, fork())"),
   gives: ("inspect.getsource(v) if inspect.isfunction(v) else ", ""),
   late: ("told += new", "pass"),

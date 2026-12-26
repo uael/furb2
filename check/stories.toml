@@ -82,15 +82,23 @@ wait 2
 send Two
 see/6 heard: Two
 gone stopped'''
-stands = '''engine real 1 | With one word he hears where things stand, his last wish first and none left out
-model a = bash("sleep 60; echo over")
-model say("It waits for your title")
-say Run the slow one and tell me
-see/20 bash
+stands = '''engine real 1 | With one word he hears where things stand: what came of his last wish first, then who waits for him, and each part in work with none left out, also one with nothing new
+begin blue
+model a = bash("sleep 90; echo over"); say("The moon dries")
+in blue: say Paint the moon
+holds/20 furb log blue | grep "The moon dries"
+begin two
+model v = await ask(str, "Which color?", "@people")
+in two: say Go
+holds/20 furb sessions --json | grep '"does":"asks"'
+$ git init -q . && touch a.txt && git add a.txt
+model b = bash("sleep 91; echo over"); say("It waits for your title")
 say I also want a README later
-read/20 I also want a README later
+see/20 It waits for your title
 run recap()
-name/9 last wish: (I also want a README later)[\s\S]*Still runs: [^\n]*bash'''
+name/9 last wish: (I also want a README later)\s+main waits [^\n]*It waits for your title\s+two asks [^\n]*Which color\?\s+blue waits [^\n]*The moon dries\s+Still runs: [^\n]*bash[^\n]*\s+Not committed or pushed: [^\n]*a.txt
+run recap()
+name/9 blue waits [^\n]*(nothing new)'''
 closable = '''engine real 9 | He asks whether a session can be closed, and reads yes, or what is open, not pushed or left on the disk
 begin two
 model v = await ask(str, "Which color?", "@people")
