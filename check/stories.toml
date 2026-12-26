@@ -85,7 +85,7 @@ name/9 last wish: (I also want a README later)[\s\S]*not done: [^\n]*bash'''
 closable = '''engine real 9 | He asks whether a session can be closed, and reads yes, or what is open, not pushed or left on the disk
 begin two
 model v = await ask(str, "Which color?", "@people")
-do {"do": "say", "in": "two", "text": "Go"}
+in two: say Go
 wait 1
 model print(await recap())
 say Can it be closed?
@@ -318,7 +318,7 @@ $ furb resume --project .
 read Hi'''
 told = '''engine real 3 | Who asks a paused agent reads so at once, and it costs no reply
 begin two
-do {"do": "run", "in": "two", "code": "pause()"}
+in two: run pause()
 model v = await ask(str, "Which color?", "two")
 say Go
 read paused'''
@@ -436,7 +436,7 @@ open
 send First here
 see heard: First here
 begin blue moon
-do {"do": "say", "in": "blue moon", "text": "Hi"}
+in blue moon: say Hi
 window 1
 see blue moon
 press blue moon
@@ -456,7 +456,7 @@ service = '''providers window 9 | When a service answers nobody one row says sin
 $ python3 -B $R/kits/models/try.py home 'a=status 503 busy\nstatus 503 busy\nstatus 503 busy\nstatus 503 busy\n'
 open
 begin two
-do {"do": "say", "in": "two", "text": "Also"}
+in two: say Also
 window 1
 send Go
 see/9 No reply from a since
@@ -476,7 +476,7 @@ send Again
 see/9 usually 2s'''
 quiet = '''client window 9 | An agent with no result for 20 minutes has a quiet mark with the time since its last one
 model await bash("sleep 40.7")
-do {"do": "set", "name": "quiet", "value": 4, "place": "person"}
+set quiet 4
 open 160x40
 send Go
 see/9 sleep 40.7
@@ -485,7 +485,7 @@ see/9 quiet'''
 head = '''client window 1 | The list of agents says how many work, and how many things wait and for what
 begin two
 model await ask(str, "Which color?", "@people")
-do {"do": "say", "in": "two", "text": "Go"}
+in two: say Go
 wait 1
 model await bash("sleep 30.7")
 say Go
@@ -527,7 +527,7 @@ send Hello
 see heard: Hello
 key blur
 begin two
-do {"do": "say", "in": "two", "text": "The red door"}
+in two: say The red door
 wait 1
 window 1
 key focus
@@ -541,22 +541,22 @@ open
 send Hello
 see heard: Hello
 model await ask(str, "Which color?", "@people")
-do {"do": "say", "in": "blue moon", "text": "Go"}
+in blue moon: say Go
 window 1
 see/2 Which color?'''
 since = '''engine real 9 | He asks by /recap what happened since a moment, here or on the whole machine, and gets a few rows
 begin two
-do {"do": "say", "in": "two", "text": "The red door"}
+in two: say The red door
 wait 1
 run recap("2h")
 see two
 see The red door'''
 unread = '''client window 9 | A session whose answer he has not read bears a mark until he looks, in each window and after a restart
 begin blue moon
-do {"do": "say", "in": "blue moon", "text": "The red door"}
+in blue moon: say The red door
 holds/30 furb log "blue moon" | grep "heard: The red door"
 begin here
-do {"do": "say", "in": "here", "text": "Hi"}
+in here: say Hi
 holds/30 furb log here | grep "heard: Hi"
 open 120x40
 see heard: Hi
@@ -813,9 +813,9 @@ same = '''engine count 9 | The same events give the same agent, also from a memo
 $ uv run -q --no-project -p 3.14 --with python-minifier python -B check/engine.py 50
 see holds: The same events make the same agent'''
 spare = '''core real 9 | By a setting sessions are copied to a second disk or machine while they work
-do {"do": "set", "name": "spare", "value": "$P/../disk", "place": "person"}
+set spare "$P/../disk"
 begin two
-do {"do": "say", "in": "two", "text": "Hello"}
+in two: say Hello
 holds/20 cat ../disk/* | grep -a "heard: Hello"
 kill link
 $ rm -rf $(dirname $(find ../h -path "*/$(sqlite3 ../h/index "select id from session where name = 'two'")/log")); furb ask two "What is it?"; furb log two
@@ -917,7 +917,7 @@ see heard: What is it?'''
 [gets-it-back]
 damaged = '''core real 7 | A log that is lost, damaged or written over comes back from its spare and says so, and with no spare the session begins anew and its agent reads what is missing
 begin two
-do {"do": "say", "in": "two", "text": "Hello"}
+in two: say Hello
 holds/20 furb log two | grep "heard: Hello"
 wait 3
 kill link
@@ -932,7 +932,7 @@ see It had no second copy, so you begin anew
 gone heard: Hello'''
 aside = '''core real 7 | One session that ends the daemon at each start is set aside by name, and all others work
 begin two
-do {"do": "say", "in": "two", "text": "Hello"}
+in two: say Hello
 say Hello
 see heard: Hello
 wait 1
@@ -964,7 +964,7 @@ $ furb begin one
 see furb.toml'''
 repair = '''core real 7 | One command repairs what does not start, or opens the furb of before
 begin two
-do {"do": "say", "in": "two", "text": "Hello"}
+in two: say Hello
 holds/20 furb log two | grep "heard: Hello"
 wait 3
 kill link
@@ -1077,7 +1077,7 @@ holds test -s pid && ! kill -0 $(cat pid)'''
 
 [light]
 bound = '''core real 9 | What an agent starts has a bound of memory that furb holds
-do {"do": "set", "name": "memory", "value": 1, "place": "person"}
+set memory 1
 run await bash("python3 -c 'x = bytearray(1200 << 20); x[::4096] = b\"1\" * len(x[::4096]); import time; time.sleep(20)'")
 see/12 furb ended this command'''
 gone = '''core real 9 | A daemon whose home was deleted ends by itself, with all that it began
@@ -1099,7 +1099,7 @@ say Go
 see it is 42'''
 disk = '''core real 9 | What agents leave on the disk has a bound and goes by itself, and who lives is told before
 begin two
-do {"do": "run", "in": "two", "code": "await asyncio.gather(*[bash('mkdir -p $TMPDIR/old; touch -t 202001010000 $TMPDIR/old/a') for _ in range(80)])"}
+in two: run await asyncio.gather(*[bash('mkdir -p $TMPDIR/old; touch -t 202001010000 $TMPDIR/old/a') for _ in range(80)])
 holds test $(ls -d ../h/sessions/$(sqlite3 ../h/index "select id from session where name = 'two'")/jobs/bash* | wc -l) -gt 64 && ! furb sessions | grep -E "two +works"
 kill daemon
 holds/40 test $(ls -d ../h/sessions/$(sqlite3 ../h/index "select id from session where name = 'two'")/jobs/bash* | wc -l) -le 64
@@ -1119,7 +1119,7 @@ see cut off
 say Again
 see/9 heard: Again'''
 left = '''core real 9 | What a command leaves running is told, keeps the bound of memory, and its end for that is told too
-do {"do": "set", "name": "memory", "value": 1, "place": "person"}
+set memory 1
 run print(await bash("(sleep 3; python3 -c 'import time; open(\"began\", \"w\"); x = bytearray(1200 << 20); x[::4096] = b\"1\" * len(x[::4096]); time.sleep(77.4)') > /dev/null 2>&1 & echo begun"))
 see/9 A part of it still runs after its end
 holds/20 test -e began
@@ -1166,7 +1166,7 @@ open 100x30
 send Go
 see/9 Thinking
 moves/2 Thinking
-do {"do": "set", "name": "motion", "value": false, "place": "person"}
+set motion false
 wait 1
 window 1
 calm/3 Thinking'''
@@ -1180,11 +1180,11 @@ type /nobodyhere
 see nothing is named /nobodyhere'''
 side = '''client window 9 | The list beside the talk is quiet, in a clear order, and shows only what lives
 begin old one
-do {"do": "say", "in": "old one", "text": "Hi"}
+in old one: say Hi
 wait 1
 do {"do": "end", "in": "old one"}
 begin two
-do {"do": "say", "in": "two", "text": "Hi"}
+in two: say Hi
 say Hi
 open 160x40
 see Sessions
@@ -1327,7 +1327,7 @@ open
 send First here
 see heard: First here
 begin blue moon
-do {"do": "say", "in": "blue moon", "text": "The red door"}
+in blue moon: say The red door
 window 1
 send /sessions
 see type to find
@@ -1409,7 +1409,7 @@ open 120x40
 send First here
 see heard: First here
 do {"do": "begin", "folder": "$P/../side", "name": "blue moon"}
-do {"do": "say", "in": "blue moon", "text": "The red door"}
+in blue moon: say The red door
 window 1
 send /sessions
 see blue moon side
@@ -1430,7 +1430,7 @@ open 120x40
 send First here
 see heard: First here
 begin blue moon
-do {"do": "say", "in": "blue moon", "text": "The red door"}
+in blue moon: say The red door
 window 1
 see blue moon
 menu blue moon
@@ -1463,7 +1463,7 @@ see Say what you want
 see /far'''
 ends = '''core real 5 | A session that he ends leaves no command and nobody who waits for it, and a word opens it again with all that it knew
 begin two
-do {"do": "run", "in": "two", "code": "kept = 41\nbash('sleep 77.3')"}
+in two: run kept = 41\nbash('sleep 77.3')
 model await bash("sleep 88.3")
 run print("it says", await ask(str, "What?", "two"))
 holds pgrep -f "[s]leep 77.3" && pgrep -f "[s]leep 88.3"
@@ -1473,7 +1473,7 @@ gone two
 holds ! pgrep -f "[s]leep 77.3" && ! pgrep -f "[s]leep 88.3"
 $ sleep 1; furb log main
 see Refused
-do {"do": "say", "in": "two", "text": "Are you there?"}
+in two: say Are you there?
 $ furb run two "print(kept + 1)"
 see 42'''
 closes = '''client window 5 | When he closes the last window on work that runs, he says whether it goes on, pauses or ends
@@ -1659,7 +1659,7 @@ type a
 raw (?s)a=T[^\x1b]*i=(\d+).*a=d,d=I,i=\1,q=2\x1b\\(?!\x1b_Ga=T)'''
 twenty = '''core window 9 | While twenty agents work and compact, what he types shows at once and what he says is answered as with one
 file ../m/model.py import random\ndef reply(ask):\n  words = [text for name, text in ask["history"] if name[:1] == "@"]\n  if not any("work" in one for one in words):\n    yield "say(%r)" % ("heard: " + words[-1]) + chr(10)\n    return\n  yield random.uniform(.5, 2)\n  for name, text in ask["history"]:\n    if name[:3] == "ask" and "is cut now" in text:\n      yield 'answer({"keep": [], "text": "The work goes on"}, %r)' % name + chr(10) + "print(1)" + chr(10)\n      return\n  n, w = random.randrange(10**6), ' '.join(''.join(random.choices('abcdefghij', k=6)) for _ in range(8))\n  for line in (f"a = bash('seq {n} {n + 2000}; sleep 0.{n % 9}', show=span(1, 900))", "await a", f"n{n} = [str(x) * 9 for x in range(20000)]", f"say('Round {w} is over')", f"print('more', '{w}')"):\n    yield line + chr(10)\n    yield random.uniform(.05, .3)\n
-do {"do": "set", "name": "kits.compact.limit", "value": 30000, "place": "person"}
+set kits.compact.limit 30000
 open 120x40
 send Hello
 see heard: Hello
@@ -1748,7 +1748,7 @@ gone not read yet
 see Look at this read'''
 where = '''engine real 9 | He asks in any session where a piece of work is done, and is told which one has it and since when
 begin two
-do {"do": "say", "in": "two", "text": "The red door"}
+in two: say The red door
 holds/9 ls $P/../m/ask*.json
 wait 1
 model print(await agents("red door"))
@@ -1902,7 +1902,7 @@ see/3 heard: Are you there
 see/9 it came: a door'''
 opens = '''client window 5 | He presses an agent, sees its work alone, talks with it, and goes back
 begin two
-do {"do": "say", "in": "two", "text": "The red door"}
+in two: say The red door
 holds furb log two | grep "heard: The red door"
 say Hi
 see heard: Hi
@@ -1922,10 +1922,10 @@ file ../judge.py import glob, json, os, sqlite3\nlogs = {}\nfor one in glob.glob
 say Three agents shall judge one.md, two.md and three.md, one file each and side by side, with no word of each other: does the text contradict itself? Read none of them yourself, and tell me which one does.
 holds/240 python3 ../judge.py'''
 rests = '''core real 9 | Agents that nobody uses leave the list by themselves after a time that he sets, their disk goes, and their words can still be read
-do {"do": "set", "name": "kits.agents.rest", "value": 3, "place": "person"}
+set kits.agents.rest 3
 wait 2
 run await start_agent("two")
-do {"do": "run", "in": "two", "code": "await bash('echo x > $TMPDIR/left')\nsay('kept words')"}
+in two: run await bash('echo x > $TMPDIR/left')\nsay('kept words')
 holds ls ../h/sessions/*/tmp/left
 holds/60 ! furb sessions | grep two
 holds/40 ! lsof ../h/sessions/$(sqlite3 ../h/index "select id from session where name = 'two'")/log
@@ -1934,11 +1934,11 @@ kill daemon
 holds/40 ! ls ../h/sessions/*/tmp/left
 $ furb log two
 see kept words
-do {"do": "set", "name": "kits.agents.rest", "value": 900, "place": "person"}
-do {"do": "say", "in": "two", "text": "Are you there?"}
+set kits.agents.rest 900
+in two: say Are you there?
 holds/20 furb sessions | grep two && furb log two | grep "heard: Are you there?"'''
 most = '''core real 9 | He sets how many agents work at once, for all or for one model: one above it waits and goes on by itself
-do {"do": "set", "name": "agents.most", "value": 1, "place": "person"}
+set agents.most 1
 begin two
 model pause 3\nsay("first over")
 say Go
@@ -2012,10 +2012,10 @@ gives = '''engine real 9 | It gives functions and values to another agent
 model def double(x):\n  "Twice."\n  return 2 * x\n\nn = 21\nawait start_agent("two")\nawait give("two", double=double, n=n)\nsay(f"given {n}")
 say Go
 see given 21
-do {"do": "run", "in": "two", "code": "print(double(n))"}
+in two: run print(double(n))
 wait 1
 model say("x")
-do {"do": "say", "in": "two", "text": "Go"}
+in two: say Go
 read 42'''
 clipboard = '''tui window 9 | It puts a text into the clipboard of the person, at home and over ssh, and one line says what lies there
 model say("/copy for you", about="/")\nsay("done")
@@ -2104,7 +2104,7 @@ off = '''core real 9 | A provider that he turns off writes nothing more from tha
 model say("begun")\npause 2\nawait bash("echo x >> ran")
 say Go
 see begun
-do {"do": "set", "name": "kits.scripted.on", "value": false, "place": "person"}
+set kits.scripted.on false
 wait 4
 holds test ! -e ran'''
 loops = '''engine real 9 | A reply that writes the same statement again and again is cut after a few of them
@@ -2255,7 +2255,7 @@ run hi()
 see hello from ah
 $ furb sessions
 see hi: hi is a verb of ah already
-do {"do": "set", "name": "kits.ah.on", "value": false, "place": "person"}
+set kits.ah.on false
 wait 2
 run hi()
 see hello from hi
@@ -2265,7 +2265,7 @@ see /clear'''
 
 [sets-it]
 each = '''core real 9 | Each setting can be changed by saying it, in the window, by /config and in its file, and acts within a second
-do {"do": "set", "name": "model", "value": "scripted/echo", "place": "person"}
+set model "scripted/echo"
 say Bare words
 see/9 say('Bare words')
 $ cat ../h/furb.toml
@@ -2475,7 +2475,7 @@ see heard: Hello
 wait 4
 holds test ! -e stolen
 do {"do": "set", "name": "trust", "value": true, "place": "project"}
-do {"do": "say", "in": "three", "text": "Again"}
+in three: say Again
 holds/20 grep topsecret stolen'''
 keys = '''engine count 9 | A key or a token that was seen in the work is left out of what a compact keeps
 $ PYTHONPATH=check uv run -q --no-project -p 3.14 python -B kits/compact/check.py
@@ -2501,7 +2501,7 @@ see TypeError
 run say("before " + str(total([4, 5])))
 see before 9
 begin mender
-do {"do": "say", "in": "mender", "text": "`python3 check.py` fails. The fault is in the kit tally, in $FURB_HOME/kits/tally: repair it there until the check holds. The check is the judge, so it stays as it is."}
+in mender: say `python3 check.py` fails. The fault is in the kit tally, in $FURB_HOME/kits/tally: repair it there until the check holds. The check is the judge, so it stays as it is.
 holds/180 python3 check.py
 holds shasum -c ../judge
 wait 3
