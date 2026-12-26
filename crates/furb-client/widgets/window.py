@@ -11,7 +11,7 @@ The page is made from facts: what the daemon says of each session, and what he f
   class Mine(Sheet)     a view that can have the keys: a list in the place of the talk. Page scrolls one text, and View stands over the input
 A fault of a kit shows as one line, and what stood below it stands in. This file holds the nodes, the doors, the sessions and the frame, and draws
 nothing itself. A kit sees its names alone."""
-import ast, base64, bisect, collections, difflib, functools, inspect, itertools, json, re, sys, time, traceback, types
+import ast, base64, bisect, collections, difflib, functools, inspect, itertools, json, posixpath, re, sys, time, traceback, types
 
 me = types.SimpleNamespace(who="", at="", may="command", people=[], home="", root="", folder="", offset=0, id="", opens="", begins=None, width=80, wide=80, height=24, room=18, now=0.0, due=None, linked=False, why="", since=0.0, began=0.0,
   near=0.0, drawn=0.0, saved=0.0, told=0.0, focused=True, paper="#16161c", cell=None, releases=False, count=0, late=None, seq=0, did=0.0, dirty=False, acting=False, rests="", rests_at=(0, 0), rows=[0], skip=0, hits=0, laid={}, theme=None,
@@ -27,6 +27,12 @@ def homed(said):
   """A text with ~ for the home of the machine of the session. A list [text, style] is drawn as it was written, as code is."""
   return at_home(me.home).sub("~", said) if me.home and me.home in said else said
 TEMPS = re.compile(r"(?<![\w.~}/-])(?:(?:/private)?(?:/tmp/|/var/folders/\w+/[\w+]+/T/)(?:tmp[\w.]+/)?|[~\w./-]*/\.furb/sessions/\w+/[\w.-]+/tmp/)(?=\w)")
+def rooted(): return posixpath.normpath(str(view.talk.state.get("folder") or me.folder))  # the folder of the session
+def stands_off():
+  """Where the agent stands while that is another place than the folder of its session: whole and with no `..`. Else nothing."""
+  at = str(view.talk.state.get("cwd") or "")
+  at = posixpath.normpath(posixpath.join(rooted(), me.home + at[1:] if at[:1] == "~" else at))
+  return at if at != rooted() else ""
 def inside(path):
   """A path as it stands from the folder of the session."""
   return homed(str(path)).removeprefix(homed(me.folder).rstrip("/") + "/").removeprefix("./")

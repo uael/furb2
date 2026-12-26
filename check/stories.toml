@@ -2468,6 +2468,20 @@ press gave this window /sessions
 see Search sessions'''
 
 [finds-words]
+rooted = '''client window 2 | Wherever the agent stands, the top names the folder of the session, and @ finds its files by a name that the agent can open from there
+file shop/README.md The red door\n
+$ mkdir ../clock
+model me.cwd = "../clock"\nsay("I stand in the clock")
+open
+send Look at the clock
+see I stand in the clock
+gone /..
+see p in
+type @READ
+see shop/README.md
+see select
+key enter
+see p/shop/README.md'''
 from-its-folder = '''core window 2 | The list behind @ names the files from the folder of the session, wherever its agent stands
 file sub/inner.py a\n
 open

@@ -5,7 +5,7 @@ uv run -q --no-project -p 3.14 python -B check/hands.py [LAW ..]
 A law acts as he does, `h.key("ctrl+p")`, `h.types("go")`, `h.press("Send")` for a text that he sees, and looks at `h.page`, `h.draft` and `h.said`. It holds on the widgets as they are, and is
 played again with each fault that stands over it, as `@law((FILE, old, new))`: one that is green then proves nothing. A story of check/stories.toml says that the whole furb does a thing, and a law
 here that a key at a wrong moment does no harm. A kit outside plays its own by `hands.prove(LAWS)` in its check.py."""
-import ast, builtins, functools, itertools, json, os, pathlib, sys, time, tomllib, types
+import ast, builtins, dis, functools, itertools, json, os, pathlib, sys, time, tomllib, types
 
 ROOT = pathlib.Path(os.environ.get("STILL") or pathlib.Path(__file__).resolve().parents[1])
 WIDGETS = "crates/furb-client/widgets"
@@ -168,12 +168,23 @@ def early():
   """Where `[x[0]] * bool(x)` reads what `bool(x)` says is not there: Python works the left side out first."""
   return [f"{file.name}:{node.lineno}" for file in [*sorted((ROOT / WIDGETS).glob("*.py")), *sorted(ROOT.glob("kits/*/window.py"))] for node in ast.walk(ast.parse(file.read_text())) if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult)
     and isinstance(node.right, ast.Call) and getattr(node.right.func, "id", "") == "bool" and node.right.args and isinstance(x := node.right.args[0], ast.Name) and any(isinstance(one, ast.Subscript) and getattr(one.value, "id", "") == x.id and not isinstance(one.slice, ast.Slice) for one in ast.walk(node.left))]
+def unknown():
+  """The names that a file of a window reads and nobody gives it: window.py sees its own alone, a kit those of window.py, and the other files of furb all of them. Such a line fails only once it is drawn."""
+  codes = lambda code: [code, *[inner for one in code.co_consts if isinstance(one, types.CodeType) for inner in codes(one)]]
+  names = lambda file, *ways: {(one.argval, line) for code in codes(compile(file.read_text(), str(file), "exec")) for line, one in lined(code) if one.opname in ways}
+  def lined(code):
+    line = 0
+    for one in dis.get_instructions(code): line = one.positions.lineno or line; yield line, one
+  own = {file: {name for name, _ in names(file, "STORE_NAME", "STORE_GLOBAL")} for file in [*(ROOT / WIDGETS).glob("*.py"), *ROOT.glob("kits/*/window.py")] if file.name != "kernel.py"}
+  first, all_ = own[ROOT / WINDOW], set().union(*(those for file, those in own.items() if file.parent.name == "widgets"))
+  return sorted(f"{name} at {file.relative_to(ROOT)}:{line}" for file, those in own.items() for name, line in names(file, "LOAD_NAME", "LOAD_GLOBAL") if name not in (those if file == ROOT / WINDOW else all_ if file.parent.name == "widgets" else first | those) and not hasattr(builtins, name) and name[:2] != "__" and (name, file.name) != ("settings", "window.py"))  # each kit has its own settings
 
 def prove(laws=LAWS):
   """Plays these laws, or those that the command names, and says of each one that broke what stood there."""
   asked, begun, bad = [one for one in sys.argv[1:] if one[0] != "-"], time.monotonic(), 0
   if both := twice(): sys.exit(f"RED one name for two things: {', '.join(both)}. Whoever calls it gets the later one")
   if at := early(): sys.exit(f"RED what is not there is read all the same at {', '.join(at)}. Write [..] if x else [], in place of [..x[0]..] * bool(x)")
+  if lost := unknown(): sys.exit(f"RED nobody gives these names to the file that reads them: {', '.join(lost)}")
   if not (those := [one for one in laws if not asked or one[0].__name__ in asked]): sys.exit(f"no law has the name {asked}: {', '.join(one[0].__name__ for one in laws)}")
   for f, faults, kits in those:
     why = fault(f, kits)
@@ -470,6 +481,19 @@ def unwritten(hand):
 def unspoken(hand):
   """What furb tells the agent alone leaves a new session as it was: it asks what he wants done, and he chooses its model and kits."""
   h = hand(); had = h.page; h.makes("told", name="memory", text="Two rules", left=0); h.tells(); h.rests(); assert "kits" in had and h.page == had, h.page
+@law((WINDOW, "return at if at != rooted() else \"\"", "return \"\""), (PARTS, "homed(rooted()).rstrip(\"/\").rpartition(\"/\")", "homed(str(view.talk.state.get('cwd'))).rstrip('/').rpartition('/')"))
+def rooted(hand):
+  """The top names the folder of the session wherever its agent stands, and says that beside it. A file behind @ is named so that the agent finds it from there."""
+  h = hand(); h.gives["paths"] = ["shop/README.md"]; h.state(cwd="/home/ada/room/../clock"); h.rests(); top = h.page.split("\n")[0]
+  assert "~/room" in top and "in ~/clock" in top and ".." not in top, top
+  h.types("@READ"); h.rests(); h.key("enter"); assert h.draft.strip() == "@~/room/shop/README.md", h.draft
+  h.state(cwd="/home/ada/room/shop"); h.rests(); assert "in shop" in h.page.split("\n")[0], h.page
+@law((INPUT, "return [*named_so.seen, *(w for w in got if tuple(w[:2]) not in names_)]", "return got"))
+def seen_still(hand):
+  """What a list shows for a word stays while the session reads it anew, so enter takes the lit name and sends nothing."""
+  h = hand(); h.gives["paths"] = ["src/notes.md"]; h.types("@not"); h.rests(); h.gives["paths"] = []; h.rests(24); h.rests()
+  assert "notes.md" in h.page, h.page
+  h.key("enter"); assert h.draft.strip() == "@src/notes.md" and not h.said, (h.draft, h.said)
 
 # What stands over it.
 

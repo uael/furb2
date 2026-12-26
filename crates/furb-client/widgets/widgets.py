@@ -58,18 +58,19 @@ def screen(below):
 @draws("top")
 def top(below):
   """Where he is, and what is wrong with the way there."""
-  folder, _, last = homed(str(view.talk.state.get("cwd") or me.folder)).rstrip("/").rpartition("/")
+  folder, _, last = homed(rooted()).rstrip("/").rpartition("/")
+  off = homed(stands_off()).removeprefix(f"{folder}/{last}/")
   why = [("a newer furb is here  ", "dim"), ("take it", "accent", "newer")] if me.newer else []
   if not me.linked or view.id and not view.talk.come: why = [*shine("loading the session" if me.linked else me.why or "starting", "warn"), (f" {seconds(me.now - (me.since or me.began))}", "dim")]
   if not why and not breadth(): why = [(*one_, "view sessions") for one_ in counted([s for s, _ in near() if s["id"] != view.id])]  # with no side beside the talk
   back = [(*icon("back"), "back")] * bool(view.was) + [(*icon("next"), "ahead")] * bool(view.ahead)
-  room_ = me.width - 2 * edge() - 14 - measured(back) - len(me.at + view.talk.name) - measured(pieces(why))
+  room_ = me.width - 2 * edge() - 14 - measured(back) - len(me.at + view.talk.name) - measured(pieces(why)) - min(len(off) + 6, 30) * bool(off)
   folder, _, last = tailed(f"{folder}/{last}" if folder else last, room_).rpartition("/")
-  return text(("furb  ", "bold accent"), *back, (f"{me.at}  " * bool(me.at), "warn"), (view.talk.name + "  " * bool(view.talk.name), "bold", "view sessions"), (folder + "/" * bool(folder), "dim", "folder"), (last or "/", "", "folder"), right=why, cut=True)
+  return text(("furb  ", "bold accent"), *back, (f"{me.at}  " * bool(me.at), "warn"), (view.talk.name + "  " * bool(view.talk.name), "bold", "view sessions"), (folder + "/" * bool(folder), "dim", "folder"), (last or "/", "", "folder"), *[("   in ", "faint"), (tailed(off, 24), "dim")] * bool(off), right=why, cut=True)
 press("back", tip="click to go back")(lambda _: goes_back())
 press("orders", tip="click to do it")(lambda line: order(line))
 press("newer", tip="click to take the newer furb. What runs goes on")(lambda _: reload())
-press("folder", tip="click to copy the path")(lambda _: copy(str(view.talk.state.get("cwd") or me.folder)))
+press("folder", tip="click to copy the path")(lambda _: copy(rooted()))
 press("view", tip="click to open it")(lambda name: show_view(name.capitalize()))
 press("ahead", tip="click to go forward again")(lambda _: view.ahead and goes_to(view.ahead[-1]))
 def goes_back():

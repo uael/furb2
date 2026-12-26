@@ -198,7 +198,7 @@ used = state("deeds", used=[])  # the commands that he gave last, the newest fir
 def rank_of(name):
   """The place of a command in a list with no letters: the three that he gave last, then those that one wants most."""
   return used.used[:3].index(name) if name in used.used[:3] else 3 + FIRST.index(name) if name in FIRST else 99
-named_so = types.SimpleNamespace(of="", got=[], rows=0, at=0)  # the last answer for a name behind @, and how many rows its list had when
+named_so = types.SimpleNamespace(of="", got=[], rows=0, at=0, word=None, seen=[], since=0)  # the last answer for a name behind @, how many rows its list had when, and the rows that he sees for which word since when
 def files_for(low):
   """What is named like the word behind @. Until the answer for his last letter comes, what still fits of the one before stands, so the list stays open under his finger and no key changes what it does."""
   if (got := given("paths", word=low, folders=False)) is None: return [path for path in named_so.got if not low or places_of(low, path)] if named_so.of == view.id else []
@@ -226,7 +226,10 @@ def found(whole_=False):
     for w in got: at_.setdefault(file_(w), len(at_))
     got.sort(key=lambda w: (at_[file_(w)], w[0].count("/")))
   if sign == "/" and low: got += [[OLDER[w], f"/{w} is this one here"] for w in OLDER if w.startswith(low) and command_of(OLDER[w]) and OLDER[w] not in [g[0] for g in got] and OLDER[w] != low][:2]
-  return got or [w for w in those if apart(low, w[0].lower())] * (sign == "/" and len(low) > 1)
+  got = got or [w for w in those if apart(low, w[0].lower())] * (sign == "/" and len(low) > 1)
+  if named_so.word != (view.id, sign, at[1]) or me.now - named_so.since < 0.3: return got
+  names_ = {tuple(w[:2]) for w in named_so.seen}
+  return [*named_so.seen, *(w for w in got if tuple(w[:2]) not in names_)]  # what he sees stays under his finger, and enter takes it, also when the list was read anew meanwhile
 def apart(low, name):
   """Whether these letters stand in a name one after the other, which is a guess."""
   rest_ = iter(name)
@@ -239,7 +242,7 @@ def takes(to=None):
   draft.caret = next((n for n in range(draft.caret, len(draft.text)) if draft.text[n].isspace() or ord(draft.text[n]) >= SIGN), len(draft.text))  # all of the name around the caret goes
   gap = " " * (not draft.text[draft.caret:draft.caret + 1].isspace())
   if id_ and sessions_named(name)[0]["id"] != id_[0]: return change(at[2] - 1, draft.caret, puts_in("session", f"{name} of {sort[11:]}", id_[0]) + gap)
-  if at[0] == "@" and sort == "file" and name[-1:] != "/": change(at[2] - 1, draft.caret, puts_in("file", name) + gap)
+  if at[0] == "@" and sort == "file" and name[-1:] != "/": change(at[2] - 1, draft.caret, puts_in("file", f"{homed(rooted())}/{name}" if stands_off() and name[0] not in "/~" else name) + gap)
   else: change(at[2], draft.caret, name + gap * (name[-1:] != "/"))
 press("take", tip="click to take this one")(takes)
 def takes_it():
@@ -266,6 +269,8 @@ def _(*_):
 def listed(below):
   """The names that fit, over the input: eight rows with his letters lit, and below them what the row of the chosen one cuts."""
   got, fit = found(), rows_()
+  at_ = got and (view.id, *word()[:2])
+  if named_so.word != at_: named_so.word, named_so.seen, named_so.since = at_, [], me.now
   if not got and unsure() and word()[1]: return plate(column(text(*shine("looking for", "dim"), (f" {word()[1]}", ""), lead="  ", cut=True), *[""] * (named_so.rows - 1) * (me.now - named_so.at < 2)), "fill", soft=False, edge="level")
   if not got: return plate(text((f"nothing is named {nobody()}", "warn"), lead="  ", cut=True), "fill", soft=False, edge="level") if nobody() else None
   at, (sign, low, _), room_ = hand.pick % len(got), word(), me.width - 2 * edge() - 4
@@ -286,7 +291,7 @@ def listed(below):
     return row(text(" ", w=2), text((sign, look_), *lettered(tailed(name, wide - 2 - len(sign)), low, look_, look_), w=wide - 2, cut=True), text(" ", w=2), text((says(about), "" if on_ else "dim"), grow=True, cut=True), *[text((f"  {key_}", "" if on_ else "faint"), w=len(key_) + 2)] * bool(key_), text(" ", w=2), **o)
   cut_ = lambda w: not sort(w[1]) and len(says(w[1])) > room_ - wide
   all_, seen_ = says(got[at][1]), got[lo:lo + fit]
-  named_so.rows, named_so.at = len(seen_), me.now
+  named_so.rows, named_so.at, named_so.seen = len(seen_), me.now, got[:lo + fit]
   under = ["", text((short(all_, 2 * room_ - 16) * cut_(got[at]), ""), lead="  "), *[""] * (len(all_) <= room_ - 2 or not cut_(got[at]))] if 2 * sum(map(cut_, got)) >= len(got) and any(map(cut_, seen_)) else []
   many_ = " ".join([f"{len(got)} {'names' if sort(got[0][1]) else 'found'}"] * bool(low or sort(got[0][1])) + ["  type to find more"] * (not low))
   return plate(column(*[drawn_(n, *w) for n, w in enumerate(seen_, lo)], *[text((many_, "faint"), lead="  ")] * (len(got) > fit), *under), "fill", pad=1)
