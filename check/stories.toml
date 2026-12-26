@@ -256,7 +256,6 @@ see This is the code that runs under you
 key esc
 press program reply
 see inner note'''
-made-up = '''reader window 9 | When a model made up a result, one row says so at that place'''
 grey = '''tui window 9 | After a program failed or was stopped, its lines that never ran are grey
 model x = 1\nraise ValueError("bad")\nsay("never")
 open
@@ -587,7 +586,6 @@ wait 1
 run recap("2h")
 see two
 see The red door'''
-mark = '''reader window 9 | A mark shows where he last looked, so he reads on from there'''
 unread = '''tui window 9 | A session whose answer he has not read bears a mark until he looks, in each window and after a restart
 do {"do": "begin", "folder": "$P", "name": "blue moon"}
 do {"do": "say", "in": "blue moon", "text": "The red door"}
@@ -1129,7 +1127,6 @@ reads
 type /
 wait 0.5
 reads'''
-theme = '''theme window 9 | He moves through sets of colors with the page as the sample, enter keeps one, esc brings the old one back, and his own and those of kits stand beside them'''
 motion = '''tui window 9 | A light rolls over the word of what works, one at a time, and one setting stops all motion
 model pause 20\nsay("over")
 open 100x30
@@ -1304,9 +1301,7 @@ see over
 press printf
 see step 3
 gone step 1'''
-thinks = '''reader window 9 | While a model thinks one row shows its last words and its tokens, and a click opens all of it'''
 opens = '''shortcuts window 9 | One key opens all that the last command wrote, and folds it again'''
-link = '''reader window 9 | A link to a text opens whole in the window, and esc leads back'''
 
 [dictates]
 
@@ -1625,7 +1620,6 @@ gone ??
 gone .furb'''
 
 [more-than-words]
-visuals = '''visuals window 9 | An agent puts a chart, a table or a few buttons into its answer, and what he presses comes back to it'''
 
 [never-lags]
 key = '''painter window 1 | A key shows in the next frame and each turn of the wheel counts, in a session of any length, a folder of 100,000 files and a draft of 5,000 words
@@ -2534,7 +2528,6 @@ $ cat README.md
 see on Windows through WSL'''
 
 [looks-inside]
-names = '''reader window 9 | A name in a program tells under the pointer its type, what it holds and who bound it, never a key, and a press opens its parts'''
 learned = '''learn window 9 | When an agent recorded what it learned one row says so, and a press shows what and where'''
 function = '''git window 9 | He opens a function that an agent wrote into a file, and asks at a line for a change'''
 
