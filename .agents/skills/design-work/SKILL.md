@@ -6,27 +6,16 @@ description: Use before you change check/, release/, prove.yml or the hook of a 
 
 A name behind `old:` is a file of the furb before this one, kept for its worked example: `git show 852188e4a:PATH` prints it.
 
-How to write a test stands in `testing`, how several owners share the work in `coordinate`, how a decision is taken in `design`. These were weighed for a furb whose tools were a hundred programs behind one door, `old:xtask/`. The reasons hold, and this does the work now:
-
-| Then | Now |
-|---|---|
-| `cargo xtask check`, each check by its name | `check/wall.py [OWNER or STORY]`: each story on the real program, and the `check.py` of each kit outside |
-| `cargo xtask try` | `trial.py` of the skill `testing` |
-| `cargo xtask land` | `git commit -m 'TITLE' -- PATHS` on `main`, which `check/hooks/pre-commit` judges |
-| `target/ready`, which each landing moved | `release/ready.py`, which somebody calls: it brings what is committed into the furb of the person, once `FIRST` held |
-| the suite at GitHub | `.github/workflows/prove.yml` |
-| walls of lines, `old:xtask/check/lines.py` | `check/bounds.py`, with `check/given.toml` |
-| `old:xtask/check/criteria.toml` and `old:xtask/check/accept.py` | `check/stories.toml`: a story holds once its play ran |
+How to write a test stands in `testing`, how a change goes in beside others in `contribute`, how a decision is taken in `design`. Most of this was weighed for a furb with a hundred tools behind one door, and its reasons hold.
 
 ## How a change goes in
 
 - **What a commit waits for.** The bounds, some seconds, 92. Every short check first 30: at a load of 50 to 100 a dozen changes waited for one. All checks of a change 45: 60 s of processor at each commit. The names in a text were once looked at only afterwards, and a wrong one stood at the window of a person for two hours: so call `docs/check.py` yourself before you commit a text.
-- **What it takes.** The paths that its author names, as they stand at that moment, 90. By `git commit` in the shared folder alone 45: of 120 that eight owners made side by side 85 failed on the index. `draft/commit.py` has an index of its own and tries again when somebody else was first.
+- **What it takes.** The paths that its author names, as they stand at that moment, 90. By `git commit` in the shared folder alone 45: of 120 that eight owners made side by side 85 failed on the index. `commit.py` of the skill `contribute` has an index of its own and tries again when somebody else was first.
 - **What it takes of a file that two have open.** The open changes at the lines that its author names, as `src/a.rs:12-20`, 88, by the same program: they stand in the shared folder already. A patch 70: he must cut out the lines of the other. His own copy of the file 45: it takes back what others committed since. To wait for the other 40: owners made clones of 10 GB for one line.
 - **What it refuses.** One that adds above a bound, 88, with no room for what a cut of the last hours took out, 85 over 45: a red check after it stopped nobody, and `main` grew by 5,000 lines in 17 hours. A text that is told to be too long, 30, grew on: eight of them did for an afternoon. To refuse each that is too long already, 55, would hold back a typo, so one that takes away always goes in. A word that lets one through, 40: it would stand in each title.
 - **What nothing refuses now, and was worth its place.** One that undoes in a file what a commit of the last day changed there, unless its title names that commit, 90: a draft copied over a newer `main` had taken out three changes of others, and a merge after such a copy names no conflict. So read `git diff HEAD -- PATHS` before you commit. And whatever is no repair from who broke a check that is red, 80: 20 of 104 were red on one commit, since a red check stopped nobody. To hold all, 20: 25 commits an hour would wait for one. Only who is named with certainty was held: two at most, for a check that held before, that no bound ended and that chance did not break in its last eight runs.
 - **How one tries his change beside others.** The last commit with these files over it, in a copy that each call makes anew, 88, whose build begins from the one of the tree: 7 s after an edit in place of 102 s. One with a name 55: work lives in it once more.
-- **What keeps work on `main`.** Words alone now, 20 then: ten branches and 21 trees stood beside it. A hook that refuses a branch, 88, comes back when one shows up.
 - **What puts the hook in its place.** Who clones furb, by `git config core.hooksPath check/hooks`: git takes no hook from a clone.
 - **How many build at once.** One, in the one `target`, for which cargo waits by itself. As many as are asked for, each into a folder of its own, 88 then: a machine of 36 GB went down for memory by it. One lock for all commands 30: one check held it for 187 s while five waited.
 - **What makes a build fast.** Cargo alone, and a copy that takes `target` by `cp -c`, 88. A store beside cargo 40: a build after an edit took 12.2 s with it in place of 6.4.
@@ -37,7 +26,6 @@ How to write a test stands in `testing`, how several owners share the work in `c
 ## When a check runs, and who hears of it
 
 - **When all of it runs.** At each push, at GitHub, spread over its machines, 92, and nobody waits for it. In rounds on this machine after each change 45: they held it for 300 minutes of a day. What takes many machines runs there at set hours, 85, as the wall with `--kills` each night: one check in 32 shares took half of them at each push, and the plays of all stood in the line for 20 minutes.
-- **What a call by hand plays.** What its words name. Each check with no proof for the digest of all that it read, 90 then, needed a head in each file that said what it reads, and one that forgot a place would hold on a text that nobody proved. The paths of the diff 60: they forget what others brought, and play again what held. Everything each time 20.
 - **Where a check is declared.** In one place with what it proves, 92: a story and its play are one entry, and the laws of a kit stand in its `check.py`. A list of all beside them 40: nine of fourteen open branches had edited that one list.
 - **Who hears of a red.** Those alone whose commits changed a file that its fault names, 88. All who changed what it reads 30: one that was only too slow was told to eight agents, and each read it whole. One that never held, or that more than two could have broken, goes to the owner of its story, and one that its bound ended to the owner of the tools, 80. One that failed and then held alone is no green, 75: taken out, 35, nobody would see its fault. `check/wall.py` names the owner of each red, and nothing tells it to him by itself yet.
 - **What is told of a red.** Why, also when it is asked for again on the same files, 88: `target/wall.json` keeps it, and `--red` plays those alone. To play each again each time 45: one that was red on `main` cost each author its 60 s at each run.

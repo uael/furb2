@@ -2,7 +2,7 @@
 
 A name behind `old:` is a file of the furb before this one, kept for its worked example: `git show 852188e4a:PATH` prints it.
 
-Load `testing` before you write a play or a law, `prove` before you repair a red, `design-work` before you change when one runs or what a commit waits for. The head of each program here says its words, and `check/play.py` each step of a play.
+Load `testing` before you write a play or a law, `repair` before you repair a red, `design-work` before you change when one runs or what a commit waits for. The head of each program here says its words, and `check/play.py` each step of a play.
 
 ## The loop is the product
 
