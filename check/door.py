@@ -8,6 +8,7 @@ import contextlib, ctypes, os, pathlib, re, shutil, subprocess, sys, tempfile, t
 
 ROOT, HOME, MAC = pathlib.Path(__file__).resolve().parents[1], pathlib.Path.home(), sys.platform == "darwin"
 TAKES = r"PATH|USER|LOGNAME|TERM|LANG|LC_\w+|CI|SDKROOT|CPATH|LIBRARY_PATH|VIRTUAL_ENV|(CARGO|RUST|UV|PYTHON|GITHUB|RUNNER|TIKTOKEN)\w*|GH_TOKEN|GIT_INDEX_FILE|CLAIMS|WALL|STILL|FURB_PLAYED|FURB_ACCOUNTS"
+KIND = "fd"  # how the name of each folder of a run begins
 WRITES = ".cache/uv", ".cache/furb/made", ".cache/furb-voice", ".cargo/registry", ".cargo/git", ".npm"
 LENT = ".cache/furb/interpreter", ".cache/furb-tiktoken", ".local/share/uv", ".local/share/mise", ".config/mise", "Library/Caches/ms-playwright", ".Trash", *WRITES
 CLEARS = """for one in "$0"/*/h2; do [ ! -d "$one" ] || hdiutil detach -force "$one" || sudo -n umount "$one"; done
@@ -45,7 +46,7 @@ def closes(at, maker):
   def lives(pid):
     try: return os.kill(pid, 0) is None
     except OSError as fault: return isinstance(fault, PermissionError)
-  for one in at, *(str(one) for one in pathlib.Path("/tmp").glob("fd*-*") if (by := re.match(r"fd(\d+)-", one.name)) and not lives(int(by[1]))):
+  for one in at, *(str(one) for one in pathlib.Path("/tmp").glob(KIND + "*-*") if (by := re.match(KIND + r"(\d+)-", one.name)) and not lives(int(by[1]))):
     for _ in range(100):
       if not (left := those(one)): break
       for pid in left:
@@ -64,7 +65,7 @@ def inside(): return "DOOR" in os.environ and (not MAC or ctypes.CDLL(None).sand
 def enters(*command):
   """Goes behind the door with this command, which keeps the number of this process."""
   if inside(): os.execvp(command[0], command)
-  at = tempfile.mkdtemp(prefix=f"fd{os.getpid()}-", dir="/tmp")
+  at = tempfile.mkdtemp(prefix=f"{KIND}{os.getpid()}-", dir="/tmp")
   (HOME / ".cache/furb/made").mkdir(parents=True, exist_ok=True)
   for one in LENT:
     if (HOME / one).exists() and not (to := pathlib.Path(at, one)).exists(): to.parent.mkdir(parents=True, exist_ok=True); to.symlink_to(HOME / one)

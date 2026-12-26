@@ -57,7 +57,7 @@ def faults(door):
           if line[:4] == "left" and way == "wait": ran.send_signal(signal.SIGKILL)
       told = dict(one.split(" ", 1) for one in said if " " in one)
       if set(told) < {"home", "rex", "left"}: bad.append(f"{way}: it did not run: {said[-3:]}"); continue
-      if not told["home"].startswith("/tmp/fd"): bad.append(f"{way}: its home is {told['home']}")
+      if not told["home"].startswith("/tmp/f"): bad.append(f"{way}: its home is {told['home']}")
       if "planted" in str(said): bad.append(f"{way}: names of the caller came in: {said}")
       if MAC and (went := [name for name in ("delete", "move", "write", "link", "socket", "signal") if told.get(name) != "refused"]): bad.append(f"{way}: not refused: {went}")
       if MAC and not ((at / "keep").is_dir() and (at / "file").read_text() == "as it was"): bad.append(f"{way}: what was planted outside is not as it was")
@@ -73,7 +73,7 @@ if __name__ == "__main__":
   if bad: sys.exit(1)
   for old, new in [("(deny file-write*)", ""), ("(deny network-outbound", "(allow network-outbound"), ("(deny signal)", "")] * MAC + [("os.kill(pid, 9)", "pass"), ('"PATH|', '"REX_.*|PATH|')]:
     with tempfile.TemporaryDirectory() as folder:
-      (planted := pathlib.Path(folder) / "door.py").write_text(one := (HERE / "door.py").read_text().replace(old, new))
+      (planted := pathlib.Path(folder) / "door.py").write_text((one := (HERE / "door.py").read_text().replace(old, new)).replace('KIND = "fd"', 'KIND = "fe"'))  # else the closer of a good door, that of a play beside this, ends what this one leaves
       if one == (HERE / "door.py").read_text(): sys.exit(f"No fault is planted: {old!r} has no place in door.py")
       seen = faults(planted)
     print(f"{'holds: a door with a fault is seen' if seen else 'BLIND'}: {new!r} for {old!r}: {seen[:1]}")
