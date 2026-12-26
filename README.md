@@ -126,6 +126,8 @@ git diff | furb ask review "Review this change. Reply with only the worst proble
 
 `furb ask` waits for the answer and prints it alone, `--type bool` or `--type 'list[str]'` gives it a form, and `furb --help` has the rest.
 
+`furb --at my-server` opens your sessions on another machine over `ssh`, where furb has to be installed too.
+
 **You come from Claude Code?** Your `CLAUDE.md`, `AGENTS.md`, skills and commands work unchanged. Hooks and permission rules are not read, so your deny rules do not hold here.
 
 ## Read on

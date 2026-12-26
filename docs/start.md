@@ -2,7 +2,7 @@
 
 Each step takes a minute or two and works by itself.
 
-1. **Open it.** `cd my-project`, then `furb`. Come back in a month, and `furb` in this folder opens the same session. Ctrl+N begins another one beside it.
+1. **Open it.** `cd my-project`, then `furb`. Come back in a month, and `furb` in this folder opens the same session. Ctrl+N begins another one beside it, and until your first word the row under the input sets its folder, name, kits and model.
 2. **Say something real.** Take a task that you had to do today anyway, and say it as you would to a colleague. You see the program grow, and each line begins to run before the next is written. Beside a line stands what came of it. Press it to see more.
 3. **Interrupt.** Write while it works and press Enter: it goes on from there with your words. `■ stop` beside a command ends that one alone, and Esc twice ends all.
 4. **Hand it things.** `@` brings a file, a folder or an agent, `$` a skill and `/` a command. Paste an image with Ctrl+V.
@@ -15,4 +15,4 @@ Each step takes a minute or two and works by itself.
 
 When furb or a session does not start, `furb repair` in a shell mends what it can and says what was wrong.
 
-`/help` finds each key and command by a few letters, and `/config` each setting with what it does.
+`/help` finds each key and command by a few letters, `/config` each setting with what it does, and `/history` whatever you once sent.
