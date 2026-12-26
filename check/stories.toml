@@ -1025,6 +1025,12 @@ wait 2
 see second
 key up
 see first words'''
+closes = '''core real 9 | What a client says before he closes is heard to its end, also by a session that still opens
+say Hello
+see heard: Hello
+file five.py import json, os, socket\nlink = socket.socket(socket.AF_UNIX)\nlink.connect(os.environ["FURB_HOME"] + "/socket")\nsays = lambda **line: link.sendall(json.dumps(line).encode() + bytes([10]))\nsays(key="b", do="begin", name="two", folder=os.getcwd(), copy=["main", None])\nfor line in link.makefile():\n  if json.loads(line).get("given", {}).get("key") == "b": break\n[says(key=str(n), do="say", text=f"word {n}", **{"in": "two"}) for n in range(5)]\nlink.close()\n
+$ python3 five.py
+holds/30 test $(furb log two | grep -c "@owner: word [0-4]") = 5'''
 
 [arrives-once]
 pipe = '''core real 7 | A long text by a pipe arrives whole, and who waits for an answer gets it however often the daemon begins anew
@@ -1087,8 +1093,8 @@ see last'''
 damaged = '''core real 7 | A log that is lost, damaged or written over comes back from its spare and says so, and with no spare the session begins anew and its agent reads what is missing
 begin two
 in two: say Hello
-holds/20 furb log two | grep "heard: Hello"
-wait 3
+holds/20 cat $(find ../h/spares -type f) | grep -a "heard: Hello"
+wait 2
 kill link
 $ log=$(find ../h -path "*/$(sqlite3 ../h/index "select id from session where name = 'two'")/log"); rm -f $log-*; head -c 8192 /dev/zero | dd of=$log conv=notrunc 2>/dev/null; furb ask two "What is it?"; furb log two
 see heard: What is it?
@@ -1134,8 +1140,8 @@ see furb.toml'''
 repair = '''core real 7 | One command repairs what does not start, or opens the furb of before
 begin two
 in two: say Hello
-holds/20 furb log two | grep "heard: Hello"
-wait 3
+holds/20 cat $(find ../h/spares -type f) | grep -a "heard: Hello"
+wait 2
 kill link
 $ log=$(find ../h -path "*/$(sqlite3 ../h/index "select id from session where name = 'two'")/log"); rm -f $log-*; head -c 8192 /dev/zero | dd of=$log conv=notrunc 2>/dev/null; rm -f ../h/index-*; echo this is no list of the sessions at all > ../h/index; furb repair
 see second copy stands in its place
@@ -1149,6 +1155,89 @@ see heard: What is it?
 see heard: Hello
 see The furb of now does not start
 see So the one of before serves'''
+numbers = '''core real 9 | However a log is lost, no new call bears the name of one of before, and the agent reads that it begins anew
+begin two
+$ furb run two 'bash("sleep 60")'
+holds/20 ls ../h/sessions/*/jobs | grep bash
+kill link
+$ log=$(find ../h -path "*/$(sqlite3 ../h/index "select id from session where name = 'two'")/log"); rm -rf $log* ../h/spares; furb ask two "What now?"; furb run two 'bash("true")'; furb log two
+see heard: What now?
+see It had no second copy, so you begin anew
+holds/20 furb log two | grep bash1000'''
+once = '''core real 9 | A command that ran as its session was lost does not run a second time, and its agent reads that nobody knows
+begin two
+$ furb run two 'bash("echo ran >> ran; sleep 60")'
+holds/20 grep ran ran
+holds/90 cat ../h/spares/* | grep -a "echo ran"
+kill link
+$ rm -rf $(dirname $(find ../h -path "*/$(sqlite3 ../h/index "select id from session where name = 'two'")/log")); furb ask two "What is it?"; furb log two; sleep 2; echo it ran $(wc -l < ran) times
+see heard: What is it?
+see nobody knows whether it ran
+see/1 it ran 1 times'''
+refused = '''core real 9 | A log that nobody can read for a moment is no damage: its session waits, and goes on with all that it knew
+begin two
+in two: say Hello
+holds/20 furb log two | grep "heard: Hello"
+holds/20 ls ../h/spares
+kill link
+$ log=$(find ../h -path "*/$(sqlite3 ../h/index "select id from session where name = 'two'")/log"); chmod 0 $log; furb ask two "What is it?"; chmod 600 $log; furb ask two "And now?"; furb log two; ls -d $(dirname $log)/damaged* || echo nothing is set aside
+see heard: And now?
+see heard: Hello
+see nothing is set aside
+gone You go on from its second copy'''
+away = '''core real 9 | While the disk of the second copies is away a damaged log waits for it, and begins nothing anew
+set spare "$P/../disk"
+begin two
+in two: say Hello
+holds/20 cat ../disk/* | grep -a "heard: Hello"
+wait 2
+kill link
+$ log=$(find ../h -path "*/$(sqlite3 ../h/index "select id from session where name = 'two'")/log"); mv ../disk ../away; rm -f $log-*; head -c 8192 /dev/zero | dd of=$log conv=notrunc 2>/dev/null; furb ask two "What is it?"; furb ask main "And you?"; sleep 2; mv ../away ../disk || rmdir ../disk; furb ask two "And now?"; furb log two
+see that folder is not there
+see heard: And you?
+see heard: And now?
+see heard: Hello
+see You go on from its second copy'''
+disk = '''core real 9 | When the whole disk of the sessions is gone each one opens from its second copy with all that it knew
+set spare "$P/../disk"
+begin two
+in two: say Hello
+holds/20 cat ../disk/* | grep -a "heard: Hello"
+wait 2
+kill link
+$ mkdir ../h2 && export FURB_HOME=$(cd ../h2 && pwd) && furb begin new && cp ../h/furb.toml ../h2 && furb repair; furb ask two "What is it?"; furb log two
+see stood only as a second copy
+see heard: What is it?
+see heard: Hello
+see You go on from its second copy'''
+heap = '''core real 9 | A saved memory that the disk changed is thrown away, and the agent plays its past
+say Hello
+see heard: Hello
+$ for n in 1 2 3 4 5 6; do furb run main "x$n = sum(n * n for n in range(4000000))"; done
+holds/90 ls ../h/sessions/*/heap
+kill link
+$ python3 -c 'import glob, os; path = glob.glob("../h/sessions/*/heap")[0]; size = os.path.getsize(path); file = open(path, "r+b"); [(file.seek(at), file.write(bytes([255]) * 4096)) for at in range(size // 8, size, 65536)]'; furb ask main "What is it?"; furb run main 'say(f"it holds {x6 % 1000}")'
+see heard: What is it?
+holds/20 furb log main | grep "it holds [0-9]"'''
+way-on = '''core real 9 | A past that does not come out again names the way on: a copy from before the row that differs
+begin two
+$ furb ask two Hello; furb run two 'x = 6'; furb ask two "And now?"
+kill link
+$ log=$(find ../h -path "*/$(sqlite3 ../h/index "select id from session where name = 'two'")/log"); sqlite3 $log "update log set said = replace(said, 'x = 6', 'say(6)') where said like '%x = 6%'"; furb ask two "What is it?" > ../said 2>&1; cat ../said; line=$(grep -o "await call.*})" ../said | head -1); furb run main "$line"; furb ask two-before "What is it?"; furb log two-before
+see A copy goes on from before it
+see heard: What is it?
+see heard: Hello'''
+how-many = '''core real 9 | Of a damaged log he and its agent read how old the copy is, how many words of people came after it, and where the old one stands
+begin two
+in two: say Hello
+holds/20 furb log two | grep "heard: Hello"
+$ for n in 1 2 3 4 5; do furb ask two "$n $(head -c 900 /dev/zero | tr '\\0' x)" > /dev/null; done
+holds/20 ls ../h/spares/*
+kill link
+$ log=$(find ../h -path "*/$(sqlite3 ../h/index "select id from session where name = 'two'")/log"); sqlite3 $log "pragma wal_checkpoint(truncate)"; page=$(sqlite3 $log "select pageno from dbstat where name = 'log' and path = '/000/'"); dd if=/dev/zero of=$log bs=4096 seek=$((page - 1)) count=1 conv=notrunc 2>/dev/null; furb ask two "What is it?"; furb log two > ../said; cat ../said; echo "$(($(grep -o "wrote to you [0-9]*" ../said | head -1 | tr -dc 0-9) + $(grep -c "asks as" ../said) - 1)) of 5 in all"
+see heard: What is it?
+see 5 of 5 in all
+see What is left of the old'''
 
 [comes-back]
 links = '''tui window 7 | The window links again by itself, says what it waits for, and keeps his draft
@@ -2438,6 +2527,37 @@ say Go
 read ZeroDivisionError
 run print(x + 1)
 see 42'''
+name = '''core real 9 | A name with a sign in it that no file can bear ends nothing, and the daemon goes on
+say Hello
+see heard: Hello
+$ lsof -t "$FURB_HOME/socket" > ../pid; furb run main 'a = bash("sleep 60"); pause("bash" + chr(0) + a.id[4:]); stop("bash/../" + a.id[4:])'; sleep 1; furb ask main Again
+see heard: Again
+holds/9 test "$(lsof -t "$FURB_HOME/socket")" = "$(cat ../pid)"'''
+locked = '''core real 9 | A disk that takes no draft for a while ends one write, and the daemon goes on
+say Hello
+see heard: Hello
+file lock.py import sqlite3, time\nlink = sqlite3.connect("../h/index")\nlink.execute("begin immediate")\nprint("locked", flush=True)\ntime.sleep(9)\n
+file note.py import json, os, socket\nlink = socket.socket(socket.AF_UNIX)\nlink.connect(os.environ["FURB_HOME"] + "/socket")\nlink.sendall(b'{"key": "1", "do": "note", "name": "draft.x", "value": "half"}' + bytes([10]))\nprint(next(line for line in link.makefile() if "kept" in line))\n
+$ lsof -t "$FURB_HOME/socket" > ../pid; python3 lock.py > ../said 2>&1 & while ! grep -q locked ../said; do sleep 0.1; done; python3 note.py; sleep 7; furb ask main Again
+see heard: Again
+holds/9 test "$(lsof -t "$FURB_HOME/socket")" = "$(cat ../pid)"'''
+packs = '''core real 9 | No command of an agent lets git pack a folder in which others commit
+say Hello
+see heard: Hello
+$ furb run main 'say("packs " + " ".join((await bash("git config gc.auto; git config maintenance.auto")).split()))'; sleep 1; furb log main
+see packs 0 false'''
+held = '''core real 9 | A command whose supervisor went down with the machine says how much memory it had held
+say Hello
+see heard: Hello
+$ furb run main 'say(str((await asyncio.gather(bash("python3 -c \"import time; x = bytes([1]) * 400000000; time.sleep(60)\""), return_exceptions=True))[0]))' > /dev/null 2>&1 &
+holds/30 f=$(ls -t ../h/sessions/*/jobs/bash*/claim | head -1) && test $(od -An -tu8 -j16 -N8 $f) -gt 300000000
+$ f=$(ls -t ../h/sessions/*/jobs/bash*/claim | head -1); kill -9 $(od -An -tu4 -j4 -N4 $f) $(od -An -tu4 -N4 $f)
+holds/30 furb log main | grep "It had held 0.4"'''
+chance = '''core real 9 | Two copies of one agent draw other numbers, and so do two new ones
+say Hello
+see heard: Hello
+$ furb run main 'import random; await fork("a"); await fork("b")'; furb begin c; furb begin d
+holds/30 for one in a b c d; do furb run $one 'import random; say(f"draws {random.random()}")'; done; sleep 1; test $(for one in a b c d; do furb log $one | grep -o 'draws 0[.][0-9]*' | tail -1; done | sort -u | wc -l) = 4'''
 
 [any-model]
 changes = '''client window 2 | He changes model and effort of any agent by a press or /model, and its next reply takes it
