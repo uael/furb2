@@ -198,6 +198,12 @@ used = state("deeds", used=[])  # the commands that he gave last, the newest fir
 def rank_of(name):
   """The place of a command in a list with no letters: the three that he gave last, then those that one wants most."""
   return used.used[:3].index(name) if name in used.used[:3] else 3 + FIRST.index(name) if name in FIRST else 99
+named_so = types.SimpleNamespace(of="", got=[], rows=0, at=0)  # the last answer for a name behind @, and how many rows its list had when
+def files_for(low):
+  """What is named like the word behind @. Until the answer for his last letter comes, what still fits of the one before stands, so the list stays open under his finger and no key changes what it does."""
+  if (got := given("paths", word=low, folders=False)) is None: return [path for path in named_so.got if not low or places_of(low, path)] if named_so.of == view.id else []
+  named_so.of, named_so.got = view.id, got
+  return got
 def found(whole_=False):
   """What this word can become, each as [name, what it is], the best first. whole_ says instead whether it is such a name already."""
   if hand.shut or not (at := word()): return []
@@ -205,7 +211,7 @@ def found(whole_=False):
   low = low.lower()
   if sign == "/": those = [[c["name"], c["about"]] for c in sorted(all_commands(), key=lambda c: (rank_of(c["name"]) if not low else 99, c.get("kit", "furb") != "furb", c["name"]))]
   elif sign == "@":
-    those, paths = callable_(), [[path, "folder" if path[-1:] == "/" else "file"] for path in given("paths", word=at[1], folders=False) or []]
+    those, paths = callable_(), [[path, "folder" if path[-1:] == "/" else "file"] for path in files_for(at[1])]
     if not low: paths = [[path, "file"] for path in changed_()] + sorted((one for one in paths if one[0] not in changed_()), key=lambda one: (one[1] != "folder", one[0].lower()))  # what the agent changed last, then as in a folder
     few = len(those) if low else 0  # of a bare @ the files are seen first
     those = [*those[:few], *paths, *those[few:]]
@@ -247,21 +253,20 @@ def nobody():
   """The name behind a sign that he writes now and that nobody has, or nothing."""
   sign, low, _ = word() or ("", "", 0)
   return f"{sign}{low}" if isinstance(sign, str) and re.fullmatch(r"[\w:-]+" if sign == "/" else r"[a-z][\w:-]{2,}" if sign == "$" else r"[\w.~/-]+", low) and not hand.shut and not found(True) and not unsure() else ""
-def waits_for(): me.late = [me.now]
+def waits_for(name): me.late = [me.now, (name, "")]
 HOW = {"rests": "idle", "opens": "working", "works": "working", "asks": "asks you", "waits": "waiting", "paused": "paused", "halted": "cannot go on", "ended": "ended"}  # how a session stands, in a list
 @on("given")
 def _(*_):
-  """A tab that came before the names were there takes the first one now, and then come the keys behind it."""
-  if me.late is None or not found() and me.now - me.late[0] < 1.5: return
+  """A tab or an enter that came before the names were there counts now, and then come the keys behind it."""
+  if me.late is None or unsure(): return
   (_, *keys_), me.late = me.late, None
-  his(takes)
   for key_ in keys_: his(strikes, *key_)
 
 @draws("list")
 def listed(below):
   """The names that fit, over the input: eight rows with his letters lit, and below them what the row of the chosen one cuts."""
   got, fit = found(), rows_()
-  if not got and unsure() and word()[1]: return plate(text(*shine("looking for", "dim"), (f" {word()[1]}", ""), lead="  ", cut=True), "fill", soft=False, edge="level")
+  if not got and unsure() and word()[1]: return plate(column(text(*shine("looking for", "dim"), (f" {word()[1]}", ""), lead="  ", cut=True), *[""] * (named_so.rows - 1) * (me.now - named_so.at < 2)), "fill", soft=False, edge="level")
   if not got: return plate(text((f"nothing is named {nobody()}", "warn"), lead="  ", cut=True), "fill", soft=False, edge="level") if nobody() else None
   at, (sign, low, _), room_ = hand.pick % len(got), word(), me.width - 2 * edge() - 4
   sign = sign if sign in ("/", "$") else ""
@@ -281,6 +286,7 @@ def listed(below):
     return row(text(" ", w=2), text((sign, look_), *lettered(tailed(name, wide - 2 - len(sign)), low, look_, look_), w=wide - 2, cut=True), text(" ", w=2), text((says(about), "" if on_ else "dim"), grow=True, cut=True), *[text((f"  {key_}", "" if on_ else "faint"), w=len(key_) + 2)] * bool(key_), text(" ", w=2), **o)
   cut_ = lambda w: not sort(w[1]) and len(says(w[1])) > room_ - wide
   all_, seen_ = says(got[at][1]), got[lo:lo + fit]
+  named_so.rows, named_so.at = len(seen_), me.now
   under = ["", text((short(all_, 2 * room_ - 16) * cut_(got[at]), ""), lead="  "), *[""] * (len(all_) <= room_ - 2 or not cut_(got[at]))] if 2 * sum(map(cut_, got)) >= len(got) and any(map(cut_, seen_)) else []
   many_ = " ".join([f"{len(got)} {'names' if sort(got[0][1]) else 'found'}"] * bool(low or sort(got[0][1])) + ["  type to find more"] * (not low))
   return plate(column(*[drawn_(n, *w) for n, w in enumerate(seen_, lo)], *[text((many_, "faint"), lead="  ")] * (len(got) > fit), *under), "fill", pad=1)
@@ -395,6 +401,7 @@ def sends():
   """Enter: what he wrote answers the question over it, goes to the agent, or runs."""
   if draft.python: return runs_it()
   got, at, q, said = found(), word(), asked_here(), whole().strip()
+  if not got and at and at[1] and unsure(): return waits_for("enter")
   if takes_it():
     takes()
     guess = all(at[1].lower() not in name.lower() and about[:1] != "/" for name, about, *_ in got)
@@ -509,7 +516,7 @@ class Input(View):
     several = [("space", "mark", None), (" ", "", lambda: ticks(q, max(stands_at(q), 0)))] if q and not draft.text and q.form.get("kind") == "many" else []
     go = several + ([("right", "", lambda: change(draft.caret, draft.caret, rest())), ("alt+right", "", lambda: change(draft.caret, draft.caret, rest()[:jump(rest(), 0, 1)]))] if rest() else [])
     return [("esc", "your draft" if draft.back else "back" if (view.was or place.key) and not at_work() else "", leaves_off),
-      ("enter", ("run" if draft.python else "answer" if q else "send") * bool(draft.text or q and picks(q)), sends), ("tab", "complete" * bool(found()), takes if found() else waits_for if unsure() else None), *go,
+      ("enter", ("run" if draft.python else "answer" if q else "send") * bool(draft.text or q and picks(q)), sends), ("tab", "complete" * bool(found()), takes if found() else (lambda: waits_for("tab")) if unsure() else None), *go,
       *[(name, "", lambda: change(*(picked() or (draft.caret, draft.caret)), "\n")) for name in ("shift+enter", "ctrl+j", "alt+enter")],
       ("up", "", lambda: moves(-1)), ("down", "", lambda: moves(1)), ("end", "", None if draft.text else to_end), ("home", "", None if draft.text else lambda: scroll(1 << 20)),
       ("ctrl+c", "refuse" * bool(q and not draft.text), lets_go), ("ctrl+d", "", (lambda: change(draft.caret, beside(draft.text, draft.caret, 1))) if draft.text else quit),
@@ -531,7 +538,7 @@ def typed(below):
   """What this person types, on the plate that his message will have, and under it where it goes."""
   shown_, inks_, at = laid_out()
   s, names = view.talk.state, {one_["name"] for one_ in stands.values()}
-  hint = "You can only read here" if me.may == "read" else f"Python that runs in {s.get('name') or 'this session'}" if draft.python else "Your answer" if asked_here() else f"Message {s.get('name') or 'furb'}" if view.talk.log else "Describe a task, or ask anything"
+  hint = "You can only read here" if me.may == "read" else f"Python that runs in {s.get('name') or 'this session'}" if draft.python else "Your answer" if asked_here() else f"Message {s.get('name') or 'furb'}" if not fresh() else "Describe a task, or ask anything"
   first, _, more_ = rest().partition("\n")
   if draft.back and draft.held.strip(): inks_ += [[*m.span(), "bold accent"] for m in re.finditer(re.escape(draft.held.strip()), shown_, re.I)]
   if not draft.python: inks_ += [[*m.span(), "chip-skill" if m[0][0] == "$" else "chip-file"] for m in NAMED.finditer(shown_[:20000]) if m[0][0] == "$" or m[0][1:] in names]

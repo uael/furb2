@@ -376,6 +376,14 @@ def blank(hand):
   h = hand(); h.state(commands=[{"name": "film", "about": "Film", "words": [{"name": "path", "type": "path", "must": True}, {"name": "times", "type": "int"}], "kit": "x"}])
   h.sends('/film @"a day.png" 3'); h.rests(); assert h.of("run")[-1]["code"] == "__builtins__['film']('a day.png', 3)", h.said
   h.sends('/cd @"my room"'); assert h.of("run")[-1]["code"] == "me.cwd = 'my room'", h.said
+@law((INPUT, "return [path for path in named_so.got if not low or places_of(low, path)] if named_so.of == view.id else []", "return []"), (INPUT, 'if not got and at and at[1] and unsure(): return waits_for("enter")', "if 0: return"))
+def outruns(hand):
+  """The list of files stays open while the session looks for his next letter, and an enter before its answer takes the name and sends nothing."""
+  h = hand(); h.gives["paths"] = ["src/notes.md", "src/other.py"]; h.types("@no"); h.rests(); h.deaf = True; h.types("te")
+  assert "notes.md" in h.page and "other.py" not in h.page and "looking" not in h.page and "select" in h.page, h.page
+  h.key("enter"); assert h.draft.strip() == "@src/notes.md" and not h.said, (h.draft, h.said)
+  h = hand(); h.gives["paths"] = ["src/notes.md"]; h.deaf = True; h.types("@not"); h.key("enter"); assert not h.did[-1][1].get("text") and "looking for not" in h.page, (h.did, h.page)
+  h.deaf = False; h.step(*[["told", one] for kind, line, _ in h.did if kind == "send" for one in h.hears(line)]); assert h.draft.strip() == "@src/notes.md" and not h.said, (h.draft, h.said)
 
 @law((INPUT, "key_for(name) or (command_of(name)", "(command_of(name)"), (INPUT, 'and not guess and', 'and'), (INPUT, 'return all(one_ in rest_ for one_ in low)', 'return False'))
 def guessed(hand):
@@ -389,6 +397,10 @@ def guessed(hand):
 def unwritten(hand):
   """A model that failed before it wrote a word says why in one row, and the page stands."""
   h = hand(); one = h.begins("reply"); h.ends(one, error="no such account"); h.rests(); assert "did not answer: no such account" in h.page, h.page
+@law((VIEWS, "all(getattr(one_, \"sort\", \"\") == \"told\" for one_ in page())", "not page()"))
+def unspoken(hand):
+  """What furb tells the agent alone leaves a new session as it was: it asks what he wants done, and he chooses its model and kits."""
+  h = hand(); had = h.page; h.makes("told", name="memory", text="Two rules", left=0); h.tells(); h.rests(); assert "kits" in had and h.page == had, h.page
 
 # What stands over it.
 
@@ -402,11 +414,19 @@ def goes_to(hand):
   """One list holds all that he can do, each with its command and its key. A few letters narrow it and are light in what they fit, and enter does the thing: what needs a word asks for it in a list too."""
   h = hand(); h.types("a draft"); h.key("ctrl+p"); row = lambda name: next((r for r in h.page.split("\n") if name in r), "")
   assert "f2" in row("/model") and "f3" in row("/effort") and "/copy" in h.page, h.page
-  h.types("thin"); h.rests(); assert "/effort" in h.page and "/copy" not in h.page and "accent" in h.finds("thin", look=True), h.page
+  h.types("thin"); h.rests(); assert "/effort" in h.page and "/copy" not in h.page and "accent" in h.finds("thinks", look=True), h.page
   h.key("enter"); assert "Thinks hard" in h.page and "current" in row("Thinks hard"), h.page
   h.types("ultra"); assert "as typed" in h.page, h.page
   h.key("esc", "esc"); assert "Go to" in h.page, h.page
   h.key("esc", "esc"); assert h.draft == "a draft" and "Go to" not in h.page, (h.draft, h.page)
+@law((VIEWS, "history_(said if said and any(", "history_(said if 0 and any("), (VIEWS, 'of_ = stands.get(p.get("in", ""))', "of_ = None"), (VIEWS, "line = max(lines, key=lambda one_: sum(w in one_.lower() for w in words_))", "line = lines[0]"), (VIEWS, "lit = {n for w in words_", "lit = {n for w in ()"))
+def sought(hand):
+  """The search in what he sent begins with his draft, shows of each the line that fits with its words lit, how many lines it has besides and from which session it is, and enter puts it in."""
+  h = hand(); h.stands("kid"); h.state("kid"); h.gives["sent"] = [{"who": "@ada", "text": "Look at this:\nplay the wall\nand rest", "at": 2, "in": "kid"}, {"who": "@ada", "text": "paint", "at": 1, "in": "main"}]; h.types("wall"); h.rests(20)
+  h.key("ctrl+r"); h.rests(); row = next(r for r in h.page.split("\n") if "play the wall" in r)
+  assert "2 lines more" in row and "kid" in row and "paint" not in h.page and any("accent" in h.finds("wall", n, look=True) for n in (0, 1)), h.page
+  h.key("enter"); assert h.draft.startswith("Look at this:") and "Messages" not in h.page, (h.draft, h.page)
+  h.key("esc"); h.key("ctrl+u"); h.key("ctrl+r"); assert "paint" in h.page, h.page
 
 @law((WINDOW, 'if v.type(name, said) is not False or v.name == "Input": return', 'v.type(name, said); return'))
 def menus(hand):

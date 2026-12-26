@@ -48,10 +48,12 @@ def screen(below):
   told_ += [node for v in those if v.floats for node in [guarded(v.kit, v.name, v.draw)] if node is not FAILED]
   whole_ = next((v for v in reversed(those) if v.room), None) or next((under for v in those if v.floats and (under := one(v.was)) and under.room), None)
   middle_ = guarded(whole_.kit, whole_.name, whole_.draw) if whole_ else None
-  if whole_ and middle_ is not FAILED: return column(paged(show("top")), paged(show("asks in a row", questions()[0])) if questions() else "", middle_, paged(column(*told_)) if told_ else "", paged(show("foot")))
+  lies_ = middle_ if middle_ and middle_ is not FAILED and getattr(whole_, "over", False) else None  # a list over the talk leaves it in its place, half as bright
+  if whole_ and middle_ is not FAILED and not lies_: return column(paged(show("top")), paged(show("asks in a row", questions()[0])) if questions() else "", middle_, paged(column(*told_)) if told_ else "", paged(show("foot")))
   over_ = [guarded(v.kit, v.name, v.draw) for v in those if not v.room and not v.floats]
   air = [""] * (me.height >= 24)  # what he reads, what he types and what the keys do stand apart
-  return column(paged(show("top")), "", show("room"), *air, paged(column(*told_)) if told_ else "", *[paged(node) for node in over_ if node and node is not FAILED], paged(show("input")), *air, paged(show("foot")))
+  far = behind if lies_ else lambda node: node
+  return column(far(paged(show("top"))), "", far(show("room")), *air, paged(column(*told_)) if told_ else "", *[far(paged(node)) for node in over_ if node and node is not FAILED], far(paged(show("input"))), paged(lies_, lift=True), *air, paged(show("foot")))
 
 @draws("top")
 def top(below):
@@ -116,7 +118,7 @@ def room(below):
   rows[last:last] = new = unsent()  # above what runs, as it will stand once the log has it
   keys[last:last] = map(key_of, new)
   if not rows and me.barred and not view.id: return middle(text((me.barred, "warn")))
-  if not rows: return middle(show("welcome") if t.come else text(*shine("Loading the session", "dim")) if me.now - me.began >= 1 else again(1) or "")
+  if not rows or not new and fresh(): return middle(show("welcome") if t.come else text(*shine("Loading the session", "dim")) if me.now - me.began >= 1 else again(1) or "")
   at = keys.index(place.key) if place.key in keys else -1
   if at < 0: at, place.skip = len(rows) - 1, 0
   skip, hold = place.skip, sight.hold

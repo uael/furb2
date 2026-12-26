@@ -722,7 +722,7 @@ class Sheet(Page):
     seen_, more = lines[self.first:self.first + high], sum(bool(i and i.name) for i in lines[self.first + high:])
     if more and seen_[-1] and not seen_[-1].name: seen_[-1] = None  # no heading at the end with nothing below it
     lit = lambda i: [(i.left[0][0], f"{i.left[0][1]} bold", *i.left[0][2:]), *i.left[1:]] if i is one_ and i.left else i.left
-    rows = ["" if i is None else text(*lit(i), right=[("  ", ""), *i.right], lead="  ", cut=True, fill="tab" if i is one_ else "", on=f"sheet {i.name}") if i.name else text(*i.left, right=i.right, cut=True) for i in seen_]
+    rows = ["" if i is None else text(*lit(i), right=[("  ", ""), *i.right], lead="  ", cut=True, fill="mark" if i is one_ else "", on=f"sheet {i.name}") if i.name else text(*i.left, right=i.right, cut=True) for i in seen_]
     room_ = me.width - 2 * edge() - 6
     said_ = text((short(one_.said, 2 * room_ - 8) if one_ else "", "dim"), left=2)
     field = self.drawn_field() if self.field else column(edit(self.sought, len(self.sought), hint=self.hint, lead=pieces(("› ", "accent"))), said_, *[""] * (2 - tall(said_, room_)))  # it keeps its height, so no row moves

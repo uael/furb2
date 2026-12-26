@@ -225,7 +225,7 @@ def group_(name=""):
 
 # Where a new session works.
 
-def fresh(): return bool(view.id and view.talk.come and not page())
+def fresh(): return bool(view.id and view.talk.come and all(getattr(one_, "sort", "") == "told" for one_ in page()))  # what furb or a kit told the agent alone is no word yet
 def begins_in(folder):
   """Begin a session in another folder. One in view that has no word yet makes place for it, and his draft comes along."""
   keys.on = ""
@@ -252,7 +252,21 @@ def _(below):
 
 class History(Sheet):
   title, empty, over, hint = "Messages", "You sent nothing in this project yet", True, "Search what you sent in this project"
-  def rows(self): return [item(str(at), (" ".join(said.split()), ""), "", [("enter", "put it in", lambda said=said: brings(said))], find=said) for said, at in {p["text"]: p["at"] for p in reversed(given("sent", 20, most=500) or [])}.items()][::-1]
+  def found(self):
+    """What he sent that holds each word of the search, the newest first: the line that has most of them, how many lines more, and from which session it is."""
+    words_, seen_, made = self.sought.lower().split(), set(), []
+    for p in given("sent", 20, most=500) or []:
+      said = p["text"].removeprefix("/run ") if draft.python else p["text"]
+      if said in seen_ or draft.python and said == p["text"] or any(w not in said.lower() for w in words_): continue
+      seen_.add(said)
+      lines = [" ".join(line.split()) for line in said.splitlines() if line.strip()] or [""]
+      line = max(lines, key=lambda one_: sum(w in one_.lower() for w in words_))
+      if (at := min((n for w in words_ if (n := line.lower().find(w)) >= 0), default=0)) > 40: line = "…" + line[at - 20:]
+      of_ = stands.get(p.get("in", ""))
+      right = [(many(len(lines) - 1, "line") + " more", "faint")] * (len(lines) > 1) + ([(f"   {short(called(of_), 20)}", "dim")] if of_ and of_["id"] != view.id else [])
+      lit = {n for w in words_ for m in re.finditer(re.escape(w), line.lower()) for n in range(*m.span())}
+      made.append(item(str(p["at"]), lettered(line[:300], lit, "", ""), right, [("enter", "put it in", lambda said=p["text"]: brings(said))], said=" ".join(lines) if len(lines) > 1 else ""))
+    return made
 def brings(said):
   """Put what he sent into the input. esc brings his draft back."""
   keys.on = ""
@@ -264,7 +278,11 @@ def brings(said):
 def history_(words_=""):
   """Search what you sent, in this project, and put it into the input."""
   show_view("History", sought=words_)
-key("ctrl+r")(history_)
+@key("ctrl+r")
+def _():
+  """It begins with what he wrote, when something that he sent holds that."""
+  said = " ".join((draft.held if draft.back else draft.text).lower().split())
+  history_(said if said and any(all(w in p["text"].lower() for w in said.split()) for p in given("sent", 20, most=500) or []) else "")
 
 # The model.
 
@@ -325,7 +343,7 @@ class Model(Sheet):
     has = self.level(m, now)
     if not lit: return [("  " + (has or "default" * (m["name"] in self.levels) or "effort"), "dim", f"level {m['name']} {has or 'default'}")]
     pad = " " * (me.width >= 80)
-    those = whole_ = [(f"{pad}{one_} ", "bold mark" if one_ == (has or "default") else "", f"level {m['name']} {one_}") for one_ in ("default", *m["efforts"])]
+    those = whole_ = [(f"{pad}{one_} ", "bold tab" if one_ == (has or "default") else "", f"level {m['name']} {one_}") for one_ in ("default", *m["efforts"])]
     while len(those) > 3 and measured(those) + 4 * (those != whole_) > room_:  # those near the lit one stay
       those = those[:-1] if 2 * next((k for k, one_ in enumerate(those) if one_[1]), 0) < len(those) else those[1:]
     return [("… ", "faint")] * (those[0] != whole_[0]) + those + [("… ", "faint")] * (those[-1] != whole_[-1])
