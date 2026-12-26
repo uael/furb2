@@ -708,11 +708,11 @@ def many_rows(hand):
 
 # What stands over it.
 
-ALLOW = [{"name": "allow", "kit": "people", "about": "Give a person a right", "words": [{"name": "who", "type": "str", "must": True, "choices": ["bob", "eve"]}, {"name": "may", "type": "", "must": True, "choices": ["read", "github:"]}]}]
+ALLOW = lambda *who: [{"name": "allow", "kit": "people", "about": "Give a person a right", "words": [{"name": "who", "type": "str", "must": True, "choices": [*who]}, {"name": "may", "type": "", "must": True, "choices": ["read", "github:"]}]}]
 @law((INPUT, "if slash and (why := why_not(said)):", "if 0:"), (INPUT, "difflib.get_close_matches(low, [w[0] for w in those], 2)", "()"), (INPUT, 'f". Did you mean', 'f"'), (INPUT, 'if said == slash[0] and command_of(slash[1]): fills(f"{said} ")', "pass"), (INPUT, "if names_ and said_ not in", "if 0 and said_ not in"))
 def refused(hand):
   """A command that cannot run as he wrote it stays in the input and says why, or opens the list of what it needs. One that he mistyped names the one that is near."""
-  h = hand(); h.state(commands=ALLOW)
+  h = hand(); h.state(commands=ALLOW())
   def kept(said, why):
     h.sends(said); assert h.draft.rstrip() == said and why in h.page, (h.draft, h.page)
     h.key("ctrl+c"); h.rests(9)
@@ -731,7 +731,7 @@ def runs_once(hand):
   h.asks("Which?", "red", "blue"); h.rests(); h.types("/effort "); h.key("down", "enter", "enter"); h.rests(); assert "/low" in ran()[-1] and len(ran()) == 2 and not [one for one in h.said if one["do"] == "answer"], h.said
   h.types("/model "); assert "bold" not in h.finds("opus", 2, look=True), h.page
   h.key("down", "down", "enter"); assert "swift" in ran()[-1], h.said
-  h.state(commands=ALLOW); many = len(ran()); h.types("/allow "); h.key("enter"); assert h.draft == "/allow bob " and len(ran()) == many, h.draft
+  h.state(commands=ALLOW("bob", "eve")); many = len(ran()); h.types("/allow "); h.key("enter"); assert h.draft == "/allow bob " and len(ran()) == many, h.draft
   h.key("down", "enter"); assert h.draft == "/allow bob github:" and len(ran()) == many, h.draft
 @law((TIPS, "return in_one(when(float(at))", "return in_one(clock(float(at))"), (WINDOW, "stands_off() or rooted(), me.home", "'', me.home"), (WINDOW, '*(map(opened, x) if kind == "open" else x)', "*x"), (INPUT, "tip=lambda url: f\"{homed(opened(url))}   ", "tip=lambda url: f\""), (TIPS, "because_of(b) if b.error or failing(b) else", ""), (TIPS, "why[2]).strip() if why", "why[2]).strip() if 0"), (TIPS, "short(first, max(20, me.width - 40))", '""'), (TIPS, "if room_ - len(does) < (len(fact) if path else min(len(fact), 40))", "if 0"), (TIPS, 'known.get("by") and', "0 and"))
 def tells(hand):
