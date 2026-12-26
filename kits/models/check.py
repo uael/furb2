@@ -468,12 +468,13 @@ def images(world):
   """Of more images than a request holds the oldest go as words, and the others stay where they stood."""
   w = world(a="")
   for name in "abcd":
-    with open("%s/%s.png" % (w.at, name), "wb") as file: file.write(b"\x89PNG" + name.encode() * (6 << 20))
+    with open("%s/%s.png" % (w.at, name), "wb") as file: file.write((b"\xff\xd8\xff" if name == "c" else b"\x89PNG") + name.encode() * (6 << 20))
   for rows, goes in ((["[image a.png]\n[image b.png]", "[image a.png]\n[image c.png]"], "c"), (["[image c.png]\n[image d.png]"], "cd")):
     w.goes_on(w.ask().done(), *[["look%d" % n, row] for n, row in enumerate(rows)])
     w.ask().done()
     body = json.dumps(w.asked()[-1]["body"])
     holds([body.count(base64.b64encode(name.encode() * 900).decode()[8:]) > 0 for name in "abcd"] == [name in goes for name in "abcd"] and "[image a.png]" in body, "not the oldest went:", goes, len(body))
+    holds("image/jpeg;base64,/9j/" in body and "image/png;base64,/9j/" not in body, "a jpeg goes out by another name")
 
 
 @play("quill", "codex", "desk")
@@ -665,6 +666,7 @@ FAULTS = [
   *[("missed", "ask.py", old, new) for old, new in (("lost < 10000 or", "True or"), ("if lost < 10000 or [kept[word]", "if lost < 10000 or False and [kept[word]"), ("and self.stays(self.places[n - 1]) else {}", "else {}"))],
   ("cache", "ask.py", " and line[1] not in self.shown", ""),
   ("images", "ask.py", "while total > most:", "while False:"),
+  ("images", "ask.py", '.get(data[:4], "png"), data', '.get("", "png"), data'),
   ("keeps", "ask.py", "      t.shown = set()", "      pass"),
   ("cache", "ask.py", 'if kept.get("beside") == self.beside(n, *more) and', 'if False and'),
   ("together", "ask.py", "return fcntl.flock(self.first, fcntl.LOCK_EX | fcntl.LOCK_NB)", "return None"),
