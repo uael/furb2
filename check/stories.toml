@@ -898,6 +898,58 @@ see it stands 77000
 see both are 42
 gone NameError
 holds cat b.txt'''
+whole = '''proofs real 9 | A file that an agent writes is the old one or the new one at each moment, also when furb is killed
+run for n in range(80): await write("big", str(n % 10) * 3_000_000)
+holds/20 test -s big
+kills 5
+$ for n in $(seq 60); do python3 -c "b = open('big', 'rb').read(); assert len(b) == 3000000 and len(set(b)) == 1" 2>/dev/null || echo torn; done; echo looked; ls -A
+see looked
+gone torn
+holds/60 test -z "$(ls -A | grep -v -e '^big$' -e '^a.py$' -e '^.git$')"'''
+files = '''proofs real 9 | What an agent writes takes nothing of another hand away, goes through a link, and keeps the rights of the file
+$ ln -s a.py l.py; printf 'one\ntwo\nthree\n' > t; chmod 755 t; echo ready
+run globals().update(t=await read("t"), l=await read("l.py")); print("he" + "ld")
+see/20 held
+$ echo four >> t && echo changed
+run await write(l.replace("x = 1", "x = 5"))
+holds/20 grep "x = 5" a.py
+run await write(t.replace("one", "ONE"))
+see/20 another text than the one
+run await write((await read("t")).replace("one", "ONE"))
+holds/20 grep ONE t
+$ cat t; ls -lA
+see four
+see l.py -> a.py
+see rwxr-xr-x
+gone .part
+run await bash("false | cat")
+see/20 exit 1'''
+later = '''proofs real 9 | A session of a newer furb stays as it is, and the furb of before says why it does not open
+$ furb begin one; furb ask one Hello
+see heard: Hello
+kill link
+$ log=$(ls ../h/sessions/*/log | head -1); for one in ../h/sessions/*/log; do sqlite3 $one "pragma wal_checkpoint(truncate); pragma user_version = 99"; done; cat ../h/sessions/*/log | cksum > was; furb ask one "What is it?"; sqlite3 $log "pragma wal_checkpoint(truncate)"; cat ../h/sessions/*/log | cksum | diff - was && echo "it is as it was"
+see version 99
+see it is as it was'''
+drafts = '''tui window 9 | Two windows of one person keep both drafts
+open
+see kits ▾
+open
+see kits ▾
+window 1
+type first words
+see first words
+window 2
+type second
+see second
+wait 1
+kill all
+open
+see kits ▾
+wait 2
+see second
+key up
+see first words'''
 
 [arrives-once]
 pipe = '''daemon real 7 | A long text by a pipe arrives whole, and who waits for an answer gets it however often the daemon begins anew
@@ -2547,6 +2599,11 @@ see holds No key goes into what it keeps'''
 windows = '''daemon count 9 | On Windows furb says that it does not run there, and names the way that works
 $ cat README.md
 see on Windows through WSL'''
+private = '''proofs real 9 | No other user of the machine reads what a session holds
+say Hello
+state/60 heard: Hello
+$ ls -ld ../h
+see drwx------'''
 
 [looks-inside]
 learned = '''learn window 9 | When an agent recorded what it learned one row says so, and a press shows what and where'''

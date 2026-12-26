@@ -8,21 +8,20 @@
 "What a person typed outlives a redraw, a newer build and a lost daemon" = "story: comes-back.links"
 "A message of a person that waited is read once the agent goes on" = "story: pauses.words"
 "No compact drops an open ask, or the last words of people" = "kit: Of the words of people the newest stay"
-"A file is replaced whole or not at all" = ""
+"A file is replaced whole or not at all" = "story: never-lost.whole"
 "A write replaces only what its Text was made from, and the loser of two is told" = "engine: A write shows what the program does not spell"
-"A write takes nothing of a change at other lines away" = ""
-"A write through a link goes to the file that it names, and a killed one leaves no hidden copy" = ""
+"A write takes nothing of a change at other lines away" = "story: never-lost.files"
+"A write through a link goes to the file that it names, and a killed one leaves no hidden copy" = "story: never-lost.whole"
 "A log that is damaged is set aside under a name that is told, and its session opens from the copy" = "story: gets-it-back.damaged"
-"A log of a version that this furb does not know is refused, and stays as it is" = ""
-"Two windows of one person keep both drafts" = ""
-"One program at a time packs the objects of git in a folder" = ""
+"A log of a version that this furb does not know is refused, and stays as it is" = "story: never-lost.later"
+"Two windows of one person keep both drafts" = "story: never-lost.drafts"
 
 [taken-for-nothing]
 "A command whose supervisor was killed ends as lost, and never as an empty output" = "story: gets-going.down"
 "A command that began is taken up, and never begun again" = "story: never-lost.kill"
 "A reply whose provider ended before it did is a fault, and is asked again" = "story: any-model.cut"
 "A reply that breaks off is told, and what stood whole in it ran once" = "engine: A reply that breaks off is told and asked for again"
-"A pipe whose first part fails is told as failed" = ""
+"A pipe whose first part fails is told as failed" = "story: never-lost.files"
 "A saved memory that the disk changed is thrown away, and the log makes it again" = "story: never-lost.same"
 "A file of settings that is torn, as in the middle of an edit, changes nothing and is named" = "story: sets-it.wrong"
 "A kit that cannot be read leaves out that kit alone and is named" = "story: gets-going.kit-gone"
@@ -67,14 +66,14 @@
 "What a command leaves running keeps its bounds, and is told" = ""
 "A client that does not read cannot fill the memory of the daemon" = ""
 "No agent of many holds a memory while it rests" = ""
-"What is old goes by its age, and never what a person said" = ""
+"What is old goes by its age, and never what a person said" = "rust: what_nobody_used_goes_a_day_after_its_agent_heard_so"
 "A window that opens reads what it shows, and no other past" = "story: never-lags.opens"
 
 [strangers]
 "What a cloned folder sets counts only once the person said yes to it" = "story: strangers.yes"
 "No setting of a cloned folder sends a key anywhere" = "story: strangers.address"
 "No key goes into what a compact keeps" = "kit: No key goes into what it keeps"
-"A text of furb is open to its owner alone, also while it is written" = ""
+"A text of furb is open to its owner alone, also while it is written" = "story: strangers.private"
 "Once his right is taken away nobody begins anything more" = "story: together.two"
 
 [half]
@@ -86,7 +85,6 @@
 "A pause survives a kill, and a stop ends what is paused" = "story: pauses.kill"
 
 [outside]
-"A path that is too long for a socket still serves" = ""
 "What a tool of a maker adds by itself is seen on a stand-in" = ""
 "A signal gives the terminal back as it was" = "story: comes-back.shell"
 "No text can send a command to the terminal" = "rust: no_text_can_send_a_command_to_the_terminal"

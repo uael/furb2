@@ -94,6 +94,7 @@ def main():
     its = {kit: run.result() for kit, run in zip(kits, runs)}
   new = lambda one, got: got and got[0] != last.get(one.name, [""])[0]
   again, fell = [one for one in go if new(one, why[one.name])], [kit for kit in kits if any(new(*one) for one in its[kit])]
+  print(f"{time.strftime('%H:%M')} Once more, with less beside them:", *(one.name for one in again), *map(play.named, fell), flush=True)
   with concurrent.futures.ProcessPoolExecutor(2) as pool:
     runs = [pool.submit(told, kit) for kit in fell]
     for one, got in zip(again, pool.map(judged, again, [kills] * len(again))): why[one.name] = got
