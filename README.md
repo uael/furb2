@@ -16,7 +16,7 @@ You say:
 
 > Give each changed file an agent of its own to review and fix, until every test passes.
 
-Claude Sonnet wrote this once it knew which files had changed. Only what it tells the three agents is shortened:
+Claude Sonnet wrote this once it knew which files had changed. Its words to the agents are cut short here, and nothing else is changed:
 
 ```python
 async def own(file):
@@ -42,7 +42,7 @@ That is one reply. The program waits for three agents, collects what they say an
 
 - **Work begins before the reply ends.** The tests run while the model still writes what to do with their result.
 - **Everything is a value in one language**: the output of a command, the answer of another agent as a `bool` or a list, what you chose when it asked you. The model puts an `if` or a loop around them where others need another round. It helps most when a job has many similar parts.
-- **Variables and functions stay.** The memory of its Python lies in a file. So what the model bound an hour ago is there tomorrow, and a program that waits for a command goes on after a restart of furb, with no command run twice.
+- **Variables and functions stay.** The memory of its Python lies in a file. So what the model bound an hour ago is there tomorrow, and a program that waits for a command goes on after a restart of furb. A check kills furb at random moments in the middle of such work, and fails when a command ran twice or a result is lost.
 - **You can read all of it.** What a model reads at its start is [the source of the engine](crates/furb-agent/text/engine.py) that runs its replies, without its comments, and a few lines for each kit. With Claude Sonnet the first request of a new session has 8,700 tokens. Your own `AGENTS.md` and skills come on top, and the window shows what each part takes.
 
 That a model acts better in code than in JSON is not our idea: [CodeAct](https://arxiv.org/abs/2402.01030) showed it in 2024.
@@ -84,9 +84,11 @@ Ten tasks are too few to say which one solves more. These are builds of December
 
 | When | What happens |
 |---|---|
+| You change your mind | Write while it works, and it goes on with your words. `■ stop` ends one command, Esc twice ends all. A file that it changed stays changed, so `git diff` is your way back |
+| A program fails half way | What ran stays done, as in any script. The model reads the error with all that came before it, and goes on from there |
 | You close the window | The work goes on. `furb` in the same folder shows it again |
 | furb is killed, or updated while it works | Commands keep running, and the session takes them up again |
-| The machine goes down | What was said, the variables and each finished result are kept. A command that was cut is told to the agent as cut, and does not begin again by itself |
+| The machine goes down | What was said, the variables and each finished result are kept. The agent hears which command was cut, and none begins again by itself |
 | The log of a session is damaged | It goes on from a second copy, about a minute old at most, and says what it no longer knows. The damaged one stays beside it |
 | The context fills up | The agent puts what it learned into the `AGENTS.md` or the skill where the next one looks, then chooses what to keep. Its variables stay |
 
@@ -99,7 +101,7 @@ Ten tasks are too few to say which one solves more. These are builds of December
 curl -fsSL https://github.com/uael/furb2/releases/latest/download/install.sh | sh
 ```
 
-It runs on a Mac with Apple silicon and on Linux, on Windows in WSL 2. The same line updates it. To uninstall it, put `-s -- --remove` behind `sh`. Your sessions stay in `~/.furb` until you delete them.
+It runs on Macs with Apple silicon, on Linux, and on Windows through WSL 2. The same line updates it. To uninstall it, put `-s -- --remove` behind `sh`. Your sessions stay in `~/.furb` until you delete them.
 
 ```sh
 cd my-project
@@ -133,4 +135,4 @@ git diff | furb ask review "Review this change. Reply with only the worst proble
 
 furb sends no telemetry: what leaves your machine goes to the model that you chose, or is sent by a command or a kit that you use.
 
-It is open source under [AGPL-3.0](LICENSE): use it at work, change it, host it for yourself, and what you write with it is yours. Who gives a changed furb to others, or lets them use it over a network, publishes the changes. A kit that you write can have [any license](LICENSE-KITS).
+It is open source under [AGPL-3.0](LICENSE): use it at work, change it, host it for yourself, and what you write with it is yours. If you give a changed furb to others, or let them use it over a network, you publish your changes. A kit that you write can have [any license](LICENSE-KITS).
