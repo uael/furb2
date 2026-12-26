@@ -896,6 +896,7 @@ class Talk:
       by_ = next((kit_ for kit_ in reversed(re.findall(r'File "([\w-]+)", line', said)) if kit_ in me.kits), "")
       self.log.append(Said(self, row, at, "", f"{f'The kit {by_}' if by_ else 'furb'} failed: {short(said.strip().rpartition(chr(10))[2], 160)}", sort="note", sign="failed", more=said, left=left))
     elif name[:6] == "skill ": self.log.append(Said(self, row, at, "", f"Read the skill {name[6:]}", sort="note", sign="came", more=said, left=left, names=(name[6:],)))
+    elif name == "furb" and (of_ := re.match(r"You are (\S+), a copy of (\S+) from here on", said)): self.log.append(Said(self, row, at, "", f"From here on this is {of_[1]}, a copy of {of_[2]}", sort="note", sign="next"))
     elif "/" in name: self.log.append(Said(self, row, at, "", f"{inside(name)} changed" if said[:11] == "It changed:" else f"Read {inside(name)}", sort="note", sign="came", more=said, left=left))
     else: self.log.append(Said(self, row, at, name, said, sort="told"))
   def calls(self, r):
@@ -1211,7 +1212,7 @@ def listed_(got, why):
   if view.id or me.opens or me.begins: return
   me.begins = True
   those = [s for s in got or [] if s["folder"] == me.folder and s["by"][:1] == "@" and s["does"] != "ended"]
-  if those: goes_to(max(those, key=lambda s: (s["by"] == me.who, s["last"]))["id"])
+  if those: goes_to(max(those, key=lambda s: (s["by"] == me.who, max((s.get("said") or {}).get("at", 0), s["born"]), s["last"]))["id"])  # where words came last or what he began last, whatever ended since in another one
   else: begins()
 def begins(name="", model="", folder="", then=None):
   """A new session, which is in view as soon as it stands, in the folder of the one that he sees."""

@@ -21,12 +21,12 @@ known = types.SimpleNamespace(got=None, of=None, parts=[], at=None, rate=1 / 3) 
 def past_of():
   """The row at which the past ended that he has open, or 0 for that of now."""
   return one("Context").past if one("Context").stands() else 0
-def upto(): return {"upto": past_of()} if past_of() else {}
+def up_to(row_): return {"upto": row_ - 1} if row_ else {}  # a cut stands at the first row of what comes after it
 def text_at(n, size_):
   """All that a part of the past says, or None until the daemon gave it: until then its time of asking stands there."""
   key_ = view.id, past_of(), n, size_
   def comes(got, why): texts[key_] = got[0].get("text", "") if got else ""; me.seq += 1
-  if key_ not in texts: texts[key_] = me.now; send("context", then=comes, part=n, **upto())
+  if key_ not in texts: texts[key_] = me.now; send("context", then=comes, part=n, **up_to(past_of()))
   return texts[key_] if isinstance(texts[key_], str) else None
 
 FILE = re.compile(r"(?!\$ |https?:)([^\s,]*[./][^\s,]*), (\d+ of )?\d+ lines")
@@ -57,8 +57,8 @@ def parts_read():
   """Each part of what the model reads, in that order: what the last reply read, and then what comes with the next one. A cut leaves what stays."""
   past_ = past_of()
   s, cut_ = {} if past_ else view.talk.state, None if past_ else fresh_cut()
-  now_ = view.id, past_, s.get("used"), s.get("read")
-  got = given("context", 1 << 30 if now_ == known.at else 0, **upto()) or []
+  now_ = view.id, past_, s.get("used"), s.get("read"), cut_.row if cut_ else 0
+  got = given("context", 1 << 30 if now_ == known.at else 0, **up_to(past_)) or []
   if me.linked: known.at = now_
   how_ = (text_at(0, got[0]["size"]) or "").partition("\n")[0] if got else ""  # the first part holds the instructions and the engine
   of = view.id, past_, len(view.talk.log), s.get("used"), s.get("read"), cut_.row if cut_ else 0, len(how_)
@@ -79,7 +79,6 @@ def parts_read():
       acts_ = [b.kind for b in view.talk.acts[name].acts if b.kind in ("read", "write") and str(b.words[0]).endswith(title)]
       how = ("  changed" if "write" in acts_[met[name, title]:met[name, title] + 1] else "  read") + how; met[name, title] += 1
     made_.append(part_of(kind, title, how, look_, None, size_, [(n, size_)], name, first=head.partition("\\n")[0].partition("\n")[0]))
-  if cut_: made_ = [p for p in made_ if p.kind in ("Instructions", "Engine") or p.look == "person"] + [part_of("Talk", "Summary of the earlier past", "", "prose", cut_.more)]
   used, whole_ = 0 if cut_ else s.get("used", 0), sum(p.size for p in made_)
   if used and whole_: known.rate = used / whole_
   for x in view.talk.log if not past_ else ():
@@ -156,7 +155,7 @@ def panel(wide):
     rows += [text(("Largest" + f" in {v.kind}" * bool(v.kind), "dim")), *[text((tailed(p.title, wide - 10) if "/" in p.title else p.first if p.kind == "Results" and p.first else p.title, "bold" if p.at == v.part else ""), lead="  ", right=(size(max(1, p.tokens)), "" if p.at == v.part else "dim"), cut=True, fill="mark" if p.at == v.part else "", on=f"reading {p.at}") for p in largest], ""]
   if cuts_:
     first = max(0, min([len(cuts_) - 5, *[n for n, (row_, _) in enumerate(cuts_) if row_ == past_]]))  # the one that is open is always among them
-    rows += [text(("Earlier contexts", "dim"), right=(str(len(cuts_)), "faint")), *[text((f"until {clock(at)}" if not n else f"{clock(cuts_[n - 1][1])} to {clock(at)}", "bold" if row_ == past_ else "dim"), lead="  ", right=(size(n_), "" if row_ == past_ else "faint") if (n_ := sum(one_["size"] for one_ in given("context", 1 << 30, upto=row_) or []) * known.rate) else "", cut=True, fill="mark" if row_ == past_ else "", on=f"past {row_}") for n, (row_, at) in [*enumerate(cuts_)][first:first + 5]], ""]
+    rows += [text(("Earlier contexts", "dim"), right=(str(len(cuts_)), "faint")), *[text((f"until {clock(at)}" if not n else f"{clock(cuts_[n - 1][1])} to {clock(at)}", "bold" if row_ == past_ else "dim"), lead="  ", right=(size(n_), "" if row_ == past_ else "faint") if (n_ := sum(one_["size"] for one_ in given("context", 1 << 30, **up_to(row_)) or []) * known.rate) else "", cut=True, fill="mark" if row_ == past_ else "", on=f"past {row_}") for n, (row_, at) in [*enumerate(cuts_)][first:first + 5]], ""]
   way = lambda name: (f"  {name}  ", "bold tab" if past_ or reads.by == name else "dim", f"by {name}")
   rows += [text(way("Kind"), *[way("Cache")] * (not past_)), ""]
   if past_ or reads.by == "Kind":

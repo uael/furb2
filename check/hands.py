@@ -769,10 +769,10 @@ def many_models(hand):
   asked, now_ = [], h.own["model_now"]; h.own["model_now"] = lambda *x: asked.append(1) or now_(*x)
   h.types("a"); assert 0 < len(asked) < 60, len(asked)
 
-@law((CONTEXT, 'part=n, **upto())', "part=n)"), (CONTEXT, "if row_ != self.past: self.past = row_;", "if row_ != self.past:"), (CONTEXT, "0 if past_of() == int(row_) else int(row_)", "int(row_)"), (CONTEXT, '"Added to it": added', '"Added to it": 0'), (CONTEXT, 'if lasts > me.now else f"The cache ended', 'if 1 else f"The cache ended'))
+@law((CONTEXT, "row_ - 1} if row_", "row_} if row_"), (CONTEXT, 'part=n, **up_to(past_of()))', "part=n)"), (CONTEXT, "if row_ != self.past: self.past = row_;", "if row_ != self.past:"), (CONTEXT, "0 if past_of() == int(row_) else int(row_)", "int(row_)"), (CONTEXT, '"Added to it": added', '"Added to it": 0'), (CONTEXT, 'if lasts > me.now else f"The cache ended', 'if 1 else f"The cache ended'))
 def earlier_ones(hand):
   """What the model read before a compact opens whole from its row, left and right go from one past to the next, and a second press leads back. The cache says what it took and until when it holds."""
-  h = filled(hand); h.gives["context 5"], h.gives["context 9"] = [{"name": "@ada", "head": said, "size": 90, "text": said} for said in ["Paint it green"]], [{"name": "@ada", "head": said, "size": 90, "text": said} for said in ["Paint it blue"]]
+  h = filled(hand); h.gives["context 4"], h.gives["context 8"] = [{"name": "@ada", "head": said, "size": 90, "text": said} for said in ["Paint it green"]], [{"name": "@ada", "head": said, "size": 90, "text": said} for said in ["Paint it blue"]]
   h.state(used=30000, cached=20000, written=6000, lasts=h.now + 600, cuts=[[5, h.now - 7200], [9, h.now - 3600]]); h.rests()
   h.step(["click", "past 9", 1, 1]); h.rests(); assert "Paint it blue" in h.page and "Repair the total" not in h.page and "as it stood from" in h.page and "Cache" not in h.page, h.page
   h.key("left"); h.rests(); assert "Paint it green" in h.page and "Paint it blue" not in h.page and "as it stood until" in h.page, h.page
@@ -780,6 +780,27 @@ def earlier_ones(hand):
   h.step(["click", "past 5", 1, 1]); h.rests(); h.step(["click", "past 5", 1, 1]); h.rests(); assert "Repair the total" in h.page and "Paint it" not in h.page, h.page
   h.press("Cache"); assert all(re.search(said, h.page) for said in ("From the cache *20k", "Added to it *6k", "Not cached *4k", "The cache holds until")), h.page
   h.rests(700); assert "The cache ended at" in h.page, h.page
+
+@law((CONTEXT, 's.get("read"), cut_.row if cut_ else 0\n', 's.get("read")\n'))
+def after_a_cut(hand):
+  """Right after a compact the context shows what stayed, as the next reply will read it, and nothing of what went."""
+  h = filled(hand); h.says("It holds"); h.state(used=30000, read=h.row); h.rests(); h.press("Everything"); h.rests(); assert "Repair the total" in h.page, h.page
+  h.gives["context"] = [h.gives["context"][0], {"name": "past", "head": "Paint it blue", "size": 90, "text": "Paint it blue"}, {"name": "@ada", "head": "Keep the door", "size": 90, "text": "Keep the door"}]
+  h.makes("cut", text="Paint it blue"); h.tells(); h.state(); h.rests(); h.rests()
+  assert h.page.count("Summary of the earlier past") == 2 and "Keep the door" in h.page and "Repair the total" not in h.page, h.page
+
+@law((WINDOW, 'max((s.get("said") or {}).get("at", 0), s["born"]), s["last"]', 's["last"]'), (WINDOW, 'max((s.get("said") or {}).get("at", 0), s["born"])', '(s.get("said") or {}).get("at", 0)'))
+def comes_back(hand):
+  """A window that opens in a folder shows the session where words came last, or the one that he began last, and no other one in which only something ended since."""
+  h = hand(); h.stands("loop", last=h.now + 9); h.stands("prices", last=h.now, said={"who": "@ada", "text": "First", "at": h.now + 1}); own = h.own
+  own["view"].id, own["me"].begins = "", None; own["listed_"]([h.brief(name) for name in h.sessions], ""); h.rests(); assert own["view"].id == "prices", own["view"].id
+  h.sessions["twin"] = h.sessions["loop"] | {"id": "twin", "name": "twin", "born": h.now + 5, "last": h.now}; own["view"].id, own["me"].begins = "", None; own["listed_"]([h.brief(name) for name in h.sessions], ""); h.rests(); assert own["view"].id == "twin", own["view"].id
+
+@law((WINDOW, 'elif name == "furb" and (of_', 'elif 0 and (of_'))
+def copied(hand):
+  """In the view of a copy one row says where it begins, and of which session it is one."""
+  h = hand(); h.says("The red door", who="@ada"); h.makes("told", name="furb", text="You are twin, a copy of main from here on, made by @ada. What ran there goes on there", fault=None); h.tells(); h.rests()
+  assert "a copy of main" in h.page and "What ran there" not in h.page, h.page
 
 @law((CONTEXT, "writes, finds = True, False", "writes, finds = False, False"), (CONTEXT, "if not self.finds: return False", "if 0: return False"), (WINDOW, 'if v.writes: return struck(one("Input"), name, said)', "if 0: return"), (WINDOW, 'if not v.writes: keys.on = ""', 'keys.on = ""'), (INPUT, 'keys.on if holder().writes else ""', '""'), (CONTEXT, 'def sends(self): keys.on = ""; sends()', "def sends(self): sends()"))
 def writes_on(hand):
