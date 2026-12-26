@@ -96,7 +96,7 @@ pub enum What {
     most: usize,
   },
   /// Read. Gives a list of [`Part`]: all that the model read at its last request, in this order. The first one, `furb`, holds the instructions
-  /// and the engine, which stand before all else.
+  /// and the engine, which stand before all else. Right after a cut it is what stayed, with what each past begins with, since the next request sends that.
   Context {
     /// The number of the one part whose text is wanted. Without it each part comes with its size alone.
     #[serde(default)]

@@ -48,13 +48,13 @@ def loaded(data): return pickle.loads(base64.b64decode(data))
 
 def pack():
   """The past, and each name in its order, as code and data."""
-  rows = {}
+  rows = {"me.history": ("history[:] = _", furb.history)}  # plain, so that a face can read what stays
   for k, v in [*names.items(), *((f"me.{k}", v) for k, v in vars(furb.me).items())]:
     if k[:2] == "__" or k == "_" or isinstance(v, furb.Call) and v.done() and k == v.id: continue
     mine = getattr(v, "__module__", "") == "__main__" and getattr(v, "__qualname__", "") == k
     try: rows[k] = (inspect.getsource(v), "") if mine else (f"{k} = loaded(_)", dump(v))
     except BaseException: rows[k] = "raise", ""
-  return dump({k: vars(furb)[k] for k in ("history", "asks", "news", "held", "calls")}), rows
+  return dump({k: vars(furb)[k] for k in ("asks", "news", "held", "calls")}), rows
 
 def unpack(state, rows):
   """Take it in, for the names that are lost."""

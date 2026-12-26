@@ -32,6 +32,9 @@ const LONG: usize = 1000;
 /// What names such a text. No name of an agent holds a space.
 const APART: &str = "the text";
 
+/// What names the past itself among what crosses into a new memory, beside each name of the agent.
+const PAST: &str = "me.history";
+
 /// The log of one session, open to write. One alone has it.
 ///
 /// In a process that has one open nothing but SQLite opens its file: the close of any other handle on
@@ -216,14 +219,22 @@ impl Log {
     Ok(calls)
   }
 
-  /// All that the model read at its last request up to the row `top`: a name and a text for each part.
+  /// What the model reads as it stands at the row `top`, a name and a text for each part: all that its last request sent, or after a cut what stayed of that
+  /// and what every past begins with. What came since then is in neither.
   pub fn sent(&self, top: i64) -> Result<Vec<(String, String)>> {
     let mut asked = Vec::new();
     'all: for span in self.line(top)?.into_iter().rev() {
-      let mut look = self.db.prepare_cached("select said from log where kind = 'reply' and by is not null and row between ? and ? order by row desc")?;
+      let mut look = self.db.prepare_cached(&format!("select {FIELDS} from log where (kind = 'reply' and by is not null or kind = 'begin' and by is null) and row between ? and ? order by row desc"))?;
       let mut rows = look.query(params![span.start(), span.end()])?;
       while let Some(row) = rows.next()? {
-        let (_, _, same, new): (String, String, usize, Vec<(String, String)>) = serde_json::from_str(&row.get::<_, String>(0)?)?;
+        let one = entry(row)?;
+        if one.kind() == "begin" {
+          let Some(past) = one.said.get(2).and_then(|names| names.get(PAST)?.get(1)).filter(|_| asked.is_empty()) else { continue };
+          let begins = self.all("kind = 'told' and by = 'first' and row between ? and ? order by row", params![one.row, span.end()])?;
+          let stays: Vec<Vec<(String, String)>> = serde_json::from_value(self.whole(vec![past.clone()])?.into())?;
+          return Ok(begins.iter().map(|one| (one.text(1).to_owned(), one.text(2).to_owned())).chain(stays.into_iter().flatten().filter(|(name, _)| !name.ends_with("first"))).collect());
+        }
+        let (_, _, same, new): (String, String, usize, Vec<(String, String)>) = serde_json::from_value(one.said.into())?;
         asked.push((same, new));
         if same == 0 {
           break 'all;
