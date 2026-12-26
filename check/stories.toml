@@ -2361,6 +2361,12 @@ gone Begin a new line
 see Write Python in place of words
 key esc
 see Begin a new line
+type cannot go on
+see Cannot go on by itself
+key esc
+type works on
+see Works on something
+key esc
 key esc
 gone Begin a new line'''
 bar = '''client window 2 | The context stands beside the input as a colored bar, a press opens it, a press on a part shows all of that part, and one key leads back
