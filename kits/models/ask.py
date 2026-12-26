@@ -344,7 +344,7 @@ def models():
     for account in own:
       known, end = account.known(), account.ends("")
       limits = {name: [share, until] if (until or end) > time.time() else [0, None] for name, (share, until) in (known.get("limits") or {}).items()}
-      if known.get("free"): limits["free reset"] = 0, min(known["free"])
+      if account.free(): limits["free reset"] = 0, min(account.free())
       rows.append({"name": account.name, "of": service, "who": known.get("who"), "why": account.out[2] or known.get("why") if account.out[0] or end > time.time() else None, "until": end if end > time.time() else None, "limits": limits})
     for name, one in (all_ or listed(service)).items():
       able = [account for account in own if account.ready(name, 1e9)]

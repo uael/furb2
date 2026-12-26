@@ -150,6 +150,19 @@ see the first
 try home 'b=text say("the other")\n' a=
 say Again
 see the other'''
+first = '''providers window 9 | One command puts an account first and tries it at once, and says until when it has a free reset, which is then used up before
+try home 'a=limit 3600\ntext say("a again")\n' 'b=text say("b goes on")\n'
+open
+send Go
+see/9 b goes on
+send /claude_accounts a
+see/9 a answers first
+send More
+see/9 a again
+send /claude_accounts a free=2099-12-31
+see/9 a has a free reset
+send /usage
+see/9 free reset'''
 lifted = '''providers real 9 | A limit that he lifted by hand is seen within seconds
 try home 'a=limit 3600\ntext say("lifted")\n'
 say Go

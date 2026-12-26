@@ -165,6 +165,7 @@ class World:
   def runs(self, *words, said=""):
     got = subprocess.run([sys.executable, "-B", self.kit + "/ask.py", *words], input=json.dumps({"settings": self.settings}) + "\n" + said, env=self.env, stdout=subprocess.PIPE, encoding="utf-8", timeout=60)
     return [json.loads(line) for line in got.stdout.splitlines()]
+  def look(self, *words): return json.loads(subprocess.run([sys.executable, "-B", "-c", "import json, sys; sys.path.insert(0, %r); import look; print(json.dumps(look.account(*json.load(sys.stdin))))" % self.kit], input=json.dumps([self.settings, *words]), env=self.env, stdout=subprocess.PIPE, encoding="utf-8", timeout=60, check=True).stdout)
   def end(self):
     for one in self.replies:
       with contextlib.suppress(OSError): os.killpg(one.process.pid, signal.SIGKILL)  # its stand-in too, which else sleeps on
@@ -388,6 +389,20 @@ def unused(world):
 
 
 @play()
+def first(world):
+  """One command puts an account first and tries it at once, and a free reset is used up before its day."""
+  w = world(a="limit 3600", b="")
+  w.ask().done()
+  holds(w.look("b")["set"]["accounts"][0]["name"] == "b" and w.look("a")["set"]["order"] == "list", "b is not the first")
+  holds(w.ask().done().text == 'say("a")\n', "the limit of a is not forgotten")
+  for name, resets in ("a", 9e5), ("b", 5e5): save("%s/home/models/accounts/claude_%s.json" % (w.at, name), {"resets": time.time() + resets})
+  for free, who in ("none", "b"), (time.strftime("%Y-%m-%d", time.localtime(time.time() + 1e5)), "a"), ("2020-01-01", "b"):
+    w.look("a", free)
+    w.history[0] = ["@ada", free]  # a past of its own, since one stays with the account that has it in its cache
+    holds(w.ask(order="reset").done().text == 'say("%s")\n' % who, free, "gives", w.replies[-1].text)
+
+
+@play()
 def machine(world):
   """With no account named the sign-in of this machine answers, and a key of the environment only where there is none."""
   for scripts, who in ({"login": "", "a": ""}, "login"), ({"a": ""}, "a"):
@@ -477,6 +492,9 @@ FAULTS = [
   ("keeps", "ask.py", "t.kept = 0  #", "pass  #"),
   ("models", "ask.py", "and chatgpt.first() or", "and"),
   ("login", "common.py", "if said[0] != \"/\": say(", "if False: say("),
+  ("first", "look.py", '"full": {}, ', ""),
+  ("first", "common.py", "self.known().get(\"resets\") or 0, *self.free()", "self.known().get(\"resets\") or 0"),
+  ("first", "common.py", " if end > time.time()]", "]"),
   ("renews", "chatgpt.py", "with locked(os.path.splitext(path)[0]):", "if True:"),
   ("without", "openai.py", "return t.way.without.add(what)", "break"),
   ("at_once", "common.py", "fcntl.LOCK_EX | fcntl.LOCK_NB", "fcntl.LOCK_SH | fcntl.LOCK_NB")]

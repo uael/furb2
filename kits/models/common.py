@@ -189,10 +189,11 @@ class Account:
         if no.kind == "shut": known["shut"] = now + 86400  # no time ends that and each ask only adds to it
         else: known.update(parked=now, tried=now, full=dict(known.get("full") or {}, **{name if no.only != "all" else "all": max(no.until or now + 300, now + 5)}))
 
+  def free(self): return [end for end in self.known().get("free") or () if end > time.time()]
+
   def lost(self):
     """When what it still holds is lost: its week ends, or a free reset, which helps only one that is used up. A key loses nothing and is billed, so it comes last."""
-    known = self.known()
-    return float("inf") if "key" in self.given else min([known.get("resets") or 0, *(known.get("free") or ())])
+    return float("inf") if "key" in self.given else min([self.known().get("resets") or 0, *self.free()])
 
 
 def stream(t, request, heads=lambda headers: None):

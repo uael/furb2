@@ -15,6 +15,7 @@ class Accounts(Sheet):
       if a.get("why") or not a["limits"]: made.append(item(name, (a.get("why") or "no limit is known", "warn" if a.get("why") else "faint"), (back, "bold"), does))
       for limit, share, until in a["limits"]:
         full, look_ = round(min(share, 1) * WIDE), "bad" if share >= 1 else "warn" if share > 0.8 else "accent"
+        if limit == "free reset": made.append(item(f"{name} {limit}", [(f"{limit:<11}", ""), (f"until {clock(until)}", "good")], does=does)); continue
         made.append(item(f"{name} {limit}", [(f"{limit:<11}", ""), ("━" * full, look_), ("━" * (WIDE - full), "line"), (f" {share:>4.0%}", look_)], (f"new at {clock(until)}" if until else "", "faint"), does))
     return [*made, item("", ("Sign in", "bold")), *[item("at " + name, [(f"{name:<11}", ""), (about, "faint")], does=[("enter", "sign in", lambda name=name: self.adds(name))]) for name, about in KNOWN],
       item("at", ("any other service: /login and its name", "faint"))]
@@ -57,7 +58,8 @@ def usage():
   show_view(show("usage") or "Accounts")
 @command
 def login(service: "service" = "", name=""):
-  """Sign in to a service of models: Claude, ChatGPT, OpenRouter, or any that gives a key."""
+  """Sign in with Claude, ChatGPT, OpenRouter, or any service that gives a key."""
   show_view("Accounts")
   if service: one("Accounts").begins(service, name)
 completes("service")(lambda word: KNOWN)
+completes("account")(lambda word: [[a["name"], a["of"]] for a in me.accounts])

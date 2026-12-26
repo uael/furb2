@@ -33,7 +33,7 @@ What holds for each provider of models stands in the skill `design-providers`, w
 | Question | Taken | Weight, and the strongest other |
 |---|---|---|
 | When an open conversation leaves the account that has it in its cache | With `list` as soon as one before it is free. With `reset` never while the cache lasts, since a move writes the past anew | 86. Once, when the list changed (72): one that never rests leaves the first account unused |
-| How he puts one account first | The list `kits.models.accounts` in `/config`, with `order` as `list` | In the furb before a command wrote the list anew with that one first, set `order` to `list` and forgot its known limit (85). A setting `first` (70) hides each later change of the list |
+| How he puts one account first | `/claude_accounts NAME`: it lays the list anew with that one first, sets `order` to `list` and forgets its limit. `free=2026-12-31` says until when it has a free reset, which only he knows | 85. A setting `first` (70) hides each later change of the list |
 | How he signs in | `/login claude NAME` runs `claude auth login` | 88. A login of our own (0): a second truth |
 | A key of the API in the environment | It answers unasked only where `claude auth status` says `loggedIn: false` | 90. As an account like the others (0): it pays for what the subscription covers |
 | Who sends a token | Claude Code alone, as [its terms](https://code.claude.com/docs/en/legal-and-compliance.md) want | 95. A request of furb itself (0) puts his account at risk |
