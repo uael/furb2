@@ -74,7 +74,6 @@ Between two rows `turn` all rows `program ..` are the words of the model, joined
 order = "reset"
 fallback = ["codex/gpt-6.3-astra"]  # goes on at a limit of all accounts, and after a safety stop
 accounts = [
-  { name = "main", of = "codex", login = { file = "~/.config/furb/main.json" } },
   { name = "second", of = "codex", login = { file = "~/.config/furb/second.json" } },
   { name = "openrouter", of = "openrouter", key = { file = "~/.config/furb/openrouter.key" } },
 ]
@@ -82,7 +81,7 @@ accounts = [
 
 ## A maker of your own
 
-A service with an API that `kits/models` does not speak needs no second program. A kit brings one file, its maker, which only translates, and `kits/models` asks by it: accounts, their order, limits, fallback, waits, cuts, the cache, `/login` and `/usage` are the same for it as for all others.
+For a service with an API of its own a kit brings one file, its maker, which only translates. `kits/models` asks by it, so accounts, limits, fallback, the cache, `/login` and `/usage` are the same as for all others.
 
 ```toml
 [provider]
@@ -91,6 +90,6 @@ maker = "quill.py"        # the file. Its name is that of the service, as in `of
 models = ["quill-*"]      # the names that it answers. With no `/` in any of them they are called as they stand here, else `quill/<name>`
 ```
 
-The head of `kits/models/ask.py` says each def of a maker, and `check/maker` is the smallest one. Its settings, the table `[kits.<name>]`, stand in its dict `OWN` before the first call, and `common.py` of `kits/models` is there to import. It is loaded with the first ask that needs it, so a fault in it stops no other service: the reply waits, says which kit does not begin and why, and goes on once the file is mended. While `models` is off your kit is off too, and says so.
+The head of `kits/models/ask.py` says each def of a maker, and `check/maker` is the smallest one. Its settings, the table `[kits.<name>]`, stand in its dict `OWN` before the first call, and `common.py` of `kits/models` is there to import. A fault in it stops no other service: the reply waits, says which kit does not begin and why, and goes on once the file is mended. While `models` is off your kit is off too.
 
 The `check.py` of such a kit adds its small model to `SMALL` and itself to `BROUGHT` of `kits/models/check.py`, and writes a stand-in for its service. Then each play there that is not of one maker is played on yours. https://github.com/uael/furb-subscription does so.

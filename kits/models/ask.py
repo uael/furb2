@@ -23,7 +23,7 @@ START = "%d %f" % (os.getpid(), time.time())  # by which an agent knows its newe
 HEAD = re.compile(r"^#(?=@|(?:turn|past|fault|start)$|(?:kit|program|by the hand of) |[\w.-]*[a-z]\d+$)", re.M)  # a line of a text that would stand there as a row of its own
 IMAGE = re.compile(r"^\[image ([\w-]+\.(?:png|jpeg|jpg|gif|webp))\]$", re.M)
 MADE_UP = re.compile(r"#(?:(?:bash|read|write|ask|run|reply)\d+|turn|program \w+)\s*$|</?(?:antml:)?(?:function|tool)_(?:result|output)|(<(?:antml:)?invoke name=)")
-PROSE = re.compile(r"([A-Z][\w']*,? [\w'`].*[.:!])\s*$|([A-Z][\w']*,? [\w'`].*?[.:!`])(?=(?:await|async|import|from|for|if|with|def|pass)\b|[A-Za-z_]\w* ?=|[A-Za-z_][\w.]*\()")  # Haiku said a sentence above 3 of 7 programs, and each of them was lost by it. 40 of 66,000 replies had no line end behind it
+PROSE = re.compile(r"([A-Z][\w']*,? [\w'`].*[.:!])\s*$|([A-Z][\w']*,? [\w'`].*?[.:!`])(?=(?:await|async|import|from|for|if|with|def|pass)\b|[A-Za-z_]\w* ?=|[A-Za-z_][\w.]*\()")  # 40 of 66,000 replies had a sentence above the program and no line end behind it
 TEXTS = re.compile(r"""#[^\n]*|(\"\"\"|\'\'\')(?:\\.|(?!\1).)*(\1|\Z)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*\'""", re.S)  # a comment, or a text of a program: the second group of a long one is empty while it is open
 CLOCK = lambda at: time.strftime("%H:%M" if at < time.time() + 43200 else "%a %H:%M", time.localtime(at))
 
@@ -111,7 +111,7 @@ class Try:
       if name not in self.unseen and os.path.exists(path):
         with open(path, "rb") as file: self.pictures[name] = base64.b64encode(file.read()).decode()
         total += len(self.pictures[name])
-      while total > most:  # a request holds 32 MB. The oldest 10 MB go at once, so what was cached changes seldom
+      while total > most:  # a request holds 32 MB. The oldest go 10 MB at once, so the cache is lost seldom
         for old in [*self.pictures]:
           if total <= most - (10 << 20): break
           total -= len(self.pictures.pop(old))
@@ -144,7 +144,7 @@ class Try:
     if self.first: self.first.close()
 
   def missed(self):
-    """Words for a past that its maker should hold and did not find: the same account, model and effort, the same bytes, and in time. So furb or the maker is wrong."""
+    """Words for a past that its maker should hold and did not find: the same account, model and effort, the same bytes, and in time."""
     n = len(self.turns) - 1
     kept = self.before(n, *getattr(self, "context", ())) if n and self.maker.KEEPS and self.stays(self.places[n - 1]) else {}
     lost = kept.get("held", 0) - self.used.get("read", 0)
@@ -180,7 +180,7 @@ class Try:
     if text[at:].strip(): yield text[at:]
 
   def unsees(self, why):
-    """Whether an image was refused. Those that came last go no more to this model, since it took the ones before them, and at the next refusal none does. He hears it now, and the model reads it in each past."""
+    """Whether an image was refused. Those that came last go no more to this model, since it took the ones before them, and at the next refusal none does."""
     names = [name for _, text in self.turns[-1][1] for name in IMAGE.findall(text) if name in self.pictures] or [*self.pictures]
     if not names or not re.search("image", why, re.I): return False
     self.way.unseen.update(dict.fromkeys(names, why))
@@ -312,12 +312,13 @@ def listen(t, program):
 
 
 def keeps(t, left, over):
-  """Read the past again just before its maker lets go of it: while a reply is written, and `left` times after it, until the agent asks anew. That costs a tenth of the input or less, and to write it again 1.25 times."""
+  """Read the past again just before its maker lets go of it: while a reply is written, and `left` times after it, until the agent asks anew. To write it again costs over ten times as much."""
   agent = stands("agents", t.agent)
   while left != 0:
     while time.time() < t.read + t.maker.KEEPS - 50:
       if over.is_set() or load(agent).get("ask") != START: return
       time.sleep(min(1, t.maker.KEEPS / 50))
+    if time.time() > t.read + t.maker.KEEPS: return  # the machine slept
     left, again, at = left and left - 1, copy.copy(t), time.time()
     try: used = next(value for line in patient(again) for what, value in t.maker.hear(again, json.loads(line)) if what == "used")
     except (StopIteration, ValueError, Fault, *LOST) as no: return print("note: the past was not kept: %s" % no, file=sys.stderr)
@@ -370,7 +371,7 @@ def main():
   while True:
     way, soonest = pick(all_, settings, ask, soonest), 60
     if not way:
-      # The window says first from `until` that it goes on by itself, and when. With none he has to act, so the command stands first. The reason of the maker comes last, since that is what a narrow row cuts.
+      # With no `until` he has to act, so the command stands first, and the reason of the maker last, where a narrow row cuts.
       ends, whys, does = [end for end in (one.account.ends(one.name) for one in all_) if end > time.time()], {}, "/login" if named(ask["model"])[1] else "/kits"
       for one in reversed(all_):
         why = one.account.out[2] or one.account.known().get("why") or "nobody is signed in"
@@ -378,7 +379,7 @@ def main():
         whys[one.account.name], does = "%s: %s%s" % (one.account.name, why, ", " + his if his and ends else ""), his or does
       why = "; ".join(reversed(whys.values())) or "No %s answers for %s" % ("account" if named(ask["model"])[1] else "kit that is on", ask["model"])
       wait(why if ends else "%s. %s" % (does, why), min(ends, default=None), lambda: any(one.account.ready(one.name, 60) for one in all_), **{"down": round(min(ends) / 600) * 600} if ends else {})
-      lost = ""  # it is said by now
+      lost = ""
       continue
     program, t = Program(), Try(ask, way)
     try:
@@ -442,7 +443,7 @@ def models():
       if account.free(): limits["free reset"] = 0, min(account.free())
       no = known.get("no") or ""
       if no and not re.search(r"(^| )/[a-z]", no): no = "%s. %s" % (no.rstrip("."), helps(account, no))
-      rows.append({"name": account.name, "of": service, "who": known.get("who"), "why": account.out[2] or end > time.time() and known.get("why") or no or down, "until": end if end > time.time() else None, "limits": limits})
+      rows.append({"name": account.name, "of": service, "who": known.get("who"), "why": account.out[2] or max(end, known.get("shut", 0)) > time.time() and known.get("why") or no or down, "until": end if end > time.time() else None, "limits": limits})
     for name, one in (all_ or listed(service)).items():
       full = name if bare(service) else "%s/%s" % (service, name)
       if named(full)[0] != service: continue  # a name that only another furb knows: nothing here could ask it
@@ -453,7 +454,7 @@ def models():
   for one in work: one.start()
   until = time.time() + 15
   for one in work: one.join(max(0, until - time.time()))
-  told = {name: told[name] for name in sorted(told, key=lambda name: services.index(named(name)[0]))}  # whoever answered first, since each agent begins with this list: in another order all that it begins with is written into the cache anew
+  told = {name: told[name] for name in sorted(told, key=lambda name: services.index(named(name)[0]))}  # each agent begins with this list: another order would cost the cache
   able = [name for name in told if told[name]["by"]]
   serve = [maker(service) for service in services if any(named(name)[0] == service for name in able)]
   says = lambda word, *of: next(filter(None, (getattr(one, word, lambda *_: "")(*of) for one in serve)), None)

@@ -410,7 +410,7 @@ def missed(world):
   def lost(why, model="", **settings):
     w.goes_on(w.ask().done(), ["@ada", "On"])
     if why == "rest":
-      for folder, _, names in os.walk(w.at + "/home/models/said"): [os.utime(os.path.join(folder, name), (0, 0)) for name in names]
+      for folder, _, names in os.walk(w.at + "/home/models/said"): [os.utime(os.path.join(folder, name), (9, 9)) for name in names]
     if why == "cut": w.history = [["@ada", "Go"], ["past", "It went on"], ["turn", "9"]]
     os.remove(w.at + "/asked")
     said = w.ask(model=model, **settings).done().waits
@@ -554,6 +554,11 @@ def keeps(world):
   with open(w.at + "/a", "w") as file: file.write("text x = 1\\n | pause 9 | text y = 2\\n")
   one = w.ask(code=short, keep=1).done()
   holds(one.text == "x = 1\ny = 2\n" and len(w.asked()) > 10 and one.last("used")["kept"], "a reply that is longer than the cache lives lets go of its past:", len(w.asked()), one.rows)
+  w.ask(code="import os, time; wall = time.time; time.time = lambda: wall() + 99 * os.path.exists(%r); " % (w.at + "/slept") + short, keep=1).done()
+  asked = len(w.asked())
+  open(w.at + "/slept", "w").close()
+  time.sleep(4)
+  holds(len(w.asked()) == asked, "after the machine slept a past that is gone is written again, for nobody")
 
 
 @play()
@@ -565,6 +570,8 @@ def unused(world):
     w.history[0] = ["@ada", name]
     holds(w.ask(name, order="reset").done().text == 'say("b")\n' and len(w.asked("c")) == len(w.asked("d")) == 1, name, w.asked())
   holds(load(w.known.replace("_a", "_d")).get("shut"), "an account on hold counts as one that is signed out")
+  rows = {one["name"]: one["why"] or "" for one in w.runs("models")[-1]["accounts"]}
+  holds("disabled" in rows["c"] and "on hold" in rows["d"] and not rows["b"], "the view does not say why it never asks an account that is shut:", rows)
 
 
 @play()
@@ -683,6 +690,8 @@ FAULTS = [
   ("signed_out", "common.py", 'at > known.get("signed", 0)', "True"),
   ("signed_out", "ask.py", "kept.update(signed=time.time(), ", "kept.update("),
   ("unused", "common.py", "account is on hold|", ""),
+  ("unused", "ask.py", 'max(end, known.get("shut", 0)) > time.time() and', "end > time.time() and"),
+  ("keeps", "ask.py", "if time.time() > t.read + t.maker.KEEPS: return", "if False: return"),
   ("renews", "chatgpt.py", ' and one["access"] != refused', ""),
   ("fallback", "common.py", 'name if no.only != "all" else "all"', '"all"'),
   ("fallback", "ask.py", "digest(2, way.service, way.name, ", "digest(2, way.service, "),
