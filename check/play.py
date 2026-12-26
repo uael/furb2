@@ -20,7 +20,7 @@ A play is the lines below the head of a story in check/stories.toml. Each line i
 After `kill daemon` the link of the play starts the next one at once. `kill link` cuts that first, for what needs none, as a damaged file, until a step speaks again.
 The steps of the way `wire` stand in the head of check/service.py: what the service of a model answers, what time goes by, and what the cache costs.
 Wait for what shows that it is so, never for a time: a session reads its kits before its first reply, so after `wait 1` on a full machine the second message joins the first, and the play judges something else.
-$P is the folder of the project and $R that of furb. The play of the way `count` runs there, with the home of who runs it. In one of the way `all` each kit is on, also those beside the tree. One of the way `model` asks a real model, by the settings in FURB_ACCOUNTS, which costs something.
+$P is the folder of the project, $R that of furb, and $T the tree of these stories, which holds what no install brings. The play of the way `count` runs there, with the home of who runs it. In one of the way `all` each kit is on, also those beside the tree. One of the way `model` asks a real model, by the settings in FURB_ACCOUNTS, which costs something.
 """
 import base64, concurrent.futures, contextlib, difflib, fcntl, functools, json, os, pathlib, random, re, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, tomllib
 import service
@@ -294,7 +294,7 @@ class World:
     got = [base64.b64decode(one).decode(errors="replace") for one in re.findall(rb"\x1b\]52;c?;([A-Za-z0-9+/=]+)", self.face.wrote)]
     return " ".join([*got, (self.at / "clip").read_text() if (self.at / "clip").exists() else ""])
   def step(self, line):
-    for n, name in [*enumerate(self.names, 1), ("P", str(self.folder)), ("R", os.environ.get("STILL", str(root)))]: line = re.sub(rf"\${n}(?!\w)", lambda _: name, line)
+    for n, name in [*enumerate(self.names, 1), ("P", str(self.folder)), ("R", os.environ.get("STILL", str(root))), ("T", str(root))]: line = re.sub(rf"\${n}(?!\w)", lambda _: name, line)
     verb, _, rest = line.partition(" ")
     verb, _, seconds = verb.partition("/")
     if verb in ("see", "gone", "state"): rest = " ".join(rest.split())  # as the text in which it is sought

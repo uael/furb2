@@ -4089,7 +4089,7 @@ see it reads 200000'''
 
 [worth-it]
 start = '''dx real 8 | All that an agent holds before the first word, the kits that are on by default too, stays within the tokens that main gave it, and one more kit is seen
-file ../count.py import glob, json, os, tiktoken, tomllib\nask = json.load(open(max(glob.glob("../m/ask*.json"), key=os.path.getmtime)))\nrows = [who for who, _ in ask["history"]]\nheld = ask["system"] + "\\n".join(text for _, text in ask["history"][:next(n for n, who in enumerate(rows) if who[0] == "@")])\nmost, held = tomllib.load(open(os.environ["FURB_ROOT"] + "/check/given.toml", "rb"))["sizes"]["start"], len(tiktoken.get_encoding("o200k_base").encode(held, disallowed_special=()))\nprint(held, "of", most, "tokens", "ABOVE" if held > most else "within")\n
+file ../count.py import glob, json, os, tiktoken, tomllib\nask = json.load(open(max(glob.glob("../m/ask*.json"), key=os.path.getmtime)))\nrows = [who for who, _ in ask["history"]]\nheld = ask["system"] + "\\n".join(text for _, text in ask["history"][:next(n for n, who in enumerate(rows) if who[0] == "@")])\nmost, held = tomllib.load(open("$T/check/given.toml", "rb"))["sizes"]["start"], len(tiktoken.get_encoding("o200k_base").encode(held, disallowed_special=()))\nprint(held, "of", most, "tokens", "ABOVE" if held > most else "within")\n
 file ../h/kits/more/kit.toml title = "More"\nabout = "One more power"\ndefault = true\n
 $ python3 -c 'print(chr(34) * 3 + "more: " + "a power that nobody asked for " * 60 + chr(34) * 3)' > ../h/kits/more/agent.py
 say Hello
@@ -5008,7 +5008,7 @@ gone FAULT'''
 
 [gets-better]
 quick = '''dx count 9 | What his open change breaks he reads in half a minute, with the file and the line, and what only GitHub plays
-$ at=$FURB_HOME/q && git clone -q --shared . $at && mkdir -p $at/target/debug && cp target/debug/furb $at/target/debug && cd $at && printf '\n\ndef planted(): return a_name_of_nobody()\n' >> crates/furb-client/widgets/input.py && s=$(date +%s) && python3 -B check/quick.py crates; echo "in time: $(( $(date +%s) - s < 35 ))"
+$ at=$FURB_HOME/q && git clone -q --shared . $at && mkdir -p $at/target/debug && cp "${FURB_PLAYED:-target/debug/furb}" $at/target/debug/furb && cd $at && printf '\n\ndef planted(): return a_name_of_nobody()\n' >> crates/furb-client/widgets/input.py && s=$(date +%s) && python3 -B check/quick.py crates; echo "in time: $(( $(date +%s) - s < 35 ))"
 see RED
 see nobody gives these names to the file that reads them: a_name_of_nobody at crates/furb-client/widgets/input.py:
 see Left to GitHub
