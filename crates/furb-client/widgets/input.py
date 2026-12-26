@@ -244,6 +244,8 @@ def takes(to=None):
   if at[0] == "@" and sort == "file" and name[-1:] != "/": change(at[2] - 1, draft.caret, puts_in("picture" if IMAGE.search(name) else "file", f"{homed(rooted())}/{name}" if stands_off() and name[0] not in "/~" else name) + gap)
   else: change(at[2], draft.caret, name + gap)
 press("take", tip="click to take this one")(takes)
+@wheel("take")
+def rolls(rows): hand.pick = max(0, min(max(lit_name(), 0) + rows, len(found()) - 1))
 def takes_it():
   """Whether enter takes the lit name of the list, and does not send what he wrote."""
   return bool(found()) and (hand.pick >= 0 or not found(True) and (bool(word()[1]) or word()[0] in ("/", "@", "$") or bool(word()[0].get("must"))))
@@ -296,8 +298,8 @@ def listed(below):
   rows_now = max(held_, len(seen_) + (len(got) > fit))
   named_so.rows, named_so.at, named_so.seen = rows_now, me.now, got[:lo + fit]
   under = ["", text((short(all_, 2 * room_ - 16) * cut_(got[at]), ""), lead="  "), *[""] * (len(all_) <= room_ - 2 or not cut_(got[at]))] if 2 * sum(map(cut_, got)) >= len(got) and any(map(cut_, seen_)) else []
-  many_ = " ".join([f"{len(got)} {'names' if sort(got[0][1]) else 'found'}"] * bool(low or sort(got[0][1])) + ["  type to find more"] * (not low))
-  return plate(column(*[drawn_(n, *w) for n, w in enumerate(seen_, lo)], *[text((many_, "faint"), lead="  ")] * (len(got) > fit), *[""] * (rows_now - len(seen_) - (len(got) > fit)), *under), "fill", pad=1)
+  more_ = len(got) - lo - fit
+  return plate(column(*[drawn_(n, *w) for n, w in enumerate(seen_, lo)], *[text(icon("more") if more_ > 0 else ("↑ ", "faint"), (f"{more_ if more_ > 0 else lo} more" + "  type to find one" * (not low), "faint"), lead="  ")] * (len(got) > fit), *[""] * (rows_now - len(seen_) - (len(got) > fit)), *under), "fill", pad=1, on="tell take")
 
 # What the agent asks him.
 

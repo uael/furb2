@@ -721,6 +721,14 @@ def refused(hand):
   h.types("/modle"); assert "Change the model" in h.page and "nothing is named" not in h.page, h.page
   h.key("enter"); assert h.draft == "/model ", h.draft
   h.key("ctrl+c"); h.sends("/allow bob read"); assert "allow" in h.said[-1]["code"] and not h.draft, h.said
+@law((INPUT, "len(got) - lo - fit", "0"), (INPUT, "max(lit_name(), 0) + rows", "0"), (INPUT, 'else lo} more"', 'else 0} more"'))
+def reaches_all(hand):
+  """Behind a bare / the arrows and the wheel reach every command, and the last row counts those that no row shows."""
+  h = hand(); h.types("/"); those = h.own["found"](); more = len(those) - 8; assert f"↓ {more} more" in h.page, h.page
+  h.key("up"); assert f"↑ {more} more" in h.page and those[-1][0] in h.page, h.page
+  for _ in those: h.step(["wheel", "wheelup", "tell take"])
+  assert f"↓ {more} more" in h.page and h.own["lit_name"]() == 0; h.step(["wheel", "wheeldown", "tell take"]); assert h.own["lit_name"]() == 3, h.page
+
 @law((INPUT, 'low[-1:] == " " or', "0 or"), (INPUT, "sends(True)", "sends()"), (INPUT, "if draft.text == left_ and me.now < at + 1.5: return", "pass"), (INPUT, "hand.pick >= 0 or not found(True)", "not found(True)"), (INPUT, "on_ = n == at and lit_ >= 0", "on_ = n == at"), (INPUT, 'and name[-1:] not in "/:")', ")"))
 def runs_once(hand):
   """Enter on a choice of the last word of a command runs it, once: the enter behind it does nothing, also to a question that waits. A command that can do without its word lights none until he moves."""

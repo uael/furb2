@@ -3560,6 +3560,16 @@ press gave this window /sessions
 see Search sessions'''
 
 [finds-words]
+all = '''tui window 2 | Behind a bare / the arrows and the wheel reach every command, and the last row says how many more there are
+open 70x40
+type /
+see/20 more  type to find one
+key up
+gone /model
+wheel up 200 type to find one
+see /model
+wheel down 200 type to find one
+gone /model'''
 rooted = '''client window 2 | Wherever the agent stands, the top names the folder of the session, and @ finds its files by a name that the agent can open from there
 file shop/README.md The red door\n
 $ mkdir ../clock
@@ -4687,7 +4697,7 @@ run hi()
 see hello from hi
 open
 type /
-see type to find more
+see type to find one
 type clear
 see /clear'''
 
