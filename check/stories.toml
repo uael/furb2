@@ -407,11 +407,11 @@ see How to work in furb
 press Engine
 see The engine
 key ctrl+f
-type compact
-see “compact
-see The kit compact
+type where it works
+see “where it works
+see Where it works
 key esc
-gone The kit compact
+gone Where it works
 press Talk
 see Whose turn it is
 see print("inner note")'''
@@ -1474,8 +1474,8 @@ see heard: Remember 77
 run compact("Keep the number")
 read Keep the number'''
 dashed = '''client window 3 | /context names a kit by its whole name, also with a dash in it
-file ../h/kits/two-words/kit.toml title = "Two"\nabout = "It is there"\n
-file ../h/kits/two-words/agent.py """two-words: it is there."""\n
+file ../h/kits/two-words/kit.toml title = "Two"\nabout = "It is there"\nshown = true\n
+file ../h/kits/two-words/agent.py """two-words: it is there."""\ndef rests():\n  """It rests."""\n
 open 120x40
 send Hello
 see heard: Hello
