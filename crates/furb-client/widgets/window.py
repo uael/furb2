@@ -15,7 +15,7 @@ import ast, base64, bisect, collections, difflib, functools, inspect, itertools,
 
 me = types.SimpleNamespace(who="", at="", may="command", people=[], home="", root="", folder="", offset=0, id="", opens="", begins=None, width=80, wide=80, height=24, room=18, now=0.0, due=None, linked=False, why="", since=0.0, began=0.0,
   near=0.0, drawn=0.0, saved=0.0, told=0.0, focused=True, paper="#16161c", cell=None, releases=False, count=0, late=None, seq=0, did=0.0, dirty=False, acting=False, rests="", rests_at=(0, 0), rows=[0], skip=0, hits=0, laid={}, theme=None,
-  status=None, asked="", barred="", accounts=[], settings=[], wrong=[], unkept="", kits={}, notes={}, newer="", own="")
+  status=None, asked="", barred="", accounts=[], settings=[], wrong=[], unkept="", kits={}, notes={}, newer="", own="", waits=None)
 out, made, doors, notices = [], [], {}, []
 loading, files = "furb", {"furb"}  # whose code is read now, and the names of the code that a fault can name
 
@@ -449,9 +449,15 @@ def state(name, **first):
   for k, v in first.items(): one_.setdefault(k, v)
   return one_
 def keeps_state():
-  """Say what the view keeps to the daemon."""
+  """Say what the view keeps to the daemon. While the link is cut the newest word on it waits alone."""
   me.dirty, me.saved = False, me.now
+  if not me.linked: [sent.pop(k) for k, s in [*sent.items()] if s.line.get("name") == f"window.{view.id}"]
   if view.id: me.notes[f"window.{view.id}"] = now_ = json.loads(json.dumps({k: v for k, v in kept.items() if v != firsts.get(k, {})})); send("note", name=f"window.{view.id}", value=now_, then=is_kept)
+def waits():
+  """What he said and has no answer stands on this machine too, and while the link is cut also what he writes. So when this window is killed, the next one says it by the same keys, and each counts once."""
+  those = [s.line for s in sent.values() if s.line["do"] in ("say", "ask", "answer", "run", "note") and not s.got]
+  if me.linked and all(line["do"] == "note" for line in those): those = []
+  if me.waits not in (None, those): me.waits = those; out.insert(0, ["waits", those, None])
 def is_kept(got, why):
   """While the disk refuses, one line says so and the window goes on."""
   me.unkept = why
@@ -881,6 +887,7 @@ def send(do_, to=None, then=None, **words_):
   if do_ in SPEAKS and not me.acting: raise PermissionError(f"only a key or a press of a person can {do_}")
   if do_ in SPEAKS and me.may == "read": emit("not taken", words_, ""); return notice(f"You can only read here, so nothing was sent. {' or '.join(p['name'] for p in me.people if p['may'] == 'command')} can allow more", "warn")
   if do_ in SPEAKS: view.ahead.clear()
+  if do_ in SPEAKS and me.dirty: keeps_state()  # the draft that he sends is over before his words arrive, so a kill between the two leaves no second one
   me.count += 1
   line = {"key": f"{me.id}.{me.count}", "do": do_, **({"in": to} if (to := view.id if to is None else to) else {}), **words_}
   if do_ not in ("close", "here"): sent[line["key"]] = types.SimpleNamespace(line=line, at=me.now, got=False, row=0, then=then, acted=me.acting)
@@ -989,7 +996,7 @@ def page_keys(): return [key_of(one_) for one_ in page()]
 # What a person writes behind a slash.
 
 def as_call(c, rest):
-  """A command of a session as the program that it is, and the words that it still needs."""
+  """A command of a session as the program that it is, whatever the agent binds to its name, and the words that it still needs."""
   every, got, named = c.get("words", []), [], {}
   def typed_(w, said):
     if said in ("yes", "on", "no", "off") and said not in w.get("choices", []): return str(said in ("yes", "on"))
@@ -1000,7 +1007,7 @@ def as_call(c, rest):
     said, rest = next_word(rest, n == len(those) - 1)
     got.append(typed_(w, said))
   words_ = [*got, *[f"{w['name']}={typed_(w, named[w['name']])}" for w in every if w["name"] in named]]
-  return f"{c['name']}({', '.join(words_)})", [w["name"] for w in those[len(got):] if w.get("must")]
+  return f"__builtins__['{c['name']}']({', '.join(words_)})", [w["name"] for w in those[len(got):] if w.get("must")]
 def commands(): return view.talk.state.get("commands", [])
 def order(line):
   """Do a line that begins with a slash: a command of the window, or one of a kit, which runs in the session."""
@@ -1035,7 +1042,7 @@ def hears(said):
     case "rows": pages(x)
     case "grows" if x["in"] in talks: talks[x["in"]].grows(x["name"], x["from"], x["text"], x.get("thinks", False))
     case "sessions": lists(x)
-    case "notes": me.notes.update(x)
+    case "notes": me.notes.update(x | {s.line["name"]: s.line["value"] for s in sent.values() if s.line["do"] == "note"})  # what he wrote here since then is newer
     case "settings" if x.get("in", "") in ("", view.id): me.settings, me.wrong = x["keys"], x["wrong"]
     case "people": me.people, me.may = x, next((p["may"] for p in x if p["name"] == me.who), me.may)
     case "accounts":
@@ -1051,7 +1058,7 @@ def hears(said):
     case "notice": notice(x, "warn", 30)
     case "kept" if s := sent.get(x["key"]):
       s.got, s.row = True, x["row"]
-      if s.line["do"] not in ("say", "ask", "run") or x["row"] and x["row"] in talks.get(s.line.get("in"), view.talk).here: answered(x["key"], None)
+      if s.line["do"] not in ("say", "ask", "run") or not (t := talks.get(s.line.get("in"))) or x["row"] and x["row"] in t.here: answered(x["key"], None)
     case "given": answered(x["key"], x["value"])
     case "refused": answered(x["key"], None, x["why"])
   emit(kind, x)
@@ -1104,7 +1111,8 @@ def receive(kind, *x):
   if me.acting: me.focused, notices[:] = True, [n for n in notices if n[1] != "bad"]  # his next act ends it
   match [kind, *x]:
     case ["open", about]:
-      me.__dict__.update({k: about[k] for k in ("id", "folder", "width", "height", "cell")}, wide=about["width"], opens=about.get("session") or "", cuts=about.get("cuts", 0), at=about.get("at") or "", began=me.now, since=me.now)
+      me.__dict__.update({k: about[k] for k in ("id", "folder", "width", "height", "cell")}, wide=about["width"], opens=about.get("session") or "", cuts=about.get("cuts", 0), at=about.get("at") or "", began=me.now, since=me.now, waits=about.get("waits"))
+      sent.update({line["key"]: types.SimpleNamespace(line=line, at=me.now, got=False, row=0, then=None, acted=True) for line in me.waits or ()})
       if me.cuts: notice("the window computed too long and began again, without the views of the kits. /reload brings them back", "warn", 60)
     case ["linked"]: links()
     case ["lost", why]: me.since = me.now if me.linked else me.since; me.linked, me.why = False, why
@@ -1134,6 +1142,7 @@ def receive(kind, *x):
 
 def draw():
   """The page as a tree, or None when nothing changed that must show now: what others write shows five times a second."""
+  waits()
   if me.near != me.now and me.now < me.drawn + 0.2 and not me.dirty: me.due = min(me.due or 1e300, me.drawn + 0.2); return None
   notices[:] = [n for n in notices if n[2] > me.now]
   if notices: again(min(n[2] for n in notices) - me.now)
@@ -1152,7 +1161,7 @@ def draw():
     if status[2:] and status[2] != me.asked:
       me.asked = status[2]
       if not me.focused: do("act", {"notify": f"furb asks: {status[1]}"})
-  if me.dirty and me.linked:
+  if me.dirty and view.id:
     if me.now - me.saved >= 0.3: keeps_state()
     else: again(0.3)
   if me.linked and me.focused:  # somebody looks, and the daemon counts him as gone 35 seconds after this line

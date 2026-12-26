@@ -1,6 +1,6 @@
 """input: what this person writes, the question over it that waits for him, and the keys below. In his draft one sign stands for each thing that he pasted, dropped or named, so the caret passes it as one letter and one backspace takes it."""
 
-draft = state("draft", text="", caret=0, start=None, python=False, things=[], back=0, held=None, aside=None, other=None, beside="")
+draft = state("draft", text="", caret=0, start=None, python=False, things=[], back=0, held=None, aside=None, other=None, beside="", asked="")
 past_ = state("past", said=[])  # what he wrote here, the newest last, with what he let go. A line of Python begins with /run
 hand = types.SimpleNamespace(pick=0, shut=False, halt=0.0, quit=0.0, missed=0.0)
 WIDTH = 6, 800  # so many lines, or letters, of a paste are one thing
@@ -24,7 +24,7 @@ def fills(said):
   """Put a text into the input. The things that it holds are things again."""
   text_, things = parted_in(said)
   draft.things = [list(t) for t in things]
-  draft.text, draft.caret, draft.start = text_, len(text_), None
+  draft.text, draft.caret, draft.start, draft.asked = text_, len(text_), None, ""
 def laid_out():
   """The draft as it is drawn: its words, where each thing stands in them, and the place of each letter of the draft."""
   shown_, inks_, at = "", [], []
@@ -42,11 +42,16 @@ def joins(early_):
     change(draft.caret, draft.caret, "".join(chr(ord(sign) + n) if ord(sign) >= SIGN else sign for sign in was["text"]))
 @on("notes")
 def _(told):
-  """What he writes at the same time in another window of this session is kept too, one key up from here."""
+  """What he writes at the same time in another window of this session is kept too, one key up from here. What he sent there is over here."""
+  said_ = (told.get(f"window.{view.id}") or {}).get("past", {}).get("said") or past_.said
+  if said_ != past_.said:
+    past_.said = said_
+    if said_[-1] == "/run " * bool(draft.python) + whole().strip(): fills("")
   other_ = "".join(sign for sign in (told.get(f"window.{view.id}") or {}).get("draft", {}).get("text", "") if ord(sign) < SIGN)
   if not draft.text.startswith(other_): draft["beside"] = other_  # it is no change of his here, so this window has nothing to say
 def picked(): return tuple(sorted((draft.start, draft.caret))) if draft.start is not None and draft.start != draft.caret else None
 def change(lo, hi, new=""):
+  if not draft.text: draft.asked = q.key if (q := asked_here()) else ""  # for whom he begins to write
   draft.text, draft.caret, draft.start, hand.pick, hand.shut = draft.text[:lo] + new + draft.text[hi:], lo + len(new), None, 0, ""
 
 def dropped(said):
@@ -153,6 +158,13 @@ def sessions_named(name=None):
   """The sessions that he can name, or those of one name: that of this project first, as an agent takes the name too, and then the newest."""
   own = stands.get(view.id, {}).get("project")
   return sorted((s for s in stands.values() if s["name"] and name in (None, s["name"])), key=lambda s: (s.get("project") != own, s["does"] == "ended", -s.get("born", 0)))
+def addressed(said):
+  """The session with whose name his words begin, as "@judge stop that", and what follows it."""
+  if m := re.match(r"@([^()\n]+) \(session (\w+) of [^()]+\)[\s,:]*", said): return {"name": m[1], "id": m[2]}, said[m.end():]
+  if said[:1] == "@" and re.split(r"[\s,:]", said)[0] not in [p["name"] for p in me.people]:
+    for s in sorted(sessions_named(), key=lambda s: -len(s["name"])):
+      if m := re.match(rf"@{re.escape(s['name'])}(?:[\s,:]+|$)", said): return s, said[m.end():]
+  return None, said
 def callable_():
   """Each session behind @, as [its name, what it is, its id]. One whose name another project has too says of which project it is."""
   those = sessions_named()
@@ -278,6 +290,7 @@ def answers(q, value, said=""):
   """Give a value to a question. One that the session refuses comes back into the input, with the reason."""
   def comes(got, why):
     if why: notice(f"not taken: {why}", "bad", 60); draft.text or fills(said)
+    if why and whole() == said: draft.asked = q.key
   send("answer", q.talk.id, comes, name=q.name, value=value)
   choice.of = ""
 def refuses(q): send("answer", q.talk.id, name=q.name, refused="he gave no answer")
@@ -322,7 +335,12 @@ def sends():
     return sends() if at[0] == "/" and not guess and not any(w["must"] for w in command_of(draft.text[1:].strip())["words"]) else None
   if not said: return chosen(q) if q and picks(q) else None
   if draft.text[:draft.caret].endswith("\\"): return change(draft.caret - 1, draft.caret, "\n")
-  if said[0] == "@" and (to := next((s["id"] for s in sessions_named(said[1:])), None) or (m := re.fullmatch(r"@[^()]+ \(session (\w+) of [^()]+\)", said)) and m[1]): fills(""); return goes_to(to)
+  to, rest = addressed(said)
+  if to and not rest: fills(""); return goes_to(to["id"])
+  if to and to["id"] != view.id: keeps(said); empties(); send("say", to["id"], text=said); return notice(f"sent to {to['name']}, and not to {view.talk.name or 'this session'}")
+  if draft.asked and draft.asked != (q and q.key) and said[0] != "/":  # somebody answered first, so his words mean something else now
+    draft.asked = ""
+    return notice(f"The question for which you wrote this is over. {keyed('enter')} again {'answers the one that waits now' if q else f'sends it to {view.talk.name}'}", "warn")
   if emit("says", said): keeps(said); return empties()  # a kit had a use for it, as one message for several questions
   slash = re.match(r"/([\w:-]+)(\s|$)", said)
   if slash and commands() and not command_of(slash[1]): return None if nobody() else notice(f"no command is named {slash[0].strip()}", "warn")  # and his words stay

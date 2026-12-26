@@ -990,6 +990,43 @@ kill daemon
 run stop()
 wait 4
 holds test ! -e ran'''
+waits = '''client window 7 | What he sent while no furb took it goes once and in his order, also when his window and furb were killed before
+open
+see kits ▾
+send Hello
+see heard: Hello
+$ kill -STOP $(lsof -t "$FURB_HOME/socket")
+window 1
+send keep the first
+send then the second
+wait 1
+kill window
+kill daemon
+open
+see/9 then the second
+holds/9 furb log main | grep -v heard | grep -oE "keep the first|then the second" | tr "\n" , | grep -qx "keep the first,then the second,"
+holds test -z "$(ls ../h/waits)"'''
+named = '''client window 4 | Words that begin with the name of another agent go to that one by the window and by the shell, and he reads where they went
+begin judge
+say Hello
+see heard: Hello
+open
+see Message main
+send @judge stop that
+see sent to judge, and not to main
+holds/9 furb log judge | grep "heard: @judge stop that"
+$ furb say main "@judge and this"
+holds/9 furb log judge | grep "heard: @judge and this"
+holds ! furb log main | grep -E "stop that|and this"'''
+bound = '''client window 3 | A command does what its kit says, also when the agent has bound its name to something else
+model agents = [1]\nsay("bound")
+open
+see kits ▾
+send Go
+see bound
+send /agents
+see main waits for
+gone TypeError'''
 script = '''core real 7 | A script that asks again after a cut gets the answer of its first try, and the work is done once
 model await bash("sleep 3")\nanswer("it is " + "done", [*asks][0])
 $ furb begin one; (while test -e ../h && ! furb log one 2>/dev/null | grep -q 'began.*sleep 3'; do sleep 0.1; done; kill -9 $(lsof -t "$FURB_HOME/socket")) & furb ask one "What is it?"

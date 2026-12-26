@@ -14,9 +14,9 @@ use hand::Hand;
 use link::Link;
 use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::Errno};
 use serde::{Deserialize, Serialize};
-use serde_json::{json, value::RawValue};
+use serde_json::{Value, json, value::RawValue};
 use sha2::{Digest as _, Sha256};
-use std::{env, ffi::OsStr, fs::{self, File}, io::Write as _, iter, mem, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::{self, Command, Stdio}, sync::mpsc::{self, RecvTimeoutError}, thread, time::{Duration, SystemTime}};
+use std::{env, ffi::OsStr, fs::{self, File}, io::{ErrorKind, Write as _}, iter, mem, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::{self, Command, Stdio}, sync::mpsc::{self, RecvTimeoutError}, thread, time::{Duration, SystemTime}};
 
 /// The longest wait. The clock of a wait stands still while the machine sleeps, so what is due is looked up again.
 const LOOK: f64 = 10.0;
@@ -86,6 +86,8 @@ struct Window<'a> {
   painter: Painter,
   hand: Hand,
   link: Link,
+  /// The file with what he said and has no answer yet.
+  waits: PathBuf,
   room: Room,
   row: i64,
   clock: Option<f64>,
@@ -158,7 +160,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
     work.join().unwrap_or_else(|_| Err(Fault("the interpreter of the window did not begin".to_owned())))
   })?;
   let mut window = Window {
-    here, session: here.session.to_owned(), interpreter, texts, sandbox, face, painter: Painter::default(), hand: Hand::default(), link, room, row: 0, clock: None, next: Events::default(), cuts: 0, faults: 0, failed: 0.0,
+    here, session: here.session.to_owned(), interpreter, texts, sandbox, face, painter: Painter::default(), hand: Hand::default(), link, waits: PathBuf::new(), room, row: 0, clock: None, next: Events::default(), cuts: 0, faults: 0, failed: 0.0,
     picture: 0.0, pace: if env::var_os("SSH_CONNECTION").is_some() { FAR } else { PICTURE }, wrong: String::new(), goes: Goes::On,
   };
   window.begin()?;
@@ -188,7 +190,34 @@ impl Window<'_> {
     let (room, at) = (self.room, at());
     // The folder in which he stands is one of this machine.
     let folder = if at.is_some() { PathBuf::new() } else { env::current_dir()? };
-    self.next.add(&("open", json!({"id": id, "session": self.session, "at": at, "folder": folder, "width": room.wide / room.column, "height": room.high, "cell": room.cell, "cuts": self.cuts})))
+    let waits = self.waited(&id);
+    self.next.add(&("open", json!({"id": id, "waits": waits, "session": self.session, "at": at, "folder": folder, "width": room.wide / room.column, "height": room.high, "cell": room.cell, "cuts": self.cuts})))
+  }
+
+  /// The lines that wait in the files of other windows, killed ones most of all. From here on they stand in that of this one.
+  fn waited(&mut self, id: &str) -> Vec<Value> {
+    // What he said to another machine, or as somebody else, is for no other daemon.
+    let whose: String = [at(), env::var("FURB_AS").ok()].into_iter().flatten().collect();
+    let folder = self.here.place.home.0.join("waits").join(whose);
+    let mut files: Vec<_> = fs::read_dir(&folder).into_iter().flatten().flatten().map(|one| one.path()).filter(|path| path.is_file()).filter_map(|path| Some((path.metadata().ok()?.modified().ok()?, path))).collect();
+    files.sort_unstable();
+    let lines: Vec<Value> = files.iter().filter_map(|(_, path)| serde_json::from_slice::<Vec<Value>>(&fs::read(path).ok()?).ok()).flatten().collect();
+    self.waits = folder.join(format!("{id}.json"));
+    if self.keeps(&json!(lines).to_string()).is_ok() {
+      for (_, path) in files {
+        drop(fs::remove_file(path));
+      }
+    }
+    lines
+  }
+
+  /// Puts the lines that wait into the file of this window in one step, and takes it away with the last one.
+  fn keeps(&self, lines: &str) -> Result<()> {
+    if lines == "[]" {
+      return fs::remove_file(&self.waits).or_else(|why| if why.kind() == ErrorKind::NotFound { Ok(()) } else { Err(why) }).map_err(Fault::at(&self.waits));
+    }
+    let new = self.waits.with_extension("new");
+    fs::create_dir_all(new.parent().unwrap_or(&new)).and_then(|()| fs::write(&new, lines)).and_then(|()| fs::rename(&new, &self.waits)).map_err(Fault::at(&new))
   }
 
   fn live(&mut self) -> Result<()> {
@@ -318,6 +347,7 @@ impl Window<'_> {
     let text = || Tree::of(one, arena).map(Tree::text);
     match kind {
       "send" => self.link.give(one),
+      "waits" => self.keeps(one)?,
       "session" => text()?.clone_into(&mut self.session),
       "theme" => self.painter.dress(Tree::of(one, arena)?),
       "act" => self.face.does(serde_json::from_str(one)?)?,

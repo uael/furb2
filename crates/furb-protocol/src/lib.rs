@@ -99,7 +99,7 @@ pub enum What {
     #[serde(default)]
     part: Option<usize>,
   },
-  /// Speak. Says something to the agent.
+  /// Speak. Says something to the agent. Words that begin with the name of another one in its project, as `@judge stop that`, are for that one.
   Say {
     /// The words.
     text: String,

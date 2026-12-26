@@ -83,6 +83,7 @@ sight = types.SimpleNamespace(hold="", drawn={}, last="", ends=True, seek=None, 
 OWN = ((r"history\.clear\(\); forget\(\)", "clear"), (r"me\.model = ('[^']*')(?:; resume\(\))?", "model"), (r"me\.cwd = ('[^']*')", "cd"))  # what a command of the window runs
 def typed_as(code_):
   """A program of a person as he wrote it: /name with its words where it is one command."""
+  code_ = re.sub(r"\A\s*__builtins__\['(\w+)'\]\(", r"\1(", code_)
   if own := next((" ".join([f"/{name}", *map(ast.literal_eval, m.groups())]) for shape, name in OWN if (m := re.fullmatch(shape, code_.strip()))), ""): return own
   try: node = ast.parse(code_.strip(), mode="eval").body
   except SyntaxError: return code_

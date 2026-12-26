@@ -1163,10 +1163,13 @@ impl Core {
       }
       What::Say { text, about } => {
         // Words that begin with the name of a person who has a right here are for him, and no agent answers them.
-        let to = text.split([' ', ',', ':', '\n']).next().filter(|to| near.is_empty() && *to != person && self.right(to, &project).is_some());
+        let first = text.split([' ', ',', ':', '\n']).next().filter(|_| near.is_empty());
+        let to = first.filter(|to| *to != person && self.right(to, &project).is_some());
+        // And those that begin with the name of another session of the project are for that one, by whatever door they came.
+        let named = first.filter(|_| to.is_none()).and_then(|first| first.strip_prefix('@')).and_then(|name| self.sessions.values().find(|one| one.info.name == name && one.info.project == project && !one.info.ended)).map(|one| one.info.id.clone());
         let who = to.map_or_else(|| who.clone(), |to| format!("{who} to {to}"));
         let who = if about.is_empty() { who } else { format!("{who} about {about}") };
-        self.speaks(&own()?, whom, key, full, json!(["say", who, text]), false, false);
+        self.speaks(&named.map_or_else(own, Ok)?, whom, key, full, json!(["say", who, text]), false, false);
       }
       What::Ask { text, kind } => {
         let id = own()?;

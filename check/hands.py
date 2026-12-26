@@ -34,7 +34,7 @@ def drawn(node, on=""):
 class Hand:
   """A window on one session, `main`, whose clock moves with each step. It is its daemon too, which keeps rows, notes and questions, and answers each line at once, or not while `deaf`."""
   deaf = False
-  def __init__(self, change=(), kits=(), notes=None, wide=120, high=40, **stands):
+  def __init__(self, change=(), kits=(), notes=None, waits=(), wide=120, high=40, **stands):
     self.change, self.now, self.n, self.row, self.tree, self.said, self.did, self.faults = change, 1.8e9, 0, 0, None, [], [], []
     self.notes, self.rows, self.sessions, self.gives, self.settings = {} if notes is None else notes, {}, {}, {}, []
     self.gives["models"] = [{"name": name, "kit": "furb", "efforts": levels, "window": 200000, "version": "", "by": "ada", "why": ""} for name, levels in (("opus", ["low", "medium", "high", "max"]), ("swift", ["low", "high"]), ("tiny", []))]
@@ -46,7 +46,7 @@ class Hand:
     self.kernel.begin("".join(f"\f{name}\n{self.text(f'{WIDGETS}/{name}')}\n" for name in names))
     self.furb = self.kernel.furb
     self.own = next(space for kit, _, _, f, _ in self.furb.made if kit == "furb" and "laid_out" in (space := getattr(f, "__globals__", {})))
-    self.step(["open", {"id": f"w{id(self):x}", "session": "", "at": None, "folder": "/home/ada/room", "width": wide, "height": high, "cell": [10, 20], "cuts": 0}])
+    self.step(["open", {"id": f"w{id(self):x}", "session": "", "at": None, "folder": "/home/ada/room", "width": wide, "height": high, "cell": [10, 20], "cuts": 0, "waits": [*waits]}])
     self.links({"kits": [{"name": pathlib.Path(kit).name.removeprefix("furb-"), "title": "", "about": "A kit", "on": True, "window": self.text(f"{kit if '/' in str(kit) else f'kits/{kit}'}/window.py"), "settings": {}, "folder": ""} for kit in kits]})
     self.rests()
   def links(self, *told):
@@ -211,6 +211,55 @@ def called(hand):
   h.key("ctrl+c"); h.links(); h.rests()
   assert [line["text"] for line in h.said] == ["delete it"], h.said
 
+@law((WINDOW, 'out.insert(0, ["waits", those, None])', "pass"), (WINDOW, "sent.update({line", "0 and sent.update({line"), (WINDOW, "if me.dirty and view.id:", "if me.dirty and me.linked:"))
+def waits(hand):
+  """What he sent and wrote with no link stands on this machine, so the window after a killed one says it once, in his order, and has his draft."""
+  h = hand(); h.step(["lost", "the daemon is gone"]); h.deaf = True
+  h.sends("keep the first"); h.sends("then the second"); h.types("and this"); h.rests()
+  held = lambda h: ([one for kind, one, _ in h.did if kind == "waits"] or [[]])[-1]
+  n = hand(notes=h.notes, waits=held(h)); n.rests()
+  assert [line["text"] for line in n.said] == ["keep the first", "then the second"] and n.draft == "and this" and held(n) == [], (n.said, n.draft)
+
+@law((WINDOW, "if do_ in SPEAKS and me.dirty: keeps_state()", "if 0: pass"))
+def over(hand):
+  """A draft is over before the words arrive that it became, so a kill between the two leaves no second one."""
+  h, told = hand(), []; h.types("say it alone"); h.rests()
+  h.hears = lambda line, hears=h.hears: told.append(line["do"]) or hears(line)
+  h.key("enter")
+  assert "note" in told[:told.index("say")] and h.notes["window.main"].get("draft", {}).get("text", "") == "", told
+
+@law((INPUT, "if said_[-1] == ", "if 0 and said_[-1] == "), (INPUT, "if said_ != past_.said:", "if 1:"))
+def twice(hand):
+  """What another window of his sent is over in this one too, and what he wrote here alone stays."""
+  h = hand(); h.types("one plan"); h.rests()
+  n = hand(notes=json.loads(json.dumps(h.notes))); assert n.draft == "one plan"
+  h.key("enter"); n.step(["told", {"notes": json.loads(json.dumps(h.notes))}]); assert n.draft == "", n.draft
+  n.types("my own"); h.sends("another"); n.step(["told", {"notes": json.loads(json.dumps(h.notes))}]); assert n.draft == "my own", n.draft
+
+@law((INPUT, "if draft.asked and draft.asked != (q and q.key)", "if 0"), (INPUT, "if why and whole() == said: draft.asked", "if 0: draft.asked"))
+def late(hand):
+  """What he wrote to a question that somebody else answered first goes nowhere until he says so once more."""
+  h = hand(); one = h.asks("Ship it?", kind="yes"); h.rests(); h.types("yes"); h.ends(one, False)
+  h.key("enter"); assert not h.said and h.draft == "yes" and "is over" in h.page, (h.said, h.page)
+  h.key("enter"); assert h.of("say")[-1]["text"] == "yes", h.said
+  one = h.asks("Ship it?", kind="yes"); h.rests()
+  h.hears = lambda line, hears=h.hears: h.ends(one, False) or [{"refused": {"key": line["key"], "why": "it is over"}}] if line["do"] == "answer" else hears(line)
+  h.sends("yes"); h.key("enter"); assert len(h.of("say")) == 1, h.said
+
+@law((INPUT, "if to and to[\"id\"] != view.id:", "if 0:"), (INPUT, 'not in [p["name"] for p in me.people]', "not in []"))
+def named(hand):
+  """Words that begin with the name of an agent go to that one, and he reads where they went. The name of a person, of nobody or of this session leaves them here."""
+  h = hand(); h.stands("judge"); h.stands("ada"); h.state("judge"); h.state("ada")
+  h.sends("@judge stop that"); assert h.said[-1]["in"] == "judge" and "sent to judge, and not to main" in h.page, (h.said, h.page)
+  for said in "@ada look", "@main go on", "@judges are here", "judge it": h.sends(said); h.key("esc"); assert h.said[-1]["text"] == said and h.said[-1]["in"] == "main", h.said
+
+@law((WINDOW, """f"__builtins__['{c['name']}']({""", """f"{c['name']}({"""), (PARTS, """r"\\1(", code_)""", """r"\\g<0>", code_)"""))
+def bound(hand):
+  """A command stays the one of its kit when the agent binds its name, and it stands in the past as he wrote it."""
+  h = hand(); h.state(commands=[{"name": "skills", "about": "Which are on", "words": [{"name": "find", "type": "str", "must": False, "choices": []}]}]); h.rests()
+  h.sends("/skills git"); assert h.of("run")[-1]["code"] == "__builtins__['skills']('git')", h.said
+  h.begins("run", "@ada", h.of("run")[-1]["code"]); assert "/skills git" in h.page and "__builtins__" not in h.page, h.page
+
 @law((INPUT, 'startswith(draft.text.lower())]', 'startswith(draft.text.lower()[:1])]'), (INPUT, "fault_in(a) for a in reversed", "None for a in reversed"), (INPUT, "any(got is not None and path not in", "any(0 and path not in"))
 def grey(hand):
   """The grey rest is what followed the last time that he began so, but for a command that failed or a file that is gone. The arrow to the right takes it."""
@@ -251,7 +300,7 @@ def passed(hand):
 def blank(hand):
   """A path with a blank is one word of a command, and what stands behind it is the next one."""
   h = hand(); h.state(commands=[{"name": "film", "about": "Film", "words": [{"name": "path", "type": "path", "must": True}, {"name": "times", "type": "int"}], "kit": "x"}])
-  h.sends('/film @"a day.png" 3'); h.rests(); assert h.of("run")[-1]["code"] == "film('a day.png', 3)", h.said
+  h.sends('/film @"a day.png" 3'); h.rests(); assert h.of("run")[-1]["code"] == "__builtins__['film']('a day.png', 3)", h.said
   h.sends('/cd @"my room"'); assert h.of("run")[-1]["code"] == "me.cwd = 'my room'", h.said
 
 @law((INPUT, "right=key_(name), ", ""), (INPUT, 'and not guess and', 'and'), (INPUT, 'return all(one_ in rest_ for one_ in low)', 'return False'))
