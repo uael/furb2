@@ -3368,3 +3368,8 @@ names = '''dx real 9 | A wall of a name that nobody has ends red and says so, an
 $ cd $R && uv run -q --no-project -p 3.14 --with pyte python -B check/wall.py nobody-has-this work-day 2>&1
 see nothing plays for nobody-has-this.
 see exit 1'''
+windows = '''dx real 9 | A change after which the window of a kit does not load, or a drawing of it fails, is refused, and names that kit, the line and its last commit
+$ cd $R && uv run -q --no-project -p 3.14 python -B check/windows.py --plant
+see furb-loads: window.py of loads has an error
+see furb-draws: line 1: program of draws failed
+see exit 0'''

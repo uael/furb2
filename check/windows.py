@@ -1,0 +1,73 @@
+"""windows: whether the window of each kit still loads and draws, by the widgets alone, in seconds and with no build.
+
+uv run -q --no-project -p 3.14 python -B check/windows.py            the open tree, with the kits beside it as they lie there
+uv run -q --no-project -p 3.14 python -B check/windows.py --commit   the index as it will stand, with each kit beside it as its last commit has it: check/hooks/pre-commit asks this
+uv run -q --no-project -p 3.14 python -B check/windows.py --plant    a kit that does not load and one whose drawing takes too few words are both named
+
+Each kit stands alone on a page on which one program failed, one runs and one asks. What was red before that commit too is told, and holds nobody."""
+import json, os, pathlib, re, subprocess, sys, tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[1]
+PLANTS = {"furb-loads": "1/0", "furb-draws": '@draws("program")\ndef program(below): return below()'}
+BARE = {name: value for name, value in os.environ.items() if name[:4] != "GIT_"}  # a hook has the index of furb in them, and a kit beside it has its own
+
+def page(kit):
+  """What fails while this kit alone is on, or nothing."""
+  import hands
+  h = None
+  fails = lambda: next((said for said, *_ in h.furb.notices if " has an error" in said or " failed: " in said), "")
+  try:
+    h = hands.Hand((), [kit])
+    if why := fails(): return why
+    h.says("Go", "@ada"); one = h.begins("reply"); h.writes(one, "x = 1\nawait bash('make')")
+    two = h.begins("bash", "make", by=one, line=2); h.ends(two, error="exit 2: make\nno rule"); h.makes("told", name=one, text="", fault={"line": 2, "why": "exit 2: make"}); h.tells(); h.ends(one)
+    h.says("It is **so**:\n\n```py\nx = 1\n```"); one = h.begins("reply"); h.writes(one, "await bash('sleep 9')"); h.begins("bash", "sleep 9", by=one, line=1); h.rests()
+    h.asks("Which one?", "red", "blue"); h.rests(); h.key("ctrl+b"); h.rests()
+  except AssertionError as why: return str(why).strip("[]'\"")
+  return fails()
+
+def reds(tree="", kits=()):
+  """What fails by kit, on this tree of git or on the open one."""
+  with tempfile.TemporaryDirectory() as folder:
+    at, given = pathlib.Path(folder) if tree else ROOT, pathlib.Path(folder) / "beside"
+    if tree: subprocess.run(["tar", "x", "-C", at], input=subprocess.run(["git", "archive", tree, "kits", "check", "crates/furb-client/widgets"], cwd=ROOT, check=True, stdout=subprocess.PIPE).stdout, check=True)
+    for kit in kits:
+      (given / kit.name).mkdir(parents=True)
+      for name in ("kit.toml", "window.py"):
+        own = subprocess.run(["git", "-C", kit, "show", f"HEAD:{name}"], env=BARE, capture_output=True) if tree else None
+        (given / kit.name / name).write_bytes((kit / name).read_bytes() if not own or own.returncode else own.stdout)
+    those = [*sorted(at.glob("kits/*/window.py")), *sorted(given.glob("*/window.py"))]
+    program = one if (one := at / "check/windows.py").exists() else __file__
+    ran = subprocess.run([sys.executable, "-B", program, "--draw", *(one.parent for one in those)], env=BARE | {"STILL": str(at)}, capture_output=True, text=True)
+    if ran.returncode: print(f"The windows of the kits were not judged: {ran.stderr[-600:]}", file=sys.stderr); return {}  # a judge that cannot run stops nobody
+    return {pathlib.Path(kit).name: told(pathlib.Path(kit), why) for kit, why in json.loads(ran.stdout).items() if why}
+
+def told(kit, why):
+  """The fault, and for a drawing the line at which it begins."""
+  what = re.match(r"(.+) of \S+ failed: ", why)
+  rows = (kit / "window.py").read_text().splitlines() if what else []
+  line = next((n for n, row in enumerate(rows, 1) if f'draws("{what[1]}")' in row or f'on("{what[1]}"' in row), 0)
+  return f"line {line}: " * bool(line) + why
+
+def main():
+  sys.path.insert(0, str(ROOT / "check"))
+  import play
+  if sys.argv[1:2] == ["--draw"]: return print(json.dumps({kit: page(kit) for kit in sys.argv[2:]}))
+  if "--plant" in sys.argv:
+    with tempfile.TemporaryDirectory() as folder:
+      for name, text in PLANTS.items(): (at := pathlib.Path(folder) / name).mkdir(); (at / "window.py").write_text(text); (at / "kit.toml").write_text('title = "A"\nabout = "A kit"\n')
+      seen = reds("", [pathlib.Path(folder) / name for name in PLANTS])
+    print(*(f"{name}: {seen.get(name, 'BLIND')}" for name in PLANTS), sep="\n")
+    return not all(name in seen for name in PLANTS)
+  kits = [kit for kit in play.beside() if (kit / "window.py").exists()]
+  tree = subprocess.run(["git", "write-tree"], cwd=ROOT, check=True, stdout=subprocess.PIPE, text=True).stdout.strip() if "--commit" in sys.argv else ""
+  if not (bad := reds(tree, kits)): return 0
+  old = reds("HEAD", kits) if tree else {}
+  for name, why in bad.items():
+    at = next((str(kit) for kit in kits if kit.name == name), str(ROOT / "kits" / name))
+    whose = subprocess.run(["git", "-C", at, "log", "-1", "--format=%h %s", "--", "window.py"], env=BARE, capture_output=True, text=True).stdout.strip()
+    print(f"{'red before this commit too: ' if name in old else 'RED '}{name}/window.py, {why}\n  its last commit: {whose}", file=sys.stderr)
+  if not {*bad} - {*old} and tree: return 0
+  return print("REFUSED: a window of a kit fails with this, and he would read it in red above his input. Give each drawing what it was given before, or let the owner of that kit commit the new form first", file=sys.stderr) or 1
+
+if __name__ == "__main__": sys.exit(main())
