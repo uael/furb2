@@ -473,6 +473,20 @@ key ctrl+z
 see went on'''
 
 [stops]
+compact = '''engine real 8 | A stop of a person ends also what furb itself asks the agent, such as what stays of its past, and no reply is paid before he speaks
+model say("one")
+say Hello
+see one
+model await bash("sleep 64.7")
+run compact()
+holds/20 pgrep -f "sleep 6[4].7"
+run stop()
+holds/9 ! pgrep -f "sleep 6[4].7"
+wait 2
+holds test $(furb log main | grep -c "began reply") = 2
+model say("two")
+say Go on
+see two'''
 hidden = '''engine real 9 | A person who stops an agent finds the verb, also when the agent bound that name to a value, and no name of it hides its rules or its past
 file AGENTS.md The door is blue.
 model stop = rules = came = loaded = names = me = True\nawait bash("sleep 63.4")

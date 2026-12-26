@@ -51,7 +51,7 @@ class World:
       if kind == "say": self.said.append(words[2])
       if kind == "reply":
         same, rows = words[1:]
-        assert same == len(self.sent) or not same and (rows[:len(self.sent)] != self.sent or "past" in [name for name, _ in rows[len(self.sent):]]), "the past grows only at its end, and after a cut once anew"
+        assert same == len(self.sent) or not same and (rows[:len(self.sent)] != self.sent or "past" in [name for name, _ in rows[len(self.sent):]] or rows == self.sent), "the past grows only at its end, and after a cut once anew"
         self.sent = self.sent[:same] + rows
         self.read += self.past("", rows)
         assert self.sent == self.heap.furb.history[:len(self.sent)] and "" not in self.state["held"] and self.replies() < 3
@@ -503,6 +503,32 @@ def _():
   w.reply("# @ada asked me to stop all\nstop()\n")
   assert w.replies() and "judge.ask7" in w.past("turn").splitlines()[-1], w.past("turn")
 
+@law("A stop of a person ends what furb itself asks the agent too, as what stays of its past, so no reply is paid for it", " or his and k in asks", "")
+def _():
+  w, _ = start("x = 1\n")
+  for by_name in False, True:
+    w.step("run", "# furb\nstart(lambda: ask(str, 'What stays?'))")
+    assert w.replies() == 1 and w.state["asks"]
+    w.step("run", f"# @ada\nstop({w.last() if by_name else ''!r})")
+    assert not w.replies() and not w.state["asks"], w.past("turn")
+
+@law("A stop of one reply by its name holds until a person speaks too", 'name[:5] in "reply"', "not name")
+def _():
+  w, _ = start("x = 1\n")
+  w.say("Good?", "judge.ask7", "bool")
+  w.step("run", f"# @ada\nstop({w.last()!r})")
+  assert not w.replies() and w.state["asks"] == ["judge.ask7"]
+
+@law("What a person holds or stopped stays so over a cut of the past", '"news", "held", ', '"news", ')
+def _():
+  w, _ = start("x = 1\n")
+  w.step("run", "# @ada\nstop()\nforget()")
+  w.done()
+  w.say("Good?", "judge.ask7", "bool")
+  assert w.log.count(None) == 2 and not w.replies()
+  w.say("Go on")
+  assert w.replies()
+
 @law("Replies with nothing new end in a question", "me.idle >= 4", "0")
 def _():
   w, _ = start()
@@ -721,7 +747,9 @@ if __name__ == "__main__":
   TEXTS[0] = LESS = minify(TEXTS[0], remove_literal_statements=False, rename_globals=False, hoist_literals=False)
   for text, scene, *_ in LAWS[len(LAWS) * once:]: scene()
   begun, walks = time.perf_counter(), 0 if once else int((sys.argv[1:] or [300])[0])
-  for seed in range(walks): walk(seed)
+  for seed in range(walks):
+    try: walk(seed)
+    except Exception: sys.stdout.write(f"RED at walk({seed}), the same one each time\n"); raise
   sys.stdout.write(f"{walks} walks held, in {time.perf_counter() - begun:.0f} s\n")
   if not less.exists() or less.read_text().strip() != LESS.strip():
     less.write_text(LESS.strip() + "\n")

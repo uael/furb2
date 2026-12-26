@@ -131,17 +131,17 @@ def say(text, to="", about=""):
 def settled(): news.difference_update({who := program.get(), "@" + who})
 
 def stop(name=""):
-  """End a program, a call or an ask, such as "bash12", or all else that runs."""
+  """End a program, call or ask by its name, or all else that runs."""
   name, own = str(name), program.get()
+  if his := name[:5] in "reply" and "run" in own and source(own)[:3] == "# @": held.add("@")  # by the hand of a person, who speaks next
   asks.pop(name, None)
   for k, a in [*calls.items()]:
-    if k == name or not name and a.program not in ("", "first", own):
+    if k == name or his and k in asks or not name and a.program not in ("", "first", own):
       held.discard(k)
       if k in running and running[k].cancelling():  # it caught a stop before
         running.pop(k).cancel()
         held.add(k)
       running.get(k, a).cancel(f"by {own}")
-  if name[:5] in "reply" and "run" in own and source(own)[:3] == "# @": held.add("@")  # by the hand of a person, who speaks next
   send("stop", name)
 
 def pause(name=""):
@@ -230,7 +230,7 @@ def receive(kind, *words):
       loop.create_task(begin(unpack(*state or ("", {}))))  # what it cannot take ends the step
     case ["say", who, text, *wants]:
       me.idle = 0
-      if who[0] == "@": held.discard("@")
+      held.discard(who[0])  # a person spoke
       if wants: asks[who] = wants[0]
       if text[40000:]:
         names[it := f"text{loop.row}"] = text
