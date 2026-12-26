@@ -711,6 +711,7 @@ down = '''core real 7 | After the machine went down the agent of each command th
 model await bash("sleep 64.9")\nsay("never said")
 say Go
 state sleep 64.9
+holds/9 pgrep -f 'sleep 6[4].9'
 kill all
 $ pkill -9 -f "sleep 64[.]9"
 say Hi
@@ -4768,6 +4769,7 @@ say two
 state/9 limit
 kill daemon
 state/30 sleep 60.2
+holds/9 pgrep -f 'sleep 6[0].2'
 kill all
 holds/30 grep two done
 wait 2

@@ -90,7 +90,7 @@ To change a tool here, take first what costs most over a day: the seconds of a r
 
 ## How a play does harm
 
-- `kill daemon` ends it at that moment, and `check/wall.py --kills` at moments of chance. To kill it while a command runs, wait first for what that command wrote.
+- `kill daemon` ends it at that moment, and `check/wall.py --kills` at moments of chance. To kill it while a command runs, wait first for what that command wrote, or for its process by `holds/9 pgrep -f 'sleep 6[0].2'`: `state` names a command before it began, and one that never began runs anew from its start, which is red only on a full machine.
 - A session that lives and does not answer: `$ kill -STOP $(lsof -t "$FURB_HOME/socket")`, then what he does, then `-CONT`. It is red each time, where a full machine shows the same fault once in ten plays.
 - What you write over a log while its `-wal` stands beside it can be healed from there, once in some runs: bring its last writes in first, by `pragma wal_checkpoint(truncate)`.
 - A disk that gives nothing is a named pipe in place of the file: what opens it waits.
