@@ -667,14 +667,14 @@ def item(name, left, right="", does=(), below=None, find="", said=""):
   return types.SimpleNamespace(said=said, name=name, left=pieces(left), right=pieces(right), does=[*does], below=below, find=f"{name} {find} {''.join(p[0] for p in pieces(left))}".lower())
 class Sheet(Page):
   """A list in the place of the talk: rows() gives its items. The arrows move, letters find, enter does the first thing of a row."""
-  over, first, hint = False, 0, "Type to find"  # over: a list of few rows lies over the talk, which stays in sight behind it. first: its first row there. hint: what its field asks for
+  over, first, hint, lines, tells = False, 0, "Type to find", 28, 2  # over: it lies over the talk, which stays in sight behind it. first: its first row there. hint: what its field asks for. lines: how many of its rows show at most. tells: how many rows below its field stay free for what the lit row says
   at, sought, empty, field, heads, opens, seen = "", "", "Nothing here", None, 1, 0, None  # heads: how many rows its head() has. opens: the row where he stands first, as -1 for the last. seen: its rows as he sees them, until his next key
   def rows(self): return []
   def asks(self, said, then, text=None, those=(), pick=0, hidden=False):
     """Ask something under the row where he stands: a text, one of those, each as (value, words), or with neither a yes by enter. then(value) takes it, and a ValueError of it says what is wrong.
     What he wrote and did not send stands there again, also after a kill, but for a hidden one, as a key."""
     name = f"{self.name} {self.at} {said}" if text is not None and not hidden else ""
-    self.field = types.SimpleNamespace(said=said, then=then, text=dialogs.get(name, text), those=[*those], pick=pick, name=name, hidden=hidden)
+    self.field = types.SimpleNamespace(said=said, then=then, text=dialogs.get(name, text), those=[*those], all=[*those], sought="", pick=pick, name=name, hidden=hidden)
   def takes(self, n=None):
     f, self.field = self.field, None
     try: f.then(f.those[f.pick if n is None else n][0] if f.those else f.text)
@@ -682,7 +682,8 @@ class Sheet(Page):
     if dialogs.pop(f.name, None) is not None: me.dirty = True
   def leaves(self): self.field = None
   def drawn_field(self):
-    f, head = self.field, [text((self.field.said, "warn" if self.field.text is None else "dim"))] * bool(self.field.said)
+    f = self.field
+    head = [text((f.said, "warn" if f.text is None and not f.those else "dim"), (f"  {f.sought}", ""))] * bool(f.said or f.sought)
     lo = max(0, min(f.pick - 4, len(f.those) - 9))
     if f.those: return column(*head, *[text((str(words_), "bold" if n == f.pick else ""), lead="  ", fill="mark" if n == f.pick else "", on=f"field {n}", cut=True) for n, (_, words_) in enumerate(f.those[lo:lo + 9], lo)])
     return column(*head, plate(text("•" * len(f.text) if f.hidden else f.text, ("▏", "accent")), "fill", soft=False)) if f.text is not None else column(*head)
@@ -730,18 +731,19 @@ class Sheet(Page):
     those, lines = self.found(), []
     one_ = self.here(those)
     for i in those: lines += [None] * (not i.name and bool(lines)) + [i]
-    at, high = next((n for n, i in enumerate(lines) if i is one_), 0), max(3, min(28, me.height - 16))
+    room_ = me.width - 2 * edge() - 6
+    said_ = one_.said if one_ and isinstance(one_.said, list) else text((short(one_.said, self.tells * room_ - 8) if one_ else "", "dim"), left=2)
+    field = self.drawn_field() if self.field else edit(self.sought, len(self.sought), hint=self.hint, lead=pieces(("› ", "accent")))
+    under = (one_.below() if callable(one_.below) else one_.below) or [] if one_ else []
+    foot = [*[box(column(*under, most=max(4, me.height // 3)), edge="none", left=2)] * bool(under), parted(), field, said_, *[""] * (1 + self.tells - tall(field, room_) - tall(said_, room_))]  # it keeps its height, so no row moves
+    at, high = next((n for n, i in enumerate(lines) if i is one_), 0), max(3, min(self.lines, me.height - 12 - tall(column(*foot), room_)))
     if at <= self.first: self.first = at - (at > 0 and bool(lines[at - 1]) and not lines[at - 1].name)  # its heading too
     self.first = max(0, min(max(self.first, at - high + 1), len(lines) - high))
     seen_, more = lines[self.first:self.first + high], sum(bool(i and i.name) for i in lines[self.first + high:])
     if more and seen_[-1] and not seen_[-1].name: seen_[-1] = None  # no heading at the end with nothing below it
     lit = lambda i: [(i.left[0][0], f"{i.left[0][1]} bold", *i.left[0][2:]), *i.left[1:]] if i is one_ and i.left else i.left
     rows = ["" if i is None else text(*lit(i), right=[("  ", ""), *i.right], lead="  ", cut=True, fill="mark" if i is one_ else "", on=f"sheet {i.name}") if i.name else text(*i.left, right=i.right, cut=True) for i in seen_]
-    room_ = me.width - 2 * edge() - 6
-    said_ = text((short(one_.said, 2 * room_ - 8) if one_ else "", "dim"), left=2)
-    field = self.drawn_field() if self.field else column(edit(self.sought, len(self.sought), hint=self.hint, lead=pieces(("› ", "accent"))), said_, *[""] * (2 - tall(said_, room_)))  # it keeps its height, so no row moves
-    under = (one_.below() if callable(one_.below) else one_.below) or [] if one_ else []
-    return plate(column(self.head(), "", *rows or [text((f"nothing holds “{self.sought}”" if self.sought else self.empty, "dim"), lead="  ")], text(icon("more"), (f"{more} more", "faint")) if more else "", *[box(column(*under, most=max(4, me.height // 3)), edge="none", left=2)] * bool(under), parted(), field), "fill", on="tell sheet")
+    return plate(column(self.head(), "", *rows or [text((f"nothing holds “{self.sought}”" if self.sought else self.empty, "dim"), lead="  ")], text(icon("more"), (f"{more} more", "faint")) if more else "", *foot), "fill", on="tell sheet")
   def keys(self):
     i, f = self.here(), self.field
     if f:
@@ -751,6 +753,10 @@ class Sheet(Page):
       ("esc", "all" if self.sought else "close" if self.over else "back", self.ends), ("ctrl+c", "", self.ends)]
   def type(self, name, said):
     if not self.field: self.sought = edit_by(self.sought, len(self.sought), name, said)[0]
+    elif self.field.all:  # a few letters narrow what he can choose, and with none left they are what he takes
+      f, words_ = self.field, edit_by(self.field.sought, len(self.field.sought), name, said)[0]
+      f.sought, f.those, f.pick = words_, [t for t in f.all if all(w in f"{t[0]} {t[1]}".lower() for w in words_.lower().split())], 0
+      f.text = None if f.those else words_
     elif self.field.text is not None:
       self.field.text = edit_by(self.field.text, len(self.field.text), name, said)[0]
       if self.field.name: dialogs[self.field.name] = self.field.text; me.dirty = True

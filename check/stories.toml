@@ -3478,29 +3478,83 @@ gone sk-hidden'''
 page = '''client window 2 | /config is one page in groups with a search, each value changes in its row by a choice, a switch or a word, and he leaves with nothing changed
 open
 send /config
-type shrinks
-see Tokens of a past before it shrinks
+type shrink
+see Shrink a past above
 key esc
 key esc
 see Describe a task'''
-forms = '''client window 9 | A setting with parts is a form, a list has a row for each value, and what he did not save waits there
+values = '''client window 5 | The values of the settings stand in one column, and each value of a list has a row below it, in which it changes and goes alone
 open 120x40
 send /config
-type Files with rules
-see AGENTS.md
-key enter
-see add one
+type files with rules
+see 1 AGENTS.md
 press add one
-send HOUSE.md
+type HOUSE.md
+key enter
+holds grep -q HOUSE.md "$FURB_HOME/furb.toml"
+press HOUSE.md
+type .txt
+key enter
+holds grep -q HOUSE.md.txt "$FURB_HOME/furb.toml"
+key delete
+holds ! grep -q HOUSE.md "$FURB_HOME/furb.toml" && grep -q AGENTS.md "$FURB_HOME/furb.toml"'''
+units = '''client window 6 | A setting says its unit, as 20 minutes, 3 levels or 250k tokens, and takes the same words
+open 120x40
+send /config
+see 20 minutes
+see 3 levels
+see 20 points of 100
+type shrink a past above
+see 250k tokens
+key enter backspace backspace backspace backspace backspace backspace
+type 90k
+key enter
+see 90k tokens
+holds grep -q 90000 "$FURB_HOME/furb.toml"
+key esc
+gone shrink a past above
+type mark an agent
+see 20 minutes
+key enter backspace backspace backspace backspace backspace backspace backspace backspace backspace backspace
+type 2 hours
+key enter
+holds grep -q 7200 "$FURB_HOME/furb.toml"
+see 2 hours'''
+groups = '''client window 5 | /kits says how many are on, and one that could not be loaded stands above them as off, with the reason
+file ../h/kits/bad/kit.toml title = "Bad"\nabout = "It fails"\ndefault = true\n
+file ../h/kits/bad/window.py 1/0\n
+open 120x40
+send Hi
+see heard: Hi
+send /kits
+see could not be loaded
+see Bad ZeroDivisionError
+see On here
+type choose
+key enter
+see enter turn on
+holds grep -A1 'kits.choose' "$FURB_HOME/furb.toml" | grep -q false'''
+forms = '''client window 9 | A setting with parts in its parts is a form, and what he did not save waits there
+open 120x40
+send /config
+type accounts
+see add one
+key enter
 see not saved yet
-see HOUSE.md
+see What you call it
+key enter
+type spare one
+key enter
+see name spare one
+key esc
 key esc
 see not saved
-key enter
-see HOUSE.md
+gone Search its parts
+key down enter
+see name spare one
 key ctrl+s
 gone not saved yet
-holds grep -q HOUSE.md "$FURB_HOME/furb.toml"'''
+holds grep -q 'spare one' "$FURB_HOME/furb.toml"'''
 codes = '''engine real 9 | He says once which exit codes of a command are no failure
 file AGENTS.md Exit code 3 of ./lint is no failure.\n
 file lint exit 3

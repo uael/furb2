@@ -11,8 +11,9 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 | `input.py` | the draft, the card of a question, the foot, what he seeks, and how a window closes |
 | `news.py` | what came that he has not seen: where the page stops for it, the row that counts it, and the way there. `silent.py` tells of a daemon that gives no answer |
 | `context.py` | what the model reads: its panel at the side, and the page with each part of it |
+| `settings.py` | `/config` with each value in one column, the form of a setting with parts, and `/kits`. Its `Values(Sheet)` is a list of names with a value behind each |
 | `side.py` | what stands beside the talk, and over it in a narrow window: the sessions, what changed and the accounts |
-| `views.py` | `/sessions`, `/model`, `/config`, `/kits`, `/help`, what ctrl+p finds, and the menu of the right button |
+| `views.py` | `/sessions`, `/model`, `/help`, what ctrl+p finds, and the menu of the right button |
 
 - All files here but `kernel.py` run in one space, so a new name takes the place of an old one for all who call it: `check/hands.py` refuses a name that two files define, and a constant that stands twice in one.
 - Widgets see a copy of the names of `window.py`, without those that begin with `_`: change its lists in place, `notices[:] = ...`. A kit sees the names of `window.py` alone.

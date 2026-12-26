@@ -3,9 +3,10 @@ about = "Lets the agent choose what stays of its past, once that is too long."
 default = true
 
 [settings.limit]
-title = "Tokens of a past before it shrinks"
+title = "Shrink a past above"
 type = "number"
 default = 250000
+words = { "*" = "* tokens" }
 about = "A lower one forgets more often, a higher one costs more with each reply. No past passes 0.6 of what its model reads"
 
 [settings.limits]
@@ -15,13 +16,15 @@ default = {}
 about = "Such as opus = 300000, for each model whose name begins so"
 
 [settings.rest]
-title = "Tokens that shrink at rest"
+title = "Shrink one at rest above"
 type = "number"
 default = 150000
+words = { "*" = "* tokens" }
 about = "After an hour the next reply would pay the whole past again, so one that is longer shrinks before that"
 
 [settings.start]
-title = "Tokens after it"
+title = "Leave at most"
 type = "number"
 default = 90000
-about = "So many stay at most"
+words = { "*" = "* tokens" }
+about = "What a past holds once it shrank"

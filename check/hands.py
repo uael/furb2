@@ -83,7 +83,9 @@ class Hand:
   def press(self, said, n=0): self.step(["click", self.finds(said, n), 1, 1])
   def rests(self, far=1.0): self.step(far=far / 2); self.step(far=far / 2)
   @property
-  def page(self): return "\n".join("".join(one[0] for one in row).rstrip() for row in drawn(self.tree)).replace("\u00a0", " ")
+  def page(self):
+    """The page as text, with nothing laid out: no row wraps here, so a law on a height asks h.own["tall"](node, columns)."""
+    return "\n".join("".join(one[0] for one in row).rstrip() for row in drawn(self.tree)).replace("\u00a0", " ")
   @property
   def draft(self): return self.own["whole"]()
   # What the daemon knows.
@@ -146,6 +148,9 @@ class Hand:
         self.makes("ended", name, name=line["name"], error=line.get("refused", ""), value=line.get("value"), code=None, lines=0, gone=0, who="@ada")
         return [{"rows": {"in": name, "rows": self.rows[name][-1:]}}, {"state": self.sessions[name] | {"row": self.row}}, {"kept": {"key": key, "row": self.row}}]
       case "run" | "back" | "name" | "end": return [{"kept": {"key": key, "row": 0}}]
+      case "set":
+        self.settings = [k | ({"value": k["default"], "file": None} if line["value"] is None else {"value": line["value"], "file": ["/home/ada/.furb/furb.toml", 1]}) if k["key"] == line["name"] else k for k in self.settings]
+        return given(None)
       case "past": return given({"in": name, "rows": [], "first": True})
       case "look": return given(self.gives.get(f"{line['kit']} {line['name']}"))
       case "context": return given([one for n, one in enumerate(self.gives.get(do, [])) if line.get("part") in (None, n)])
@@ -696,5 +701,63 @@ def at_once(hand):
   h = hand(); h.state(first="Paint"); h.rests(5); h.deaf = True; turns = lambda: [row for row in drawn(h.tree) if any(p[2].startswith("accent turns") for p in row) and any("main" in p[0] for p in row)]
   assert not turns(), h.page
   h.sends("Go"); assert turns(), h.page
+
+# The settings and the kits.
+
+SETTINGS = f"{WIDGETS}/settings.py"
+def setting(key, title, sort, value, **more): return {"key": key, "title": title, "type": sort, "value": value, "default": value, "about": f"About {title}", "words": {}, "fields": None, "file": None} | more
+def settled(hand, *those, **how):
+  """A window whose /config stands open with these settings."""
+  h = hand(**how); h.settings = [*those]; h.sends("/config"); h.rests()
+  return h
+@law((SETTINGS, "+ 3, (me.width - 2 * edge() - 4) * 5 // 8)", "* 0 + 3, 99)"), (SETTINGS, 'for n, one_ in value.items() if isinstance(value, dict) else enumerate(value or []):', "for n, one_ in ():"), (SETTINGS, "v.__setitem__(n, got), n)", "v.append(got), n)"))
+def valued(hand):
+  """The values stand in one column behind their names, and each one of a list or a table has a row below it, in which it changes alone."""
+  h = settled(hand, setting("model", "Model", "model", "opus"), setting("own", "Names for models", "table", {"cheap": "tiny"}), setting("files", "Files with rules", "list", ["RED.md", "BLUE.md"]))
+  rows = [row for row in h.page.partition("\nfurb\n")[2].split("\n") if "by itself" not in row and any(word in row for word in (" opus", "1   add one", "tiny", "2   add one", "RED.md", "BLUE.md"))]
+  assert len(rows) == 6 and len({min(row.find(word) for word in ("opus", "1   add", "tiny", "2   add", "RED.md", "BLUE.md") if word in row) for row in rows}) == 1, h.page
+  h.press("RED.md"); h.key("backspace", "backspace", "backspace"); h.types(".txt"); h.key("enter"); h.rests(); assert h.of("set")[-1]["value"] == ["RED.txt", "BLUE.md"] and "RED.txt" in h.page, (h.said, h.page)
+  h.press("BLUE.md"); h.key("esc", "delete"); h.rests(); assert h.of("set")[-1]["value"] == ["RED.txt"] and "BLUE.md" not in h.page.partition("Search settings")[0], h.page
+  h.press("Names for models"); h.types("best = opus"); h.key("enter"); h.rests(); assert h.of("set")[-1]["value"] == {"cheap": "tiny", "best": "opus"} and "best" in h.page, h.page
+
+@law((SETTINGS, 'else lasts(value) if sort == "seconds" else', "else"), (SETTINGS, 'said = lasts(value) if k["type"] == "seconds" else', "said ="), (SETTINGS, '"*")).replace("*", said))', '"*")))'))
+def united(hand):
+  """A value says its unit, and he changes a time by the same words."""
+  h = settled(hand, setting("rest", "End one after", "seconds", 600), setting("lead", "It leads by", "number", 20, words={"*": "* points of 100"}), setting("deep", "How deep", "number", 1, words={"*": "* levels"}), setting("limit", "Shrink above", "number", 250000, words={"*": "* tokens"}), setting("once", "After", "seconds", 60), setting("day", "Kept", "seconds", 86400))
+  for words in ("10 minutes", "20 points of 100", "1 level\n", "250k tokens", "60 seconds", "1 day"): assert words in h.page, (words, h.page)
+  h.press("10 minutes"); assert "10 minutes▏" in h.page, h.page
+  h.key(*["backspace"] * 10); h.types("2 hours"); h.key("enter"); h.rests(); assert h.of("set")[-1]["value"] == 7200 and "2 hours" in h.page, h.page
+  h.press("250k tokens"); h.key(*["backspace"] * 6); h.types("90k"); h.key("enter"); h.rests(); assert h.of("set")[-1]["value"] == 90000 and "90k tokens" in h.page, h.page
+
+@law((WINDOW, "(1 + self.tells - tall(field, room_) - tall(said_, room_))", "0"), (WINDOW, "min(max(self.first, at - high + 1), ", "min(self.first, "), (SETTINGS, "None if self.field else text(", "text("))
+def still_rows(hand):
+  """No row of the settings moves as he goes down, whatever there is to say of the lit one, nor as he changes one, and the lit row stays in sight."""
+  h = settled(hand, *[setting(f"n{n}", f"Number {n}.", "red or blue or green" if n == 9 else "number", "red" if n == 9 else 7, about="Long words. " * (n % 3 * 9)) for n in range(40)])
+  at = lambda: h.page.split("\n").index(next(row for row in h.page.split("\n") if "Number 4." in row)); was = at()
+  for _ in range(9): h.key("down"); assert at() == was, h.page
+  h.key("enter"); assert at() == was and "Number 9." in h.page and "green" in h.page, h.page
+  h.types("bl"); h.key("enter"); h.rests(); assert h.of("set")[-1]["value"] == "blue" and at() == was, h.page
+  h.key("right"); h.rests(); assert h.of("set")[-1]["value"] == "green", h.said
+  h.key("end"); assert "Number 39." in h.page, h.page
+  h = settled(hand, *[setting(f"n{n}", f"Number {n}.", "number", 7, about="Long words. " * (n % 3 * 9)) for n in range(7)]); high = lambda: h.own["tall"](h.own["one"]("Config").draw(), 110); was = high()  # it grows up from the input, so its height moves its rows
+  for _ in range(6): h.key("down"); assert high() == was, h.page
+  h.key("up", "enter"); assert "Number 5.\n" in h.page and high() == was, h.page
+
+@law((SETTINGS, 'key("f6")(config_)', ""))
+def helped(hand):
+  """Each key of the upper row that /help names does what it says there."""
+  h = hand(); doors = h.own["doors"]
+  assert (named := [name for name in (line.partition("|")[0] for line in h.own["HELP"].split("\n")) if name[:1] == "f" and name[1:].isdigit()]) and not (dead := [name for name in named if ("key", name) not in doors]), f"nothing hears {dead}"
+
+@law((SETTINGS, "self.stood = {**stands_, **(self.stood or {})}", "self.stood = stands_"), (SETTINGS, 'sum(bool(k[\'on\'])', "sum(bool(1)"), (SETTINGS, "why in [*((name, why) for name, (_, why) in loads.last.items()), *me.broken.items()]", "why in []"), (WINDOW, "    me.broken[name] = fault(why)\n", ""))
+def grouped(hand):
+  """The kits stand by what is on, with how many in the head. One that he turns keeps its row and says so, and one that failed is no longer told as on, but off with the reason."""
+  h = hand(); kit = lambda name, on, window="": {"name": name, "title": name.capitalize(), "about": f"Does {name}", "on": on, "window": window, "settings": {}, "folder": ""}
+  h.links({"kits": [kit("paint", True), kit("draw", False), kit("cut", True), kit("bad", True, "1/0")]}); h.sends("/kits"); h.rests()
+  row = lambda word: next(n for n, line in enumerate(h.page.split("\n")) if word in line) if word in h.page else 999
+  assert row("could not be loaded") < row("Bad  ") < row("On here") < row("Cut  ") < row("Paint  ") < row("Draw  ") and "ZeroDivisionError" in h.page and "2 on" in h.page, h.page
+  was = row("Paint  "); h.press("Paint  "); assert h.of("set")[-1] == {"do": "set", "name": "kits.paint.on", "value": False, "place": "person", "in": "main"} or h.of("set")[-1]["value"] is False, h.said
+  h.links({"kits": [kit("paint", False)]}); h.rests(); assert row("Paint  ") == was and "off" in h.page.split("\n")[was] and "1 on" in h.page, h.page
+  h.key("esc"); h.sends("/kits"); h.rests(); assert row("Paint  ") > row("Cut  ") + 2, h.page
 
 if __name__ == "__main__": prove()
