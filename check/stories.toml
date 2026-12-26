@@ -1560,7 +1560,6 @@ see heard: Hello
 file ask.py import json, os, socket\nlink = socket.socket(socket.AF_UNIX)\nlink.connect(os.environ["FURB_HOME"] + "/socket")\nlink.sendall(b'{"key": "1", "do": "sessions"}' + bytes([10]))\nfor line in link.makefile():\n  told = json.loads(line)\n  if "given" in told: name = told["given"]["value"][0]["id"]; break\nlink.sendall(json.dumps({"key": "2", "in": name, "do": "ask", "text": "What is it?", "type": "str"}).encode() + bytes([10]))\nfor line in link.makefile():\n  told = json.loads(line)\n  if told.get("given", {}).get("key") == "2": print("it says", told["given"]["value"]); break\n
 $ python3 ask.py
 see it says heard: What is it?'''
-acp = '''acp real 9 | An editor that speaks ACP drives furb'''
 
 [first-minutes]
 install = '''knowledge real 9 | One command installs it from a release on a Mac or on Linux, and says what changed
