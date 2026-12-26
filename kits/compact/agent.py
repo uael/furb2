@@ -1,4 +1,4 @@
-"""compact: you choose what stays of a past that grew too long. me.used says how many tokens it had at your last reply."""
+"""compact: me.used says how many tokens your past had at your last reply."""
 COMMANDS = {"compact": "Make the past of the agent shorter, and say what must stay", "clear": "Begin anew: the agent forgets what stands here, and you can still read it"}
 vars(me).update({"used": 0, "window": 0, "cut": None, "tried": 0, "forgets": 0} | vars(me))  # cut: the row at which this past began anew. tried: its size when it was asked last, or as it began. forgets: when its maker does so
 _must, _why = [], set()  # what must stay, and what woke the agent, while it is asked

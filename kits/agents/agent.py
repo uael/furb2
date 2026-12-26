@@ -1,4 +1,4 @@
-"""agents: others beside you, each a session that people see. Do your own part yourself, and take one for a judgment, a large reading, or work that would hold you up. A new one knows only what you tell it, so it judges well. A copy knows all that you know. A long list goes to a few, each with a share: await asyncio.gather(*[consult(bool, q, fork()) for q in questions])."""
+"""agents: others beside you, each a session that people see. Do your own part yourself, and take one for a judgment, a large reading, or work that would hold you up. A new one judges well, since it knows only what you tell it, a copy all that you know. A long list goes to a few, each with a share: await asyncio.gather(*[consult(bool, q, fork()) for q in questions])."""
 COMMANDS = {"agents": "Who works here, on what and since when", "rename": "Give this session another name", "recap": "What happened since 2h, or who has a work, by words of it", "btw": "Ask something aside, while the work goes on"}
 FIRST = {"machine": lambda: _machine(), "known_models": lambda: models()}
 vars(me).update({"began": [], "deep": 0, "by": "", "looked": 0, "wish": "unknown"} | vars(me))
@@ -17,7 +17,7 @@ async def models(find=""):
 async def _machine(): return (await bash("uname -srm")).strip()
 
 async def start_agent(name, model="", first="", copy=False):
-  """Begin an agent, for its name: await ask(str, brief, await start_agent("judge", "cheap")). first is a program that runs there before, such as "me.cwd = 'crates/log'". It stays for more until retire(name)."""
+  """Begin an agent, for its name: await ask(str, brief, await start_agent("judge", "cheap")). first is a program that runs there before, such as "me.cwd = 'crates/log'". It stays until retire(name)."""
   if len(me.began) >= settings["most"] or me.deep >= settings["deep"]: raise Refused(f"No more agents may begin here. Ask or retire one of {me.began}, or do it yourself")
   me.began.append(name)
   try:
@@ -35,7 +35,7 @@ async def fork(name="", model="", first=""):
   return await start_agent(name or f"{me.name}-{len(me.began) + 2}", model, first, True)
 
 async def consult(answer_type, message, who=""):
-  """The answer of one agent that ends then: a new one, fork() or start_agent("judge", "cheap")."""
+  """The answer of one agent, which ends then: a new one, or who, such as fork()."""
   who = await who if inspect.iscoroutine(who) else who or await start_agent(f"{me.name}-asks-{len(me.began) + 2}")
   of = vars(me).get("of")  # the one of which this is a copy, and no name, since that can change meanwhile
   try: return await ask(answer_type, message, who)
@@ -50,8 +50,7 @@ def give(who, **values):
   """Bind functions and plain values there: give("judge", weigh=weigh, cases=cases)."""
   return _furb("run", who, code="\n".join(inspect.getsource(v) if inspect.isfunction(v) else f"{k} = {v!r}" for k, v in values.items()) + "\n")
 
-def step():
-  """Let one reply go while you are paused."""
+def step():  # by a person, who lets one reply go while his agent is paused
   resume()
   loop.call_later(1, pause)
 
@@ -82,7 +81,7 @@ async def recap(since=""):
   return "\n".join([f"The last wish: {me.wish}", _told(sorted((one for one in rows if one["does"] != "paused"), key=lambda one: (one["name"] != me.name, one["does"] not in "asks halted"))), *(f"{what}: {', '.join(those)}" for what, those in parts.items() if those)] + ["This session can be closed"] * (not runs and not left))
 
 async def btw(question: str):
-  """Answer a person aside: a copy of you does it, and nothing of it stays here."""
+  """Answer a person aside, by a copy of you."""
   transcript[me.sent:] = [t for t in transcript[me.sent:] if program.get() not in t[0]]
   say(await consult(str, question, fork()), "@people")
 

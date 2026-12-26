@@ -272,11 +272,12 @@ def ask_model():
     if not a.heard and (got := a.exception() or a.result()) is not None: tell(a.id, got, a.program)
   if me.anew and not running: return send("begin", *pack())
   new = {who for who in news if who.strip("@") not in running}
-  owes = "@" in str(new)  # a person awaits a word
   outside = {a.id: a for a in calls.values() if a.program and not a.done() and a.id not in asks}
   replies = [id for id in outside if id[:5] == "reply"]
   thinks = [id for id in replies if not source(id)]
-  if "" in held or "@" in held and not asks.keys() & calls or "first" in "".join(running) or len(replies) > ("reply" in str(new) and "@" in str(me.why) or owes) or thinks and not owes or not new and (outside or sleeps() or not {*asks, *running} - held): return
+  his = "@" in str(new)  # a person spoke
+  owes = "@" in str(news - asks.keys() - {"@" + id for id in running if source(id)})  # and awaits a word: what he asks ends by answer()
+  if "" in held or "@" in held and not asks.keys() & calls or "first" in "".join(running) or len(replies) > ("reply" in str(new) and "@" in str(me.why) or his) or thinks and not his or not new and (outside or sleeps() or not {*asks, *running} - held): return
   for id in thinks: running[id].cancel()
   news.intersection_update({"@" + id for id in running})
   me.why = new

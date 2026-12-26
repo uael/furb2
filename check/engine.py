@@ -279,7 +279,7 @@ def _():
   w.wrote(w.last(), "later = 1\n")
   assert w.replies() == 1 and "long" in w.read, w.read
 
-@law("A person is answered beside a reply, and what came of it is read at once", '"reply" in str(new) and "@" in str(me.why) or owes', "owes")
+@law("A person is answered beside a reply, and what came of it is read at once", '"reply" in str(new) and "@" in str(me.why) or his', "his")
 def _():
   w, old = start()
   w.part(old, "a = bash('long')\n")
@@ -419,7 +419,7 @@ def _():
   w.step("done", next(k for k, one in w.open.items() if one[0] == "bash"), None, 'exit 1: test\n  File "/t.py", line 3, in f\n    assert 0\n')
   assert 'File "/t.py", line 3' in w.past() and 'File "furb"' not in w.past()
 
-@law("What ends while a reply thinks waits for it, so a person who asked gets his word", "thinks and not owes or", "")
+@law("What ends while a reply thinks waits for it, so a person who asked gets his word", "thinks and not his or", "")
 def _():
   w, id = start(who="@ada")
   w.wrote(id, "bash('make', show=span())\n")
@@ -524,6 +524,19 @@ def _():
   w.say("Good?", "judge.ask7", "bool")
   w.reply("# @ada asked me to stop all\nstop()\n")
   assert w.replies() and "judge.ask7" in w.past("turn").splitlines()[-1], w.past("turn")
+
+@law("One ask of a person costs one reply, as one of an agent does, and his word beside it is still owed", "news - asks.keys() -", "news -")
+def _():
+  for who in "judge", "@ada":
+    w, _ = start("say('Hello')\n", who="@ada")
+    w.say("Good?", f"{who}.ask7", "bool")
+    w.reply(f"answer(True, '{who}.ask7')\n")
+    assert not w.replies() and "a person a word" not in w.past("turn").splitlines()[-1], w.past("turn")
+    w.say("And this?")
+    w.say("Good?", f"{who}.ask8", "bool")
+    w.reply(f"answer(True, '{who}.ask8')\n")
+    assert w.replies() and "a person a word" in w.past("turn").splitlines()[-1], w.past("turn")
+law("A word of a person that no reply began on stays owed when he asks something beside it", " if source(id)})", "})")(LAWS[-1][1])
 
 @law("A stop of a person ends what furb itself asks the agent too, as what stays of its past, so no reply is paid for it", " or his and k in asks", "")
 def _():
