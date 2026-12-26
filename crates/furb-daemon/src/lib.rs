@@ -6,7 +6,7 @@
 //! What must outlive a kill stands in the log of its session before anything follows from it. A start opens each session that was at work, and begins its open
 //! calls again: a command or a reply that still runs is found by its folder, and none runs twice.
 
-use crate::{core::{Act, Core, Happened, Whom}, faces::Mouth, pool::Pool, site::Site, work::Stepped};
+use crate::{core::{Act, Core, Happened, MOST, Whom}, faces::Mouth, pool::Pool, site::Site, work::Stepped};
 use furb_machine::{Fault, Result, files::there, held, job, now, opens_many, sign, takes, zone};
 use furb_protocol::{Hello, Place, Told, What};
 use rustix::process::setsid;
@@ -102,7 +102,7 @@ pub fn serve(place: Place) -> Result<()> {
     }
   })?;
   let cores = thread::available_parallelism().map_or(4, usize::from);
-  let shell = Shell { site, says, steps: Pool::new("step", (cores / 2).max(2), 2)?, reads: Pool::new("look", 4, 0)?, asks: Pool::new("ask", 8, 2)?, spares: Pool::new("spare", 1, 0)?, stops: Pool::new("stop", 1, 0)?, logins: Arc::default() };
+  let shell = Shell { site, says, steps: Pool::new("step", (cores / 2).max(2), MOST)?, reads: Pool::new("look", 4, 0)?, asks: Pool::new("ask", 8, 2)?, spares: Pool::new("spare", 1, 0)?, stops: Pool::new("stop", 1, 0)?, logins: Arc::default() };
   let (mut mouths, mut newer) = (BTreeMap::<u64, Mouth>::new(), None);
   loop {
     for act in core.acts() {

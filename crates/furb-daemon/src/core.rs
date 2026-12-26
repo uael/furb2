@@ -12,8 +12,8 @@ use std::{collections::{BTreeMap, BTreeSet}, mem, path::{Path, PathBuf}};
 const STAYS: f64 = 10.0;
 /// After so many seconds what found no place in a log is tried again.
 const AGAIN: f64 = 15.0;
-/// So many sessions keep their Python at once, though they have nothing to do.
-const MOST: usize = 24;
+/// So many sessions keep their Python at once, though they have nothing to do, and so many compute at once for people who wait.
+pub(crate) const MOST: usize = 24;
 /// So many seconds pass between two looks at the settings and the kits, while somebody uses them.
 const WATCH: f64 = 1.0;
 /// So many for a face that nobody looks at.
