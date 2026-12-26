@@ -1041,6 +1041,23 @@ key ctrl+u
 type Hello
 key enter
 see heard: Hello'''
+clears = '''tui window 7 | He clears the kept draft before the window stands, and only what he writes after it is sent
+open
+type keep this
+see keep this
+wait 1
+kill window
+$ kill -STOP $(lsof -t "$FURB_HOME/socket")
+open/0
+wait 1
+key ctrl+u
+type Hello
+wait 1
+key enter
+$ kill -CONT $(lsof -t "$FURB_HOME/socket")
+window 1
+see heard: Hello
+gone keep this'''
 progress = '''tui window 9 | While a long session is read the window says within a second that it opens, and takes what he types
 say Hello
 state heard: Hello

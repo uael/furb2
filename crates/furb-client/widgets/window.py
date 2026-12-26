@@ -696,11 +696,11 @@ def holder():
   v = one(keys.on) if keys.on else None
   return v if v and v.stands() else one("Input")
 
-early = []  # the keys from the first enter on, while no session is there that could take them
+early = []  # the keys from the first on that writes nothing, while no session is there: they may mean the draft that it keeps
 def strikes(name, said=""):
   """A key: the view that has the keys takes it, else the input what is typed, else the page."""
   if me.late is not None and me.now - me.late[0] < 1.5: me.late.append((name, said)); return  # one of them waits for what the session finds
-  if not view.id and (early or name in ("enter", "tab")): early.append((name, said)); return
+  if not view.id and name != "ctrl+c" and (early or name not in ("type", "paste")): early.append((name, said)); return
   if emit("strikes", name, said): return  # a kit takes it before any view
   v = holder()
   did = guarded(v.kit, said or name, struck, v, name, said)
