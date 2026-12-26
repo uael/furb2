@@ -329,18 +329,15 @@ KINDS = {"What people said": "you", "Programs": "keyword", "Thinking and images"
 def kind_of(name):
   first = name.split(" ")[0]
   if first[:1] == "@" or first in (s["name"] for s in stands.values()): return "What people said"
-  return {"program": "Programs", "skill": "Skills"}.get(first) or ("What came of them" if re.fullmatch(r"[a-z_]+\d+", first) else "Files" if "/" in name or re.search(r"\.\w+$", name) else "furb and its kits")
+  return {"program": "Programs", "by": "Programs", "skill": "Skills"}.get(first) or ("What came of them" if re.fullmatch(r"[a-z_]+\d+", first) else "Files" if "/" in name or re.search(r"\.\w+$", name) else "furb and its kits")
 was_full = types.SimpleNamespace(at=None)
 def filling():
   """What the model read last, as [its place, its name, its kind, its tokens, its first words], and how much each kind has. Three letters are about a token. What the parts leave of the whole no text shows: what the model thought, and the images."""
   now_ = view.id, view.talk.state.get("used"), view.talk.state.get("read")
-  parts, ran_ = [], None
+  parts = []
   for n, p in enumerate(given("context", 1 << 30 if now_ == was_full.at else 0) or []):
-    if p["name"][:11] == "program run" and (who_ := re.match(r"# (@\S+)", p.get("head", ""))): ran_ = who_[1], p["size"]; continue  # who ran it stands in a row of its own there
     name, head = part_named(p["name"], p.get("head", ""))
-    if ran_ and p["name"][:11] == "program run": name = f"{ran_[0]} ran"; p = {**p, "size": p["size"] + ran_[1]}
-    ran_ = None
-    parts.append([n, name, kind_of(p["name"] if p["name"][:8] == "program " else name), p["size"] / 3, head])
+    parts.append([n, name, kind_of(p["name"] if re.match("program |by the hand of ", p["name"]) else name), p["size"] / 3, head])
   if me.linked: was_full.at = now_
   used, told_ = view.talk.state.get("used", 0), sum(p[3] for p in parts)
   if used and told_ > used: parts = [[*p[:3], p[3] * used / told_, p[4]] for p in parts]
@@ -371,6 +368,7 @@ def _(below):
   return [("  ", ""), *[(*one_, "view context") for one_ in context_bar(8)], (f" {used / most_():.0%}" if most_() else f" {size(used)}", "dim", "view context")]
 def part_named(name, head):
   """What a part of the past is, and its first words. What came before the first reply has one name, and its text says whose it is."""
+  if by_ := re.match(r"by the hand of (\S+), not yours", name): return f"{by_[1]} ran", re.sub(r"^# @\S+(?:\\n|\s)*", "", head).partition("\\n")[0]
   if name != "first": return {"furb": "furb itself", "turn": "what holds now", "program first": "ran at the start"}.get(name, "the " * (name[:4] == "kit ") + name), head.strip("'\"").partition("\\n")[0]
   if of_ := re.match(r'"""([\w-]+): ?(.*)', head): return f"the kit {of_[1]}", of_[2].rstrip('"')
   return (head, "") if re.fullmatch(r"\S*/\S+", head) else ("at the start", head)

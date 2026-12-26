@@ -791,6 +791,21 @@ send Hello
 see heard: Hello
 send /context
 see the kit two-words'''
+hand = '''client window 3 | /context names a program that he ran himself as his, and not as one of the agent
+open 120x40
+send Hello
+see heard: Hello
+key ctrl+y
+type print(6 * 7)
+key enter
+see 42
+key ctrl+y
+send More
+see heard: More
+send /context
+see furb itself
+see @owner ran
+gone by the hand of'''
 full = '''client window 3 | /context says how full the past is and which parts fill it, in tokens, each file once, and how much came from the cache
 open
 send Hello
