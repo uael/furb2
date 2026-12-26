@@ -215,6 +215,7 @@ class World:
   def kills(self, times):
     """The daemon dies so often, each time at a moment of chance."""
     def go():
+      while not self.serves() and self.at.exists(): time.sleep(0.05)
       for _ in range(times):
         time.sleep(random.random() * 0.6)
         self.kill()
@@ -385,9 +386,7 @@ def play(story, kills=0, tell=lambda line: None, kits=()):
   if story.way == "model" and "FURB_ACCOUNTS" not in os.environ: return "a real model answers here: FURB_ACCOUNTS names a furb.toml with an account and a model", ""
   world, line = World(story.way, kits), ""
   try:
-    if kills:
-      world.link
-      world.kills(kills)
+    if kills: world.kills(kills)
     for line in story.steps:
       tell(line)
       world.step(line)
