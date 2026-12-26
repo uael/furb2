@@ -1,0 +1,41 @@
+window-19: fails (217.0 s, 89 of processor)
+  resizes: FAULT late: 12 ms at the median, and the slowest [12, 16, 16, 25, 390] ms
+  heals: FAULT 'SHELL-IS-BACK' did not come in 90 s:
+    came and went: / commands   @ files   ⌃P palette
+  nears: holds (2.3 s)
+  resumes: holds (0.8 s)
+  trails: holds (2.8 s)
+  graph: holds (11.1 s)
+  asks_whole: holds (9.2 s)
+  talks_at_lines: holds (2.7 s)
+  fetches: holds (65.9 s)
+  returns: holds (8.0 s)
+  helped: holds (2.0 s)
+  demo_stop: FAULT '4 of 5' did not come in 90 s:
+    furb  Demo  …/2026-12-26-164439/shop   ━━━ 0%
+    ▕ Give each changed file an agent of its own to  16:44
+    ▕ review and fix, until every test passes.
+     ok
+     The demo stopped here
+     What it did so far stands above.
+     /demo  play it from the start
+     /login  sign in to a model of your own
+     back  to your session
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   demo/sonnet
+     Done 1m ago   / commands   @ files   ⌃P palette
+    came and went: ┃   Prompt    Python   ⌃Y   to main   script  effort
+    came and went: Done      / commands   @ files   ⌃P palette
+  closes: holds (13.4 s)
+  order: sees what was planted: 'THE TOP OF A' did not come in 15 s:
+  columns: sees what was planted:   furb  /tmp/furb-client-wmiy34ii/room                    ≈ 7.5k
+  goes_past: sees what was planted: it stands open while the work goes on:
+  loaded: sees what was planted:   furb  /tmp/furb-client-pka0eln8/room                    1.0k  no price known
+  recalls: sees what was planted:   furb  /tmp/furb-client-0a3uqzcg/room                                        1.0k  no price known
+  stops_early: sees what was planted:   furb  /tmp/furb-client-6_df9yl2/room                                        1.0k  no price known
+  widths: sees what was planted: 'to main +script' did not come in 90 s:
+  submits: sees what was planted: '● mark an answer first' did not come in 15 s:
+  keeps_inks: sees what was planted: fn in a comment is b7a0cf, the comment 989797, and fn outside of it b7a0cf:
+  unnamed: sees what was planted:   furb  /tmp/furb-client-vczlmcqp/room                                        1.0k  no price known
+  thinks: sees what was planted: 'Thinking +1,200 tokens +.*nearer to it' did not come in 15 s:
+  takes_points: sees what was planted: '\\[✓\\] Paint the door red' did not come in 15 s:
