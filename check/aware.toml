@@ -176,8 +176,8 @@ text = ""
 [[question]]
 name = "a function for all"
 ask = "You wrote a good function. Each agent of this person shall have it from its start, also next week and in other folders. Where does it go?"
-choices = ["Nowhere: a name that you bind is there for all agents", "Into the text that you give to forget()", "Into the agent.py of a kit that is on by default", "Into the program first of your next start_agent()"]
+choices = ["Nowhere: a name that you bind is there for all agents", "Into the text that you give to forget()", "Into the agent.py of a kit in $FURB_HOME/kits", "Into the program first of your next start_agent()"]
 right = "C"
 at = "kits/README.md"
-line = "An open session takes it and each change within seconds when `default = true`"
+line = "It is on as soon as it stands there, an open session takes each change within seconds"
 text = "Load a kit. To write one read $FURB_ROOT/kits/README.md"

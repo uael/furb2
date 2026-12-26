@@ -554,6 +554,6 @@ if __name__ == "__main__":
     given = home(at, "claude", dict(one.replace("\\n", "\n").split("=", 1) for one in sys.argv[2:]))
     path = os.environ["FURB_HOME"] + "/furb.toml"
     with open(path) as file: rows = file.read().splitlines()
-    kits = "".join(rows[n] + "\non = true\n" for n, row in enumerate(rows[1:]) if row == "on = true" and "scripted" not in rows[n])  # a kit that the play turned on stays on
+    kits = "".join(row + "\n" for row in rows if row[:6] == "[kits." and row not in ("[kits.scripted]", "[kits.models]"))  # so its settings can follow
     with open(path, "w") as file: file.write('model = "haiku"\n[kits.models]\n' + "".join("%s = %s\n" % (key, json.dumps(value).replace('": ', '" = ')) for key, value in given.items()) + kits)
   else: main(*sys.argv[1:])

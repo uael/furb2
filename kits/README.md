@@ -4,12 +4,12 @@ A kit is a folder with a little Python that adds one power. It gives the agents 
 
 | File | What it is |
 |---|---|
-| `kit.toml` | `title`, `about`, `default` and its settings. Only this file must be there |
+| `kit.toml` | `title`, `about` and its settings. Only this file must be there |
 | `agent.py` | runs inside each agent, beside its programs |
 | `look.py` | functions that run on the machine, outside of any agent |
 | `window.py` | runs in each open window |
 
-One of your own stands in `$FURB_HOME/kits/<name>`, for all projects. An open session takes it and each change within seconds when `default = true`, else by `/kits <name>`.
+One of your own stands in `$FURB_HOME/kits/<name>`, for all projects. It is on as soon as it stands there, an open session takes each change within seconds, and `/kits` turns it off.
 
 # The side of the agent
 
@@ -22,7 +22,6 @@ First read all of [`engine.py`](../crates/furb-agent/text/engine.py): each name 
 ```toml
 title = "Watch"
 about = "Tells the agent when a command says something else"
-default = true
 
 [settings.every]
 title = "Run it again after"

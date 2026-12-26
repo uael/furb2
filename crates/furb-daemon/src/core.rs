@@ -109,9 +109,8 @@ pub(crate) enum Act {
   Begin { whom: Whom, key: String, info: Info, copy: Option<(String, Option<i64>)> },
   /// Puts all files of a session into the trash.
   Remove { info: Info, whom: Whom, key: String },
-  /// Looks whether a file changed that these sessions read from, each with the kits that it took by itself, or one of these projects has another folder. With `anew`
-  /// it tells all of it in any case.
-  Watch { all: Vec<Own>, projects: BTreeMap<String, PathBuf>, anew: bool },
+  /// Looks whether a file changed that these sessions read from, or one of these projects has another folder.
+  Watch { all: Vec<Info>, projects: BTreeMap<String, PathBuf> },
   /// Reads the settings of a session for who follows it.
   Settings(Info),
   /// Brings the second copy of a session up to its log.
@@ -175,9 +174,6 @@ struct Session {
   shown: String,
 }
 
-/// A session with the kits that it took by itself.
-pub(crate) type Own = (Info, BTreeSet<String>);
-
 /// Lines of what is wrong, each with the ids of the projects that it concerns, and an empty one for furb itself.
 pub(crate) type Wrong = BTreeMap<String, BTreeSet<String>>;
 
@@ -233,8 +229,6 @@ pub(crate) struct Core {
   wrong: Wrong,
   /// When each person left his last face.
   gone: BTreeMap<String, f64>,
-  /// The kits that sessions took by themselves at the last look.
-  took: BTreeSet<String>,
   /// The program that a restart would take, when it is another one.
   newer: Option<String>,
   /// The people as the faces know them.
@@ -360,7 +354,7 @@ impl Core {
       let top = projects.get(&info.project).cloned().unwrap_or_default();
       (info.id.clone(), Session { later: ((1..=OPENS).contains(&opens) && stand.at == 0.0).then(Vec::new), phase, ..Session::new(info, stand, top) })
     }).collect();
-    let mut core = Self { hello, sessions, projects, people, faces: BTreeMap::new(), waits: BTreeMap::new(), looked: now, offered: 0.0, tidied: now - HOUR + 10.0, kits: Vec::new(), accounts: Vec::new(), limits: Limits::default(), wrong: Wrong::new(), gone: BTreeMap::new(), took: BTreeSet::new(), newer: None, shown: String::new(), acts: Vec::new() };
+    let mut core = Self { hello, sessions, projects, people, faces: BTreeMap::new(), waits: BTreeMap::new(), looked: now, offered: 0.0, tidied: now - HOUR + 10.0, kits: Vec::new(), accounts: Vec::new(), limits: Limits::default(), wrong: Wrong::new(), gone: BTreeMap::new(), newer: None, shown: String::new(), acts: Vec::new() };
     if let Some(seen) = seen {
       core.happens(Happened::Watched(Box::new(seen)), now);
     }
@@ -557,12 +551,9 @@ impl Core {
     self.tidies(now);
     if self.looked == 0.0 || self.watches(now).is_some_and(|every| now >= self.looked + every) {
       self.looked = now;
-      let all: Vec<Own> = self.sessions.values().filter(|one| one.watched()).map(|one| (one.info.clone(), one.stand.kits.clone())).collect();
-      let projects = all.iter().filter_map(|(info, _)| self.projects.get_key_value(&info.project)).map(|(id, folder)| (id.clone(), folder.clone())).collect();
-      let took: BTreeSet<String> = all.iter().flat_map(|(_, kits)| kits).cloned().collect();
-      let anew = !took.is_subset(&self.took);
-      self.took = took;
-      self.acts.push(Act::Watch { all, projects, anew });
+      let all: Vec<Info> = self.sessions.values().filter(|one| one.watched()).map(|one| one.info.clone()).collect();
+      let projects = all.iter().filter_map(|info| self.projects.get_key_value(&info.project)).map(|(id, folder)| (id.clone(), folder.clone())).collect();
+      self.acts.push(Act::Watch { all, projects });
       self.offers(now, FRESH);
       let people = self.everybody(now);
       let shown = json!(people).to_string();
@@ -776,9 +767,6 @@ impl Core {
     let Some(one) = self.sessions.get_mut(id) else { return };
     let later = one.later.take();
     one.plays = None;
-    if !stand.kits.is_subset(&one.stand.kits) {
-      self.looked = 0.0;
-    }
     let heard: BTreeSet<String> = one.stand.words.iter().filter(|word| !stand.words.contains(word)).chain(stand.words.iter().filter(|word| !one.stand.words.contains(word))).map(|(from, _)| from.clone()).collect();
     one.stand = stand;
     if let Some(kits) = kits {

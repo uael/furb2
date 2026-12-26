@@ -1,6 +1,6 @@
 //! What all sessions of a person share: his folders, the texts of furb, his kits, and the index of his sessions.
 
-use crate::{pool::held, core::{Limits, Own, Watched, Wrong}, kits::{Offers, runs}, settings::{self, Joined}, stand::Stand};
+use crate::{pool::held, core::{Limits, Watched, Wrong}, kits::{Offers, runs}, settings::{self, Joined}, stand::Stand};
 use furb_agent::Interpreter;
 use furb_log::{Entry, Log};
 use furb_machine::{Fault, Result, files::{self, Places, digest, there}, job::{self, Supervisor}};
@@ -354,7 +354,7 @@ impl Site {
     joined.judge(&known);
     joined.wrong.extend(waits);
     let mut counts = Counts { joined, kits, known, broken: BTreeMap::new() };
-    for (name, (line, why)) in counts.clashes(&root, &BTreeSet::new()) {
+    for (name, (line, why)) in counts.clashes(&root) {
       let place = counts.kits.get(&name).map_or_default(|(folder, _)| folder.join("agent.py"));
       counts.joined.wrong.push((place, line, why.clone()));
       counts.broken.insert(name, why);
@@ -362,25 +362,23 @@ impl Site {
     counts
   }
 
-  /// The line that loads a kit in an agent, which took others by itself before.
-  pub(crate) fn kit(&self, info: &Info, name: &str, own: &BTreeSet<String>) -> Result<Load> {
+  /// The line that loads a kit in an agent.
+  pub(crate) fn kit(&self, info: &Info, name: &str) -> Result<Load> {
     let counts = self.counts(info);
     if !counts.kits.contains_key(name) {
       return Err(Fault(format!("no kit is named {name}. There are {}", counts.kits.keys().cloned().collect::<Vec<_>>().join(", "))));
     }
-    let all = own.iter().cloned().chain([name.to_owned()]).collect();
-    let before = counts.clashes(&self.root(), own);
-    match counts.clashes(&self.root(), &all).into_iter().find(|(one, _)| one == name || !before.contains_key(one)) {
-      Some((_, (_, why))) => Err(Fault(why)),
-      None => counts.load(name, &self.root()),
+    match (counts.broken.get(name), counts.joined.keys.get(&format!("kits.{name}.on")).and_then(|said| said.last())) {
+      (Some(why), _) => Err(Fault(why.clone())),
+      (None, Some((_, path, line))) if !counts.on(name) => Err(Fault(format!("{name} is off, as {}:{line} says. Only a person turns it on", path.display()))),
+      _ => counts.load(name, &self.root()),
     }
   }
 
   /// What loads each kit that is on in a session, and the model that the settings name. A kit that cannot be read is left out, and the settings name it.
-  pub(crate) fn kits_on(&self, info: &Info, own: &BTreeSet<String>) -> (Vec<Load>, String) {
+  pub(crate) fn kits_on(&self, info: &Info) -> (Vec<Load>, String) {
     let (counts, root) = (self.counts(info), self.root());
-    let broken = counts.clashes(&root, own);
-    (counts.kits.keys().filter(|name| counts.on(name, own) && !broken.contains_key(*name)).filter_map(|name| counts.load(name, &root).ok()).collect(), counts.model())
+    (counts.kits.keys().filter(|name| counts.on(name)).filter_map(|name| counts.load(name, &root).ok()).collect(), counts.model())
   }
 
   /// How many agents may work at once, as the person says it.
@@ -454,17 +452,16 @@ impl Site {
   pub(crate) fn moves_on(&self) { self.version.fetch_add(1, Ordering::Relaxed); }
 
   /// What a face and the sessions need of the settings, the kits and the projects, when any of it is not as at the last look.
-  pub(crate) fn watch(&self, all: &[Own], projects: &BTreeMap<String, PathBuf>, anew: bool) -> Option<Watched> {
-    let infos: Vec<Info> = all.iter().map(|(info, _)| info.clone()).collect();
+  pub(crate) fn watch(&self, infos: &[Info], projects: &BTreeMap<String, PathBuf>) -> Option<Watched> {
     let moved: Vec<(String, PathBuf)> = projects.iter().filter_map(|(id, folder)| Some((id.clone(), self.moved(id, folder).ok()??))).collect();
-    let changed = self.changed(&infos);
+    let changed = self.changed(infos);
     let (faults, told) = {
       let mut faults = held(&self.faults);
       (faults.0.clone(), mem::replace(&mut faults.1, true))
     };
     let (was, scarce) = (self.scarce.load(Ordering::Relaxed), self.room());
     self.scarce.store(scarce, Ordering::Relaxed);
-    if !anew && changed.is_none() && moved.is_empty() && told && was == scarce {
+    if changed.is_none() && moved.is_empty() && told && was == scarce {
       return None;
     }
     let disk = match scarce {
@@ -479,7 +476,7 @@ impl Site {
         wrong.entry(format!("{}:{line} counts as not there: {why}", path.display())).or_default().insert(info.project.clone());
       }
     }
-    Some(Watched { changed: changed == Some(true), kits: self.kits(all), limits: Limits { full: scarce > 1, ..self.limits() }, wrong, moved })
+    Some(Watched { changed: changed == Some(true), kits: self.kits(infos), limits: Limits { full: scarce > 1, ..self.limits() }, wrong, moved })
   }
 
   /// How little room the disk has by now. It has to win some back before the word before is taken back, or he would hear it again and again.
@@ -544,7 +541,7 @@ impl Site {
   pub(crate) fn provider(&self, info: &Info, word: &str) -> Result<(String, PathBuf, String, Value)> {
     let counts = self.counts(info);
     let model = self.offers().named(&counts.joined, word);
-    let fits = counts.kits.iter().filter(|(name, _)| counts.on(name, &BTreeSet::new())).filter_map(|(name, (folder, kit))| {
+    let fits = counts.kits.iter().filter(|(name, _)| counts.on(name)).filter_map(|(name, (folder, kit))| {
       let provider = kit.get("provider")?;
       let long = provider.get("models")?.as_array()?.iter().filter_map(Value::as_str).filter(|one| one.strip_suffix('*').map_or(*one == model, |head| model.starts_with(head))).map(str::len).max()?;
       Some((long, folder.clone(), provider.get("program")?.as_str()?.to_owned(), counts.joined.kit(name, kit)))
@@ -572,8 +569,8 @@ pub(crate) struct Counts {
 impl Counts {
   /// Each kit that is on and whose code cannot be read, or has a verb of another one, by the line of that verb. All verbs stand beside each other in an agent, so the second one would take
   /// the place of the first. Those of furb go before those of a person, and then the name decides. A verb of the engine is free: each kit around it goes on to the one below.
-  fn clashes(&self, root: &Path, own: &BTreeSet<String>) -> BTreeMap<String, (usize, String)> {
-    let mut on: Vec<(bool, &String, &PathBuf)> = self.kits.iter().filter(|(name, _)| self.on(name, own)).map(|(name, (folder, _))| (!folder.starts_with(root), name, folder)).collect();
+  fn clashes(&self, root: &Path) -> BTreeMap<String, (usize, String)> {
+    let mut on: Vec<(bool, &String, &PathBuf)> = self.kits.iter().filter(|(name, _)| self.on(name)).map(|(name, (folder, _))| (!folder.starts_with(root), name, folder)).collect();
     on.sort();
     let engine = fs::read_to_string(root.join(ENGINE)).unwrap_or_default();
     let free: BTreeSet<&str> = engine.lines().filter_map(verb).collect();
@@ -599,14 +596,8 @@ impl Counts {
     broken
   }
 
-  /// Whether a kit is on, also for a session that took some by itself.
-  pub(crate) fn on(&self, name: &str, own: &BTreeSet<String>) -> bool {
-    if self.broken.contains_key(name) {
-      return false;
-    }
-    let default = || self.kits.get(name).is_some_and(|(_, kit)| kit.get("default") == Some(&Value::Bool(true)));
-    self.joined.get(&format!("kits.{name}.on")).and_then(|on| on.as_bool()).unwrap_or_else(|| own.contains(name) || default())
-  }
+  /// Whether a kit is on. Each one that is here is, until he turns it off.
+  pub(crate) fn on(&self, name: &str) -> bool { !self.broken.contains_key(name) && self.joined.get(&format!("kits.{name}.on")).and_then(|on| on.as_bool()).unwrap_or(true) }
 
   fn model(&self) -> String { self.joined.get("model").and_then(|one| one.as_str().map(str::to_owned)).unwrap_or_default() }
 

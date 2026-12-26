@@ -5,7 +5,7 @@ release/make.py join PARTS OUT [AT]  the release from the parts, PARTS/<target>/
 import hashlib, json, os, pathlib, re, shutil, subprocess, sys, tarfile, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-TEXTS = "crates/furb-agent/text", "crates/furb-agent/interpreter/kernel.py", "crates/furb-client/widgets", "kits", "LICENSE", "LICENSE-KITS", "README.md", *(f"check/{name}.py" for name in ("kit", "engine", "play", "look"))
+TEXTS = "crates/furb-agent/text", "crates/furb-agent/interpreter/kernel.py", "crates/furb-client/widgets", "kits", "check/scripted", "LICENSE", "LICENSE-KITS", "README.md", *(f"check/{name}.py" for name in ("kit", "engine", "play", "look"))
 OTHERS = {  # what no crate names
   "Python, in the interpreter": "https://raw.githubusercontent.com/python/cpython/v%s/LICENSE",
   "wasi-libc, in the interpreter": "https://raw.githubusercontent.com/WebAssembly/wasi-libc/main/LICENSE",

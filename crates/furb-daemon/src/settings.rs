@@ -28,8 +28,7 @@ pub(crate) fn known(kits: &BTreeMap<String, (PathBuf, Value)>) -> Vec<Setting> {
   let mut all = own.to_vec();
   for (name, (folder, kit)) in kits {
     let text = |of: &Value, key: &str| of.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
-    let on = json!(kit.get("default") == Some(&Value::Bool(true)));
-    let whole = Setting { key: format!("kits.{name}.on"), title: text(kit, "title"), value: on.clone(), default: on, about: text(kit, "about"), kind: "yes or no".to_owned(), words: json!({}), fields: Value::Null, file: None };
+    let whole = Setting { key: format!("kits.{name}.on"), title: text(kit, "title"), value: true.into(), default: true.into(), about: text(kit, "about"), kind: "yes or no".to_owned(), words: json!({}), fields: Value::Null, file: None };
     let from = Setting { key: format!("kits.{name}.from"), title: "Its folder".to_owned(), value: json!(folder), default: Value::Null, about: String::new(), kind: "text".to_owned(), ..whole.clone() };
     all.extend([whole, from]);
     for (key, one) in kit.get("settings").and_then(Value::as_object).into_iter().flatten() {

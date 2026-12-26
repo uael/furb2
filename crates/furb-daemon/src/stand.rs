@@ -43,8 +43,6 @@ pub(crate) struct Stand {
   pub(crate) hands: BTreeMap<String, String>,
   /// The key with which each ask came that it owes, by its name.
   pub(crate) asked: BTreeMap<String, String>,
-  /// The kits that it loaded by itself.
-  pub(crate) kits: BTreeSet<String>,
   /// Each kit that it has, with the digests of its text and of its settings.
   pub(crate) loaded: BTreeMap<String, [String; 2]>,
   /// The last reply, whose program can live on after its end.

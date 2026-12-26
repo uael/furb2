@@ -64,7 +64,7 @@ pub fn serve(place: Place) -> Result<()> {
     let index = site.index()?;
     (index.projects()?, index.people()?)
   };
-  let seen = site.watch(&[], &projects, false);
+  let seen = site.watch(&[], &projects);
   let mut core = Core::new(hello, sessions, projects, people, seen);
   // The old socket goes once this one can serve, and nobody else can: the lock says so.
   if socket.exists() {
@@ -354,8 +354,8 @@ fn looks(site: &Site, act: Act, say: &impl Fn(Happened)) {
         say(Happened::Due);
       }
     }
-    Act::Watch { all, projects, anew } => {
-      if let Some(seen) = site.watch(&all, &projects, anew) {
+    Act::Watch { all, projects } => {
+      if let Some(seen) = site.watch(&all, &projects) {
         say(Happened::Watched(Box::new(seen)));
       }
     }

@@ -275,9 +275,8 @@ fn follows(site: &Site, info: &Info, body: &Body, stand: &mut Stand, step: &Step
         next.push(Came::new(json!(["done", call.text(1), call.said.get(2), call.said.get(3)])));
       }
       "kit" => {
-        let told = match site.kit(info, call.text(1), &stand.kits) {
+        let told = match site.kit(info, call.text(1)) {
           Ok(load) => {
-            stand.kits.insert(call.text(1).to_owned());
             stand.loaded.insert(call.text(1).to_owned(), load.mark());
             next.push(Came::set(load.whole()));
             json!(["done", name, format!("{} is on", call.text(1)), null])
@@ -304,7 +303,7 @@ fn follows(site: &Site, info: &Info, body: &Body, stand: &mut Stand, step: &Step
 /// What brings the kits of a session to what stands on the disk: those that are new or changed, and those that went. While its engine or kernel is an `old` one
 /// it gets no newer text of what furb brings, which was made for the newer ones: all of them come together as it begins anew.
 fn loads(site: &Site, info: &Info, stand: &mut Stand, now: f64, old: bool) -> Vec<Came> {
-  let (on, model) = site.kits_on(info, &stand.kits);
+  let (on, model) = site.kits_on(info);
   let zone = zone(now);
   let mut all: Vec<Came> = (mem::replace(&mut stand.zone, zone) != zone).then(|| Came::set(format!("me.zone = {zone}"))).into_iter().collect();
   stand.loaded.retain(|name, _| {

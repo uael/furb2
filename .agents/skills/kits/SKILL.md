@@ -43,7 +43,7 @@ Beside what runs stand these files:
 | `AGENTS.md` | what only who changes the kit needs: its decisions with their weights, and its traps |
 | `README.md` | of a kit in a repository of its own, for a stranger: first what it does for him, then how it is installed, then what it needs and sets, last how `check.py` is played |
 
-`default = true` costs each agent the text of your verbs at each start and after each compact, and its past is read at each reply, so it is for what most work uses. A kit that needs an account, a server or a habit starts with `false`.
+A kit is on as soon as it is there, until a person turns it off: no field says so. One in `kits/` costs each agent of everybody the text of its verbs at each start and after each compact, so only what most work uses stands there. What needs an account, a server or a habit stands in a repository of its own, and is on for who installs it.
 A setting is for what two people want differently. What one right value answers is a constant.
 
 ## 3. The verb and its docstring

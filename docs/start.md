@@ -11,7 +11,7 @@ Each step takes a minute or two and works by itself.
 7. **Take another model.** F2 lists the models that answer here, and → sets how much one thinks. `/login` adds more.
 8. **Hold it.** `/pause`, `/resume` and `/stop` take the name of anything that runs, or none for the agent itself.
 9. **Go away.** Close the window. The work goes on, and the next `furb` shows what happened since.
-10. **Make it yours.** Say what you miss: "Put the state of CI at the top of the window." furb writes a kit for it, and your open window has it without a restart. [Write a kit](../kits/README.md) says how that works. Others are made already, such as images, a browser and your voice: run `git clone https://github.com/uael/furb-store ~/.furb/home/kits/store` once, press Enter on `Kit store` in `/kits`, and then `/store` lists them and Enter installs one.
+10. **Make it yours.** Say what you miss: "Put the state of CI at the top of the window." furb writes a kit for it, and your open window has it without a restart. [Write a kit](../kits/README.md) says how that works. Others are made already, such as images, a browser and your voice: `/store` lists them, and Enter installs one.
 
 When furb or a session does not start, `furb repair` in a shell mends what it can and says what was wrong.
 

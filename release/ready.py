@@ -3,8 +3,8 @@
 uv run -q --no-project -p 3.14 --with pyte python -B release/ready.py [--open]
 HEAD draws the last sessions of this person by check/lives.py, is built and packed in target/ready, plays FIRST as it was packed, and comes by install.sh. With --open that is one still copy of the tree:
 once git holds engine, kernel and bound, that word goes out with `lies` and `lost`.
-Each kit in $FURB_HOME/kits whose origin is a folder of this machine comes from its HEAD, once its check.py holds. What is red says why and reaches nobody."""
-import concurrent.futures, fcntl, os, pathlib, platform, re, shutil, subprocess, sys, tarfile
+Each kit in $FURB_HOME/kits whose origin is a folder of this machine comes from its HEAD, once its check.py holds, and one that furb ships by now goes. What is red says why and reaches nobody."""
+import concurrent.futures, fcntl, os, pathlib, platform, re, shutil, subprocess, sys, tarfile, tomllib
 
 OPEN = "--open" in sys.argv
 TREE = pathlib.Path(__file__).resolve().parents[1]
@@ -53,6 +53,24 @@ def holds(kit):
   got = subprocess.run(["uv", "run", "-q", "--no-project", "-p", "3.14", "--with", "pyte", "--with", "python-minifier", new / "check.py"], cwd=AT, env=os.environ | {"PYTHONPATH": str(AT / "check"), "FURB_ROOT": os.environ["STILL"]}, capture_output=True, text=True)
   return got.returncode and (got.stdout + got.stderr)[-2000:]
 
+def stays_off(at):
+  """Until 26 December 2026 a kit could say of itself that it is off. One of these that he never turned on is off for him by his own settings from here on."""
+  page, one = KITS.parent / "furb.toml", at / "kit.toml"
+  if not one.exists() or tomllib.loads(one.read_text()).get("default", True): return
+  text = page.read_text() if page.exists() else ""
+  if "on" in tomllib.loads(text).get("kits", {}).get(at.name, {}): return
+  head = f"[kits.{at.name}]\n"
+  new = text.replace(head, head + "on = false\n", 1) if head in text else f"{text.rstrip()}\n\n{head}on = false\n".lstrip()
+  if tomllib.loads(new)["kits"][at.name]["on"] is False: page.write_text(new); print(f"The kit {at.name} stays off, by {page}")
+
+def goes(at):
+  """Takes a kit away that furb ships by now, since the one in his home would stand before it. One with something that its origin lacks stays."""
+  if at.is_symlink() or not (at / ".git").exists(): why = "it is no clone"
+  elif git(at, "fetch", "-q", "origin", fails=True) is None: why = "its origin does not answer"
+  elif own := git(at, "status", "--porcelain") or git(at, "log", "--format=%h %s", "HEAD", "--branches", "--not", "--remotes") or git(at, "stash", "list"): why = f"only there stands {own.splitlines()[0].strip()}"
+  else: return shutil.rmtree(at) or print(f"The kit {at.name} comes with furb now, so its clone in {KITS} is gone")
+  print(f"The kit {at.name} comes with furb now, and {at} still stands before it: {why}")
+
 def main():
   READY.mkdir(parents=True, exist_ok=True)
   lock = open(READY / "lock", "w")
@@ -66,8 +84,10 @@ def main():
   if has[-5:] == "-open" and not OPEN and (lost := {one for one in changed(f"{was}^", was).split() if (TREE / one).exists()} - {*git(AT, "log", "--format=", "--name-only", f"{was}^..HEAD").split()}):
     core = print("He has what lay open in the tree, and HEAD would take it from him: commit it, or bring it by --open.", *sorted(lost))
   those = sorted(KITS.glob("*"))
+  shipped = [at for at in those if core is not None and (AT / "kits" / at.name / "kit.toml").exists()]
+  those = [at for at in those if at not in shipped]
   with concurrent.futures.ThreadPoolExecutor(8) as pool: kits = [at.name for at, new in zip(those, pool.map(newer, those)) if new]
-  if not core and not kits: return print(f"Nothing new: {has} stays")
+  if not core and not kits and not shipped: return print(f"Nothing new: {has} stays")
   still = READY / "still" if core else now.parent
   if core:
     page = subprocess.run([sys.executable, "-B", AT / "check/lives.py"], capture_output=True, text=True)
@@ -89,7 +109,9 @@ def main():
     its = {kit: pool.submit(holds, kit) for kit in kits}
     red = [f"RED {one.name} {'\n'.join(why)}" for one, why in zip(first, pool.map(lambda one: play.play(one) and play.play(one), first)) if why]  # twice: a full machine is slow
   if red: sys.exit("\n".join([*red, "So nothing changed for anybody"]))
+  for at in those: stays_off(at)
   if core and subprocess.run(["sh", script]).returncode: sys.exit(1)
+  for at in shipped: goes(at)
   for kit, why in its.items():
     if not (why := why.result()):
       git(KITS / kit, "fetch", "-q", READY / "kits" / kit, "HEAD")

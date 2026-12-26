@@ -1,11 +1,11 @@
 //! What a kit does outside of any agent: its functions in `look.py`, its program for a window, and the models that its program knows.
 
-use crate::{pool::held, core::Own, settings::{Joined, secret}, site::{Info, Site}};
+use crate::{pool::held, settings::{Joined, secret}, site::{Info, Site}};
 use furb_machine::{Fault, Result, now};
 use furb_protocol::{Account, Kit, Model};
 use rustix::process::{Pid, Signal, kill_process_group};
 use serde_json::{Value, json};
-use std::{collections::{BTreeMap, BTreeSet}, fs, io::{Read, Write as _}, os::unix::process::CommandExt as _, path::Path, process::{Command, Stdio}, sync::{mpsc::{self, Receiver}}, thread, time::{Duration, Instant}};
+use std::{collections::BTreeMap, fs, io::{Read, Write as _}, os::unix::process::CommandExt as _, path::Path, process::{Command, Stdio}, sync::{mpsc::{self, Receiver}}, thread, time::{Duration, Instant}};
 
 /// Calls a function of the `look.py` in a folder. What this prints itself goes before the last line, so it does no harm.
 const LOOK: &str = "import json, sys; folder, name, words = json.load(sys.stdin); sys.path.insert(0, folder); import look; print('\\n' + json.dumps(getattr(look, name)(*words)))";
@@ -103,15 +103,14 @@ impl Site {
     Ok(serde_json::from_str(out.trim_end().rsplit('\n').next().unwrap_or_default())?)
   }
 
-  /// Each kit as a face needs it, for a person and for the sessions that somebody uses. One that is on in any of them, or that an agent there took, has its window.
-  pub(crate) fn kits(&self, sessions: &[Own]) -> Vec<Kit> {
+  /// Each kit as a face needs it, for a person and for the sessions that somebody uses. One that is on in any of them has its window.
+  pub(crate) fn kits(&self, sessions: &[Info]) -> Vec<Kit> {
     let mut all = Vec::<Kit>::new();
-    let mut seen = BTreeSet::new();
-    for (info, own) in [&Own::default()].into_iter().chain(sessions.iter().filter(|(info, own)| seen.insert((&info.project, own)))) {
+    for info in [&Info::default()].into_iter().chain(sessions) {
       let counts = self.counts(info);
       for (name, (folder, kit)) in &counts.kits {
         let text = |key: &str| kit.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
-        let on = counts.on(name, own);
+        let on = counts.on(name);
         // No window has to know a key, so none gets one.
         let shown = || {
           let mut all = counts.joined.kit(name, kit);
@@ -151,7 +150,7 @@ impl Site {
     let (at, version, counts) = (now(), self.version(), self.counts(&Info::default()));
     let told: Vec<_> = thread::scope(|all| {
       #[expect(clippy::needless_collect, reason = "all of them run before the first one is waited for")]
-      let asked: Vec<_> = counts.kits.iter().filter(|(name, _)| counts.on(name, &BTreeSet::new())).filter_map(|(name, (folder, kit))| {
+      let asked: Vec<_> = counts.kits.iter().filter(|(name, _)| counts.on(name)).filter_map(|(name, (folder, kit))| {
         let program = folder.join(kit.get("provider")?.get("program")?.as_str()?);
         let given = json!({"settings": counts.joined.kit(name, kit)}).to_string();
         Some((name, kit, all.spawn(move || {

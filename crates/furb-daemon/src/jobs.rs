@@ -7,7 +7,7 @@ use furb_machine::{Fault, files::{self, there}, job::{self, End, How, Output, Sp
 use furb_protocol::{Stuck, Told};
 use futures_util::{FutureExt as _, pin_mut, select};
 use serde_json::{Value, json};
-use std::{collections::BTreeSet, fs, io, mem, path::{Path, PathBuf}, sync::{Arc, mpsc::Sender}, thread, time::Duration};
+use std::{fs, io, mem, path::{Path, PathBuf}, sync::{Arc, mpsc::Sender}, thread, time::Duration};
 
 /// One call at work.
 pub(crate) struct Job {
@@ -230,7 +230,7 @@ impl Job {
   /// Whether the kit whose program writes a reply was turned off meanwhile.
   fn turned_off(&self, folder: &Path) -> bool {
     let (counts, program) = (self.site.counts(&self.info), job::program(folder).ok().flatten().and_then(|words| words.last().cloned()));
-    program.is_some_and(|program| counts.kits.iter().any(|(name, (kit, _))| Path::new(&program).starts_with(kit) && !counts.on(name, &BTreeSet::new())))
+    program.is_some_and(|program| counts.kits.iter().any(|(name, (kit, _))| Path::new(&program).starts_with(kit) && !counts.on(name)))
   }
 
   /// Hears what the program of a reply writes, to the line `done` or to its end. Once its kit is turned off nobody hears more of it.

@@ -1,6 +1,5 @@
 title = "Models"
 about = "Claude by your subscription or a key, ChatGPT by your subscription, OpenRouter, each service that a key is enough for, and what Ollama, LM Studio or llama.cpp has on this machine."
-default = true
 
 [provider]
 program = "ask.py"

@@ -38,7 +38,9 @@ What turning a kit off does, in one step:
 
 The random orders of `check/engine.py` turn kits on and off in the middle of each walk: every law of the engine still holds.
 
-`kits.<name>.on` is a setting like any other, so the file, `/config`, `/kits` and an agent turn a kit on and off by one way. Both commands open a page, where he presses: words behind them only search. A kit that a
+`kits.<name>.on` is a setting like any other, so the file, `/config`, `/kits` and an agent turn a kit on and off by one way. Both commands open a page, where he presses: words behind them only search. A kit in
+`kits/` is on for everybody, and one of elsewhere for who installed it (90). A field of
+the kit that says so once more (40) was a second answer to where it stands. A kit that a
 person turned off stays off, also when another one asks for it. A provider of models
 answers only while its kit is on.
 

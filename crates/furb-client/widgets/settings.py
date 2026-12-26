@@ -174,7 +174,7 @@ class Form(Values):
 loads = state("loads", last={})  # the last row of each kit that says how its agent.py was loaded, and why it was not
 @on("row")
 def _(t, r):
-  failed = re.match(r"the kit (\S+) is off, since it could not be loaded: (.*)", r.get("text") or "", re.S) if r["did"] == "said" else None
+  failed = re.match(r"the kit (\S+) is off: (.*)", r.get("text") or "", re.S) if r["did"] == "said" else None
   name = failed[1] if failed else r["name"][4:] if r["did"] == "told" and r["name"][:4] == "kit " else ""
   if name and t is view.talk and r["row"] > loads.last.get(name, [0])[0]: loads.last = {**loads.last, name: [r["row"], failed[2].strip().split("\n")[-1] if failed else ""]}
 @draws("broken")

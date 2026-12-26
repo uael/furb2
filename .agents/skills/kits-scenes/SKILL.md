@@ -50,7 +50,7 @@ prove("kits/memory", {refuses: ("old text", "new text")}, files={"deep/AGENTS.md
 - The clock stands until you move it. `+60` goes to each moment on the way at which something is due, and to no other. So hold a bound on time by both sides: nothing yet at `+89`, and there at `+2` more.
 - What a kit does at rest comes after the agent has answered: give a program that ends with `say()`, then `+60`. While words of a person wait, nothing rests.
 - A law on one kit knows nothing of the others. What an agent is told at a start or at a compact is played once with all: a play of the way `all` turns on each kit, those outside too.
-- Before the `default` of a kit goes off, or a command changes its name, seek who uses it: `git grep -n '/NAME' -- check/stories.toml 'kits/*/check.py'`. Three plays were red on `main` only after such a change.
+- Before a kit leaves `kits/`, or a command changes its name, seek who uses it: `git grep -n '/NAME' -- check/stories.toml 'kits/*/check.py'`. Three plays were red on `main` only after such a change.
 
 ## A play on the real program
 

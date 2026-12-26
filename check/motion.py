@@ -135,7 +135,7 @@ def opened(*programs, kit="", size="120x40", steps=()):
   """A window on a session whose model writes these programs, one for each reply, and the first word is said."""
   with tempfile.TemporaryDirectory(dir="/tmp") as at:
     (planted := pathlib.Path(at, "planted")).mkdir()
-    (planted / "kit.toml").write_text('about = "A planted fault"\ndefault = true\n')
+    (planted / "kit.toml").write_text('about = "A planted fault"\n')
     (planted / "window.py").write_text(kit)
     world = play.World(kits=[planted] * bool(kit))
     (world.model / "model.py").write_text(play.MODEL + SLOW)

@@ -1,0 +1,6 @@
+title = "Starters"
+about = "A new session offers what stands open in its folder, /doctor repairs what does not work, and /demo shows real work with no account."
+
+[provider]
+program = "demo.py"
+models = ["demo"]

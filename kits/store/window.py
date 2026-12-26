@@ -1,0 +1,37 @@
+"""store, in the window: /store lists the kits of others, and those that he took from them."""
+
+def asks(name, every, *words): return look("store", name, *words, every=every) or {"got": None, "why": ""}
+
+class Store(Sheet):
+  title, empty, over, hint = "Kits of others", "Looking at GitHub", True, "Search kits by name or by what they are for"
+  def rows(self):
+    here, others = asks("here", 600), asks("others", 600)
+    mine = here["got"] or []
+    took = {one.get("from", "").removeprefix("https://github.com/") for one in mine}
+    new = [one for one in others["got"] or [] if one["repository"] not in took]
+    said = others["why"] or ("" if new else "nothing new there" if others["got"] is not None else "looking")
+    return [*[item("", [("Installed", "bold")])] * bool(mine), *map(self.installed, mine), item("", [("At GitHub", "bold"), ("  " + said, "warn" if others["why"] else "dim")]), *map(self.other, new)]
+  def installed(self, one):
+    new = f"{many(one['newer'], 'commit')} newer" if one.get("newer") else ""
+    does = [*[("enter", "read what is newer", lambda: self.gives("upgrade", one["name"]))] * bool(new), ("delete", "take it away", lambda: self.asks(f"Take {one['name']} away?", lambda _: self.gives("uninstall", one["name"])))]
+    return item(one["name"], [(f"{one['name']:<20}", ""), (f"  {one.get('from', '')}", "dim")], (new or one.get("why") or "changed by you" * bool(one.get("changed")) or "newest", "accent" if new else "warn" if one.get("why") else "faint"), does, [text((f"At {one.get('commit', '')}", "dim"))])
+  def other(self, one):
+    def below():
+      can = asks("about", 3600, one["repository"])
+      return [text(can["why"] or ("Reading what it can do" if can["got"] is None else f"It {', '.join(can['got']) or 'names nothing outside of the agent'}.")), text((f"https://github.com/{one['repository']}", "link"))]
+    return item(one["repository"], [(f"{one['title']:<20}", ""), (f"  {one['about']}", "dim")], (f"★ {one['stars']}  {one['last'][:10]}", "faint"), [("enter", "install", lambda: self.gives("install", one["repository"]))], below)
+  def gives(self, command_, what):
+    """The same as his command, so its question stands at his input."""
+    keys.on = ""
+    run(f"await {command_}({{what}})", what=what)
+
+@draws("kits of others")
+def _(below):
+  """The row of /kits that leads here."""
+  others, mine = asks("others", 600), asks("here", 600)["got"] or []
+  return [*(below() or []), ("At GitHub", others["why"] or ("Looking there" if others["got"] is None else (f"{many(len(others['got']), 'kit')} that you can install" if others["got"] else "Nothing new there") + f", and {len(mine)} that you took" * bool(mine)), lambda: show_view("Store"))]
+
+@command
+def store(name=""):
+  """Find kits of others, and take what is newer of yours"""
+  show_view("Store", sought=name)

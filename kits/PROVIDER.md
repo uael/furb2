@@ -1,6 +1,6 @@
 # A program that asks a model
 
-A kit whose `kit.toml` has a `[provider]` asks models for every agent. `kits/models` is the one that furb brings, and `kits/scripted` the smallest one: it costs nothing, so a proof uses it.
+A kit whose `kit.toml` has a `[provider]` asks models for every agent. `kits/models` is the one that furb brings, and `check/scripted` the smallest one: it costs nothing, and proofs alone use it, by `kits.scripted.from`.
 
 ```toml
 [provider]

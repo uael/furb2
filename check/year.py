@@ -126,7 +126,7 @@ class Disk(Year):
     subprocess.run(["cargo", "build", "-q", "--example", "year", "-p", "furb-daemon"], cwd=self.root, check=True)
     (kit := self.home / "kits/watch").mkdir(parents=True)
     (kit / "agent.py").write_text(engine.KITS["watch"])
-    (kit / "kit.toml").write_text('title = "Watch"\nabout = "It looks again by the clock."\ndefault = true\n')
+    (kit / "kit.toml").write_text('title = "Watch"\nabout = "It looks again by the clock."\n')
     for path in (self.root / "kits").glob("*/look.py"):
       self.looks[path.parent.name] = one = types.ModuleType(path.parent.name)
       sys.path.insert(0, str(path.parent))  # as for a program that begins there
