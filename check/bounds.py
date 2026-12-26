@@ -1,4 +1,4 @@
-"""The bounds of furb, and how each is counted. The owner of furb alone moves what stands here: git takes a change of this file by itself, after his yes in a terminal. Within it main weighs a size again in given.toml, by his word.
+"""The bounds of furb, and how each is counted. main alone moves what stands here, by the word of the owner of furb, and git takes a change of this file only by itself. Within it main weighs a size again in given.toml, by his word.
 What is counted is what git holds, so a file that is moved, renamed or split is counted where it lands, and one that fits no area takes from the reserve.
 
 bounds.py                what each area holds now, with the files that are not committed yet
