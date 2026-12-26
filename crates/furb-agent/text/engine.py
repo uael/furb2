@@ -247,10 +247,12 @@ def ask_model():
     if not a.heard and (got := a.exception() or a.result()) is not None: tell(a.id, got, a.program)
   if me.anew and not running: return send("begin", *pack())
   new = {who for who in news if who.strip("@") not in running}
+  owes = "@" in str(new)  # a person awaits a word
   outside = {a.id: a for a in calls.values() if a.program and not a.done() and a.id not in asks}
   replies = [id for id in outside if id[:5] == "reply"]
-  if "" in held or "first" in "".join(running) or len(replies) > any(re.match("@|reply", who) for who in new) or not new and (outside or sleeps() or not {*asks, *running} - held): return
-  for id in replies: source(id) or running[id].cancel()  # it wrote nothing yet
+  thinks = [id for id in replies if not source(id)]
+  if "" in held or "first" in "".join(running) or len(replies) > any(re.match("@|reply", who) for who in new) or thinks and not owes or not new and (outside or sleeps() or not {*asks, *running} - held): return
+  for id in thinks: running[id].cancel()
   news.intersection_update({"@" + id for id in running})
   me.why = new
   for a in outside.values(): a.program == "reply" and a.cancel()  # the question of before
@@ -260,9 +262,9 @@ def ask_model():
   if mute or me.idle % 4 == 0:
     ask(str, f"No model answers: {last}. Try again?" if mute else f"My last replies brought nothing new: {last[-300:]}. What now?", "@people").program = "reply"
     return
-  history.append(["turn", f"{time.strftime('%c %z', time.localtime(loop.time()))}, in {me.cwd}. You owe: {', '.join([*asks, *['a person a word'] * ('@' in str(new))]) or 'nothing'}. What runs: {', '.join(running | outside) or 'nothing'}"])
+  history.append(["turn", f"{time.strftime('%c %z', time.localtime(loop.time()))}, in {me.cwd}. You owe: {', '.join([*asks, *['a person a word'] * owes]) or 'nothing'}. What runs: {', '.join(k for k in running | outside if k not in thinks) or 'nothing'}"])
   loop.create_task(run(a := call("reply", me.model, me.sent, history[me.sent:])))
-  if "@" in str(new): news.add("@" + a.id)
+  if owes: news.add("@" + a.id)
   me.sent = len(history)
 
 async def run(a, his=""):

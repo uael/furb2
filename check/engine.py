@@ -238,7 +238,7 @@ def _():
   w.say("Now?")
   assert "Now?" not in w.read
 
-@law("A reply that wrote nothing yet begins again with the new word, and nothing says stopped", "source(id) or running[id].cancel()", "source(id)")
+@law("A reply that wrote nothing yet begins again with the new word, and nothing says stopped", "running[id].cancel()\n", "pass\n")
 def _():
   w, old = start()
   w.say("And this?")
@@ -364,6 +364,22 @@ def _():
   w.part(id, "await bash('test')\n")
   w.step("done", next(k for k, one in w.open.items() if one[0] == "bash"), None, 'exit 1: test\n  File "/t.py", line 3, in f\n    assert 0\n')
   assert 'File "/t.py", line 3' in w.past() and 'File "furb"' not in w.past()
+
+@law("What ends while a reply thinks waits for it, so a person who asked gets his word", "thinks and not owes or", "")
+def _():
+  w, id = start(who="@ada")
+  w.wrote(id, "bash('make', show=span())\n")
+  thinks = w.last()
+  w.done()
+  assert w.last() == thinks and "a person a word" in w.sent[-1][1]
+  w.reply("1\n")
+  assert "make ran" in w.read and "a person a word" in w.sent[-1][1]
+
+@law("A reply that thought as a person spoke is gone, and nobody reads that it runs", " if k not in thinks", "")
+def _():
+  w, thinks = start()
+  w.say("More", "@ada")
+  assert w.last() != thinks and thinks not in w.sent[-1][1] and w.replies() == 1
 
 @law("Replies with nothing new end in a question", "me.idle % 4 == 0", "0")
 def _():

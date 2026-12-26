@@ -124,15 +124,15 @@ def ask_model():
 		del calls[a.id]
 		if not a.heard and(got:=a.exception()or a.result())is not None:tell(a.id,got,a.program)
 	if me.anew and not running:return send('begin',*pack())
-	new={who for who in news if who.strip('@')not in running};outside={a.id:a for a in calls.values()if a.program and not a.done()and a.id not in asks};replies=[id for id in outside if id[:5]=='reply']
-	if''in held or'first'in''.join(running)or len(replies)>any(re.match('@|reply',who)for who in new)or not new and(outside or sleeps()or not{*asks,*running}-held):return
-	for id in replies:source(id)or running[id].cancel()
+	new={who for who in news if who.strip('@')not in running};owes='@'in str(new);outside={a.id:a for a in calls.values()if a.program and not a.done()and a.id not in asks};replies=[id for id in outside if id[:5]=='reply'];thinks=[id for id in replies if not source(id)]
+	if''in held or'first'in''.join(running)or len(replies)>any(re.match('@|reply',who)for who in new)or thinks and not owes or not new and(outside or sleeps()or not{*asks,*running}-held):return
+	for id in thinks:running[id].cancel()
 	news.intersection_update({'@'+id for id in running});me.why=new
 	for a in outside.values():a.program=='reply'and a.cancel()
 	who,last=history[-1];mute=who[:5]=='reply'and not source(who)and last[:3]not in'cut too refused';me.idle+=1
 	if mute or me.idle%4==0:ask(str,f"No model answers: {last}. Try again?"if mute else f"My last replies brought nothing new: {last[-300:]}. What now?",'@people').program='reply';return
-	history.append(['turn',f"{time.strftime("%c %z",time.localtime(loop.time()))}, in {me.cwd}. You owe: {", ".join([*asks,*["a person a word"]*("@"in str(new))])or"nothing"}. What runs: {", ".join(running|outside)or"nothing"}"]);loop.create_task(run((a:=call('reply',me.model,me.sent,history[me.sent:]))))
-	if'@'in str(new):news.add('@'+a.id)
+	history.append(['turn',f"{time.strftime("%c %z",time.localtime(loop.time()))}, in {me.cwd}. You owe: {", ".join([*asks,*["a person a word"]*owes])or"nothing"}. What runs: {", ".join(k for k in running|outside if k not in thinks)or"nothing"}"]);loop.create_task(run((a:=call('reply',me.model,me.sent,history[me.sent:]))))
+	if owes:news.add('@'+a.id)
 	me.sent=len(history)
 async def run(a,his=''):
 	program.set(a.id);running[a.id],a.program,code,five=asyncio.current_task(),a.id,source(a.id),[]
