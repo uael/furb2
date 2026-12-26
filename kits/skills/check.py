@@ -4,14 +4,15 @@ from kit import prove
 def skill(name, about, text, more=""): return f"---\nname: {name}\ndescription: >\n  {about}\n  and more\n{more}---\n{text}\n"
 CODE = "metadata:\n  furb: tone.py\n"
 FILES = {".git/HEAD": "", ".agents/skills/tone/SKILL.md": skill("tone", "How to speak", "Speak low", CODE), ".agents/skills/tone/tone.py": "def low(text):\n  \"\"\"In small letters.\"\"\"\n  return text.lower()\n",
+  "home/kits/far/skills/hail/SKILL.md": skill("hail", "How to greet", "Hail"),
   "home/.claude/skills/red/SKILL.md": skill("red", "About red", "Red is warm"), "home/.claude/skills/tone/SKILL.md": skill("tone", "Another", "Far away"),
   "home/.claude/commands/ship.md": "Ship it well", "home/.claude/skills/torn/SKILL.md": "---\nname: [\nText",
-  "home/.claude/settings.json": '{"enabledPlugins": {"plug@shop": true, "off@shop": false}}', "home/.claude/plugins/installed_plugins.json": '{"plugins": {"plug@shop": [{"installPath": "%s"}]}}' % "home/plug"}
+  "home/.claude/settings.json": '{"enabledPlugins": {"plug@shop": true, "off@shop": false}}', "home/.claude/plugins/installed_plugins.json": '{"plugins": {"plug@shop": [{"installPath": "home/plug"}]}}'}
 
 def lists(w):
   """The list has the skills of the project, of the person and of his plugins, once each, and marks a broken one"""
   past = w.past("first")
-  assert "tone: How to speak and more" in past and "Another" not in past and "red: About red" in past and "ship: Ship it well" in past, past
+  assert "tone: How to speak and more" in past and "Another" not in past and "red: About red" in past and "ship: Ship it well" in past and "hail: How to greet" in past, past
   assert "torn: " in past and "broken: its head has no end" in past, past
 
 def turns(w):

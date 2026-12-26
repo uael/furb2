@@ -26,7 +26,9 @@ def write(path, text=None):
 
 @on("done")
 def _reads(id, value, *_):
-  if value and getattr(calls.get(id), "made", 0) is Text and calls[id].show: me.had = dict([*me.had.items(), (_whole(value[0]), value[1])][-50:])
+  if value and getattr(calls.get(id), "made", 0) is Text and calls[id].show:
+    me.had = dict([*me.had.items(), (_whole(value[0]), value[-1])][-50:])
+    if value[2:]: start(_changed)  # somebody else wrote there too
 
 @on("say")
 async def _changed(*_):

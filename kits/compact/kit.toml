@@ -24,4 +24,4 @@ about = "After an hour the next reply would pay the whole past again, so one tha
 title = "Tokens after it"
 type = "number"
 default = 90000
-about = "How long the past is at most right after it became shorter"
+about = "So many stay at most"

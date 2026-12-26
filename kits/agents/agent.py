@@ -36,7 +36,7 @@ async def consult(answer_type, message, who=""):
   finally: retire(who)
 
 def retire(name):
-  """End an agent that you began. A word to it opens it again, with all that it knew."""
+  """End an agent that you began. A word opens it again, with all that it knew."""
   if name in me.began: me.began.remove(name)
   return _furb("end", name)
 
@@ -69,11 +69,11 @@ async def recap(since=""):
   n = re.fullmatch(r"(\d+) ?([mhd])\w*", since)
   if since and not n: return await agents(since)
   at, me.looked = loop.time() - int(n[1]) * {"m": 60, "h": 3600, "d": 86400}[n[2]] if n else me.looked, loop.time()
-  rows = [one for one in await _furb("sessions", ended=True) if one["last"] > at]
-  left = await bash("git status --short 2>/dev/null | head -20; git log --oneline @{u}.. 2>/dev/null | head -20", ok=None)
+  rows = [one for one in await _furb("sessions", ended=True) if one["last"] > at and one["name"] != me.name]
   runs = [id for id, a in calls.items() if a.program not in ("", program.get()) and not a.done()] + [*asks]
-  wish = next((f"The last wish: {text}\n" for who, text in reversed(history) if who[0] == "@"), "")
-  return wish + _told(sorted(rows, key=lambda one: one["does"] not in ("asks", "halted"))) + ("\nThis session is not done: " + "\n".join(filter(None, [", ".join(runs), f"{left}"])) if runs or left else "\nThis session can be closed")
+  left = (await bash("{ git status --short | cut -c4-; git log --oneline @{u}..; } 2>&- | head -20", ok=None)).lines
+  parts = {"Paused": [one["name"] for one in rows if one["does"] == "paused"], "Still runs": runs, "Not committed or pushed": left}
+  return "\n".join([*[f"The last wish: {text}" for who, text in history if who[0] == "@"][-1:], _told(sorted((one for one in rows if one["does"] != "paused"), key=lambda one: one["does"] not in "asks halted")), *(f"{what}: {', '.join(those)}" for what, those in parts.items() if those)] + ["This session can be closed"] * (not runs and not left))
 
 async def btw(question: str):
   """Answer a person aside: a copy of you does it, and nothing of it stays here."""

@@ -10,11 +10,11 @@ def compact(keep=""):
   if len(_must) == 1: start(_shrink)
 
 def past(words, most=3):
-  """Rows of all that you ever read, also before a compact, that hold these words, the newest first."""
+  """The newest rows with these words of all that you ever read, also before a compact."""
   return call("furb", {"do": "find", "text": words, "most": most})
 
 def _parts(names, room):
-  """The newest of these parts that fit. Of the words of people the newest stay, some 8,000 tokens."""
+  """The newest of these parts that fit. Of the words of people some 8,000 tokens stay."""
   stay, said = [], 24000
   for t in history[::-1]:
     name = t[0].split()[-1]
@@ -31,14 +31,14 @@ async def _shrink():
   try:
     more, sizes = [text for kit in kits.values() if (text := kit.get("BEFORE", str)())], collections.Counter()
     for who, text in history: sizes[who.split()[-1]] += len(text) // 2.5
-    large = sorted(((len(repr(v)), k) for k, v in names.items() if k[0] != "_"), reverse=True)[:8]
     room = settings["start"] - 20000 - sum(sizes[name] for name in ("first", *asks))
     got = await ask({"keep": list[str], "text": str}, f"""Your past has {me.used:,} tokens and is cut now.{" This must stay: " * any(_must)}{"; ".join(filter(None, _must))}
 keep: the parts that you need word for word, such as "reply12", {room:,.0f} tokens at most. The largest: {", ".join(f"{name} {size:,.0f}" for name, size in sizes.most_common(12))}
 text: what you must know of all else: what is under way and its next step, each rule that somebody gave, exact paths, numbers and errors, what is not proved yet and what failed. Later past("words") finds the rest.
-By themselves stay what you owe, the last words of people, and your defs, plain values and Texts. del what you need no more, the largest first: {", ".join(f"{k} {size:,}" for size, k in large)}
+By themselves stay what you owe, the last words of people, and your defs, plain values and Texts.
 """ + "\n".join(more), me.name)
     late = _must[1:]
+    news.update(who for who in me.why if who[:3] != "ask")
     forget(_parts(got["keep"], room), _KEY.sub("[a key]", got["text"]) + "".join(f"\nSaid after that: {one}" for one in late))
   finally: _must.clear()
 
@@ -52,3 +52,8 @@ async def _full(id, value, error, *_):
     sent = me.sent
     await asyncio.sleep(3300)
     if me.sent == sent: compact()
+
+@on("begin")
+def _large(state="", rows={}, *_):
+  sizes = collections.Counter({k: len(data) for k, (_, data) in rows.items() if k[:3] != "me."})
+  if sizes.total() > 1000000: tell("past", f"Each compact carries your names. del what is over, largest first: {sizes.most_common(20)}")

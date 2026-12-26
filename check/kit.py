@@ -1,16 +1,15 @@
 """A kit for real, with no furb and no build: its agent side runs under the engine, and its commands, its files and its look.py on this machine.
 uv run -q --no-project -p 3.14 python -B check/kit.py kits/watch 'watch("date", 5)' +60 '/watch("ls")' '@Is it on?'
-Each step is a program of the agent, +60 for a minute that goes by, /name(..) for a command of a person, @words of his, or =value for his answer. It prints all that the agent reads, in a new folder that it names.
-In a test of yours: from kit import prove, then prove("kits/watch", {law: (old, new)}), where law(w) does w.go("watch('date')") and looks for words in w.read, w.said, w.asked or w.past()."""
+Each step is a program of the agent, +60 for a minute that goes by, /name(..) for a command of a person, @words of his, or =value for his answer. It prints all that the agent reads, in a new folder that it names. kits/README.md says how a test takes it."""
 import json, os, pathlib, re, shutil, signal, subprocess, sys, tempfile, tomllib
 import engine
 
 LOOK = "import json, sys; folder, name, words = json.load(sys.stdin); sys.path.insert(0, folder); import look; print(json.dumps(getattr(look, name)(*words)))"
 
 class Kit(engine.World):
-  """One agent with these kits. furb is a function from a line of a face to its answer, since no daemon is here."""
+  """One agent with these kits. furb is a function from a line of a face to its answer, or a class of such ones, since no daemon is here."""
   def __init__(self, *folders, model="scripted/echo", furb=None, files={}, plant=()):
-    self.folder, self.furb, self.asked, self.waits = pathlib.Path(tempfile.mkdtemp()), furb, [], set()
+    self.folder, self.furb, self.asked, self.waits = pathlib.Path(tempfile.mkdtemp()), furb() if isinstance(furb, type) else furb, [], set()
     self.kits = {pathlib.Path(one).name.removeprefix("furb-"): pathlib.Path(shutil.copytree(one, self.folder / "home/kits" / pathlib.Path(one).name.removeprefix("furb-"))).resolve() for one in folders}
     for path, text in files.items(): self.put(path, text)
     self.env = os.environ | {"FURB_HOME": str(self.folder / "home"), "FURB_PROJECT": str(self.folder / "home/project")}
@@ -23,10 +22,10 @@ class Kit(engine.World):
     super().__init__()
     self.step("set", f"me.model = {model!r}")
     self.settle()
-  def load(self, name, code="", **settings):
+  def loads(self, name, code, **settings):
     about = tomllib.loads((self.kits[name] / "kit.toml").read_text())
     values = {k: one.get("default") for k, one in about.get("settings", {}).items()} | settings
-    self.step("set", f"load({name!r}, {code!r}, settings={values!r}, folder={str(self.kits[name])!r})")
+    return f"load({name!r}, {code!r}, settings={values!r}, folder={str(self.kits[name])!r})"
   def put(self, path, text):
     path = self.folder / path
     path.parent.mkdir(parents=True, exist_ok=True)

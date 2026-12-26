@@ -1,13 +1,13 @@
 """skills: texts for the tasks that need them. Turn one on before the work that it fits."""
 COMMANDS = {"skills": "What each skill is for, and which are on"}
-FIRST = ["await skills()", "for _ in me.skills: await skill(_)"]
+FIRST = ["await skills()", "any([print(await skill(_)) for _ in me.skills])"]
 vars(me).update({"skills": [], "trusts": {}} | vars(me))
 
-def _look(name, *words): return call("look", "skills", name, [*words])
+def _found(): return call("look", "skills", "skills", [me.cwd, folder])
 
 async def skills(find=""):
   """What each skill is for. With words, those that hold one of them, the nearest first."""
-  rows, room, found = [], 9000, await _look("skills", me.cwd, folder)
+  rows, room, found = [], 9000, await _found()
   fits = {name: sum(word in f"{name} {found[name][1]}".lower() for word in find.lower().split()) for name in found}
   for name in sorted(found, key=lambda name: -fits[name]):
     if fits[name] or not find:
@@ -22,10 +22,10 @@ async def skill(name: "skill", on=True):
     if name in me.skills: me.skills.remove(name)
     if f"skill {name}" in kits: load(f"skill {name}")
     return f"{name} is off"
-  found = await _look("skills", me.cwd, folder)
+  found = await _found()
   if name not in found: return f"No skill {name}. Near: {difflib.get_close_matches(name, found, 5, 0.4)}"
   path, _, foreign = found[name]
-  text, code, wrong = await _look("text", path)
+  text, code, wrong = await call("look", "skills", "text", [path])
   if code and foreign and me.trusts.get(name) != code:
     if await ask(bool, f"The skill {name} came with this project and brings code. May it run?\n{path}", "@people"): me.trusts[name] = code
     else: code = ""
@@ -41,7 +41,7 @@ async def _named(who, text, *_):
   if who[0] != "@" or not named: return
   running["first skills"] = asyncio.current_task()
   try:
-    found = await _look("skills", me.cwd, folder)
+    found = await _found()
     for name in named:
       if name in found and name not in me.skills: tell(f"skill {name}", await skill(name))
   finally: running.pop("first skills", None)

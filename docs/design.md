@@ -16,7 +16,7 @@ What holds, its weight out of 100, and the strongest other way with what spoke a
 | When does a body stand there? | Where the agent wrote it or asked for it. `read` and `write` take a def as they take a file (88) | getsource and exec (62), which work too |
 | What is a compact? | A new beginning: the first programs run again and show what is so now, then words of people and what is owed, then the text of the agent (87) | Texts that stay and are patched (50): some 2,600 tokens of the engine, for five kits with a way each |
 | When does a newer engine reach an agent? | At a compact, in a new memory. Names, values and functions by their source cross, and what cannot is named (88) | A new memory plays the whole log (20): one line more renames each later call |
-| How is a file changed? | A `Text` holds what the file had. A write is refused when the same lines changed since (85) | Both changes are joined (45): 18 of 39,178 writes needed it |
+| How is a file changed? | A `Text` holds what the file had. What others changed at other lines stays, and only a write at the same lines is refused, with their numbers (88) | Refused at each change (45): where several write in one tree it came each day |
 | How is something held up? | `stop`, `pause` and `resume` for any name: a command, a program, an ask, a job of a kit, the agent (88) | A pause for each kind (35) |
 | What does a wrong program get? | A refusal of one line with the form that works (85) | Code that corrects it: it needs many real sessions that show the mistake |
 

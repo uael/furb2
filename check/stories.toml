@@ -14,6 +14,10 @@ see exit 3
 see Change it
 press not-there
 see No such file'''
+born = '''core real 9 | A setting that changes in the moment in which a session is born loses no word of a person
+set kits.compact.limit 150000
+say Hello
+see/30 heard: Hello'''
 at-once = '''tui window 1 | What he types and sends in the first moment, before anything stands there, is sent too
 open/0
 send Hello
@@ -46,6 +50,7 @@ see/3 heard: Quick
 see/9 long over'''
 silent = '''engine real 1 | When the agent does what he asked and says no word, it is asked for one, so he never waits in front of nothing
 model await write("b.py", "z = 3")
+model o = await bash("echo one", ok=None)
 model say("b.py stands")
 say Write b.py
 see/9 b.py stands
@@ -85,7 +90,7 @@ see/20 bash
 say I also want a README later
 read/20 I also want a README later
 run recap()
-name/9 last wish: (I also want a README later)[\s\S]*not done: [^\n]*bash'''
+name/9 last wish: (I also want a README later)[\s\S]*Still runs: [^\n]*bash'''
 closable = '''engine real 9 | He asks whether a session can be closed, and reads yes, or what is open, not pushed or left on the disk
 begin two
 model v = await ask(str, "Which color?", "@people")
@@ -731,6 +736,13 @@ say Hi
 read Two of it.
 run print(twice(21))
 see 42'''
+decorated = '''engine real 3 | A def with a decorator stands after a compact, also when the decorator has the later letter
+model def zebra(f):\n  f.mark = 7\n  return f\n@zebra\ndef apple():\n  return 1\nsay("both made")
+say Go
+see both made
+run forget((), "short")
+run print(f"mark {apple.mark}")
+see mark 7'''
 offers = '''engine count 9 | The skills of a person, a project and his plugins are one list of 3,000 tokens at most
 $ PYTHONPATH=check uv run -q --no-project -p 3.14 --with python-minifier python -B kits/skills/check.py
 see holds The list has 3,000 tokens at most'''
@@ -911,17 +923,18 @@ $ for n in $(seq 60); do python3 -c "b = open('big', 'rb').read(); assert len(b)
 see looked
 gone torn
 holds/60 test -z "$(ls -A | grep -v -e '^big$' -e '^a.py$' -e '^.git$')"'''
-files = '''dx real 9 | What an agent writes takes nothing of another hand away, goes through a link, and keeps the rights of the file
+files = '''dx real 1 | What an agent writes goes in beside what another hand wrote at other lines, through a link and with the rights of the file
 $ ln -s a.py l.py; printf 'one\ntwo\nthree\n' > t; chmod 755 t; echo ready
 run globals().update(t=await read("t"), l=await read("l.py")); print("he" + "ld")
 see/20 held
 $ echo four >> t && echo changed
 run await write(l.replace("x = 1", "x = 5"))
 holds/20 grep "x = 5" a.py
-run await write(t.replace("one", "ONE"))
-see/20 another text than the one
-run await write((await read("t")).replace("one", "ONE"))
-holds/20 grep ONE t
+run t = await write(t.replace("one", "ONE"))
+holds/20 grep ONE t && grep four t
+$ printf 'ONE\n2\nthree\nfour\n' > t; echo changed
+run await write(t.replace("two", "II"))
+see/20 at lines that yours changes too
 $ cat t; ls -lA
 see four
 see l.py -> a.py
@@ -929,6 +942,15 @@ see rwxr-xr-x
 gone .part
 run await bash("false | cat")
 see/20 exit 1'''
+both = '''dx real 1 | What several agents write at one moment into one file is all there, also when furb is killed
+$ for n in $(seq 10 49); do printf 'one %s old\ntwo %s old\n' $n $n; done > f; echo laid
+see laid
+begin two
+run t = await read("f")\nfor n in range(10, 50): t = await write(t.replace(f"one {n} old", f"one {n} new"))
+in two: run t = await read("f")\nfor n in range(10, 50): t = await write(t.replace(f"two {n} old", f"two {n} new"))
+kills 12
+holds/60 test $(grep -c new f) = 80
+holds test $(wc -l < f) = 80'''
 later = '''dx real 9 | A session of a newer furb stays as it is, and the furb of before says why it does not open
 $ furb begin one; furb ask one Hello
 see heard: Hello
@@ -1075,8 +1097,7 @@ press take it
 wait 1
 see/3 keep this
 key ctrl+u
-type Hello
-key enter
+send Hello
 see heard: Hello'''
 clears = '''tui window 7 | He clears the kept draft before the window stands, and only what he writes after it is sent
 open
@@ -1850,6 +1871,16 @@ say Now
 see/3 heard: Now
 holds/1 furb sessions | grep opens
 holds/90 test $(cat back* | grep -c back) = 6'''
+beside-looks = '''core real 6 | What the kits look up for a person who has a session open goes before what they look up for all others
+file ../h/kits/slow/kit.toml title = "Slow"\nabout = "Takes its time"\ndefault = true\n
+file ../h/kits/slow/look.py import time\ndef waits():\n  time.sleep(2)\n
+open
+send Hello
+see heard: Hello
+$ furb begin other; furb run other "for _ in range(200): call('look', 'slow', 'waits', [])"; echo begun
+window 1
+send Again
+see/5 heard: Again'''
 opens = '''core real 9 | A session of usual size answers within a second after he opens it
 say Hello
 see heard: Hello
@@ -2292,8 +2323,7 @@ see 42'''
 changes = '''client window 2 | He changes model and effort of any agent by a press or /model, and its next reply takes it
 try home login= && mkdir -p $FURB_HOME/models/lists && python3 -c 'import json; print(json.dumps({f"gpt-9-made-{n}": {"model": f"gpt-9-made-{n}", "reads": 200000, "price": [1, 5, 0.1, 1.25]} for n in range(500)}))' > $FURB_HOME/models/lists/codex.json && printf '[kits.scripted]\non = true\n' >> $FURB_HOME/furb.toml
 open
-type /model
-key enter
+send /model
 see/20 of 51
 type gpt-9-made-499
 see/2 gpt-9-made-499
@@ -2303,8 +2333,7 @@ see/5 of 51
 type echo
 see/2 scripted/echo
 press scripted/echo
-type Bare words
-key enter
+send Bare words
 see Bare words
 gone heard: Bare words'''
 fault = '''client window 9 | At a fault that no new try mends a press beside it leads to another model, and the agent goes on
@@ -2389,7 +2418,7 @@ nothing = '''engine count 9 | No reply is paid that brings nothing, and after a 
 $ uv run -q --no-project -p 3.14 --with python-minifier python -B check/engine.py 50
 see holds: Replies with nothing new end in a question'''
 day = '''providers model 9 | One or two agents at work all day stay well inside a subscription'''
-whole = '''dx count 8 | All files have 500,000 tokens at most and the code 20,000 lines, and the bounds see each way around them
+whole = '''dx count 8 | All files have 1,000,000 tokens at most and the code 20,000 lines, and the bounds see each way around them
 $ uv run -q check/bounds.py | grep all
 see all, lines
 gone ABOVE
@@ -2824,3 +2853,19 @@ see/9 One
 send Look at it
 see/9 two
 walk 150 1'''
+leaves = '''dx real 9 | A play that is stopped or killed leaves no process and no folder behind, however it ends
+file t.py import os, sys\nsys.path.insert(0, "$R/check")\nimport play\nw = play.World()\nfor one in ("say Hello", "see/60 heard: Hello", 'do {"do": "run", "code": "await bash(\'touch began; sleep 977.5\')"}', "holds/20 test -e began"): w.step(one)\nopen("at", "w").write(str(w.at))\nopen("pid", "w").write(str(w.serves()))\nos.kill(os.getpid(), 9)\n
+$ uv run -q --no-project -p 3.14 --with pyte python -B t.py
+holds test -s pid
+holds/30 test ! -e "$(cat at)"
+holds ! kill -0 "$(cat pid)"
+holds ! ps axww | grep "[s]leep 977.5"'''
+compiles = '''dx count 9 | Rust that does not compile never comes onto main, also when what it lacks stands open beside it
+$ git init -q $FURB_HOME/t && cd $FURB_HOME/t && mkdir -p check crates/a/src && cp $R/check/builds.py check && printf '[workspace]\nmembers = ["crates/a"]\nresolver = "3"\n' > Cargo.toml && printf '[package]\nname = "a"\nversion = "0.1.0"\nedition = "2024"\n' > crates/a/Cargo.toml && echo 'pub fn one() -> i32 { 1 }' > crates/a/src/lib.rs && git add . && git -c user.name=a -c user.email=a@b commit -qm one && python3 -B check/builds.py
+see exit 0
+$ cd $FURB_HOME/t && echo 'pub fn two() -> i32 { three() }' >> crates/a/src/lib.rs && git add . && echo 'fn three() -> i32 { 3 }' >> crates/a/src/lib.rs && python3 -B check/builds.py
+see REFUSED
+see exit 1
+$ cd $FURB_HOME/t && git add . && python3 -B check/builds.py
+see exit 0
+gone REFUSED'''

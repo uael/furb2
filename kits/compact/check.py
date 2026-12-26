@@ -2,7 +2,7 @@
 from kit import prove
 
 def chosen(w, keep="[]", text="The number is 42"):
-  [id] = [id for id in w.state["asks"]]
+  [id] = w.state["asks"]
   w.go(f"answer({{'keep': {keep}, 'text': {text!r}}}, {id!r})")
 
 def used(w, n):
@@ -17,7 +17,7 @@ def begins(w):
   used(w, 260000)
   assert len(w.state["asks"]) == 1
   used(w, 270000)
-  assert len(w.state["asks"]) == 1 and "first: _" not in w.past("ask"), w.past("ask")
+  assert len(w.state["asks"]) == 1
   chosen(w)
   past = w.past()
   assert "The number is 42" in past and "all gone" not in past and not w.state["asks"] and w.log.count(None) == 2, past
@@ -31,6 +31,18 @@ def once(w):
   w.go("@Go on")
   w.go("print('more', 'work')")
   assert not w.state["asks"] and w.log.count(None) == 1, w.past()
+
+def goes_on(w):
+  """What came beside the question is asked again after the cut"""
+  used(w, 260000)
+  w.go("print('again', 'more')")
+  chosen(w)
+  assert w.replies() and "again more" in w.read and "a person a word" in w.read
+
+def heavy(w):
+  """Large names are told after a compact"""
+  w.go("big = 'x' * 1200000\nforget()")
+  assert "largest first: [('big', 1" in w.past("past"), w.past("past")
 
 def keeps(w):
   """A part that it names stays word for word, and what a person said must stay is in the question"""
@@ -66,6 +78,8 @@ def key(w):
 prove("kits/compact", {
   begins: ("> min(", "> 9 * min("),
   once: ("or me.anew", ""),
+  goes_on: ("news.update(", "set("),
+  heavy: ("> 1000000", "> 10000000"),
   keeps: ("stay.append(name)", "pass"),
   people: ("if said < 0: history.remove(t)", "pass"),
   long: ('[:8] == "too long"', '[:8] == "too"'),

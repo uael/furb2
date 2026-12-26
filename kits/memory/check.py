@@ -39,6 +39,16 @@ def changes(w):
   got = w.go("@Go on")
   assert "+2" in got and "+one" not in got, got
 
+def beside(w):
+  """What somebody else wrote at other lines of a file while the agent wrote it comes with that write"""
+  w.put("a.txt", "one\ntwo\n")
+  def both(id, what, text, *_):
+    w.put(what, text.replace("two", "2"))
+    return [what, text.replace("two", "2"), None, text], None
+  w.do_write = both
+  got = w.go("t = await read('a.txt', span())\nawait write(t.replace('one', '1'))")
+  assert "-two\n+2" in got and "+1" not in got, got
+
 def rule(w):
   """A rule that changes comes with the next word and only that once, and a change of the agent itself does not"""
   w.put("home/.agents/AGENTS.md", "His rule")
@@ -76,7 +86,8 @@ prove("kits/memory", {
   begins: ("if not text or text in seen", "if not text"),
   refuses: ("if not last:", "if not near:"),
   stays: (" + wrote\n", "\n"),
-  changes: ("(_whole(value[0]), value[1])", "(value[0], '')"),
+  changes: ("(_whole(value[0]), value[-1])", "(value[0], '')"),
+  beside: ("if value[2:]", "if 0"),
   rule: ("full(path) not in map(full, rules)", "path not in rules"),
   waits: ('running["first memory"] =', "_ ="),
 }, files=FILES)

@@ -30,8 +30,8 @@ class Year(engine.World):
   def __init__(self, seed):
     self.chance, self.worst, self.day, self.count = random.Random(seed), collections.defaultdict(lambda: collections.defaultdict(float)), 0, 0
     made = engine.heap
-    def heap():
-      begun, one = time.process_time(), made()  # of the processor, so what runs beside it counts for nothing
+    def heap(kits=()):
+      begun, one = time.process_time(), made(kits)  # of the processor, so what runs beside it counts for nothing
       inner, self.birth = one.step, True
       def step(data):
         begun = time.process_time()
@@ -41,7 +41,7 @@ class Year(engine.World):
       return one
     engine.heap = heap
     super().__init__()
-  def load(self, name, code=""): self.step("set", f"load({name!r}, {code!r}, settings={SETTINGS if name == 'compact' else {}!r})")
+  def loads(self, name, code): return f"load({name!r}, {code!r}, settings={SETTINGS if name == 'compact' else {}!r})"
   def sees(self, what, much): self.worst[what][self.day] = max(self.worst[what][self.day], much)
   def born(self, *state):
     self.log.clear()
@@ -63,8 +63,8 @@ class Year(engine.World):
     n = self.count
     self.step("set", f"me.used, me.window = {self.long() * 2 // 5}, 1000000")  # as the daemon tells it with each reply
     text = f"Until day {self.day}: {'what was decided. ' * 200}"
-    asked = " ".join(text for who, text in self.heap.furb.history if who in self.state["asks"])
-    owed = "".join(f"del {name}\n" for name in re.findall(r"(\w+) [\d,]+", asked.partition("the largest first: ")[2]))
+    told = " ".join(text for who, text in self.heap.furb.history if who == "past")
+    owed = "".join(f"names.pop({name!r}, None) and None\n" for name in re.findall(r"\('(\w+)', \d+\)", told.rpartition("largest first: ")[2]))
     owed += "".join(f"answer({dict(keep=[], text=text) if 'keep' in str(self.heap.furb.asks[id]) else True!r}, {id!r})\n" for id in self.state["asks"])
     return owed + self.chance.choice([
       f"out{n} = await bash('make part{n}')\nprint(out{n})\n",

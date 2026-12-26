@@ -6,7 +6,7 @@ default = true
 title = "Agents that one may begin"
 type = "number"
 default = 12
-about = "How many of those that it began stand at once"
+about = "How many stand at once"
 
 [settings.deep]
 title = "Agents that begin agents"
@@ -18,4 +18,4 @@ about = "How many stand one below the other"
 title = "Seconds until one ends that nobody needs"
 type = "seconds"
 default = 3600
-about = "An agent that another one began ends after this time with nothing to do. A word to it opens it again"
+about = "One that another agent began ends after this time with nothing to do. A word opens it again"

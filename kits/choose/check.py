@@ -10,7 +10,7 @@ def clear(w):
 
 def close(w):
   """A close choice waits for a person, the heaviest first, and takes his own words"""
-  assert "so" not in w.go(CLOSE).split("#turn")[-1]
+  assert "so red" not in w.go(CLOSE)
   assert w.asked[-1][3]["options"][0]["value"] == "red"
   assert "so green" in w.go('="green"')
 
