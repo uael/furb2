@@ -272,3 +272,21 @@ uv run -q --no-project -p 3.14 --with pyte --with pillow python -B check/look.py
 ```
 
 It opens the real window on the real furb with your kit on, does each step of [`check/play.py`](../check/play.py), and prints the screen at each `look` and at the end. `png` draws it as a person sees it: look at that image before you call a view good, and at `open 70x28` too.
+
+The same steps are a law of your window in `check.py`, with a fault for which it must break:
+
+```python
+import play
+
+play.prove("kits/branch", {"lists": ("""branch window 2 | The branches of the folder stand in a list, and enter goes to one
+$ git init -qb main . && git -c user.name=a -c user.email=a@b commit -qm One --allow-empty && git branch red
+open 120x24
+type /branches
+key enter
+see red
+type red
+key enter
+holds grep heads/red .git/HEAD""", ("goes(name))", "copy(name))"))})
+```
+
+`PYTHONPATH=check uv run -q --no-project -p 3.14 --with pyte python -B kits/branch/check.py` plays it.
