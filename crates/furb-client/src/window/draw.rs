@@ -185,8 +185,8 @@ fn fills(cell: Cell, wide: usize) -> impl Iterator<Item = Cell> {
   repeat_n(cell, wide / one).chain(u16::try_from(wide % one).ok().filter(|rest| *rest > 0).map(|wide| Cell { wide, ..cell }))
 }
 
-/// Where a text breaks: after a space that is not `glued`, or anywhere in a row with none. With `keep`, a space that no longer fits begins the next row.
-fn breaks<'a>(arena: &'a Bump, cells: &[Cell], (first, rest): (usize, usize), (keep, glued): (bool, impl Fn(usize) -> bool)) -> List<'a, Range<usize>> {
+/// Where a text breaks: after a cell at which a row `ends`, which hears whether the last third of the row has begun, or anywhere in a row with none. With `keep`, a space that no longer fits begins the next row.
+fn breaks<'a>(arena: &'a Bump, cells: &[Cell], (first, rest): (usize, usize), (keep, ends): (bool, impl Fn(usize, bool) -> bool)) -> List<'a, Range<usize>> {
   let (mut found, mut room) = (List::new_in(arena), first);
   let (mut start, mut used, mut space) = (0, 0, 0);
   for (at, cell) in cells.iter().enumerate() {
@@ -202,7 +202,7 @@ fn breaks<'a>(arena: &'a Bump, cells: &[Cell], (first, rest): (usize, usize), (k
       (start, used, room) = (cut, span(cells.get(cut..at).unwrap_or_default()), rest);
     }
     used += wide;
-    if blank(cell) && !glued(at) {
+    if ends(at, used * 3 > room * 2) {
       space = at + 1;
     }
   }
@@ -723,8 +723,9 @@ impl<'a> Frame<'_, 'a> {
       }
       self.all(once(0..line.len()))
     } else {
-      let any = opts.get("role").text() == "code";
-      breaks(self.arena, &body, (first, inner), (false, |_| any))
+      let code = opts.get("role").text() == "code";
+      let ends = |at, late| body.get(at).is_some_and(|cell: &Cell| blank(cell) && (late || !code) || late && code && matches!(char::from_u32(cell.glyph), Some(',' | '(' | '.')));
+      breaks(self.arena, &body, (first, inner), (false, ends))
     };
     let mut rows = self.list();
     for (at, part) in found.iter().enumerate() {
@@ -949,7 +950,7 @@ impl<'a> Frame<'_, 'a> {
       }
       places.push(at);
     }
-    let rows = breaks(self.arena, &cells, (inner, inner), (true, |at| places.get(at).is_some_and(|at| ink(*at).is_some())));
+    let rows = breaks(self.arena, &cells, (inner, inner), (true, |at, _| cells.get(at).is_some_and(blank) && places.get(at).is_none_or(|at| ink(*at).is_none())));
     self.rows = self.all(rows.iter().map(|row| places.get(row.start).copied().unwrap_or(at))).into_bump_slice();
     let most = opts.get("most").size().max(1);
     let stands = cells.iter().position(|cell| cell.style.marks & CARET != 0).and_then(|at| rows.iter().position(|row| row.contains(&at))).unwrap_or(0);

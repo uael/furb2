@@ -1813,6 +1813,10 @@ open
 key ctrl+y
 send print(6 * 7)
 see 42
+size 70x55
+send names = dict(first="which name should it take", second="and which place has it", third="and since when"); print(len(names), "names are here")
+see 3 names are here
+see second="and which place has it"
 key ctrl+y
 send Hello
 see heard: Hello'''
