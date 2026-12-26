@@ -101,7 +101,7 @@ You get `settings`, the values of now, and `folder`, the place of your kit. When
 | `await call("look", "watch", "sizes", ["src"])` | the JSON that `sizes("src")` in your `look.py` returns, within 10 seconds. It runs on the `python3` of the person, 3.9 or newer, with nothing installed. A def that gives such a call back can hand on `made=Text` and `show=show`, as `read()` does. There and in each `bash()` `$FURB_PROJECT` is the folder, made by `mkdir -p`, for what a kit keeps of a project outside of git. A project is the git repository around `me.cwd`, else that folder |
 | `await call("furb", {"do": "begin", "name": "judge", "folder": "."})` | what a window can ask of furb, an agent can: `What` in [`furb-protocol`](../crates/furb-protocol/src/lib.rs) has each line, and `in` names another session |
 | `await call("ask", "@people", "str", "Which door?", {"options": ["red", "blue"]})` | asks a person with a card of your own: your `window.py` has that dict as `q.form` |
-| `tell("watch1", text)` | a text in the past under that name. `"reply"` behind it wakes the agent |
+| `tell("watch1", text)` | a text in the past under that name, for the agent alone: no window shows it but by a `draws("told")` of yours. `"reply"` behind it wakes the agent |
 | `await ask(str, "Repair it", me.name)` | gives the agent work that it owes you until it answers |
 | `running["first watch"] = asyncio.current_task()` in an `@on("say")` | no model is asked until you `del` it in a `finally`: for what must stand there before the agent answers these words |
 | `start(f, *words)` | a job of yours, beside all else. `asyncio.sleep()` in it wakes only you, and opens the memory of a session at rest: sleep only while something can come |

@@ -57,7 +57,7 @@ To change a tool here, take first what costs most over a day: the seconds of a r
 - A press goes to the first place of its words, also in the code of a reply, in the first row and at the side: name the neighbor too. It goes to where the word stood a moment before, so in a list that moves press, look for what opens within two seconds, and press again.
 - What he types stands in its field at once, so `see` with that value holds also when the session refuses it: wait for what only the saved state shows. Behind keys that filter a list wait for words that the whole list lacks.
 - A key right before `size` is read after it: wait for what the key does.
-- A question has the keys once it stood for a second.
+- A question takes no key, word or press before it stood for 0.7 s: `wait 1` behind the `see` of each question, the second one too, or the play is red by chance.
 - The pointer stays where the last press was, lights what stands there, and its tip takes the place of the keys in the foot: `point none` before `reads` or `moves`.
 - Two programs with no word between them fold into one row as soon as the later one ended, so a press on the first held in four plays and missed in the fifth. Let the last program end with a `say()`, and wait for its words before the press.
 - A kit with a `window.py` that goes on or off begins the window anew, and keys of the seconds after it are lost.
