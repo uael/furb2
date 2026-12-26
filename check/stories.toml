@@ -3622,6 +3622,31 @@ send Go
 see sleep 66.4
 type /pause 
 see bash'''
+once = '''client window 2 | Enter on a choice of the last word of a command runs it, once: the enter behind it does nothing, in a new session and behind a talk
+$ cp -R $R/check/scripted ../s && sed 's/"efforts": ../"efforts": ["low", "medium", "high"]/; s/name ==/name[:4] ==/' $R/check/scripted/scripted.py > ../s/scripted.py
+set kits.scripted.from "$P/../s"
+set model "scripted/echo"
+open 70x40
+see effort
+type /effort
+key enter
+see medium
+key down down down
+key enter
+key enter
+see /model scripted/echo/high
+gone medium
+send Go
+see Done
+type /effort
+key enter
+see medium
+key down
+key enter
+key enter
+see /model scripted/echo/low
+gone medium
+gone default'''
 older = '''client window 2 | A command by its older name, or by that of another harness, offers the one of here
 open
 type /begin

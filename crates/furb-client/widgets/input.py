@@ -2,7 +2,7 @@
 
 draft = state("draft", text="", caret=0, start=None, python=False, things=[], back=0, held=None, aside=None, other=None, beside="", asked="")
 past_ = state("past", said=[])  # what he wrote here, the newest last, with what he let go. A line of Python begins with /run
-hand = types.SimpleNamespace(pick=0, shut=False, halt=0.0, quit=0.0, missed=0.0, twice=0.0, down=None, whom=False)
+hand = types.SimpleNamespace(pick=-1, ran=None, shut=False, halt=0.0, quit=0.0, missed=0.0, twice=0.0, down=None, whom=False)
 WIDTH = 6, 800  # so many lines, or letters, of a paste are one thing
 DROPS = re.compile(r"(~|/).*/?[^/]+\.\w{1,8}$|(~|/(Users|home|root|tmp|private|Volumes|mnt|media|opt|var|etc|srv|usr))/.*[^/]|(?i:[^\s:]+/[^/]+\.(png|jpe?g|gif|webp|bmp|tiff?|heic)$)")  # so /api/v1/users stays the words that it is
 # The draft and the things in it.
@@ -54,7 +54,7 @@ def change(lo, hi, new=""):
   if not draft.text:  # for whom he begins to write. What he begins just as a question comes was no answer to it
     if (q := asked_here()) and hasty(q): came[q.key][1], q = True, None
     draft.asked = q.key if q else ""
-  draft.text, draft.caret, draft.start, hand.pick, hand.shut = draft.text[:lo] + new + draft.text[hi:], lo + len(new), None, 0, ""
+  draft.text, draft.caret, draft.start, hand.pick, hand.shut = draft.text[:lo] + new + draft.text[hi:], lo + len(new), None, -1, ""
 
 def dropped(said):
   """The paths of files that were dropped on the window or pasted, as a terminal writes them, else none."""
@@ -184,8 +184,8 @@ def word():
   if m := re.search(r"(?:^|(?<=\s))([@$])([^\s]*)$", said): return m[1], m[2], m.start(2)
   if m := re.match(r"/([^\s]*)$", said): return "/", m[1], 1
   if (m := re.match(r"/([\w-]+) +(.*)$", said)) and (c := command_of(m[1])) and c["words"]:
-    parts = m[2].split(" ")
-    return c["words"][min(len(parts), len(c["words"])) - 1], parts[-1], len(said) - len(parts[-1])
+    parts = m[2].split(" ", len(c["words"]) - 1)  # the last one takes all that is left, as the command does
+    return c["words"][len(parts) - 1], parts[-1], len(said) - len(parts[-1])
 KEYS_ = {"effort": "f3", "stop": "esc esc", "quit": "ctrl+d", "history": "ctrl+r"}  # keys that do so by another way than the command
 def key_for(name):
   """The key that does the same as a command, as it stands on the keys."""
@@ -237,16 +237,17 @@ def takes(to=None):
   """Put the name that he chose in the place of the letters."""
   got, at = found(), word()
   if not got: return
-  name, sort, *id_ = next((w for w in got if to in (w[0], f"{w[0]} {w[1]}")), got[hand.pick % len(got)])
+  name, sort, *id_ = next((w for w in got if to in (w[0], f"{w[0]} {w[1]}")), got[max(lit_name(), 0) % len(got)])
   draft.caret = next((n for n in range(draft.caret, len(draft.text)) if draft.text[n].isspace() or ord(draft.text[n]) >= SIGN), len(draft.text))  # all of the name around the caret goes
-  gap = " " * (not draft.text[draft.caret:draft.caret + 1].isspace())
+  gap = " " * (not draft.text[draft.caret:draft.caret + 1].isspace() and name[-1:] not in "/:")
   if id_ and sessions_named(name)[0]["id"] != id_[0]: return change(at[2] - 1, draft.caret, puts_in("session", f"{name} of {sort[11:]}", id_[0]) + gap)
   if at[0] == "@" and sort == "file" and name[-1:] != "/": change(at[2] - 1, draft.caret, puts_in("picture" if IMAGE.search(name) else "file", f"{homed(rooted())}/{name}" if stands_off() and name[0] not in "/~" else name) + gap)
-  else: change(at[2], draft.caret, name + gap * (name[-1:] != "/"))
+  else: change(at[2], draft.caret, name + gap)
 press("take", tip="click to take this one")(takes)
 def takes_it():
   """Whether enter takes the lit name of the list, and does not send what he wrote."""
-  return bool(found()) and not found(True) and (bool(word()[1]) or word()[0] in ("/", "@", "$") or isinstance(word()[0], dict) and bool(word()[0].get("must")))
+  return bool(found()) and (hand.pick >= 0 or not found(True) and (bool(word()[1]) or word()[0] in ("/", "@", "$") or bool(word()[0].get("must"))))
+def lit_name(): return hand.pick if hand.pick >= 0 else takes_it() - 1  # the name that enter takes, by its place in the list, and -1 while it takes none: a command that can do without the word runs as it stands
 def unsure():
   """Whether the session still looks for the file that he writes."""
   had = seen.get(json.dumps(["paths", view.id, {"word": word()[1], "folders": False}])) if word() and word()[0] == "@" else None
@@ -272,7 +273,8 @@ def listed(below):
   if named_so.word != at_: named_so.word, named_so.seen, named_so.since = at_, [], me.now
   if not got and unsure() and word()[1]: return plate(column(text(*shine("looking for", "dim"), (f" {word()[1]}", ""), lead="  ", cut=True), *[""] * (named_so.rows - 1) * (me.now - named_so.at < 2)), "fill", soft=False, edge="level")
   if not got: return plate(text((f"nothing is named {nobody()}", "warn"), lead="  ", cut=True), "fill", soft=False, edge="level") if nobody() else None
-  at, (sign, low, _), room_ = hand.pick % len(got), word(), me.width - 2 * edge() - 4
+  lit_, (sign, low, _), room_ = lit_name(), word(), me.width - 2 * edge() - 4
+  at = max(lit_, 0) % len(got)
   sign = sign if sign in ("/", "$") else ""
   kinds = {"file": "file", "folder": "folder", "session": "agent"}
   sort = lambda about: kinds.get(about.partition(" ")[0], "")
@@ -281,7 +283,7 @@ def listed(below):
   wide = min(long_[-1 if len(got) <= 8 or long_[-1] <= 24 else len(got) * 3 // 4] + 4, me.width // 2)
   says = lambda about: phrase(about) if sign == "/" else about.replace("**", "")
   def drawn_(n, name, about, *id_):
-    on_ = n == at
+    on_ = n == at and lit_ >= 0
     o = {"fill": "mark" if on_ else "", "on": f"take {name}" + f" {about}" * (about[:11] == "session of ")}
     if kind := sort(about):
       told_ = f"{about}, {HOW.get(does(stands[id_[0]]) if id_[0] in stands else '', 'idle')}" if kind == "agent" and id_ else ""
@@ -414,14 +416,17 @@ def _(rest_):
 # What he does with it.
 
 def sends():
-  """Enter: what he wrote answers the question over it, goes to the agent, or runs."""
+  """Enter: what he wrote answers the question over it, goes to the agent, or runs. The enter right behind one that ran a choice of the list was meant for that too."""
   if draft.python: return runs_it()
+  (left_, at), hand.ran = hand.ran or ("", 0.0), None
+  if draft.text == left_ and me.now < at + 1.5: return
   got, at, q, said = found(), word(), asked_here(), whole().strip()
   if not got and at and at[1] and unsure(): return waits_for("enter")
   if takes_it():
     takes()
-    guess = all(at[1].lower() not in name.lower() and about[:1] != "/" for name, about, *_ in got)
-    return sends() if at[0] == "/" and not guess and not any(w["must"] for w in command_of(draft.text[1:].strip())["words"]) else None
+    guess, (w, low, _) = all(at[1].lower() not in name.lower() and about[:1] != "/" for name, about, *_ in got), word() or ("", "", 0)
+    if not guess and not any(w["must"] for w in command_of(draft.text[1:].strip())["words"]) if at[0] == "/" else isinstance(at[0], dict) and (low[-1:] == " " or w["type"].strip("'\"") == "folder"): sends(); hand.ran = draft.text, me.now
+    return
   if q and (hasty(q) or gives(q) == "message"): q = None  # it was meant for what stood there before
   goes_on()
   if not said or q and gives(q) == "answer": return chosen(q) if q and picks(q) else None
@@ -503,7 +508,7 @@ def lets_go():
 
 def moves(step):
   """Up and down: in the list, in the choices of a question, in the rows of the draft, and at its ends through what he sent."""
-  if got := found(): hand.pick = (hand.pick + step) % len(got); return
+  if got := found(): hand.pick = (max(lit_name(), -(step > 0)) + step) % len(got); return
   if (q := asked_here()) and picks(q) and (gives(q) == "answer" or his_own(q) and not draft.text):
     at = max(stands_at(q), -1)
     choice.at, choice.by = (at + step + (at < 0 and step < 0)) % len(picks(q)), draft.text
