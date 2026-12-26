@@ -185,7 +185,7 @@ def clears(at):
 class World:
   """A person, his home and one project, with nothing of who runs this."""
   def __init__(self, way="", kits=()):
-    self.at = pathlib.Path(tempfile.mkdtemp(prefix="fp"))
+    self.at = pathlib.Path(door.folder(tempfile.gettempdir() + "/"))
     self.home, self.folder, self.model = self.at / "h", self.at / "p", self.at / "m"
     for one in (self.home, self.folder, self.model, self.at / "u"): one.mkdir()
     self.cache = self.at / "u/.cache/furb"

@@ -82,7 +82,7 @@ jobs:
           key: prove-${{ runner.os }}-${{ github.job == 'crates' && 'crates' || runner.os == 'macOS' && 'mac' || 'linux' }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
       - if: steps.kept.outcome == 'success'  # a play costs less than it, and many play. The first start compiles the interpreter for all
         run: cargo build -p furb && uv run -q --with pyte python check/play.py work-day.thin
-        env: &played { CARGO_PROFILE_DEV_OPT_LEVEL: "1", FURB_PLAYED: "${{ github.workspace }}/target/debug/furb", WALL: "6", CLAIMS: "${{ github.event_name != 'pull_request' && format('refs/claims/{0}-{1}-{2}/{3}-{4}', github.event_name, github.ref_name, runner.os, github.run_id, github.run_attempt) || '' }}" }
+        env: &played { CARGO_PROFILE_DEV_OPT_LEVEL: "1", FURB_PLAYED: "${{ github.workspace }}/target/debug/furb", WALL: "6", LENDS: "~/.rustup", CLAIMS: "${{ github.event_name != 'pull_request' && format('refs/claims/{0}-{1}-{2}/{3}-{4}', github.event_name, github.ref_name, runner.os, github.run_id, github.run_attempt) || '' }}" }
       - &keeps
         if: always() && steps.kept.outcome == 'success' && steps.kept.outputs.cache-hit != 'true'  # before a play, so a red one compiles nothing again
         uses: actions/cache/save@v6

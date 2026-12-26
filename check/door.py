@@ -5,7 +5,7 @@ python3 -B check/door.py COMMAND ..    a script of your own, whatever it does. W
 A run has one folder, /tmp/fd*, for its HOME and its TMPDIR. Of the home of the person it reads LENT there, and of his environment it has TAKES. On a Mac the system refuses all else: a write or a delete outside of that folder and of WRITES, a socket of another program, as that of his furb or his Rex, and a signal to one. `LENDS=PATH:PATH` in front of the command names what this one run may change too.
 What it refused says `log show --last 1m --predicate 'eventMessage CONTAINS "deny(1)"'`.
 Once the command has ended, by a KILL too, all that it began ends, in whatever session it runs, and the folder goes."""
-import contextlib, ctypes, os, pathlib, re, shutil, subprocess, sys, tempfile, time
+import contextlib, ctypes, os, pathlib, random, re, shutil, subprocess, sys, tempfile, time
 
 ROOT, HOME, MAC = pathlib.Path(__file__).resolve().parents[1], pathlib.Path.home(), sys.platform == "darwin"
 TAKES = r"PATH|USER|LOGNAME|TERM|LANG|LC_\w+|CI|SDKROOT|CPATH|LIBRARY_PATH|VIRTUAL_ENV|(CARGO|RUST|UV|PYTHON|GITHUB|RUNNER|TIKTOKEN)\w*|GH_TOKEN|GIT_INDEX_FILE|CLAIMS|WALL|STILL|FURB_PLAYED|FURB_ACCOUNTS"
@@ -64,10 +64,15 @@ def apart(at):
 
 def inside(): return "DOOR" in os.environ and (not MAC or ctypes.CDLL(None).sandbox_check(os.getpid(), None, 0) == 1)
 
+def folder(begins):
+  """A new folder, with a name as short as those of a person: a long one broke the rows in which a play looks for a word."""
+  while True:
+    with contextlib.suppress(FileExistsError): os.mkdir(at := f"{begins}{random.randrange(4096):03x}", 0o700); return at
+
 def enters(*command):
   """Goes behind the door with this command, which keeps the number of this process."""
   if inside(): os.execvp(command[0], command)
-  at = tempfile.mkdtemp(prefix=f"{KIND}{os.getpid()}-", dir="/tmp")
+  at = folder(f"/tmp/{KIND}{os.getpid()}-")
   (HOME / ".cache/furb/made").mkdir(parents=True, exist_ok=True)
   for one in LENT:
     if (HOME / one).exists() and not (to := pathlib.Path(at, one)).exists(): to.parent.mkdir(parents=True, exist_ok=True); to.symlink_to(HOME / one)
