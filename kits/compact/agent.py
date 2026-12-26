@@ -31,7 +31,7 @@ async def _shrink():
   try:
     more, sizes = [text for kit in kits.values() if (text := kit.get("BEFORE", str)())], collections.Counter()
     for who, text in history: sizes[who.split()[-1]] += len(text) // 2.5
-    large = sorted(((len(repr(v)), k) for k, v in names.items() if k[:2] != "__"), reverse=True)[:8]
+    large = sorted(((len(repr(v)), k) for k, v in names.items() if k[0] != "_"), reverse=True)[:8]
     room = settings["start"] - 20000 - sum(sizes[name] for name in ("first", *asks))
     got = await ask({"keep": list[str], "text": str}, f"""Your past has {me.used:,} tokens and is cut now.{" This must stay: " * any(_must)}{"; ".join(filter(None, _must))}
 keep: the parts that you need word for word, such as "reply12", {room:,.0f} tokens at most. The largest: {", ".join(f"{name} {size:,.0f}" for name, size in sizes.most_common(12))}

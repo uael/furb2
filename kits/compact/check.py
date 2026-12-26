@@ -17,7 +17,7 @@ def begins(w):
   used(w, 260000)
   assert len(w.state["asks"]) == 1
   used(w, 270000)
-  assert len(w.state["asks"]) == 1, w.state["asks"]
+  assert len(w.state["asks"]) == 1 and "first: _" not in w.past("ask"), w.past("ask")
   chosen(w)
   past = w.past()
   assert "The number is 42" in past and "all gone" not in past and not w.state["asks"] and w.log.count(None) == 2, past
