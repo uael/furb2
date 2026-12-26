@@ -304,7 +304,7 @@ def controlled(below, s):
 
 ROLLS, TAIL = 7, 40  # the lines of a program that show while it runs, and of what a command wrote that he opened
 WHOLE = 400  # rows of an output that he opened
-VERBS = {"begin": ("Began", "agent"), "end": ("Ended", "agent"), "bash": ("Ran", "command"), "read": ("Read", "file"), "write": ("Changed", "file"), "ask": ("Asked", "question"), "kit": ("Loaded", "kit"), "look": ("Looked at", "thing")}
+VERBS = {"begin": ("Began", "agent"), "end": ("Ended", "agent"), "bash": ("Ran", "command"), "read": ("Read", "file"), "write": ("Changed", "file"), "ask": ("Asked", "question"), "kit": ("Loaded", "kit"), "look": ("Used", "tool")}
 SAYS = r"(?:await )?(?:say|answer)\(\s*[rf]{0,2}(\"\"\"|'''|\"|')"
 SPOKEN = re.compile(rf"(?m)^{SAYS}")
 
@@ -317,7 +317,7 @@ def fault_in(a):
 def because_of(b):
   """Why a call failed, in one row: of a command its exit code, and the last line that it wrote."""
   first, *more_ = plain(b.error).strip().split("\n")
-  return f"exit {b.exit}" + f": {more_[-1]}" * bool(more_) if b.exit else (more_ or [first])[-1]
+  return f"exit {b.exit}" + (f": {more_[-1]}" if more_ else "") if b.exit else (more_ or [first])[-1]
 HALTED = re.compile(r"(Refused: )?(it was )?stopped").match
 def stopped(b): return bool(HALTED(b.error)) and not (b.kind == "ask" and show("gave ask", b))  # one that a kit took for him is over
 def wrong(b): return bool(b.error) and not HALTED(b.error)
@@ -377,7 +377,7 @@ def worded(b, most=90):
     first = bared(plain(first))
     first = re.sub(r"^\S*python3?(?: -\w+)* ['\"]?\S*/kits/([\w-]+)/\w+\.py['\"]?", r"\1", first)
     if script := re.match(r"(?s)((?:\S+/)?(?:python3?|node|bash|sh)\b[^\n]*?)(<<|-c\b)", first): first = f"{script[1].strip()} script"
-  if b.kind == "look": first = next((w for w in (b.words[2:3] or [[]])[0] or [] if isinstance(w, str) and w), " ".join(dict.fromkeys(map(str, b.words[:2]))))
+  if b.kind == "look": return f"{verb} {b.words[0]}: {short(untemp(next((w for w in (b.words[2:3] or [[]])[0] or [] if isinstance(w, str) and w), str(b.words[1]))), most)}"
   if b.kind == "ask": return f"{verb} {short(unmarked(str(b.words[2])), most)}" if first[:1] == "@" else f"{verb} {first}  {short(unmarked(str(b.words[2])), most)}"
   return f"{verb} {short(untemp(first) if b.kind == 'bash' else inside(untemp(first)), most)}"
 def summed(those, most=90):

@@ -5,10 +5,12 @@
 
 [work-day]
 ask = '''client window 1 | He asks for a change, reads what was done, and opens the command that failed
-model await bash("echo fine; ls not-there", ok=None)\nsay("It is done")
+model await bash("echo fine; ls not-there", ok=None)\nawait bash("exit 3")
+model say("It is done")
 open
 send Change it
 see It is done
+see exit 3
 see Change it
 press not-there
 see No such file'''

@@ -721,7 +721,7 @@ class Act:
   """What a session did or does: a program, whose kind is reply or run, or a call that one made. end is None while it runs."""
   end = wrote = value = fault = exit = left = halted = None
   error = code = printed = out = thinks = who = ""
-  known = lines = gone = cause = last = cut = 0  # known: so many letters of its code stand in rows. last: the row of its end. cut: what is left out of its words, as left is of its value
+  known = lines = gone = cause = last = cut = upto = 0  # known: so many letters of its code stand in rows. upto: so many bytes of its output are here. last: the row of its end. cut: what is left out of its words, as left is of its value
   def __init__(self, talk, name, kind, by, line, words, at, row):
     self.talk, self.name, self.kind, self.by, self.line, self.words, self.at, self.row, self.key, self.acts, self.parts, self.runs = talk, name, kind, by, line or 0, words, at, row, name, [], [], {}
   @property
@@ -820,7 +820,9 @@ class Talk:
     if not (a := self.acts.get(name)): return
     if thinks: a.thinks = (a.thinks + more)[-20000:]
     elif a.kind == "reply": a.code = a.code.encode()[:since].decode(errors="ignore") + more
-    else: a.out = (a.out + more)[-20000:]
+    else:  # what a window that opens gets of a running command can stand here already
+      had = a.out.encode()
+      a.out, a.upto = (had[:max(0, len(had) - a.upto + since) if since <= a.upto else 0].decode(errors="ignore") + more)[-20000:], since + len(more.encode())
   def stand(self, now_=None):
     """Take what the daemon says of it: what runs is what it names, and all else that is as old has ended."""
     was, self.state = self.state, now_ or self.state
