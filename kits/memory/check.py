@@ -6,7 +6,7 @@ FILES = {"AGENTS.md": "Root rule @more.md", "more.md": "Imported rule", "CLAUDE.
 def begins(w):
   """The rules of the folder stand at the start with what they import, each once, and those below by name"""
   past = w.past("first")
-  assert past.count("Root rule") == past.count("Imported rule") == 1 and "Deep rule" not in past and "deep/er/AGENTS.md" in past, past
+  assert past.count("Root rule") == past.count("Imported rule") == 1 and "Deep rule" not in past and "too: deep, deep/er" in past, past
 
 def whole(w):
   """Each file comes once and whole, also when they are long and somebody speaks at the birth"""

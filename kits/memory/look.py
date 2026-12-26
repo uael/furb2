@@ -1,4 +1,4 @@
-"""The rule files of a folder, and which files are no more as an agent knows them."""
+"""The rule files of a folder, and which known files changed."""
 import hashlib, os, re, time
 
 def read(path):

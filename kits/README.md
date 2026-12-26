@@ -1,6 +1,6 @@
 # Write a kit
 
-A kit is a folder with a little Python that adds one power. It gives the agents verbs, people commands, and the window new parts. All of it goes when the kit is turned off. The core names no kit.
+A kit is a folder with a little Python that adds one power. It gives the agents verbs, people commands, and the window new parts. All of it goes when the kit is turned off.
 
 | File | What it is |
 |---|---|
@@ -73,8 +73,6 @@ def _hear(kind, *words):
 _again()
 ```
 
-`check/engine.py` plays this very text.
-
 ## What the agent reads of it
 
 The docstring of the module, and the head and the docstring of each def and class that has one. No body, no comment, no setting. A def without a docstring works unshown, and one that begins with `_` is yours alone. What is shown stands in front of the past of every agent, so write what it gives and what one cannot guess from the name, as `engine.py` does. A kit has 1,000 tokens for it at most, and a good one takes 100.
@@ -130,7 +128,6 @@ A compact, `/clear` and a new furb are one thing: the agent goes on in a new mem
 - A plain value on `me`, as `me.watch = {}`, crosses. Read it from `me` each time. While your text runs from its top it holds nothing of before yet, so go on by `on("begin")`.
 - A job ends, so begin it again, as `_again` above.
 - A command or a question that is open goes on, and `calls["ask12"]` is it. Keep its name on `me` to await it again. Nobody else waits for it, so the agent reads its end.
-- All else that your module holds is gone.
 
 ## Try it
 
@@ -138,7 +135,7 @@ A compact, `/clear` and a new furb are one thing: the agent goes on in a new mem
 uv run -q --no-project -p 3.14 python -B check/kit.py kits/watch 'watch("date", 5)' +60 '/watch("ls")' '@Is it on?'
 ```
 
-It takes a second and no build. It runs the engine, your kit, its commands and its `look.py` for real in a new folder, and prints all that the agent reads. Each step is a program of the agent, `"forget()"` for a compact, `+60` for a minute that goes by, `/name(..)` for a command of a person, `@words` of his, or `=true` for his answer to a question.
+It runs the engine, your kit, its commands and its `look.py` for real in a new folder, and prints all that the agent reads. Each step is a program of the agent, `"forget()"` for a compact, `+60` for a minute that goes by, `/name(..)` for a command of a person, `@words` of his, or `=true` for his answer to a question.
 
 Your `check.py` holds the laws of your kit. Each one is a play, with a fault that you plant in `agent.py` or `look.py`, as (old, new). `prove` plays it on the kit as it stands, where it must hold, and with its fault, where it must break:
 
@@ -151,25 +148,18 @@ def wakes(w):
   w.go("await bash('echo one > a.txt')")
   assert "says now" in w.go("+10")
 
-def goes_on(w):
-  """It goes on after a compact"""
-  w.go("_ = watch('cat a.txt', 5)")
-  w.go("forget()")
-  w.go("await bash('echo one > a.txt')")
-  assert "says now" in w.go("+10")
-
-prove("kits/watch", {wakes: ("last not in (None, out)", "not last"), goes_on: ('@on("begin")', "")})
+prove("kits/watch", {wakes: ("last not in (None, out)", "not last")})
 ```
 
-`PYTHONPATH=check uv run -q --no-project -p 3.14 python -B kits/watch/check.py` runs it. `w.go(step)` gives what the agent reads of a step, `w.past()` all of its past, `w.said` what it said, `w.asked` what it asked of others, and `w.folder` is where it works. `prove(.., files={"a.txt": "one"})` lays files there first. `w.furb = f` answers the calls `furb` by a function of yours, as `kits/agents/check.py` does. A restart needs no law: the memory of an agent is kept as it stands.
+`PYTHONPATH=check uv run -q --no-project -p 3.14 python -B kits/watch/check.py` runs it. `w.go(step)` gives what the agent reads of a step, `w.past()` all of its past, `w.said` what it said, `w.asked` what it asked of others, and `w.folder` is where it works. `prove(.., files={"a.txt": "one"})` lays files there first. `w.furb = f` answers the calls `furb` by a function of yours, as `kits/agents/check.py` does.
 
 # The side of the window
 
-`window.py` runs in each open window, in a Python of its own with no files, no commands and no network. It draws from facts: what furb told of the sessions, and what the person opened, chose or typed. It runs anew from its top at each change of your kit, so hold nothing in it that must stay.
+`window.py` runs in each open window, in a Python of its own with no files, no commands and no network. It runs anew from its top at each change of your kit, so hold nothing in it that must stay.
 
 ## A whole kit for a window
 
-A folder `branch` with a `kit.toml` as above, and with `look.py`, which runs on the machine:
+A folder `branch` with a `kit.toml` as above, and this `look.py`:
 
 ```python
 """branch: what git says of a folder."""
@@ -213,8 +203,6 @@ press("branch", tip="click to see each branch")(lambda _: show_view("Branches"))
 key("f6")(lambda: show_view("Branches"))
 ```
 
-That is a word at the top, a list, `/branches other`, a completion behind `/branches `, a press and a key. Turned off, all of it is gone.
-
 ## The doors
 
 | Door | What the function below it does |
@@ -223,12 +211,12 @@ That is a word at the top, a list, `/branches other`, a completion behind `/bran
 | `class Mine(Sheet)` | a list in the place of the talk: `rows()` gives each `item()`. Arrows, a search by typing and esc are there already. `show_view("Mine")` opens it. `item(name, left, right, does, below=.., find=..)` has rows that show while he stands on it, and more words by which he finds it. `self.asks("New name?", then, text=name)` asks a text there, `those=[(value, words)]` one of some, `hidden=True` a key |
 | `class Mine(Page)` | one long thing that scrolls: `body()` gives its widgets from the top |
 | `class Mine(View)` | rows over the input that stand as long as `stands()` says so. `draw()` gives them, `keys()` its keys while it has them, by `keys.on = "Mine"` |
-| `@command` | `def name(words)` is `/name`, and its docstring the line in the list. `"path"`, `"folder"`, `"session"`, `"run"`, `"model"`, `"kit"` or a kind of your own as the type completes a word |
+| `@command` | `def name(words)` is `/name`, and its docstring the line in the list. A kind in quotes as its type completes a word, as in `agent.py` |
 | `@completes("branch")` | `f(word)` gives what a word of that kind can be, each as `[name, what it is]` |
 | `@press("branch", tip="..")` | `f(rest)` does what a press does on each thing whose `on=` is `branch` and maybe more words. `tip` stands in the foot under the pointer |
 | `@menu("session")` | `f(rest)` gives what the right button offers there, each as `[words, function]` |
 | `@key("f6")` | a key that nothing else takes at that moment. `/help` shows its docstring |
-| `@on("row")` | `f(talk, row)` hears each row of a session. Also `"view"` when he goes to another session, `"says"` with his words, where True takes them from the agent, and each kind of `Told` in [`furb-protocol`](../crates/furb-protocol/src/lib.rs), as `"notes"` or `"state"` |
+| `@on("row")` | `f(talk, row)` hears each row of a session. Also `"view"` when he goes to another session, `"says"` with his words, where True takes them from the agent, `"strikes"` with each key as `f(name, said)`, where True takes it from the view, and each kind of `Told` in [`furb-protocol`](../crates/furb-protocol/src/lib.rs), as `"notes"` or `"state"` |
 
 A function that raises shows as one line with its place in your file, and what stood below it stands in. A press and a key do the same thing by one function, and each thing has both.
 
@@ -252,7 +240,7 @@ A function that raises shows as one line with its place in your file, and what s
 
 ## What a widget is made of
 
-`text("plain", ("bold one", "bold"), ("press me", "accent", "branch"))` is a row of pieces: words, look, and what a press on it does. `text(.., lead=, right=, cut=True, fill="mark", on="branch")` has a sign before it, something at its right end, one line only, a paper, and a press for the whole row. `column(..)` puts widgets below each other and `row(..)` beside each other, where `w=20` is a width and `grow=True` takes the rest. `markdown(text)`, `code(text, "rust")`, `table(rows)`, `plate(x)` for a paper of its own, `icon("done")`, `seconds(75)`, `clock(at)`, `many(3, "file")` and `short(text, 60)` do the rest.
+`text("plain", ("bold one", "bold"), ("press me", "accent", "branch"))` is a row of pieces: words, look, and what a press on it does. `text(.., lead=, right=, cut=True, fill="mark", on="branch")` has a sign before it, something at its right end, one line only, a paper, and a press for the whole row. `column(..)` puts widgets below each other and `row(..)` beside each other, where `w=20` is a width and `grow=True` takes the rest. `markdown(text)`, `code(text, "rust")`, `table(rows)`, `plate(x)` for a paper of its own, `icon("done")`, `seconds(75)`, `clock(at)`, `many(3, "file")`, `size(12_000)` for tokens and `short(text, 60)` do the rest.
 
 A look is one or more of these words: `bold`, `dim`, `faint`, `accent`, `good`, `bad`, `warn`, `you`, `link`, `keyword`, `number`, `string`, `call`. Give no color of your own, so it can be read on each paper. Never build a text wider than its `wide`: a phone has 70 columns.
 

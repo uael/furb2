@@ -7,7 +7,7 @@ async def rules():
   """The rules that hold in me.cwd. Those of a folder below come with your first write there, which is refused once."""
   me.rules = await _new({})
   for path, text in me.rules.items(): print(f"{path}\n{text}")
-  return f"Folders below have rules too: {', '.join(one.removeprefix(me.cwd + '/') for one in me.below)}" if me.below else None
+  return f"Folders below have rules too: {', '.join(dict.fromkeys(posixpath.dirname(one).removeprefix(me.cwd + '/') for one in me.below))}" if me.below else None
 
 async def _new(known):
   new, me.below = await call("look", "memory", "now", [me.cwd, me.wrote, settings["files"], {path: hashlib.sha256(text.encode()).hexdigest() for path, text in known.items()}])
