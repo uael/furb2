@@ -29,6 +29,7 @@ def to_end():
   place.key, place.skip = "", 0
   news.past = next((key_of(one_) for one_ in reversed(page()) if says_it(one_)), "")
   sees(page())
+  place.seen = place.seen or 1  # of a session that has no row yet he saw all, and what comes next is new
 def sees(those):
   """He saw these rows. The daemon keeps it with what comes next, and at once when somebody spoke."""
   if (top := max(map(born, those), default=0)) <= place.seen: return
