@@ -22,6 +22,7 @@ So the log is what is true. Every process may die between two steps, and the sam
 | `crates/furb-client/`, `crates/furb-tui/` | the views, in Python that Rust lays out, and the terminal that draws them | `src/lib.rs` | tui |
 | `kits/` | one power in each folder. The core names none | `kits/README.md`, and `kits/PROVIDER.md` for a model | `models/` and `scripted/` models, each `window.py` tui, all else core |
 | `check/` | the bounds, the stories, and what plays them | `check/stories.toml` | proofs |
+| `release/` | the archives, the line that installs one, and what tries both | `.github/workflows/release.yml` | knowledge |
 | `docs/`, `.agents/skills/`, each `AGENTS.md` | why furb is as it is, and how its parts are made | `docs/design.md` | knowledge |
 
 What is not of a first start is a kit in a repository of its own, and its `check.py` holds its stories.
