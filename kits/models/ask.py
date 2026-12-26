@@ -184,6 +184,7 @@ def listen(t, program):
     save(t.places[-1], {"account": t.account.name, "model": t.used.get("model"), "thought": t.thought, "beside": t.beside(len(t.turns), *getattr(t, "context", ()))})
     os.utime(t.places[-1], (t.read, t.read))
     say(used=t.cost())
+    t.kept = 0  # it is told, so the next reply tells only what comes from here on
     say(done="")
     threading.Timer(5, t.stop).start()  # only its last words are still to come
   try:
