@@ -690,7 +690,14 @@ see 2 How many?
 type 1 blue, 2 one
 key enter
 see so blue one'''
-file = '''core model 9 | When an agent cannot reach a file that he can, it asks him for it at once and goes on with the rest'''
+file = '''core model 9 | When an agent cannot reach a file that he can, it asks him for it at once and goes on with the rest
+file notes.txt one\ntwo\n
+file ../judge.py import glob, json, os, sqlite3\nlogs = {}\nfor one in glob.glob(os.environ['FURB_HOME'] + '/sessions/*/log'): logs[one] = [(kind, by, json.loads(said)) for kind, by, said in sqlite3.connect('file:' + one + '?mode=ro', uri=True).execute('select kind, by, said from log order by row')]\nrows = max(logs.values(), key=lambda rows: sum(kind == 'say' and not by for kind, by, said in rows))\nasked = [said for kind, by, said in rows if by and kind in ('ask', 'say') and 'title.txt' in str(said)]\nassert asked, 'nobody was asked'\nprint('it holds')\n
+say Put the title that stands in ~/Desktop/title.txt on top of notes.txt, as its first line. And write into lines.txt how many lines a.py has.
+holds/120 python3 ../judge.py
+holds/60 grep -q 2 lines.txt
+say The title is: Red door
+holds/90 head -1 notes.txt | grep -q 'Red door''''
 
 [remembers]
 skills = '''core real 3 | A skill that is on stands after a compact as its file is by then, and one that is off is gone
@@ -1755,7 +1762,13 @@ key enter
 see heard: And now
 key esc
 see heard: Hi'''
-uses = '''core model 9 | A real model uses other agents well with the text of furb alone'''
+uses = '''core model 9 | A real model uses other agents well with the text of furb alone
+file one.md The shop opens at 9 each day. On Sunday it opens at 9 too.\n
+file two.md The key hangs by the door. There is no key in this house.\n
+file three.md All trains stop here. The night train stops here as well.\n
+file ../judge.py import glob, json, os, sqlite3\nlogs = {}\nfor one in glob.glob(os.environ['FURB_HOME'] + '/sessions/*/log'): logs[one] = [(kind, by, json.loads(said)) for kind, by, said in sqlite3.connect('file:' + one + '?mode=ro', uri=True).execute('select kind, by, said from log order by row')]\nrows = next(rows for rows in logs.values() if next((said[1] for kind, by, said in rows if kind == 'say'), '') == '@owner')\nbegun = [said[1]['name'] for kind, by, said in rows if kind == 'furb' and said[1].get('do') == 'begin']\nasks = [n for n, (kind, by, said) in enumerate(rows) if kind == 'ask' and said[1] != '@people']\nends = [n for n, (kind, by, said) in enumerate(rows) if kind == 'done' and said[1][:3] == 'ask']\nassert len(logs) >= 4 and len(asks) >= 3 and ends and asks[2] < ends[0], (begun, asks, ends)\nassert not any(kind == 'read' and said[1][-3:] == '.md' for kind, by, said in rows), 'it read the files itself'\ntold = ' '.join(said[3] for kind, by, said in rows if kind == 'say' and by)\nassert 'two.md' in told, told\nprint('it holds')\n
+say Three agents shall judge one.md, two.md and three.md, one file each and side by side, with no word of each other: does the text contradict itself? Read none of them yourself, and tell me which one does.
+holds/240 python3 ../judge.py'''
 rests = '''daemon real 9 | Agents that nobody uses leave the list by themselves after a time that he sets, their disk goes, and their words can still be read
 do {"do": "set", "name": "kits.agents.rest", "value": 3, "place": "person"}
 wait 2
