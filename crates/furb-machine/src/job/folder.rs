@@ -52,7 +52,7 @@ pub(crate) fn make(folder: &Path, spec: &Spec, files: &[(&str, &[u8])]) -> io::R
   if new.exists() {
     fs::remove_dir_all(&new)?;
   }
-  fs::create_dir_all(&new)?;
+  fs::create_dir(&new)?;
   let spec = serde_json::to_vec(spec)?;
   for (name, text) in files.iter().copied().chain([("job.json", spec.as_slice())]) {
     fs::OpenOptions::new().write(true).create_new(true).open(new.join(name))?.write_all(text)?;
@@ -90,7 +90,7 @@ pub(crate) fn stop(folder: &Path) -> io::Result<()> {
 
 pub(crate) fn hold(folder: &Path, on: bool) -> io::Result<()> {
   let mark = folder.with_added_extension("held");
-  if on { fs::create_dir_all(folder.parent().unwrap_or(folder)).and_then(|()| File::create(mark)).map(drop) } else { there(fs::remove_file(mark)).map(drop) }
+  if on { File::create(mark).map(drop) } else { there(fs::remove_file(mark)).map(drop) }
 }
 
 pub(crate) fn halts(folder: &Path) -> bool { folder.with_added_extension("held").exists() && !folder.join("stop").exists() }
@@ -172,16 +172,19 @@ fn waited(folder: &Path, supervisor: &Supervisor) -> io::Result<Option<End>> {
 mod tests {
   use super::make;
   use crate::job::Spec;
-  use std::{env, fs, process, thread};
+  use std::{env, fs, path::Path, process, thread};
 
   #[test]
   fn a_job_that_several_make_at_once_stands_for_each_of_them() {
     let own = env::temp_dir().join(format!("furb-makes-{}", process::id()));
+    let makes = |folder: &Path| make(folder, &Spec { program: Vec::new(), cwd: own.clone(), env: Vec::new(), timeout: None, memory: None, apart: false, tells: Vec::new() }, &[]);
+    fs::create_dir_all(&own).unwrap();
     for n in 0..50 {
       let folder = own.join(format!("bash{n}"));
-      thread::scope(|all| (0..8).map(|_| all.spawn(|| make(&folder, &Spec { program: Vec::new(), cwd: own.clone(), env: Vec::new(), timeout: None, memory: None, apart: false, tells: Vec::new() }, &[]))).collect::<Vec<_>>().into_iter().for_each(|one| one.join().unwrap().unwrap()));
+      thread::scope(|all| (0..8).map(|_| all.spawn(|| makes(&folder))).collect::<Vec<_>>().into_iter().for_each(|one| one.join().unwrap().unwrap()));
       assert!(folder.join("job.json").exists());
     }
-    fs::remove_dir_all(own).unwrap();
+    fs::remove_dir_all(&own).unwrap();
+    assert!(makes(&own.join("bash50")).is_err() && !own.exists(), "what a person removed comes back by no job");
   }
 }

@@ -146,7 +146,6 @@ impl Job {
     let real = self.site.places(&self.info).real(call.text(3), path);
     let mark = format!("{}.{}", self.info.id.get(..8).unwrap_or(&self.info.id), call.name());
     let notes = self.site.folder(&self.info.id).join("writes");
-    fs::create_dir_all(&notes).map_err(Fault::at(&notes))?;
     let both = files::write(&real, path, before, text, &mark, &notes.join(call.name())).map_err(Fault)?;
     // Behind a text in which somebody else wrote too stands the one that the agent knows.
     Ok(both.map_or_else(|| json!([path, text]), |both| json!([path, both, null, text])))

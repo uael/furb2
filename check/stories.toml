@@ -2832,6 +2832,14 @@ see heard: Hello
 do {"do": "remove"}
 do {"do": "sessions", "in": "", "ended": true}
 holds ! grep -rqs "Hello" ../h'''
+short = '''core real 9 | Agents that are removed while they begin leave no folder and no second copy, and no line of a fault comes
+model async def one(n):\n  kid = await call("furb", {"do": "begin", "folder": me.cwd, "name": f"kid{n}"})\n  await asyncio.sleep(n / 40)\n  await call("furb", {"do": "remove", "in": kid["name"]})\nawait asyncio.gather(*map(one, range(40)))\nsay("all are gone")
+say Go
+see/60 all are gone
+wait 3
+holds/9 for one in $(ls ../h/sessions ../h/spares | grep -E '^[0-9a-f]{16}$'); do test -n "$(sqlite3 ../h/index "select id from session where id = '$one'")" || exit 1; done
+holds test $(sqlite3 ../h/index "select count(*) from session") = 1
+gone/0 second copy'''
 two = '''core real 5 | Two sessions in one folder stand beside each other, and a window on one touches no other
 say In one
 see heard: In one

@@ -331,13 +331,11 @@ impl Log {
 
   /// Brings this log up to the one at `source`, of which it is a second copy: it takes each row and each text that it lacks.
   pub fn follow(&self, source: &Path) -> Result<()> {
-    self.db.execute("attach database ? as source", [source.to_string_lossy()])?;
-    let took = self.db.execute_batch(include_str!("follow.sql"));
-    if !self.db.is_autocommit() {
-      self.db.execute_batch("rollback")?;
-    }
-    self.db.execute_batch("detach database source")?;
-    Ok(took?)
+    // Without the leave to make a file, or an empty log comes in the place of one that went meanwhile.
+    let db = Connection::open_with_flags(&self.path, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
+    db.execute_batch(COMMITS)?;
+    db.execute("attach database ? as source", [source.to_string_lossy()])?;
+    Ok(db.execute_batch(include_str!("follow.sql"))?)
   }
 
   /// What the session is beside its past, as [`Self::name`] was told, so that a log alone is enough to have it back.

@@ -136,10 +136,7 @@ pub fn write(real: &Path, path: &str, before: &str, new: &str, mark: &str, note:
 
 /// Stops the write with this `note`, also one that waits for its turn or that a kill cut off: it ends with a fault and changes nothing. A text that came
 /// to its place stands.
-pub fn stop(note: &Path) -> io::Result<()> {
-  note.parent().map_or(Ok(()), fs::create_dir_all)?;
-  fs::write(note.with_extension("stop"), "")
-}
+pub fn stop(note: &Path) -> io::Result<()> { fs::write(note.with_extension("stop"), "") }
 
 /// Puts `text` in the place of the file at `path`. A kill or a loss of power leaves the old text or the new one, never a part of it.
 ///

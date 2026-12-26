@@ -215,7 +215,7 @@ impl Shell {
   fn stops(&self, id: String, name: String, anew: Option<String>) {
     let site = Arc::clone(&self.site);
     self.stops.does(&id.clone(), true, move || {
-      if let Err(why) = jobs::stop(&site, &id, &name, anew.as_deref()) {
+      if let Err(why) = jobs::stop(&site, &id, &name, anew.as_deref()) && site.folder(&id).exists() {
         site.tells(format!("{name} could not be stopped: {why}"));
       }
     });
@@ -227,7 +227,7 @@ impl Shell {
       let folder = jobs::place(&site, &id, &name);
       match job::hold(&folder, on) {
         Ok(()) => steps.does(&id, true, move || job::settle(&folder)),
-        Err(why) => site.tells(format!("{name} could not be paused or resumed: {why}")),
+        Err(why) => if site.folder(&id).exists() { site.tells(format!("{name} could not be paused or resumed: {why}")) },
       }
     });
   }
@@ -300,7 +300,7 @@ impl Shell {
       Act::Types { face, key, of, text } => say(self.logins.types((face, key), &of, &text)),
       Act::Spare(id) => {
         self.spares.does(&id.clone(), false, move || {
-          if let Err(why) = site.spares(&id) && site.folder(&id).exists() { // a removal meanwhile takes the copy away too
+          if let Err(why) = site.spares(&id) && site.folder(&id).join("log").exists() { // one that has no log says so itself as it opens
             site.tells(format!("{id} has no new second copy: {why}"));
           }
         });

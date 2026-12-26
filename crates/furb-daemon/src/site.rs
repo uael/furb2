@@ -104,6 +104,8 @@ pub(crate) struct Site {
   scarce: AtomicU8,
   /// Who holds it alone begins, ends or removes the folder of a job.
   pub(crate) jobs: Mutex<()>,
+  /// Who holds it alone writes a second copy or takes one away.
+  copies: Mutex<()>,
   /// What went wrong with furb itself, one line for people each, and whether a face can have all of them by now.
   faults: Mutex<(Vec<String>, bool)>,
 }
@@ -115,7 +117,7 @@ impl Site {
     let whole = Mutex::new(index.notes(WHOLE)?.into_iter().filter_map(|(path, text)| Some((path.into(), text.as_str()?.to_owned()))).collect());
     let (index, faults) = (Mutex::new(index), Mutex::new((Vec::from_iter(fault), false)));
     let interpreter = Interpreter::new(interpreter, &cache)?;
-    Ok(Self { home, own: root, program, interpreter, cache, index, whole, version: AtomicU64::new(1), seen: Mutex::default(), offers: Mutex::default(), asking: Mutex::default(), path: OnceLock::new(), scarce: AtomicU8::new(0), jobs: Mutex::default(), faults })
+    Ok(Self { home, own: root, program, interpreter, cache, index, whole, version: AtomicU64::new(1), seen: Mutex::default(), offers: Mutex::default(), asking: Mutex::default(), path: OnceLock::new(), scarce: AtomicU8::new(0), jobs: Mutex::default(), copies: Mutex::default(), faults })
   }
 
   /// The folder of a session: its log, its jobs, what is temporary.
@@ -139,7 +141,7 @@ impl Site {
   fn made(&self, folder: &Path) -> Result<bool> { Ok(self.index()?.notes(SPARE)?.contains_key(&*folder.to_string_lossy())) }
   /// Brings the second copy of a session up to its log.
   pub(crate) fn spares(&self, id: &str) -> Result<()> {
-    let log = self.folder(id).join("log");
+    let (_alone, log) = (held(&self.copies), self.folder(id).join("log"));
     if Log::reads(&log)?.last()? == 0 {
       return Ok(());
     }
@@ -220,6 +222,7 @@ impl Site {
     job::stop_all(&own.join("jobs"), &Supervisor(self.program()?)).map_err(Fault::at(&own))?;
     // Under this name no start of the daemon takes it for a session, and he knows it in his trash.
     let gone = own.with_file_name(format!("furb {} {}{GONE}", info.name.replace('/', "-"), info.id));
+    let _alone = held(&self.copies);
     if own.exists() {
       fs::rename(&own, &gone).map_err(Fault::at(&own))?;
     }

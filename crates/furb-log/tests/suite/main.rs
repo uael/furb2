@@ -125,3 +125,16 @@ fn a_log_in_which_nothing_stands_yet_is_an_empty_past() {
   looks("before its tables stand there");
   fs::remove_dir_all(folder).unwrap();
 }
+
+#[test]
+fn a_log_that_went_gives_no_second_copy_and_none_comes_in_its_place() {
+  let folder = place("went");
+  let (path, spare) = (folder.join("log"), folder.join("spare"));
+  let mut log = Log::open(&path).unwrap();
+  keeps(&mut log, &[step(1, &json!(["say", "@ada", "Hi"]), &[])]);
+  Log::open(&spare).unwrap().follow(&path).unwrap();
+  drop(log);
+  fs::remove_file(&path).unwrap();
+  assert!(Log::open(&spare).unwrap().follow(&path).is_err() && !path.exists());
+  assert_eq!(Log::reads(&spare).unwrap().last().unwrap(), 1);
+}

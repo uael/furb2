@@ -374,7 +374,8 @@ fn blame(came: &Came, stand: &Stand, why: &str, queue: &mut VecDeque<Came>) {
 fn open(on: On<'_>, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<Body> {
   let On { site, info, .. } = on;
   let folder = site.folder(&info.id);
-  [folder.join("tmp"), site.private(&info.project)].iter().try_for_each(|one| fs::create_dir_all(one).map_err(Fault::at(one)))?;
+  // Nothing else makes them, so who still works for a session that a person removed brings none of it back.
+  [folder.join("tmp"), folder.join("jobs"), folder.join("writes"), site.private(&info.project)].iter().try_for_each(|one| fs::create_dir_all(one).map_err(Fault::at(one)))?;
   site.index()?.opens(&info.id)?;
   let known = gives.stand.row;
   let loses = |gives: &mut Stepped, why: &str| {
