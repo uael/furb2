@@ -732,6 +732,12 @@ send Go
 see/20 furb asks again by itself at
 see and nothing is lost. a: at its
 see b: at its
+name/9 main\s+(until \d\d:\d\d)
+see 1 waiting
+gone stuck
+size 120x42
+name/9 chatgpt\s+(not signed in)\s+/login
+gone ━…
 size 70x42
 see furb asks again by itself at
 see b: at its'''
@@ -3646,11 +3652,11 @@ $ (furb say two Go > /dev/null 2>&1 &)
 wait 14
 set agents.most 9
 holds/20 furb log two | grep "heard: Go"'''
-says-limit = '''core real 5 | The list says of a session that works what its reply waits for, such as a limit
+says-limit = '''core real 5 | The list says of a session that works what its reply waits for, such as a limit, and when it goes on by itself
+try home 'a=limit 3600'
 begin two
-model waits the limit is reached\npause 60\nsay("too late")
 $ (furb say two Go > /dev/null 2>&1 &)
-holds/20 furb run main 'print([one["why"] for one in await call("furb", {"do": "sessions"}) if one["name"] == "two"])' | grep "the limit is reached"'''
+holds/20 furb run main 'print([one["why"] for one in await call("furb", {"do": "sessions"}) if one["name"] == "two" and one.get("until", 0) > one["since"] + 3000])' | grep limit'''
 places = '''core real 9 | With each place taken a person still gets his answer at once, and who waits has the next place before another reply of the one who had it
 set agents.most 1
 begin two

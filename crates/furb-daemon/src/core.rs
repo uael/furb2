@@ -241,7 +241,7 @@ impl Session {
 
   fn stands(&self) -> Stands {
     let stand = &self.stand;
-    let (mut does, mut why) = (stand.does(), String::new());
+    let (mut does, mut why, mut until) = (stand.does(), String::new(), None);
     if let Phase::Halted { why: halted, .. } | Phase::Apart { why: halted, .. } = &self.phase {
       (does, why) = (Does::Halted, halted.clone());
     } else if let Some(part) = self.plays {
@@ -254,10 +254,10 @@ impl Session {
     } else if does == Does::Waits {
       why = stand.waits().map_or_default(|(row, one)| if one.text.is_empty() { format!("{}{row}", one.kind) } else { head(&one.text, 200) });
     } else if does == Does::Works && let Some(one) = self.stuck.values().next() {
-      why.clone_from(&one.why);
+      (why, until) = (one.why.clone(), one.until);
     }
     Stands {
-      id: self.info.id.clone(), name: self.info.name.clone(), project: self.info.project.clone(), folder: self.info.folder.clone(), top: self.top.clone(), by: self.info.by.clone(), does, why, since: stand.since, born: self.info.born, last: stand.last,
+      id: self.info.id.clone(), name: self.info.name.clone(), project: self.info.project.clone(), folder: self.info.folder.clone(), top: self.top.clone(), by: self.info.by.clone(), does, why, until, since: stand.since, born: self.info.born, last: stand.last,
       first: stand.first.clone(), said: stand.said.clone(), question: stand.open.values().find(|one| one.asks_people()).map_or_default(|one| one.text.clone()),
       model: if stand.model.is_empty() { self.info.model.clone() } else { stand.model.clone() }, used: stand.used, cached: stand.cached, written: stand.written, lasts: stand.lasts, window: stand.window, cost: stand.cost,
     }

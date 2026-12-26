@@ -53,18 +53,19 @@ def does(s):
   """What it does, as he sees it: one to which he just wrote works from that key on, and one between two replies has not stopped."""
   for p in sent.values():
     if p.line["do"] == "say": aside.said[p.line.get("in") or view.id] = p.at
-  if cannot(s): return "halted"
+  if held_back(s): return "halted" if cannot(s) else "waits"
   began, wrote = s.get("since") or 0, aside.said.get(s["id"], 0)
   at = began if began > wrote else wrote + 2
   if s["does"] != "rests" or me.now - at >= 1 or not s.get("first"): return s["does"]
   again(1 - me.now + at); return "works"
 TURN = "as many agents work as the settings allow"  # they wait for one another, and each goes on by itself
-def cannot(s):
-  """Whether it cannot go on: furb itself failed at it, or no reply comes for a reason that stood longer than a moment."""
+def held_back(s):
+  """Whether furb itself failed at it, or no reply comes for a reason that stood longer than a moment."""
   if s["does"] != "works" or s.get("why") in (None, "", TURN): return s["does"] == "halted"
   wait = 4 + s.get("last", 0) - me.now
   if wait > 0: again(wait)
   return wait <= 0
+def cannot(s): return held_back(s) and not s.get("until")  # what goes on by itself at an hour needs nobody
 def needs(s): return s["does"] == "asks" or cannot(s)
 def busy(s): return does(s) in ("works", "opens", "waits")
 def sign(s):
@@ -78,6 +79,7 @@ def sign(s):
 def doing(s):
   """What a session does, in a few words."""
   if s["does"] == "opens": return f"opens {s.get('why', '')}"
+  if held_back(s) and not cannot(s): return f"until {clock(s['until'])}"
   return short(unmarked(s.get("question") or ""), 60) if s["does"] == "asks" else s["does"] if s["does"] in ("paused", "ended") else short(bared(s.get("why", "")), 60) if cannot(s) or s["does"] == "waits" else ""
 QUIET = 1200  # seconds with no row, from which on what works has a mark
 def since(s): return f"quiet {seconds(me.now - s['last'])}" if s["does"] in ("works", "waits") and me.now - s.get("last", me.now) > setting("quiet", QUIET) else "" if not s.get("since") or s["does"] == "opens" else seconds(int(me.now - s["since"])) if s["does"] in ("works", "waits", "asks") and me.now - s["since"] < 86400 else clock(s["since"])
@@ -91,8 +93,9 @@ def counted(those):
   """How many ask him, work and are held, for the head of a list. One that waits for its own command works, since he has nothing to do there."""
   some = lambda *of: sum(s["does"] in of for s in those)
   asks_, new, stuck_, held_ = some("asks"), sum(map(unread, those)), sum(map(cannot, those)), some("paused")
-  work_ = some("works", "opens", "waits", "halted") - stuck_
-  return [(f"  {asks_} ask{'s' * (asks_ == 1)} you" * bool(asks_), "warn"), (f"  {stuck_} stuck" * bool(stuck_), "warn"), (f"  {new} unread" * bool(new), "accent"), *([("  ", ""), *shine(f"{work_} working")] if work_ else []), (f"  {held_} paused" * bool(held_), "warn")]
+  late_ = sum(map(held_back, those)) - stuck_
+  work_ = some("works", "opens", "waits", "halted") - stuck_ - late_
+  return [(f"  {asks_} ask{'s' * (asks_ == 1)} you" * bool(asks_), "warn"), (f"  {stuck_} stuck" * bool(stuck_), "warn"), (f"  {new} unread" * bool(new), "accent"), *([("  ", ""), *shine(f"{work_} working")] if work_ else []), (f"  {late_} waiting" * bool(late_), "dim"), (f"  {held_} paused" * bool(held_), "warn")]
 draws("session", "elsewhere", "model")(lambda below, *x: [])  # kits put theirs into these lists
 
 # The list of them.

@@ -166,9 +166,10 @@ class Hand:
 
 def fault(f, kits, change=()):
   try: f(lambda **how: Hand(change, kits, **how))
-  except AssertionError as why:
+  except Exception as why:
+    if type(why) is LookupError: raise  # a planted fault that lost its place
     at = [one for one in traceback.extract_tb(why.__traceback__) if one.name == f.__name__][-1]
-    return f"{pathlib.Path(at.filename).name}:{at.lineno}: {str(why) or 'it does not hold'}"
+    return f"{pathlib.Path(at.filename).name}:{at.lineno}: {'' if isinstance(why, AssertionError) else type(why).__name__ + ' '}{str(why) or 'it does not hold'}"
 
 def twice():
   """The names that two files of the widgets define, and each constant or def that stands twice in one: in one space the later one takes the place of the other for all who call it. So does a press of one name in two files, of kits too."""
@@ -796,6 +797,20 @@ def stops_all(hand):
   h.sessions["kid1"]["why"] = h.sessions["kid2"]["why"] = why; h.knows(); h.rests(6); h.press("another model for all"); h.rests(); assert "Another model for 3 sessions" in h.page, h.page
   h.key("enter"); assert sorted(one["in"] for one in h.said if one["do"] == "run" and "me.model" in one["code"]) == ["kid1", "kid2", "main"], h.said
 
+@law((SIDE, 'and not s.get("until")', ""), (SIDE, "- stuck_ - late_", "- stuck_"), (WORK, "    at = one_.at\n  return at", "  return at"), (RESTS, "- me.now > 600", "- me.now > 1e9"), (STOPS, "if cannot(those[0]) else [", "if 1 else ["))
+def goes_on_itself(hand):
+  """A session whose account is at a limit waits until an hour, and is not stuck. Its time counts on when he sends a word, another model is one press away, and where it takes long the terminal calls him."""
+  h = hand(wide=150); at = h.now + 3600; limit, hour = {"why": "a: at its 5-hour limit", "until": at, "turn": False}, h.own["clock"](at)
+  def waits(name="main"):
+    one = h.begins("reply", to=name); h.sessions[name]["runs"][-1]["stuck"] = limit; h.state(name, why=limit["why"], until=at, last=h.now)
+    return one
+  one = waits(); h.rests(8)
+  assert "stuck" not in h.page.lower() and "1 waiting" in h.page and "working" not in h.page and f"until {hour}" in h.page and "go on at" not in h.page, h.page
+  h.sends("Are you there?"); h.ends(one); waits(); h.rests(3); assert int(re.search(r"Waiting (\d+)s", h.page)[1]) > 10 and re.search(r"nothing is lost.*1\ds", h.page), h.page
+  for name in ("kid1", "kid2"): h.stands(name, by="main"); waits(name)
+  h.knows(); h.rests(6); assert f"kid2, kid1, main go on at {hour}" in h.page.replace("kid1, kid2", "kid2, kid1").replace("main, kid2, kid1", "kid2, kid1, main") and "3 waiting" in h.page and h.finds("another model for all").startswith("mends"), h.page
+  h.step(["focused", ""]); h.rests(6); h.rests(6); assert f"goes on at {hour}: a: at its 5-hour limit" in str([one for kind, one, _ in h.did if kind == "act" and "notify" in one]), h.did
+
 @law((WINDOW, 'if v.type(name, said) is not False or v.name == "Input": return', 'v.type(name, said); return'))
 def menus(hand):
   """A letter that he types while a menu stands goes into his draft."""
@@ -1092,7 +1107,7 @@ def not_signed_in(hand):
 
 # Once nothing runs.
 
-@law((RESTS, 'or rested.called: return []', ': return []'), (RESTS, 'if me.now - rested.at < 2:', 'if 0:'), (RESTS, 'if any(not cannot(s) for s in works_here()):', 'if works_here():'), (RESTS, 'if me.focused: rested.called = False', 'pass'))
+@law((RESTS, 'or rested.called: return []', ': return []'), (RESTS, 'if me.now - rested.at < 2:', 'if 0:'), (RESTS, 'if any(not still(s) for s in works_here()):', 'if works_here():'), (RESTS, 'if me.focused: rested.called = False', 'pass'))
 def calls_him(hand):
   """When all work ended while he looks elsewhere the terminal calls him once, with what was said last, and also when none of it can go on. Not between two replies, not while he looks here, and not again before he looked."""
   h = hand(); called = lambda: [one["notify"] for kind, one, _ in h.did if kind == "act" and "notify" in one]

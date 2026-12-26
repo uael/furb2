@@ -563,6 +563,13 @@ def held_up(stuck, all_=True):
   first = f"furb asks again by itself {f'at {clock(until)}' if until - me.now >= 60 else f'in {seconds(max(1, int(until - me.now)))}'}, and nothing is lost" if until else "It waits for you" if len(parts_) > 1 or parts_[0][2:] else ""
   if not all_: return [(first or short(why, 60), "dim")]
   return [(first + (". " if until else ": ") * bool(first), "warn"), *parts_] if first else [(why, "warn")]
+def dry_since(a):
+  """Since when no reply comes: one that begins anew at a word of his waits on for the same."""
+  at = a.at
+  for one_ in reversed([x for x in a.talk.log if isinstance(x, Act) and x.kind == "reply" and x.row < a.row]):
+    if one_.code or (one_.wrote or one_.end or 0) + 2 < at: break
+    at = one_.at
+  return at
 @draws("writes")
 def writes(below, a):
   """A program while its agent writes it: that the agent thinks, then its lines as they come, and each text in it that a person can read as the words that it is."""
@@ -574,7 +581,7 @@ def writes(below, a):
   head = lambda word_, *on_: text(*[("Paused", "warn")] if is_held(a.name) else shine(word_), lead="  ", right=[(f"  {seconds(int(a.lasted))}", "dim"), *controls(a.name)] if a.lasted >= 1 else None, cut=True)
   if not code_.strip() and not says_:
     if (a.acts or texts_) and not waits_ and a.lasted < 1: return None
-    waits_ = stuck and [text(*held_up(stuck), lead="  ", right=[(f"  {seconds(int(a.lasted))}", "dim"), *stopping(f"stop {a.name}", ends_with(a.name))], most=6)]
+    waits_ = stuck and [text(*held_up(stuck), lead="  ", right=[(f"  {seconds(int(me.now - dry_since(a)))}", "dim"), *stopping(f"stop {a.name}", ends_with(a.name))], most=6)]
     return column("", box(column(*waits_ or [head("Writing" if waits_ or a.code.strip() else "Thinking")]), edge="none", left=2, inset=2))
   rows = [(n, r) for n, r in enumerate(by_line(python.__wrapped__(code_)) if len(code_) < 20000 else [], 1) if r and "".join(p[0] for p in r).strip()]
   at = {b.line: b for b in a.acts if shown(b)}
