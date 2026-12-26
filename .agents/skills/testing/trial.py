@@ -59,11 +59,11 @@ def main():
   asked, commands, words, without, plants, build = sys.argv[1:cut], [[]], [], [], [], False
   for one in sys.argv[cut + 1:]: commands.append([]) if one == "--and" else commands[-1].append(one)
   while asked:
-    match asked.pop(0):
-      case "--without": without.append(asked.pop(0))
-      case "--plant": plants.append([asked.pop(0) for _ in range(3)])
-      case "--build": build = True
-      case one: words.append(one)
+    one = asked.pop(0)  # no match here: the python3 of a Mac is 3.9
+    if one == "--without": without.append(asked.pop(0))
+    elif one == "--plant": plants.append([asked.pop(0) for _ in range(3)])
+    elif one == "--build": build = True
+    else: words.append(one)
   with copy(words, without) as (_, to):
     for file, old, new in plants:
       if (times := (text := (to / file).read_text()).count(old)) != 1: sys.exit(f"No fault is planted: {old!r} stands {times} times in {file}")
