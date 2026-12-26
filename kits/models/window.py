@@ -3,7 +3,7 @@ KNOWN = [["claude", "Claude, by your subscription"], ["codex", "ChatGPT, by your
 WIDE = 24
 
 class Accounts(Sheet):
-  title, empty, doing = "Accounts, in the order in which they serve", "No account is known yet", None  # doing: the sign-in that runs
+  title, empty, doing = "Accounts, in the order in which they serve", "No account yet", None  # doing: the sign-in that runs
   def rows(self):
     if d := self.doing: return [item("doing", ("Sign in at " + d.at, "bold"), below=[text((d.says, "dim")), *[text((d.page, "link", "link " + d.page))] * bool(d.page), ""])]
     made, model = [], view.talk.state.get("model", "") + "/"
@@ -48,8 +48,8 @@ def _(x):
   if x["asks"]: v.asks(x["asks"], v.types, text="")
 @command
 def usage():
-  """See what each account has left, which one serves, and when each comes back."""
-  show_view("Accounts")
+  """See what each account has left, which one serves, and when it comes back."""
+  show_view(show("usage") or "Accounts")
 @command
 def login(service: "service" = "", name=""):
   """Sign in with Claude, ChatGPT, OpenRouter, or any service that gives a key."""
