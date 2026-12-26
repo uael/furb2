@@ -102,7 +102,7 @@ see/9 it says from the shell'''
 
 [accounts]
 login = '''providers window 9 | He signs in by /login, sees why it failed when it does, and has the models at once
-$ python3 -B $R/kits/models/try.py home
+try home
 open
 send /login claude
 see/9 Sign in to Claude on this page
@@ -118,30 +118,30 @@ key esc
 send Go
 see/9 login'''
 machine = '''providers real 9 | With no account named the login of this machine answers, and the first screen says so
-$ python3 -B $R/kits/models/try.py home login=
+try home login=
 say Go
 state login'''
 next = '''providers real 9 | At a limit the next account answers the same request, and no statement runs twice
-$ python3 -B $R/kits/models/try.py home 'a=limit 3600' 'b=text await bash("echo x >> ran")\nsay("once")\n'
+try home 'a=limit 3600' 'b=text await bash("echo x >> ran")\nsay("once")\n'
 say Go
 see once
 holds test $(wc -l < ran) = 1'''
 order = '''providers real 9 | A new order moves the talk under way, one command puts an account first, and a folder can have its own order
-$ python3 -B $R/kits/models/try.py home 'a=text say("the first")\n' b=
+try home 'a=text say("the first")\n' b=
 say Go
 see the first
-$ python3 -B $R/kits/models/try.py home 'b=text say("the other")\n' a=
+try home 'b=text say("the other")\n' a=
 say Again
 see the other'''
 lifted = '''providers real 9 | A limit that he lifted by hand is seen within seconds
-$ python3 -B $R/kits/models/try.py home 'a=limit 3600\ntext say("lifted")\n'
+try home 'a=limit 3600\ntext say("lifted")\n'
 say Go
 state a: at its
 wait 11
 say Again
 see lifted'''
 bars = '''providers window 9 | /usage has each account with a bar for each limit, their order, which one serves and when each comes back
-$ python3 -B $R/kits/models/try.py home 'a=limit 3600' 'b=text say("served by b")\n'
+try home 'a=limit 3600' 'b=text say("served by b")\n'
 open
 send Go
 see/9 served by b
@@ -151,19 +151,19 @@ see/15 100%
 see back at
 see new at'''
 full = '''providers real 9 | When all are full he reads which one opens when, and the work goes on by itself then
-$ python3 -B $R/kits/models/try.py home 'a=limit 3600' 'b=limit 6\ntext say("open again")\n'
+try home 'a=limit 3600' 'b=limit 6\ntext say("open again")\n'
 say Go
 state/15 a: at its
 state b: at its
 see/15 open again'''
 unused = '''providers count 9 | The account whose limit or free reset would end unused goes first, and he sees who still has a reset
-$ python3 -B $R/kits/models/try.py unused
+try unused
 see exit 0'''
 maker = '''providers count 9 | A model of another maker steps in last
-$ python3 -B $R/kits/models/try.py maker
+try maker
 see exit 0'''
 safe = '''providers real 9 | Nothing that furb does puts his account at risk with its provider
-$ python3 -B $R/kits/models/try.py home 'a=text say("heard")\n'
+try home 'a=text say("heard")\n'
 say Go
 see heard
 holds kill -0 $(sed 's/.*"ask": "//; s/ .*//' $FURB_HOME/models/agents/*.json)
@@ -453,7 +453,7 @@ file .agents/skills/bad/SKILL.md ---\nname: [\n
 say $bad Hello
 read bad/SKILL.md'''
 service = '''providers window 9 | When a service answers nobody one row says since when and when it is asked again, however many agents wait
-$ python3 -B $R/kits/models/try.py home 'a=status 503 busy\nstatus 503 busy\nstatus 503 busy\nstatus 503 busy\n'
+try home 'a=status 503 busy\nstatus 503 busy\nstatus 503 busy\nstatus 503 busy\n'
 open
 begin two
 in two: say Also
@@ -1048,9 +1048,8 @@ raw \x1b\[\?1049l
 raw \x1b\[\?25h
 raw \x1b\[\?2004l'''
 fault = '''tui window 7 | After a fault of its own the window stands there again by itself with the draft
-file tried/kit.toml title = "Tried"\nabout = "A part of the window"\n
-file tried/window.py @key("f9")\ndef loops():\n  """computes without end"""\n  while True: pass
-$ ln -s "$P/tried" "$FURB_HOME/kits/tried"; printf "[kits.tried]\non = true\n" >> "$FURB_HOME/furb.toml"
+file ../h/kits/tried/kit.toml title = "Tried"\nabout = "A part of the window"\ndefault = true\n
+file ../h/kits/tried/window.py @key("f9")\ndef loops():\n  """computes without end"""\n  while True: pass
 open
 see/20 kits ▾
 type my draft
@@ -1504,7 +1503,7 @@ see furb/python/3'''
 
 [newest-models]
 list = '''providers window 2 | The list of models is current, by maker, the one in use first, with version and size, and what needs a sign-in last beside the way to it
-$ python3 -B $R/kits/models/try.py home login= && mkdir -p $FURB_HOME/models/lists && echo '{"haiku": {"model": "claude-haiku-5", "reads": 200000, "price": [1, 5, 0.1, 1.25]}}' > $FURB_HOME/models/lists/claude.json
+try home login= && mkdir -p $FURB_HOME/models/lists && echo '{"haiku": {"model": "claude-haiku-5", "reads": 200000, "price": [1, 5, 0.1, 1.25]}}' > $FURB_HOME/models/lists/claude.json
 open 100x40
 send /model
 see/20 In use
@@ -1513,7 +1512,7 @@ see Not ready chatgpt nobody is signed in to ChatGPT
 send chatgpt
 see/20 Sign in at codex'''
 version = '''providers real 9 | An answer says once when a name stands for another version
-$ python3 -B $R/kits/models/try.py home login= && mkdir -p $FURB_HOME/models/lists && echo '{"haiku": {"model": "claude-haiku-4", "price": [1, 5, 0.1, 1.25]}}' > $FURB_HOME/models/lists/claude.json
+try home login= && mkdir -p $FURB_HOME/models/lists && echo '{"haiku": {"model": "claude-haiku-4", "price": [1, 5, 0.1, 1.25]}}' > $FURB_HOME/models/lists/claude.json
 open
 send Go
 see/20 haiku is claude-haiku-5 from now on. It was claude-haiku-4
@@ -1582,7 +1581,7 @@ see Say what you want
 press all commands
 see /find'''
 no-model = '''providers window 9 | With no kit that asks models he reads once how to turn one on, and then his message is answered
-$ python3 -B $R/kits/models/try.py home login= && echo 'on = false' >> $FURB_HOME/furb.toml
+try home login= && echo 'on = false' >> $FURB_HOME/furb.toml
 open
 send Hello
 see/9 /kits turns one on
@@ -1638,7 +1637,7 @@ wait 1
 type b
 see/0.1 ab'''
 still = '''tui window 1 | Nothing flickers or jumps while text streams or the size changes
-model say("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3
+model say("word " * 40)\npause 0.6\nsay("word " * 40)\npause 0.6\nsay("word " * 40)\npause 0.6\nsay("word " * 40)\npause 0.6\nsay("word " * 40)\npause 0.6\nsay("word " * 40)\npause 0.6\nsay("word " * 40)
 open
 send Go now
 see/9 word
@@ -2057,7 +2056,7 @@ see 42'''
 
 [any-model]
 changes = '''client window 2 | He changes model and effort of any agent by a press or /model, and its next reply takes it
-$ python3 -B $R/kits/models/try.py home login= && mkdir -p $FURB_HOME/models/lists && python3 -c 'import json; print(json.dumps({f"gpt-9-made-{n}": {"model": f"gpt-9-made-{n}", "reads": 200000, "price": [1, 5, 0.1, 1.25]} for n in range(500)}))' > $FURB_HOME/models/lists/codex.json && printf '[kits.scripted]\non = true\n' >> $FURB_HOME/furb.toml
+try home login= && mkdir -p $FURB_HOME/models/lists && python3 -c 'import json; print(json.dumps({f"gpt-9-made-{n}": {"model": f"gpt-9-made-{n}", "reads": 200000, "price": [1, 5, 0.1, 1.25]} for n in range(500)}))' > $FURB_HOME/models/lists/codex.json && printf '[kits.scripted]\non = true\n' >> $FURB_HOME/furb.toml
 open
 type /model
 key enter
@@ -2088,15 +2087,15 @@ send Bare words
 see Bare words
 gone heard: Bare words'''
 own = '''providers count 9 | A model on his own machine is found by itself, takes as many requests at once as he says, and so does the provider of a stranger
-$ python3 -B $R/kits/models/try.py local at_once limit.desk
+try local at_once limit.desk
 see exit 0'''
 cut = '''providers real 9 | A reply that the network cuts is asked again by itself, and nothing of it runs twice
-$ python3 -B $R/kits/models/try.py home 'a=cut\nstatus 503 busy\ntext await bash("echo x >> ran")\n | cut\ntext say("whole again")\n'
+try home 'a=cut\nstatus 503 busy\ntext await bash("echo x >> ran")\n | cut\ntext say("whole again")\n'
 say Go
 see/20 whole again
 holds test $(wc -l < ran) = 1'''
 safety = '''providers real 9 | When a safety check refuses the same words again he is told so once, with a way on
-$ python3 -B $R/kits/models/try.py home 'a=refused\ntext say("another way")\n'
+try home 'a=refused\ntext say("another way")\n'
 say Go
 see refused
 see another way'''
@@ -2112,20 +2111,20 @@ model x = 1\nx = 2\nx = 2\nx = 2\nx = 2\nx = 2\nx = 2\nx = 2\nsay("late")
 say Go
 read came five times'''
 key = '''providers count 9 | With only a key in the environment he uses Claude at once, and beside a subscription that key costs nothing until he says so
-$ python3 -B $R/kits/models/try.py machine
+try machine
 see exit 0'''
 limit = '''providers count 9 | He names what goes on while a model is at its limit, the first that is open again comes back by itself, and /agents says which limit and until when
-$ python3 -B $R/kits/models/try.py fallback models
+try fallback models
 see exit 0'''
 adds = '''providers window 9 | He adds a provider by its name alone, with its address, prices and sizes
-$ python3 -B $R/kits/models/try.py home
+try home
 open
 send /login deepseek
 see/30 Make a key on this page
 see deepseek.com
 key esc
 see any other service
-$ python3 -B $R/kits/models/try.py login
+try login
 see exit 0'''
 kinds = '''core real 9 | He names a cheap model for small work, the next of his list when it is not there, and one for a project that each agent takes from its next reply on
 say Hello
@@ -2165,27 +2164,25 @@ see exit 0'''
 
 [makes-it-his]
 part = '''tui window 9 | A part of the window shows half a second after its text ends, and the draft and the caret stay
-file tried/kit.toml title = "Tried"\nabout = "A part of the window"\n
-file tried/window.py @draws("top")\ndef top(below): return column(below(), text("the first word"))
-$ ln -s "$P/tried" "$FURB_HOME/kits/tried"; printf "[kits.tried]\non = true\n" >> "$FURB_HOME/furb.toml"
+file ../h/kits/tried/kit.toml title = "Tried"\nabout = "A part of the window"\ndefault = true\n
+file ../h/kits/tried/window.py @draws("top")\ndef top(below): return column(below(), text("the first word"))
 open
 see the first word
 type my dra
-file tried/window.py @draws("top")\ndef top(below): return column(below(), text("another word"))
+file ../h/kits/tried/window.py @draws("top")\ndef top(below): return column(below(), text("another word"))
 see/2 another word
 type ft
 see/1 my draft'''
 broken = '''tui window 9 | A part that is wrong, computes without end or asks to be drawn without end shows its fault in its place, and all else works
-file tried/kit.toml title = "Tried"\nabout = "A part of the window"\n
-file tried/window.py @draws("top")\ndef top(below): raise ValueError("planted")\n@draws("foot")\ndef foot(below):\n  again(0)\n  return column(below(), text("again and again"))
-$ ln -s "$P/tried" "$FURB_HOME/kits/tried"; printf "[kits.tried]\non = true\n" >> "$FURB_HOME/furb.toml"
+file ../h/kits/tried/kit.toml title = "Tried"\nabout = "A part of the window"\ndefault = true\n
+file ../h/kits/tried/window.py @draws("top")\ndef top(below): raise ValueError("planted")\n@draws("foot")\ndef foot(below):\n  again(0)\n  return column(below(), text("again and again"))
 open
 see planted
 see again and again
 type my draft
 see/0.5 my draft
 key ctrl+u
-file tried/window.py class Bad(Sheet):\n  def rows(self): return planted\n@command\ndef bad(): show_view("Bad")
+file ../h/kits/tried/window.py class Bad(Sheet):\n  def rows(self): return planted\n@command\ndef bad(): show_view("Bad")
 wait 1
 send /bad
 see Bad of tried failed
@@ -2326,7 +2323,7 @@ gone How to sound off
 key enter
 see/9 How to sound off'''
 first = '''core real 9 | At the first start his model and effort are those that he set in Claude Code or Codex
-$ python3 -B $R/kits/models/try.py home login= && grep -v '^model' ../h/furb.toml > new && mv new ../h/furb.toml
+try home login= && grep -v '^model' ../h/furb.toml > new && mv new ../h/furb.toml
 file ../u/.claude/settings.json {"model": "fable", "effortLevel": "medium"}\n
 do {"do": "sessions"}
 state fable/medium'''
@@ -2339,7 +2336,7 @@ read Say it softly.'''
 
 [while-away]
 night = '''dx real 9 | Eight hours go by with nobody there, through limits, a lost network, hung replies and kills, and each item ends or names who must act
-$ python3 -B $R/kits/models/try.py home a="$(printf 'status 503 overloaded\npause 99\ntext await bash("sleep 3.1; echo one >> done"); say("one is over")\nlimit 6\ntext await bash("sleep 3.2; echo two >> done"); say("two is over")\nthinks so | cut\ntext await bash("echo three >> done"); say("three is over")\nstatus 401 invalid bearer token\nstatus 401 invalid bearer token')" && printf 'stall = 3\nquiet = 1\n' >> ../h/furb.toml
+try home a="$(printf 'status 503 overloaded\npause 99\ntext await bash("sleep 3.1; echo one >> done"); say("one is over")\nlimit 6\ntext await bash("sleep 3.2; echo two >> done"); say("two is over")\nthinks so | cut\ntext await bash("echo three >> done"); say("three is over")\nstatus 401 invalid bearer token\nstatus 401 invalid bearer token')" && printf 'stall = 3\nquiet = 1\n' >> ../h/furb.toml
 say one
 state/30 sleep 3.1
 kill daemon

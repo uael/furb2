@@ -7,7 +7,7 @@ A play is the lines below the head of a story in check/stories.toml. Each line i
   open [120x40]         a window of furb in the folder of the project, beside those that are open, and a second to look at it: with open/0 he types at once. `window 1` takes the first one again. `open 120x40 kitty(0.41.1)` is a terminal that draws images, as raw \\x1b_G sees, `open 120x40 light` one with light paper, and `open 120x40 @bob` that of a guest
   type, key, press, wheel   TEXT, NAMES as `ctrl+c up`, the TEXT under the pointer, `up 3`. `send TEXT` types it and presses enter. `menu` is the right button, `point` none, `drag` takes TEXT by the mouse, and `paste TEXT` and `size 70x28` are there too
   say, run, do          words, a program or {"do": ..} by a face with no window. `begin NAME` begins another session in the folder, `in NAME: say Hi` or `run` speaks in it, and `set NAME VALUE` is a setting of the person
-  $ COMMAND             in a shell of that folder
+  $ COMMAND             in a shell of that folder. `try WORDS` runs kits/models/try.py there, the stand-in of a provider
   see, once, state, gone  TEXT stands there, stands there one time, stands in how it is now, or no more: on the screen, or in the rows and the state, or in what the command wrote, whichever acted last
   still/3 TEXT, reads   in each frame of three seconds the text stands there and goes one way alone, or each letter has a contrast of 3 to its paper
   moves/3, calm/3 TEXT  its letters change their colors within three seconds, or never do
@@ -275,6 +275,7 @@ class World:
         got = subprocess.run(rest, shell=True, cwd=self.folder, env=self.env, capture_output=True, text=True, errors="replace", timeout=400)
         wrote = f"{got.stdout}{got.stderr}\nexit {got.returncode}"
         self.face = type("Shell", (), {"text": lambda _: wrote, "now": lambda _: wrote, "once": lambda _, text: wrote.count(text)})()
+      case "try": self.step(f"$ python3 -B $R/kits/models/try.py {rest}")
       case "holds":
         ran = []
         def holds():
