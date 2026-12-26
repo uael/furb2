@@ -23,7 +23,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - `[words(x)] * bool(x)` works `words(x)` out also when nothing is there: write `[words(x)] if x else []`. `check/hands.py` refuses the form with `x[0]`.
 - What has a name is drawn by `named()`, the one door for the sign and the ink of its kind, wherever it stands. The row where he stands has `fill="mark"`, the one warm ground, and a mode that is on has `tab`: grey on grey was hard to see.
 - A piece of a row has two parts or three: `for s, look_, *on_ in pieces(x)`. One with no press gives it to the row below it. `short()` takes the blanks in front away.
-- `text(right=.., w=9)` with nothing at its left cut `effort` to `effo`. A word that ends at the right edge stands behind a text with `grow=True`, in the `w` that `measured()` gives it.
+- `text(right=.., w=9)` with nothing at its left cut `effort` to `effo`. A word that ends at the right edge stands behind a text with `grow=True`, in the `w` that `measured()` gives it. A `column(grow=True)` that parts two things keeps three rows for itself: who fills the height of the window leaves it these.
 - A row that is one choice gets a `fill`, and lights whole. A ground that takes a press and has named rows in it gives them `on="tell NAME"`.
 - `room`, `over`, `floats` and `was` of a view are words of `screen()`, which asks each view for them: a page that counted its own rows in `self.over` lay over the talk as soon as he scrolled. Give a value of your own another name.
 - A page of more than some hundred rows draws the parts near the screen alone, as `Context.draw()`: `top` of a feed lays out all that it is given, and what stands above the screen is laid out below it once, so the way up knows its height.

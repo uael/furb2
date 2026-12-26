@@ -1,5 +1,5 @@
 """commit.py 'TITLE' PATH[:FROM-TO | :NAME] ..: commits these open files on the last commit, and of a file with lines only the open changes that touch FROM to TO as it stands now,
-or with a name those of this function, class or value of a Python file, whose lines move while others write.
+or with a name those of this function, class or value of a Python file, or of a story, as check/stories.toml:sessions.folds: its lines move while others write.
 
 What others have open stays open, and so does what they have in the index. The hook judges it as each other commit, and when somebody else commits meanwhile it begins again."""
 import difflib, os, pathlib, re, subprocess, sys, tempfile
@@ -23,6 +23,11 @@ def mine(path, first, last, env):
 def lines_of(path, name):
   """Where a definition stands now, with its decorators. By its lines, since the python3 of a Mac cannot read each file."""
   rows = pathlib.Path(path).read_text().splitlines()
+  if path.endswith(".toml"):
+    table, _, own = name.partition(".")
+    first = next((n for n in range(rows.index(f"[{table}]"), len(rows)) if rows[n].startswith(f"{own} = '''")), None) if f"[{table}]" in rows else None
+    if first is None: sys.exit(f"{path} has no story {name}")
+    return first + 1, next(n for n in range(first, len(rows)) if rows[n].endswith("'''") and (n > first or rows[n].count("'''") > 1)) + 1
   at = next((n for n, row in enumerate(rows) if re.match(rf"((async )?def|class) {name}\b|{name}\b[^(]*=", row)), None)
   if at is None: sys.exit(f"{path} defines no {name}")
   first, last = at, next((n for n in range(at + 1, len(rows)) if rows[n][:1] not in ("", " ", ")", "]", "}")), len(rows))
@@ -32,7 +37,7 @@ def lines_of(path, name):
 
 def main():
   if len(sys.argv) < 3: sys.exit(__doc__)
-  title, those = sys.argv[1], [re.fullmatch(r"(.+?)(?::(?:(\d+)-(\d+)|([A-Za-z_]\w*)))?", one).groups() for one in sys.argv[2:]]
+  title, those = sys.argv[1], [re.fullmatch(r"(.+?)(?::(?:(\d+)-(\d+)|([A-Za-z_][\w.-]*)))?", one).groups() for one in sys.argv[2:]]
   os.chdir(git("rev-parse", "--show-toplevel"))
   hook = pathlib.Path(git("config", "core.hooksPath") or "check/hooks") / "pre-commit"
   for _ in range(9):
