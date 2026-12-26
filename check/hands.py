@@ -364,6 +364,13 @@ def called(hand):
   h.key("ctrl+c"); h.links(); h.rests()
   assert [line["text"] for line in h.said] == ["delete it"], h.said
 
+@law(("crates/furb-client/widgets/widgets.py", '(s.get("does") == "halted")', "0"), ("crates/furb-client/widgets/widgets.py", "else me.why * (", "else me.why * 0 * ("), ("crates/furb-client/widgets/widgets.py", '"" if halts() else show(', "show("))
+def says_why(hand):
+  """A session that does not open and a daemon that refuses his home say why whole, with what he can do at the end, and nothing claims to load."""
+  h = hand(); why = "Another furb made this, with the version 99, and this one knows 101 alone. Nothing was changed. To begin anew move `index` out of ~/h"
+  h.state(does="halted", why=why); h.rests(); assert "out of ~/h" in h.page and "What shall we do" not in h.page, h.page
+  h = hand(); h.own["view"].talk.come = False; h.step(["lost", why]); h.deaf = True; h.rests(3); assert "out of ~/h" in h.page and "Loading" not in h.page, h.page
+
 @law((WINDOW, 'out.insert(0, ["waits", those, None])', "pass"), (WINDOW, "sent.update({line", "0 and sent.update({line"), (WINDOW, "if me.dirty and view.id:", "if me.dirty and me.linked:"))
 def waits(hand):
   """What he sent and wrote with no link stands on this machine, so the window after a killed one says it once, in his order, and has his draft."""
@@ -929,7 +936,7 @@ def shrinks(hand):
   """The bar of the context bears a mark where the agent makes its past shorter by itself: at its setting, or at 0.6 of what its model reads."""
   h = filled(hand); row = next(row for row in h.page.split("\n") if "┿" in row or "━" in row).strip(); assert abs(row.find("┿") / len(row) - 0.6) < 0.03, row
 
-@law((WINDOW, 'if me.off[name] == code: code = ""', "if 0: pass"), (WINDOW, "elif me.bare: me.bare = 0.0; takes_kits()", "elif 0: pass"), (WINDOW, "[name] = me.off[name] or code", "[name] = code"), (INPUT, "if why := is_off(name): return why", "pass"), ("crates/furb-client/widgets/widgets.py", '*[[is_off(), "warn", 0.0]] * bool(is_off())', ""), (WINDOW, "finally: runs[5:] = was", "finally: pass"))
+@law((WINDOW, 'if me.off[name] == code: code = ""', "if 0: pass"), (WINDOW, "elif me.bare: me.bare = 0.0; takes_kits()", "elif 0: pass"), (WINDOW, "[name] = me.off[name] or code", "[name] = code"), (INPUT, "if why := is_off(name): return why", "pass"), ("crates/furb-client/widgets/widgets.py", "enumerate((is_off(), halts()))", 'enumerate(("", halts()))'), (WINDOW, "finally: runs[5:] = was", "finally: pass"))
 def kits_come_back(hand):
   """A kit in whose code a step was cut goes off alone, and the window says so and what brings it back until its code is another one. When no kit did it twice, all are off for a while and come back by themselves."""
   tried = lambda more="": {"kits": [{"name": name, "title": "", "about": "", "on": True, "settings": {}, "folder": "", "window": f'@command\ndef {name}_it():\n  """Do it"""\n  notice("{name} did it{more}")\n'} for name in ("bad", "good")]}

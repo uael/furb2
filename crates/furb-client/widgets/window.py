@@ -901,7 +901,7 @@ def strikes(name, said=""):
   if emit("strikes", name, said): return  # a kit takes it before any view
   v = holder()
   did = guarded(v.kit, said or name, struck, v, name, said)
-  if name not in ("up", "down", "pageup", "pagedown", "home", "end"): v.seen = None  # these change no row, and a step holds all that a held one brought
+  if name not in ("up", "down", "pageup", "pagedown", "home", "end"): v.seen = None  # these change no row, and a step holds a dozen of a held one
   if did is not FAILED or not keys.on: return
   keys.on = ""  # a view that fails closes, so the window stays, and what he types is not lost
   if name in ("type", "paste"): one("Input").type(name, said)

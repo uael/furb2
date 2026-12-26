@@ -44,11 +44,15 @@ def told_of(said, look_, end):
 @press("notice", tip="click to fold or open it")
 def _(end): folded.symmetric_difference_update({float(end)})
 
+def halts():
+  """Why nothing goes on here until he acts: the daemon refuses his home, or this session does not open. It stands whole, since its last words say what he can do."""
+  s = view.talk.state
+  return s.get("why", "") * (s.get("does") == "halted") if me.linked else me.why * (me.now - (me.since or me.began) >= 1)
 @draws("screen")
 def screen(below):
   """The page. What stands over the input are the views that stand by the facts, such as the card of a question. What is lifted lies over the rows before it, so nothing moves when it comes or goes."""
   news.live = False  # until the talk is drawn: what the painter says of another page tells nothing of the place in it
-  told_ = [told_of(*one_[:3]) for one_ in [*notices, *[[is_off(), "warn", 0.0]] * bool(is_off())]]
+  told_ = [told_of(*one_[:3]) for one_ in [*notices, *[[said, "warn", float(n)] for n, said in enumerate((is_off(), halts())) if said]]]
   those = [v for v in views() if v.name != "Input" and v.stands()]
   floats = [node for v in those if v.floats for node in [guarded(v.kit, v.name, v.draw)] if node is not FAILED]
   whole_ = next((v for v in reversed(those) if v.room), None) or next((under for v in those if v.floats and (under := one(v.was)) and under.room), None)
@@ -68,7 +72,7 @@ def screen(below):
 
 def is_first():
   """Whether nobody said a word here yet, so that the input stands in the middle with what one asks first."""
-  return fresh() and not unsent() and not questions()
+  return fresh() and not unsent() and not questions() and not halts()
 def opening(over_, told_, floats):
   """What to do here, the place to say it and its keys, as one thing. It goes to the foot with the first message."""
   wide, me.width = me.width, min(me.width, 84)
@@ -99,7 +103,7 @@ def top(below):
   off = homed(stands_off()).removeprefix(f"{folder}/{last}/")
   first, name = is_first(), view.talk.name if view.talk.name != "main" or len(near()) > 1 else ""  # the only session of a folder needs no name
   why = [("a newer furb is here  ", "dim"), ("take it", "accent", "newer")] if me.newer else []
-  if not me.linked or view.id and not view.talk.come: why = [*shine("loading the session" if me.linked else me.why or "starting", "warn"), (f" {seconds(me.now - (me.since or me.began))}", "dim")]
+  if not me.linked or view.id and not view.talk.come: why = [*shine("loading the session" if me.linked else "gone" if me.why else "starting", "warn"), (f" {seconds(me.now - (me.since or me.began))}", "dim")]
   if not breadth() and (not why or me.width >= 80):  # with no side beside the talk
     others_ = [s for s, _ in near() if s["id"] != view.id]
     beside_ = [(*one_[:2], "view sessions") for one_ in counted([s for s, _ in near()])]  # with the one in view, as each other count of them
@@ -156,7 +160,7 @@ def room(below):
   rows[last:last] = new = unsent()  # above what runs, as it will stand once the log has it
   keys[last:last] = map(key_of, new)
   if not rows and me.barred and not view.id: return middle(text((me.barred, "warn")))
-  if not rows or not new and fresh(): return middle(show("welcome") if t.come else text(*shine("Loading the session", "dim")) if me.now - me.began >= 1 else again(1) or "")
+  if not rows or not new and fresh(): return middle("" if halts() else show("welcome") if t.come else text(*shine("Loading the session", "dim")) if me.now - me.began >= 1 else again(1) or "")
   if news.opens and reaches(lets.most, lambda: vars(me).update(near=me.now)): return middle(text(*shine("Loading the session", "dim")) if me.now - me.near >= 1 else again(1) or "")
   if folds != sight.folds: sight.folds = {**folds}; sight.drawn.clear()  # what he opens shows at once, and also while the link is cut
   settles()
