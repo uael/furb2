@@ -839,6 +839,12 @@ def far(hand):
   h.key("end"); h.rests(); v = h.own["one"]("Context"); assert "part 399" in h.page and "Repair the total" not in h.page and v.at == len(v.shown) - 1 and v.hid > 0, (v.at, len(v.shown), v.hid)
   h.key("home"); h.rests(); assert "Repair the total" in h.page and "part 399" not in h.page, h.page
 
+@law((CONTEXT, 'if not most: return [("━" * wide, "line")]', "most = most or 200_000"))
+def of_no_limit(hand):
+  """While nobody knows how much the model can hold the context names its size, and its bar shows no share."""
+  h = filled(hand); h.state(model="far/away", window=0, used=30000); h.rests()
+  assert h.own["context_bar"](10) == [("━" * 10, "line")] and "30k" in h.page and "%" not in h.page, h.page
+
 @law((CONTEXT, 'own_ = "" if n else how_', "own_ = how_"))
 def in_its_first_seconds(hand):
   """In the first seconds of a session the engine is not the first thing that the model reads, and its text is not here yet: the side says what there is."""

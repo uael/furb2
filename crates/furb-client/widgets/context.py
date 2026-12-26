@@ -112,8 +112,8 @@ def most_():
   s = view.talk.state
   return known_now().get("window") or s.get("window") or 0 if s.get("model") else 0
 def context_bar(wide, of=None):
-  all_ = of or filling()[1]
-  most = most_() or max(200_000, sum(all_.values()))
+  all_, most = of or filling()[1], most_()
+  if not most: return [("━" * wide, "line")]  # a share of what nobody knows would be a guess
   signs = [(sign, look_) for said, look_ in bar([(n, (KINDS | CACHE)[kind][0]) for kind, n in all_.items()], wide, most) for sign in said]
   if wide >= 20 and 0 < (at := compacts_at()) < most: signs[int(wide * at / most)] = "┿", "dim"
   return [("".join(sign for sign, _ in those), look_) for look_, those in itertools.groupby(signs, lambda one_: one_[1])]
