@@ -65,12 +65,12 @@ async def _said(*_):
 
 async def _changed():
   """No model is asked before what is new stands there."""
-  if "first" in running: return
   running[own := f"first memory{next(_count)}"] = asyncio.current_task()
   try: await _tells()
   finally: running.pop(own, None)
 
 async def _tells():
+  if "first" in running: return  # that one reads all rules
   async with _one:  # of two looks at once the older one would have the last word
     there = {who.split()[-1] for who, _ in history}
     me.files = {path: one for path, one in me.files.items() if one[1] in there}  # what a cut took away is no news

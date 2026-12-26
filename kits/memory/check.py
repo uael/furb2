@@ -9,13 +9,16 @@ def begins(w):
   assert past.count("Root rule") == past.count("Imported rule") == 1 and "Deep rule" not in past and "too: deep, deep/er" in past, past
 
 def whole(w):
-  """Each file comes once and whole, also when they are long and somebody speaks at the birth"""
+  """Each file comes once and whole, also long ones while somebody speaks and a call ends at the birth"""
   for name in "AGENTS.md", "CLAUDE.md": w.put(name, f"{name} says\n" * 2400 + f"The end of {name}")
+  w.now = 1e9
   w.born()
   w.say("Hello")
+  w.step("done", "other1", None, None)
   w.end(w.last("look"))
   w.settle()
-  assert w.past().count("The end of AGENTS.md") == w.past().count("The end of CLAUDE.md") == 1 and "The first and last" not in w.past() and "already" not in w.past(), len(w.past())
+  past = w.past()
+  assert past.count("The end of AGENTS.md") == past.count("The end of CLAUDE.md") == 1 and "The first and last" not in past and "already" not in past, len(past)
 
 def holds(w):
   """The first write in a folder waits with its program until the agent has read the rules of the nearest one, then it goes by itself, and a stop ends it"""
@@ -44,12 +47,12 @@ def stays(w):
     assert "New rule" in past and "Root rule" not in past and past.count("Deeper rule") == 1, past
 
 def changes(w):
-  """What others change in a file that the agent read comes with the next word, and its own change does not"""
+  """What others change in a file that the agent read comes with the next word, before a model is asked, and its own change does not"""
   w.go("t = await read('deep/er/a.txt', span())")
   assert "It changed" not in w.go("@Hello")
   w.put("deep/er/a.txt", "one\n2\n")
   got = w.go("@Go on")
-  assert "+2" in got and "+one" not in got, got
+  assert "+2" in got and "+one" not in got and any("+2" in text for _, text in w.sent[-2:]), got
   w.go(f"me.cwd = {str(w.folder / 'deep')!r}\nt = await read('er/a.txt')\nawait write(t.replace('2', '3'))")
   w.go("later = 1")
   assert (w.folder / "deep/er/a.txt").read_text() == "one\n3\n"
@@ -137,13 +140,6 @@ def rule(w):
   got = w.go("@More")
   assert got.count("+His new rule") == 1, got
 
-def waits(w):
-  """No model is asked before the changes stand there"""
-  w.go("await read('deep/er/a.txt', span())")
-  w.put("deep/er/a.txt", "one\n2\n")
-  w.go("@Go on")
-  assert any("+2" in text for _, text in w.sent[-2:]), w.sent
-
 def away(w):
   """After an absence the agent reads how long it was"""
   assert "went by" not in w.go("@Hello")
@@ -161,8 +157,7 @@ prove("kits/memory", {
   begins: ("if not text or text in seen", "if not text"),
   holds: ("    pause(a.id)\n", ""),
   stays: ("*wrote, *rules]", "*rules]"),
-  changes: [("path := _full(value[0])", "path := value[0]"), ('re.sub("^~(?=/)", me.places[0], path)', "path")],
+  changes: [("path := _full(value[0])", "path := value[0]"), ('re.sub("^~(?=/)", me.places[0], path)', "path"), ('running[own := f"first memory{next(_count)}"] =', '_, own =')],
   beside: ("if value[2:]", "if 0"),
   rule: ("async with _one:", "if 1:"),
-  waits: ('running[own := f"first memory{next(_count)}"] =', '_, own ='),
 }, files=FILES)

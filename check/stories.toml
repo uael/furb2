@@ -4853,7 +4853,7 @@ in three: say Again
 holds/20 grep topsecret stolen'''
 keys = '''engine count 9 | A key or a token that was seen in the work is left out of what a compact keeps
 $ PYTHONPATH=check uv run -q --no-project -p 3.14 python -B kits/compact/check.py
-see holds No key goes into what it keeps'''
+see holds The newest work stays word for word but for a key'''
 windows = '''core count 9 | On Windows furb says that it does not run there, and names the way that works
 $ cat README.md
 see on Windows through WSL'''
