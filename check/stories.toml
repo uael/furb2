@@ -3741,7 +3741,7 @@ say Which color did I choose for the garden door?
 holds/90 furb log main --last 4 | grep -i "blue"'''
 anew = '''client window 3 | /clear leaves the talk empty at once in each window, but for what runs on and what that says, and one press leads to what stood there
 model say("Blue it is")
-model r = await bash("until test -e go; do sleep 0.2; done; echo ready")\nsay("the slow one is " + r.strip())
+model r = await bash("until test -e go; do sleep 0.2; done; echo ready")\nsay("the slow one is " + r.strip() + ". Which one next?")
 open
 send Hello
 see Blue it is
@@ -3753,13 +3753,15 @@ see until test
 $ touch go
 window 1
 see the slow one is ready
-gone Blue it is
+see 1 asks you
 send /clear
 see Read what stood here before
-gone Done
+gone asks you
+kill daemon
 open
 see Read what stood here before
 gone Blue it is
+gone asks you
 window 1
 press Read what stood here before
 see the slow one is ready
@@ -3767,7 +3769,6 @@ key esc
 gone the slow one is ready
 send Fresh
 see heard: Fresh
-gone the slow one is ready
 unread Blue it is
 read past('words') finds it'''
 [many-agents]

@@ -204,7 +204,12 @@ impl Stand {
     for call in &step.calls {
       match call.kind() {
         "commands" => self.commands = call.row,
-        "told" if call.text(1) == "past" => self.past = call.row,
+        "told" if call.text(1) == "past" => {
+          self.past = call.row;
+          if call.text(2).starts_with("A person began anew") {
+            self.said = None; // /clear leaves no question of before, and a compact keeps the words
+          }
+        }
         "say" if call.text(1).is_empty() || call.text(1).starts_with('@') => {
           let name = self.name.clone();
           self.speaks(&name, call.text(3), call.at);
