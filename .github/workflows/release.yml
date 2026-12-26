@@ -1,0 +1,60 @@
+# A release of a commit on main: built on a machine of each system, joined, and tried on each as a stranger installs it. It ends as a draft that only the owners see, with its text to edit.
+# To give it to all: raise the version in Cargo.toml, `gh workflow run release.yml`, look at the draft on the page of releases, and press Publish.
+name: release
+on: { workflow_dispatch: }
+permissions: { contents: read }
+env: { GH_TOKEN: "${{ github.token }}" }
+jobs:
+  part:
+    strategy:
+      matrix:
+        include:
+          - { target: aarch64-apple-darwin, on: macos-15 }
+          - { target: x86_64-unknown-linux-musl, on: ubuntu-24.04 }
+          - { target: aarch64-unknown-linux-musl, on: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - name: The interpreter that interpreter.lock names
+        run: |
+          sums=$(sed -n '/^\[outputs\]/,$s/^"\(.*\)" = "\(.*\)"$/\2  \1/p' crates/furb-agent/interpreter/interpreter.lock)
+          gh release download "interpreter-$(echo "$sums" | head -c 12)" -D ~/.cache/furb/interpreter
+          cd ~/.cache/furb/interpreter && echo "$sums" | shasum -a 256 -c
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q > /dev/null && sudo apt-get install -yq --no-install-recommends musl-tools > /dev/null
+      - run: rustup target add ${{ matrix.target }}
+      - run: python3 -B release/make.py part ${{ matrix.target }} out/${{ matrix.target }}
+      - uses: actions/upload-artifact@v7
+        with: { name: "part-${{ matrix.target }}", path: out, retention-days: 1, if-no-files-found: error }
+  join:
+    needs: part
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/download-artifact@v8
+        with: { pattern: "part-*", merge-multiple: true, path: parts }
+      - run: python3 -B release/make.py join parts out
+      - uses: actions/upload-artifact@v7
+        with: { name: release, path: out, if-no-files-found: error }
+  try:
+    needs: join
+    strategy: { fail-fast: false, matrix: { on: [macos-15, ubuntu-24.04, ubuntu-24.04-arm] } }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/download-artifact@v8
+        with: { name: release, path: out }
+      - run: sh release/try.sh out
+  draft:
+    needs: try
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { name: release, path: out }
+      - run: gh release create "v$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml)" --draft --target "$GITHUB_SHA" --generate-notes out/*
