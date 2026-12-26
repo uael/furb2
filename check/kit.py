@@ -1,7 +1,7 @@
 """A kit for real, with no furb and no build: its agent side runs under the engine, and its commands, its files and its look.py on this machine.
 uv run -q --no-project -p 3.14 python -B check/kit.py kits/watch 'watch("date", 5)' +60 '/watch("ls")' '@Is it on?'
 Each step is a program of the agent, +60 for a minute that goes by, /name(..) for a command of a person, @words of his, or =value for his answer. It prints all that the agent reads, in a new folder that it names. kits/README.md says how a test takes it."""
-import json, os, pathlib, re, shutil, signal, subprocess, sys, tempfile, tomllib
+import ast, json, os, pathlib, re, shutil, signal, subprocess, sys, tempfile, tomllib
 import engine
 
 LOOK = "import json, sys; folder, name, words = json.load(sys.stdin); sys.path.insert(0, folder); import look; print(json.dumps(getattr(look, name)(*words)))"
@@ -80,9 +80,18 @@ class Kit(engine.World):
     self.settle()
     return "\n\n".join(f"#{who}\n{text}" for who, text in self.heap.furb.history[before * (heap is self.heap):])
 
+def kept(folder):
+  """The names of `me` under which a kit keeps a thing of its own."""
+  text = file.read_text() if (file := folder / "agent.py").exists() else ""
+  return {k.value for one in ast.walk(ast.parse(text)) if isinstance(one, ast.Call) and ast.unparse(one.func) == "vars(me).update" for k in next(d for d in ast.walk(one) if isinstance(d, ast.Dict)).keys if isinstance(k, ast.Constant)}
+
 def prove(kits, laws, **words):
-  """Each law holds on the kit as it stands, and breaks with its planted fault: (old, new) in a file of that kit."""
+  """Each law holds on the kit as it stands, and breaks with its planted fault: (old, new) in a file of that kit. Neither the engine nor another kit of furb keeps a thing under the same name of `me`."""
   blind = 0
+  known = {"the engine": {"zone", *re.findall(r"\bme\.(\w+)", engine.TEXTS[0])}} | {one.name: kept(one) for one in (engine.HOME.parent.parent / "kits").iterdir()}
+  for own in [pathlib.Path(one).resolve() for one in kits.split()]:
+    for other, names in known.items():
+      if other != own.name.removeprefix("furb-") and (both := kept(own) & names): raise SystemExit(f"{own.name} and {other} both keep me.{' and me.'.join(both)}, so each changes that of the other: give one of them another name")
   for law, plant in laws.items():
     law(Kit(*kits.split(), **words))
     try: law(Kit(*kits.split(), plant=plant, **words))
