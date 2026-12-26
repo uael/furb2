@@ -203,9 +203,9 @@ class Service:
 
   def passes(self, words):
     """From one moment to the next at which furb has to act: shortly before the service lets go of what it holds for an agent, furb has real time to ask again, however full the machine is. The daemon wakes by a look at its socket."""
-    left, tried = self.seconds(words), set()
-    subprocess.run(["sleep", "1.5"])  # what kept the ask before this one warm looks once a second whether a newer one came. A program of its own is as late as that one on a full machine
+    left, tried, heard = self.seconds(words), set(), -1
     while left > 0:
+      if heard != (heard := sum(one["kind"] == "reply" for one in self.asked())): subprocess.run(["sleep", "1.5"])  # what kept the ask before this one warm looks once a second whether a newer one came, and what a reply did, as a cut, ends what kept it. A program of its own is as late as that one on a full machine
       now, ends = time.time() + self.skipped, self.ends()
       at = min((until - 25 for until in ends.values() if until - 25 > now and until not in tried), default=now + 300)
       by = min(left, max(1, at - now))

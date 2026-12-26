@@ -755,6 +755,7 @@ impl Core {
     let gone: Vec<String> = one.stand.open.iter().filter(|(row, _)| back && !stand.open.contains_key(row)).map(|(row, open)| format!("{}{row}", open.kind)).collect();
     let taken: Vec<(String, String)> = one.stand.asked.iter().filter(|(name, _)| back && !stand.asked.contains_key(*name)).map(|(name, key)| (name.clone(), key.clone())).collect();
     let other = one.stand.model != stand.model;
+    let cut = stand.cuts.last() > one.stand.cuts.last();
     let over = one.stand.open.iter().any(|(row, open)| open.kind == "reply" && !stand.open.contains_key(row));
     for name in gone {
       self.holds(id, "stop", &name);
@@ -803,6 +804,9 @@ impl Core {
       self.kept(id, &key, row, again);
     }
     self.rows(id, rows);
+    if cut {
+      self.cools(id);
+    }
     for call in todo {
       self.others(id, &call);
     }
@@ -1015,13 +1019,19 @@ impl Core {
         }
       }
       kind => {
-        // The program of the last reply lives on to keep the past of the model warm, and nobody pays for one that rests.
-        if kind != "resume" && call.text(1).is_empty() && let Some(one) = self.sessions.get(id) && row_of(&one.stand.reply).is_some_and(|row| !one.stand.open.contains_key(&row)) {
-          self.acts.push(Act::Stop { id: id.to_owned(), name: one.stand.reply.clone(), anew: None });
+        if kind != "resume" && call.text(1).is_empty() {
+          self.cools(id);
         }
         self.holds(id, kind, call.text(1));
         self.heard(id, call.row);
       }
+    }
+  }
+
+  /// Ends the program of the last reply, which lives on to keep the past of the model warm: nobody pays for one that rests or that no reply reads again.
+  fn cools(&mut self, id: &str) {
+    if let Some(one) = self.sessions.get(id) && row_of(&one.stand.reply).is_some_and(|row| !one.stand.open.contains_key(&row)) {
+      self.acts.push(Act::Stop { id: id.to_owned(), name: one.stand.reply.clone(), anew: None });
     }
   }
 

@@ -40,7 +40,7 @@ The classes: `cut` (the maker left in the middle: what ran, ran, and the agent i
 
 What the host holds:
 
-1. **`done` ends the reply, and not the end of the process.** It can live on for some minutes to keep the cache warm. Leave it and its folder alone: it ends by itself, and at once when the next reply of the agent begins. When the agent is paused or its session ends, stop it as in 4: nobody pays for a past that rests.
+1. **`done` ends the reply, and not the end of the process.** It can live on for some minutes to keep the cache warm. Leave it and its folder alone: it ends by itself, and at once when the next reply of the agent begins. When the agent is paused, its past was cut or its session ends, stop it as in 4: nobody pays for a past that rests.
 2. **A process that is gone with no `done`:** with no `text` in `out` begin it again in the same folder, else take it as `cut: the program stopped`.
 3. **When the model or a setting of the kit changes before the first `text`,** stop it and begin another one in a new folder. So a person who takes another model or signs in ends each wait.
 4. **A stop** is SIGTERM to its group, and SIGKILL two seconds later.
