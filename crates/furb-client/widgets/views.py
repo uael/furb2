@@ -174,6 +174,10 @@ def model_now(named=None):
   whole_ = view.talk.state.get("model", "") if named is None else named
   name = max((m["name"] for m in given("models", 60) or [] if whole_ == m["name"] or whole_.startswith(m["name"] + "/")), key=len, default=whole_)
   return name, whole_[len(name) + 1:]
+def known_now():
+  """All that is known of the model of the session. It is asked for at each key, and with the key of a service there are hundreds of models: so one way through the list, and no other place seeks in it."""
+  name, _ = model_now()
+  return next((m for m in given("models", 60) or [] if m["name"] == name), {})
 def takes_model(name, level=""):
   """The next reply takes it. After one that failed the agent goes on with it at once."""
   run("me.model = {name}", name=name + ("/" + level) * bool(level))

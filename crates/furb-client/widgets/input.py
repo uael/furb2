@@ -152,9 +152,7 @@ def values(w, low):
     case "effort": return [[one_, ""] for one_ in efforts()]
     case "kit": return [[k["name"], k["about"]] for k in me.kits.values()]
   return [pair for kit_, f, _ in doors.get(("completes", kind), []) for got in [guarded(kit_, kind, f, low)] if got and got is not FAILED for pair in got]
-def efforts():
-  name, _ = model_now()
-  return next((["default", *m["efforts"]] for m in given("models", 60) or [] if m["name"] == name and m["efforts"]), [])
+def efforts(): return ["default", *those] if (those := known_now().get("efforts")) else []
 
 def sessions_named(name=None):
   """The sessions that he can name, or those of one name: that of this project first, as an agent takes the name too, and then the newest."""
@@ -578,7 +576,7 @@ def goes_out(name):
     (model or "no model" * me.linked, "" if model else "warn", "view model"), *show("model"), *[("  ", ""), (level, "dim", "key f3")] * bool(level), *show("place")]
 def pays():
   """The account that serves the model, at the end of that row while no side tells it."""
-  name = next((m.get("by") for one_ in [model_now()[0]] for m in given("models", 60) or [] if m["name"] == one_), "")
+  name = known_now().get("by")
   return [(f"  account {name}", "faint", "orders /usage")] if name in [a["name"] for a in me.accounts] and me.width >= 70 and not breadth() and not draft.python else []
 def quiet():
   """What he can bring back, at the end of the row under the input."""

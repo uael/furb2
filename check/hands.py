@@ -542,7 +542,7 @@ def sought(hand):
   assert "2 lines more" in row and "kid" in row and "paint" not in h.page and any("accent" in h.finds("wall", n, look=True) for n in (0, 1)), h.page
   h.key("enter"); assert h.draft.startswith("Look at this:") and "Messages" not in h.page, (h.draft, h.page)
   h.key("esc"); h.key("ctrl+u"); h.key("ctrl+r"); assert "paint" in h.page, h.page
-@law((INPUT, '["default", *m["efforts"]]', 'm["efforts"]'), (INPUT, 'level if level != "default" else ""', "level"), (VIEWS, "self.at = self.at or now_ or \"\"", "pass"), (VIEWS, "(beside, \"accent\"), ", ""))
+@law((INPUT, 'return ["default", *those]', 'return [*those]'), (INPUT, 'level if level != "default" else ""', "level"), (VIEWS, "self.at = self.at or now_ or \"\"", "pass"), (VIEWS, "(beside, \"accent\"), ", ""))
 def thinks(hand):
   """The list of how much a model can think begins at what holds now, also when that is what the model takes by itself, and beside the levels of a model it stands that it is the current one, in a narrow window too."""
   h = hand(wide=70); h.gives["models"].append(h.gives["models"][-1] | {"name": "one-of-a-longer-name-too"}); h.rests(70); row = lambda name: next((r for r in h.page.split("\n") if name in r), ""); h.rests()
@@ -638,7 +638,7 @@ def in_its_first_seconds(hand):
   h = filled(hand); h.gives["context"] = [{"name": "@ada", "head": "Hi", "size": 2, "text": "Hi"}, {"name": "furb", "head": "", "size": 90, "text": "How to\nclass Engine: pass"}]
   h.state(used=40000); h.rests(30); h.rests(); assert "Engine" in h.page and "Talk" in h.page, h.page
 
-@law((CONTEXT, 'for name in [model_now()[0]] for m in given("models", 600) or [] if m["name"] == name', 'for m in given("models", 600) or [] if m["name"] == model_now()[0]'))
+@law((VIEWS, "  name, _ = model_now()\n  return next((m for m in given(\"models\", 60) or [] if m[\"name\"] == name), {})", "  return next((m for m in given(\"models\", 60) or [] if m[\"name\"] == model_now()[0]), {})"))
 def many_models(hand):
   """With a provider of 500 models a letter that he types is there as fast as with three: no draw asks for the model of now once for each of them."""
   h = filled(hand); h.gives["models"][:0] = [{"name": f"far/{n}", "kit": "openai", "efforts": [], "window": 200000, "version": "", "by": "ada", "why": ""} for n in range(500)]; h.rests(700); h.rests()

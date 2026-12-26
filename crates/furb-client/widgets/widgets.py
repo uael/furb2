@@ -85,8 +85,7 @@ draws("offers")(lambda below: None)  # what a kit offers to begin with, below th
 @draws("welcome")
 def welcome(below):
   """What a new session asks, and which model answers as whom."""
-  name = model_now()[0]
-  one_, at = next((m for m in given("models", 60) or [] if m["name"] == name), {}), homed(rooted())
+  name, one_, at = model_now()[0], known_now(), homed(rooted())
   who = next((a.get("who") for a in me.accounts if a["name"] == one_.get("by")), "")
   answers_ = (f"{name} is not ready. {one_['why']}", "bad", "view model") if one_.get("why") else (f"{name} answers as {who}", "dim") if who else ("No model is chosen yet", "warn", "view model") if not name and me.linked else ""
   return column(text("What shall we do", *[" in ", (at.rpartition("/")[2] or "/", "bold", "folder")] * (at != "~"), "?", lead="  "), text(answers_, lead="  ") if answers_ else None)
