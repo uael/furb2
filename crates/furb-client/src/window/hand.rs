@@ -8,6 +8,8 @@ use std::mem;
 
 /// How long the pointer rests on a thing before its widgets hear of it.
 const REST: f64 = 0.35;
+/// How long after its move the pointer can still begin a rest, on what comes to stand there.
+const MOVED: f64 = 5.0;
 /// How long two presses in one place count as one of two.
 const TWICE: f64 = 0.4;
 /// How often the feed moves by a row while a drag stands at its edge.
@@ -21,8 +23,8 @@ pub(super) struct Hand {
   by_key: bool,
   /// The shape that the pointer has.
   shape: &'static str,
-  /// It moved with no button down. A tap, a wheel and a page that slides begin no rest: a phone sends no more than a press, and there a tip would stand for ever.
-  moves: bool,
+  /// Until when its last move with no button down can begin a rest. A tap and a wheel begin none: a phone sends no more than a press, and there a tip would stand for ever.
+  moves: f64,
   /// The number of the thing on which it rests, as the widgets heard it, or 0. They hear too when it leaves, whatever a press or a drag did meanwhile.
   rests: u32,
   /// It stood still since the feed moved under it, and stands on nothing until this moment.
@@ -57,7 +59,7 @@ impl Hand {
           if found.is_none() {
             return events.add(&("pull", if down { -3 } else { 3 }));
           }
-          (self.at, self.moves) = (found, true);
+          (self.at, self.moves) = (found, now() + MOVED);
           return Ok(());
         }
         ("key", "enter" | "tab") if by && let Some((x, y)) = at => {
@@ -82,7 +84,7 @@ impl Hand {
     if what != "wheelup" && what != "wheeldown" {
       self.still = None;
     }
-    (self.at, self.moves) = (Some((x, y)), what == "move");
+    (self.at, self.moves) = (Some((x, y)), if what == "move" { now() + MOVED } else { 0.0 });
     let name = painter.named(painter.at(x, y)).to_owned();
     let caret = name.strip_prefix("caret ").and_then(|at| at.parse::<usize>().ok());
     let held = if what == "up" { self.held.take() } else { self.held.clone() };
@@ -148,7 +150,8 @@ impl Hand {
     if new {
       (self.redraw, self.later) = (true, None);
     }
-    if mem::take(&mut self.moves) && self.later.is_none() && self.rests != over && !name.is_empty() && !caret && let Some((x, y)) = self.at {
+    if now() < self.moves && self.later.is_none() && self.rests != over && !name.is_empty() && !caret && let Some((x, y)) = self.at {
+      self.moves = 0.0;
       self.later = Some((json!(["rest", name, x / room.column, y]), now() + REST));
     }
     if self.rests != 0 && self.rests != over {
