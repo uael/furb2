@@ -1,0 +1,6 @@
+plants-2: holds (60.1 s, 77 of processor)
+breaks-6: holds (62.7 s, 66 of processor)
+plants-4: holds (69.1 s, 104 of processor)
+size: holds (1.5 s, 1 of processor)
+drives-2: holds (10.1 s, 0 of processor)
+reload_memory: holds (29.0 s, 13 of processor)
