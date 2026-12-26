@@ -16,6 +16,8 @@ Read the part of a kit before you build more of it. Each decision was held by a 
 | A row says `no news 48m` after 20 minutes of work with no change, answer, word to a person or commit | 85. `no result` (40): it reads as a failure |
 | A row says what an agent is for: the first sentence of its first task that no other agent was given too. An expert is there for the paths that it owns | 88. The first sentence alone (45): of 14 agents nine began with the same words. A word that who begins one must write (55) |
 | A `consult` that is stopped while its agent begins ends that agent | Nobody else knows its name |
+| An agent begins as a copy of one of another session | 35. The daemon can do it, and `fork()` copies only the agent that calls it |
+| `/pause` holds a program before a line that he chooses | 20 |
 
 ## compact
 
@@ -23,13 +25,9 @@ Read the part of a kit before you build more of it. Each decision was held by a 
 |---|---|
 | One question with a type: `keep`, `know`, and a field for each kit that asks something, such as `skills_off` | 88. A sentence with no field (62): a model answers what the type asks. A question for each kit (60): each reads the whole past again |
 | What a kit gives as work, such as lessons, is awaited first, while the past is whole. Then the question, then the cut | 90. The choice first (40): what is learned changes the texts that were chosen |
-| A question of a kit that fails is asked the next time. A choice that is stopped comes again once the past grew by a sixth | 88 |
 | Other work waits meanwhile, and only a person is answered | 92. In turns with it (30): a model read four more files, and the past that had to shrink doubled |
-| Beside what `keep` names, 20,000 tokens at least stay word for word, but never past `start` | 86. 5,000 (40): nothing of the work of an owner stood after it |
-| A task that ended can stay, and says that it is over. What the agent asked itself never stays | 88. As it stood (0): a small model answered the question of its compaction again, and that went out as the answer to a person |
 | Of the names that programs bound the newest that were kept stand with their use, 6,000 characters, older ones by name | 90. All with their use (45): one agent began with 17,700 characters of them |
 | `start` binds the whole first request. When it is over: less stays word for word, then the heaviest skills go off by name, then of long asks the two ends stay. It is filled to 90 %, since a size is estimated until the model counts it. What kits say behind each cut took 3,000 to 10,000 tokens: measure it once, and leave it free the next time | 88. Only to tell it (40): nobody follows a notice. To drop its own agent files too (20) |
-| The newest six images that people showed stay, and older ones by name | 78. All (40): 15 of them were 18,000 tokens at each reply |
 
 ## memory
 
@@ -40,11 +38,8 @@ Read the part of a kit before you build more of it. Each decision was held by a 
 | The setting `without` names files that no agent reads, since they speak to another program | 88. A CLAUDE.md that takes in AGENTS.md is always one (60): in one of three real projects it holds rules for all |
 | The setting `also` names the rules that another program reads, some 20 tokens each, and `/import` proposes it | 86. A copy (55): two homes. Each name of other programs by itself (50): eight files more in each look |
 | A copy of a project is known by the first line of its agent file, and a step there counts in the folder that it copies | 87. Tell each (20): 30,000 tokens in an hour. Nothing (55) |
-| A write waits with its program until the rules were read, and then goes as it stands or is refused. That of a person goes at once | 90. Refused at once (80): each reply was paid twice. It goes by itself (60): rules are read and not weighed |
 | After a compaction only the rules of a folder stay in which the agent wrote since the last one and that no other agent owns | 90. Also those of others (60): six to ten files |
 | Who owns a folder is an agent whose `me.cwd` it is, else the table of the kit for teams | 86. A list in a setting (45) |
-| A rule that changed is told within a minute of work to who works there or owns it. Elsewhere one line names it once | 86. Each change to each reader (40): one file changed 19 times in three hours |
-| Of a file that others changed an agent reads the lines, the smallest first, 4,000 characters for a turn, and of the rest the names. The end of a command brings the same after half an hour with no turn. No hand is named, since a formatter changes files too | 89. The names alone (40): 5 of 246 were looked at. With no bound (55): a branch that moved tells its whole diff |
 | The `AGENTS.local.md` of a folder is the ledger of its owner, who alone reads it | 88. Read by each who works there (30): it stood in the past of seven others |
 | An agent that began bare reads the files of the project at its first step in a folder, and never those of the person | 85. Nothing for good (40) |
 

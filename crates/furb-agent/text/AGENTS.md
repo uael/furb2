@@ -2,13 +2,13 @@
 
 Each line here is paid at each reply of each agent of everybody who uses furb. Load `model-text` for the words and `design-agent` for how an agent runs. What only this repository needs never stands here.
 
-- `engine.min.py` is `engine.py` without its comments, and what a model reads. It counts whole against its bound of 4,000 tokens, and the area of the engine against one of its own: `uv run -q check/bounds.py` says both.
+- `engine.min.py` is `engine.py` without its comments, and what a model reads. It counts whole against a bound, and the area of the engine against one of its own: `uv run -q check/bounds.py` says both.
 - The faults of `check/engine.py` quote lines of `engine.py` and `kernel.py`, and those of each `check.py` lines of its kit. After you change a line run both, also as the owner of another part: `uv run -q --no-project -p 3.14 --with python-minifier python -B check/engine.py 40`. No word of `engine.py` is the name of a kit.
 
 ## Before a commit
 
 - The text of the tree runs in each play of everyone at once. So write a change of `engine.py` or of the kernel in one go, and prove it at once: `check/engine.py` plays each law and its fault, then makes `engine.min.py` anew and plays the laws and random walks on that. It ends with 1 when that file is new, so run it once more.
-- A fault that no scene sees is `BLIND`, and no walk seeks it: write its scene below an `@law(text, old, new)`. One whose line is gone ends the run there. Then play the `check.py` of each kit whose text or doors changed.
+- A fault that no scene sees is `BLIND`, and no walk seeks it: write its scene below an `@law(text, old, new)`. One whose line is gone ends the run there. Then play the `check.py` of each kit whose text or doors changed, and `check/wall.py engine` once, some three minutes: a check plays its kit nearly alone, so two kits that broke each other were green in both.
 - Look at the bounds before the commit, and take lines out of the part that you change, by a simpler idea. A docstring whose words stand in `kits/README.md` too goes first, since only who writes a kit needs it.
 - **A new text takes what an older one packed.** `pack()` of the kernel gives the past, the asks, the news, what is held, the open calls and each name, and `unpack()` of the newer text takes them at the next compact. So a field whose form changes takes a new name, with its default, and a Text or a call that was packed with other values must still open. No name is taken for granted before `begin`. A kit reads what crossed by `vars(me).update({..} | vars(me))`. What cannot be taken raises in the step of `begin`: what becomes of the session then only a play on the real program shows, since the daemon decides it.
 - What stands before the ask of an agent is the same for all that begin there: one number of a row, one name or one time in it costs each 15,000 to 38,000 tokens. The story `many-agents.alike` holds it.
