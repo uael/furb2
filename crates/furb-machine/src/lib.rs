@@ -78,12 +78,6 @@ pub fn held(path: &Path) -> io::Result<Option<File>> { base::held(path) }
 /// Each one that takes the lock signs anew, since the file keeps the name of the one before.
 pub fn sign(lock: &File) -> io::Result<()> { job::processes::sign(lock) }
 
-/// Whether the process that wrote itself last into the file at `path` by [`sign`] still lives, also as another program since. It takes no lock,
-/// so it never keeps one from who begins at this moment.
-///
-/// A new holder has the lock before it signs, so for a moment this speaks of the one before.
-pub fn signer_lives(path: &Path) -> bool { job::processes::Leader::stands(path, 0) }
-
 /// Takes the lock of the file at `path` from the process that holds it, which ends with no word before, and says whether one was ended.
 ///
 /// This stands in the row for the lock before that one ends. So of many that begin again the moment it is gone, as each window does, none comes first.

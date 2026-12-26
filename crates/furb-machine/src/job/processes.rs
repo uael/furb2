@@ -28,7 +28,7 @@ impl Leader {
   pub(crate) fn read(file: &File, place: u64) -> Option<Self> {
     let (mut id, mut born) = ([0; 4], [0; 8]);
     file.read_exact_at(&mut id, place).ok()?;
-    // A claim of an older build ends before the birth.
+    // After a kill a claim can end before the birth.
     let born = file.read_exact_at(&mut born, place + 4).map_or(0, |()| u64::from_le_bytes(born));
     Some(Self { id: Pid::from_raw(i32::from_le_bytes(id))?, born })
   }

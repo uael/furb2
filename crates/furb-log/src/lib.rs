@@ -18,8 +18,10 @@ use std::{fs, ops::RangeInclusive, path::{Path, PathBuf}};
 /// The letters `furb`, as the `application_id` of the file, so no file of another program is taken for a log.
 const FURB: i32 = i32::from_be_bytes(*b"furb");
 
-/// The version of the tables. A log of another version is refused and stays as it is. A table more needs none.
-const VERSION: i64 = 100;
+/// The version of all that a home keeps of its sessions: the rows of a log with the events and calls in them, what crosses into a new memory by `pack()` of the
+/// kernel, the index, and what a daemon says to an engine that was born before it. Who changes one of these takes the next number. A home or a session of another
+/// one is refused and stays as it is: nothing brings it up. A table more needs none.
+const VERSION: i64 = 101;
 
 /// Only `F_FULLFSYNC` reaches the disk on macOS. A log that rests takes no memory for pages that the system keeps anyway.
 const COMMITS: &str = "pragma journal_mode = wal; pragma synchronous = normal; pragma fullfsync = on; pragma journal_size_limit = 1048576; pragma cache_size = -256;";
@@ -82,22 +84,26 @@ pub struct Step {
   pub calls: Vec<Entry>,
 }
 
+/// Whether a file is still empty. One of another program or of another version is a fault for a person, which ends with `to`: what he can do.
+fn begins(db: &Connection, to: &str) -> Result<bool> {
+  let (made, version, tables): (i32, i64, i64) = db.query_row("select application_id, user_version, (select count(*) from sqlite_master) from pragma_application_id, pragma_user_version", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+  if tables > 0 && (made, version) != (FURB, VERSION) {
+    return Err(Fault(format!("Another furb made this, with the version {version}, and this one knows {VERSION} alone. Nothing was changed. {to}")));
+  }
+  Ok(tables == 0)
+}
+
+/// Takes a file whose tables are made next for one of this furb, or says why it is none, with `to` as what he can do.
+pub fn takes(db: &Connection, to: &str) -> Result<()> {
+  if begins(db, to)? { Ok(db.execute_batch(&format!("pragma application_id = {FURB}; pragma user_version = {VERSION};"))?) } else { Ok(()) }
+}
+
 impl Log {
   /// Opens a log, or begins one where nothing stands. A file of another program, or a log of another version, stays as it is.
   pub fn open(path: &Path) -> Result<Self> {
-    let mut db = Connection::open(path)?;
-    let (made, version): (i32, i64) = db.query_row("select application_id, user_version from pragma_application_id, pragma_user_version", [], |r| Ok((r.get(0)?, r.get(1)?)))?;
-    let empty: i64 = db.query_row("select count(*) from sqlite_master", [], |r| r.get(0))?;
-    if (made, version) != (FURB, VERSION) && empty > 0 {
-      return Err(Fault(format!("{} is no log that this furb knows: it has the version {version}, and this furb knows {VERSION}. Nothing was changed", path.display())));
-    }
-    db.execute_batch(COMMITS)?;
-    let to = db.transaction()?;
-    if empty == 0 {
-      to.execute_batch(&format!("pragma application_id = {FURB}; pragma user_version = {VERSION};"))?;
-    }
-    to.execute_batch(include_str!("tables.sql"))?;
-    to.commit()?;
+    let db = Connection::open(path)?;
+    takes(&db, &format!("Begin a new session in place of {}", path.display()))?;
+    db.execute_batch(&[COMMITS, include_str!("tables.sql")].concat())?; // a kill between two tables leaves the next open the rest
     Ok(Self { db, path: path.to_owned() })
   }
 
@@ -105,8 +111,8 @@ impl Log {
   /// an empty one.
   pub fn reads(path: &Path) -> Result<Self> {
     let beside = there(fs::metadata(path)).map_err(Fault::at(path))?.map(|_| Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)).transpose()?;
-    let made = beside.as_ref().map_or(Ok(0), |db| db.query_row("select count(*) from sqlite_master", [], |r| r.get::<_, i64>(0)))?;
-    let Some(db) = beside.filter(|_| made > 0) else {
+    let new = beside.as_ref().map_or(Ok(true), |db| begins(db, "Begin a new session in its place"))?;
+    let Some(db) = beside.filter(|_| !new) else {
       let db = Connection::open_in_memory()?;
       db.execute_batch(include_str!("tables.sql"))?;
       return Ok(Self { db, path: path.to_owned() });
@@ -232,7 +238,7 @@ impl Log {
           let Some(past) = one.said.get(2).and_then(|names| names.get(PAST)?.get(1)).filter(|_| asked.is_empty()) else { continue };
           let begins = self.all("kind = 'told' and by = 'first' and row between ? and ? order by row", params![one.row, span.end()])?;
           let stays: Vec<Vec<(String, String)>> = serde_json::from_value(self.whole(vec![past.clone()])?.into())?;
-          return Ok(begins.iter().map(|one| (one.text(1).to_owned(), one.text(2).to_owned())).chain(stays.into_iter().flatten().filter(|(name, _)| !name.ends_with("first"))).collect());
+          return Ok(begins.iter().map(|one| (one.text(1).to_owned(), one.text(2).to_owned())).chain(stays.into_iter().flatten()).collect());
         }
         let (_, _, same, new): (String, String, usize, Vec<(String, String)>) = serde_json::from_value(one.said.into())?;
         asked.push((same, new));

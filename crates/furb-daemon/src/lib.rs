@@ -300,7 +300,7 @@ impl Shell {
       Act::Types { face, key, of, text } => say(self.logins.types((face, key), &of, &text)),
       Act::Spare(id) => {
         self.spares.does(&id.clone(), false, move || {
-          if let Err(why) = site.spares(&id) {
+          if let Err(why) = site.spares(&id) && site.folder(&id).exists() { // a removal meanwhile takes the copy away too
             site.tells(format!("{id} has no new second copy: {why}"));
           }
         });

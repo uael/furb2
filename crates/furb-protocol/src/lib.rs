@@ -1002,6 +1002,7 @@ pub fn join(home: &Home, program: &Path) -> Result<(Mouth, Ears)> {
   }
   let (begun, mut started, mut failed) = (Instant::now(), None::<Child>, None::<String>);
   let before = home.0.join("before/furb");
+  let said = || fs::read_to_string(home.faults()).unwrap_or_default().lines().rfind(|line| !line.starts_with("note: ")).unwrap_or("it says nothing").trim_start_matches("furb: ").to_owned();
   loop {
     let why = match UnixStream::connect(home.socket()) {
       Ok(link) => return as_other(Mouth(link.try_clone()?), Ears(BufReader::new(link))),
@@ -1023,15 +1024,13 @@ pub fn join(home: &Home, program: &Path) -> Result<(Mouth, Ears)> {
     };
     let ended = daemon.try_wait()?;
     if ended.is_some_and(|end| !end.success()) && failed.is_none() && before.exists() {
-      let told = fs::read_to_string(home.faults()).unwrap_or_default();
-      (failed, started) = (Some(told.lines().last().unwrap_or("it says nothing").trim_start_matches("furb: ").to_owned()), None);
+      (failed, started) = (Some(said()), None);
       continue;
     }
     // A new build of furb compiles its interpreter once, which takes a loaded machine most of a minute.
-    if ended.is_some_and(|end| !end.success()) || begun.elapsed() > Duration::from_mins(2) {
-      let told = fs::read_to_string(home.faults()).unwrap_or_default();
-      let from = told.lines().count().saturating_sub(5);
-      return Err(Fault(format!("no daemon serves {}: {why}\n{}", home.0.display(), told.lines().skip(from).collect::<Vec<_>>().join("\n"))));
+    let fails = ended.is_some_and(|end| !end.success());
+    if fails || begun.elapsed() > Duration::from_mins(2) {
+      return Err(Fault(if fails { said() } else { format!("no daemon serves {}: {why}. It said last: {}", home.0.display(), said()) }));
     }
     thread::sleep(Duration::from_millis(10));
     if ended.is_some() {

@@ -13,7 +13,6 @@ const SAID: [&str; 5] = ["say", "answer", "stop", "pause", "resume"];
 const TOLD: [&str; 4] = ["told", "commands", "fault", "begin"];
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-#[serde(default)]
 pub(crate) struct Stand {
   pub(crate) row: i64,
   pub(crate) at: f64,
@@ -73,7 +72,6 @@ pub(crate) struct Stand {
 
 /// A call that waits for its end.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-#[serde(default)]
 pub(crate) struct Open {
   pub(crate) kind: String,
   pub(crate) by: String,

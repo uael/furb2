@@ -720,6 +720,7 @@ impl Index {
     let new = !path.exists();
     let (index, why) = match Self::at(&path) {
       Ok(index) => (index, new.then(|| "it was gone".to_owned())),
+      Err(why) if furb_log::damage(&path)?.is_none() => return Err(why),
       Err(why) => {
         let aside = home.join(format!("index.damaged{:.0}", furb_machine::now()));
         fs::rename(&path, &aside).map_err(Fault::at(&path))?;
@@ -764,6 +765,7 @@ impl Index {
 
   fn at(path: &Path) -> Result<Self> {
     let db = Connection::open(path)?;
+    furb_log::takes(&db, &format!("To begin anew with your settings, move `index` and `sessions` out of {}", path.with_file_name("").display()))?;
     db.execute_batch("pragma journal_mode = wal; pragma synchronous = normal;
       create table if not exists session(id text primary key, name text not null, model text not null, project text not null, folder text not null, by text not null, born real not null, ended integer not null, busy integer not null, stand text) strict;
       create table if not exists project(id text primary key, folder text not null unique) strict;

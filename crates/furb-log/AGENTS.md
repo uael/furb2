@@ -14,11 +14,12 @@ Why one agent is one file, what a step keeps and how a call is named stands in t
 
 ## Tables
 
-- `create table if not exists` passes over a table that stands, so a new column never reaches an older log. A new table needs nothing. Any other change takes the next `VERSION` of `src/lib.rs`, and a furb refuses each log of another one: it leaves each open session behind and closes the way back. Nobody writes a step that brings a log up (0, a person said so). Try a table more first (90), and ask the owner before such a change.
+- `create table if not exists` passes over a table that stands, so a new column never reaches an older log. A new table needs nothing. Any other change of a row, of the index or of what `pack()` gives takes the next `VERSION` of `src/lib.rs`, and a furb refuses each log and each home of another one: it leaves all sessions behind and closes the way back. Nobody writes a step that brings one up, nor a branch that reads an older one (0, a person said so). Try a table more first (90).
+- The version of a home is that of its index. A refused one never counts as damaged, which would set it aside: `begins` tells the two apart. What a kit keeps on `me` crosses as it is and no version shows it, so a new shape there takes a new name.
 - A text that stands by its digest, as a long one of a row `begin` does in the table `text`, holds no name of a call (92), or each equal one is another text.
 - The texts of furb and of its kits stand in `text` by their digest, and a row `born` names them, so a past plays on the very texts with which it was lived.
 - What the session is after a step stands in the one row of `stands`, written in the same commit. A copy has none, and who opens it plays its rows (`as_it_was` in `crates/furb-daemon/src/work.rs`). To ask the rows each time had 85, and a table with a place for each field 40, since each `back` and fork fills it anew.
-- A table that is worked out from rows keeps the last row that it counts, and is filled anew when that differs: an older furb adds rows without it, and a copy takes the table along and then deletes rows, so later ones pass that row again (85).
+- A table that is worked out from rows keeps the last row that it counts, and is filled anew when that differs: a copy takes the table along and then deletes rows, so later ones pass that row again (85).
 - What a reply cost is what a provider says: from 0 to a trillion counts, all else is not told, since an error there comes again at each start.
 - `USE TEMP B-TREE` in `explain query plan` says that long texts are sorted on the disk: find the rows first and then the texts by `row in (..)`. `order by row` beside such a term walks the whole log: write `+row`.
 - The keys alone answer `key >= 'a' and key < 'b'` from their index. No index holds `at`, and it costs a seek for each row: find the first row of a time by halves.
@@ -27,7 +28,7 @@ Why one agent is one file, what a step keeps and how a call is named stands in t
 - A query of several lines stands in a `.sql` file, by `include_str!`, as `tables.sql` and `follow.sql`: play it on a real log with `mode=ro` before a build.
 - What cannot be read is no empty value: only what is not there counts as none.
 - A save writes the whole memory of an agent into `heap`: 40 of 180 MB took 14 s at GitHub. Before you call a check with large memories red, look at `Dirty` in `/proc/meminfo`.
-- A test of a change starts from a log that the older build made: the story `never-lost.old-home` opens the home that a furb of 26 December 2026 left in `check/old-home.txz`, and the index too. One changed byte in `heap` gives a wrong answer with no fault.
+- One changed byte in `heap` gives a wrong answer with no fault.
 
 ## From outside the daemon
 

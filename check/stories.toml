@@ -1457,25 +1457,16 @@ say Hi
 read y = 33'''
 
 [never-lost]
-old-home = '''core real 5 | A session that an older furb left opens in the newest with its names, its words and what it waits for, takes the newest engine once it begins anew, and the ask between two of them still gets its answer
-$ tar -xJf $R/check/old-home.txz -C "$FURB_HOME" && furb sessions
-see shop
-see helper
-open 120x40
-see shop
-press shop
-see The red door is shut
-$ furb run shop@p 'print(doors(), me.cwd)'
-see 42
-$ furb run helper@p 'answer("nine lamps", "shop.ask46")'
-holds/20 furb log shop@p | grep '^nine lamps'
-$ furb say shop@p 'The green door is new'
-holds/20 furb log shop@p | grep 'say.*The green door is new'
-$ furb run shop@p 'forget([], "Two doors were told.")'
-$ furb run shop@p 'print(got, doors())'
-see nine lamps 42
-holds/20 test "$(sqlite3 "$FURB_HOME/sessions/39b91c346c02626c/log" "select count(*) from text where text = cast(readfile('$R/crates/furb-agent/text/engine.min.py') as text)")" = 1
-'''
+other-home = '''core real 9 | A home that another furb left is refused in one line that says what to do, nothing in it changes, and once its sessions are away furb begins anew with the settings
+$ furb begin one; furb ask one Hello
+see heard: Hello
+kill link
+$ sqlite3 ../h/index "pragma wal_checkpoint(truncate); pragma user_version = 99" > ../none; cat ../h/index ../h/sessions/*/log | cksum > was; furb begin two; cat ../h/index ../h/sessions/*/log | cksum | diff - was && echo "it is as it was"
+see the version 99
+see move `index` and `sessions` out of
+see it is as it was
+$ mkdir ../away; mv ../h/index* ../h/sessions ../away; furb begin two; furb ask two "Good day"
+see heard: Good day'''
 torn = '''tui window 9 | What a killed window left and nobody can read any more stays on the disk, and the next window says so
 $ mkdir -p "$FURB_HOME/waits" && printf '[{"do": "say", "te' > "$FURB_HOME/waits/x.json"
 open 100x40
@@ -1686,7 +1677,7 @@ later = '''dx real 9 | A session of a newer furb stays as it is, and the furb of
 $ furb begin one; furb ask one Hello
 see heard: Hello
 kill link
-$ log=$(ls ../h/sessions/*/log | head -1); for one in ../h/sessions/*/log; do sqlite3 $one "pragma wal_checkpoint(truncate); pragma user_version = 99"; done; cat ../h/sessions/*/log | cksum > was; furb ask one "What is it?"; sqlite3 $log "pragma wal_checkpoint(truncate)"; cat ../h/sessions/*/log | cksum | diff - was && echo "it is as it was"
+$ log=$(ls ../h/sessions/*/log | head -1); for one in ../h/sessions/*/log; do sqlite3 $one "pragma wal_checkpoint(truncate); pragma user_version = 99"; done; cat ../h/sessions/*/log | cksum > was; furb ask one "What is it?"; furb log one; sqlite3 $log "pragma wal_checkpoint(truncate)"; cat ../h/sessions/*/log | cksum | diff - was && echo "it is as it was"
 see version 99
 see it is as it was'''
 drafts = '''client window 9 | Two windows of one person keep both drafts
@@ -5072,7 +5063,7 @@ deaf = '''core real 9 | Who says something to an agent that cannot go on, or ask
 begin two
 $ furb run two "bash('sleep 4327')"
 holds/20 pgrep -f "[s]leep 4327"
-$ sqlite3 ../h/sessions/$(sqlite3 ../h/index "select id from session where name = 'two'")/log "pragma wal_checkpoint(truncate); pragma user_version = 99"
+$ sqlite3 ../h/sessions/$(sqlite3 ../h/index "select id from session where name = 'two'")/log "delete from text"; rm -f ../h/sessions/*/heap
 kill daemon
 run print("so", await ask(str, "Anybody?", "two"))
 see/9 two did not hear it

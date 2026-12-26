@@ -25,7 +25,7 @@ const SUPERVISORS: u8 = 5;
 pub(crate) const SUPERVISOR: u64 = 0;
 pub(crate) const GROUP: u64 = 4;
 pub(crate) const BORN: u64 = 8;
-/// The most memory that the command held, and that of the machine, 8 bytes each. A claim of an older build ends before it.
+/// The most memory that the command held, and that of the machine, 8 bytes each. A claim ends before it until that is much.
 pub(crate) const PEAK: u64 = 16;
 
 /// Whether something still runs of a command that ended, in its group or elsewhere.

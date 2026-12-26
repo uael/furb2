@@ -197,7 +197,7 @@ async fn stays(folder: &Path) -> io::Result<bool> {
   left(folder)
 }
 
-/// The command by its number and its birth. Who finds no birth beside the number, after a kill or from an older build, writes that of now.
+/// The command by its number and its birth. Who finds no birth beside the number, after a kill, writes that of now.
 async fn known(claim: &File) -> io::Result<Option<Leader>> {
   let Some(Leader { id, born: 0 }) = Leader::read(claim, GROUP) else { return Ok(Leader::read(claim, GROUP)) };
   let leader = Leader::of(id);

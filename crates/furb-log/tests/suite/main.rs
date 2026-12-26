@@ -70,7 +70,6 @@ fn what_crosses_into_two_memories_as_it_was_is_written_once() {
   let past = log.past(6).unwrap().1;
   assert!(past.iter().all(|one| serde_json::to_string(&one.said).unwrap().len() < 1000), "a row names what is long");
   assert_eq!(log.whole(past[1].said.clone()).unwrap(), words);
-  assert_eq!(log.whole(words.clone()).unwrap(), words, "a log of before has the texts in its rows");
   let copy = folder.join("copy");
   log.copy(&copy, 3).unwrap();
   assert_eq!(Log::open(&copy).unwrap().whole(past[1].said.clone()).unwrap(), words);
