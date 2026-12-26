@@ -1,0 +1,7 @@
+control: holds (44.1 s, 11 of processor)
+stories: holds (5.8 s, 2 of processor)
+limits: holds (58.3 s, 15 of processor)
+builds: holds (65.9 s, 156 of processor)
+walks_all-3: holds (24.6 s, 50 of processor)
+walks-3: holds (18.2 s, 29 of processor)
+handover: holds (95.2 s, 29 of processor)
