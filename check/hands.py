@@ -5,7 +5,7 @@ uv run -q --no-project -p 3.14 python -B check/hands.py [LAW ..]
 A law acts as he does, `h.key("ctrl+p")`, `h.types("go")`, `h.press("Send")` for a text that he sees, and looks at `h.page`, `h.draft` and `h.said`. It holds on the widgets as they are, and is
 played again with each fault that stands over it, as `@law((FILE, old, new))`: one that is green then proves nothing. A story of check/stories.toml says that the whole furb does a thing, and a law
 here that a key at a wrong moment does no harm. A kit outside plays its own by `hands.prove(LAWS)` in its check.py."""
-import builtins, functools, itertools, json, os, pathlib, sys, time, types
+import ast, builtins, functools, itertools, json, os, pathlib, sys, time, types
 
 ROOT = pathlib.Path(os.environ.get("STILL") or pathlib.Path(__file__).resolve().parents[1])
 WIDGETS = "crates/furb-client/widgets"
@@ -154,9 +154,24 @@ def fault(f, kits, change=()):
   try: f(lambda **how: Hand(change, kits, **how))
   except AssertionError as why: return str(why) or "it does not hold"
 
+def twice():
+  """The names that two files of the widgets define: in one space the later one takes the place of the other for all who call it."""
+  at = {}
+  for file in sorted((ROOT / WIDGETS).glob("*.py")):
+    for node in ast.parse(file.read_text()).body if file.name != "kernel.py" else ():
+      for name in [node.name] if hasattr(node, "name") else [one.id for to in getattr(node, "targets", ()) for one in ast.walk(to) if isinstance(one, ast.Name)]: at.setdefault(name, set()).add(file.name)
+  return [f"{name} in {' and '.join(sorted(files))}" for name, files in at.items() if len(files) > 1 and name != "_"]
+
+def early():
+  """Where `[x[0]] * bool(x)` reads what `bool(x)` says is not there: Python works the left side out first."""
+  return [f"{file.name}:{node.lineno}" for file in [*sorted((ROOT / WIDGETS).glob("*.py")), *sorted(ROOT.glob("kits/*/window.py"))] for node in ast.walk(ast.parse(file.read_text())) if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult)
+    and isinstance(node.right, ast.Call) and getattr(node.right.func, "id", "") == "bool" and node.right.args and isinstance(x := node.right.args[0], ast.Name) and any(isinstance(one, ast.Subscript) and getattr(one.value, "id", "") == x.id and not isinstance(one.slice, ast.Slice) for one in ast.walk(node.left))]
+
 def prove(laws=LAWS):
   """Plays these laws, or those that the command names, and says of each one that broke what stood there."""
   asked, begun, bad = [one for one in sys.argv[1:] if one[0] != "-"], time.monotonic(), 0
+  if both := twice(): sys.exit(f"RED one name for two things: {', '.join(both)}. Whoever calls it gets the later one")
+  if at := early(): sys.exit(f"RED what is not there is read all the same at {', '.join(at)}. Write [..] if x else [], in place of [..x[0]..] * bool(x)")
   if not (those := [one for one in laws if not asked or one[0].__name__ in asked]): sys.exit(f"no law has the name {asked}: {', '.join(one[0].__name__ for one in laws)}")
   for f, faults, kits in those:
     why = fault(f, kits)
@@ -202,6 +217,57 @@ def anew(hand):
     n = hand(notes=h.notes)
   finally: Hand.links = own
   assert n.draft == "a long plan, and more", n.draft
+
+@law((WINDOW, "return [icon(sort)] * sign", "return []"), (INPUT, "if not low: paths = ", "if 0: paths = "), (INPUT, 'fill="mark" if n == at else "", on=f"take', 'on=f"take'))
+def signs(hand):
+  """Behind @ each name has the sign and the color of its kind, the file that the agent changed last stands first, then the folders, and the row where he stands is lit."""
+  h = hand(); h.gives["paths"] = ["b.md", "docs/", "a.md"]
+  one = h.begins("reply"); h.writes(one, "await write('docs/a.md', '1')"); two = h.begins("write", "docs/a.md", "1", by=one, line=1); h.ends(two, lines=1); h.ends(one)
+  h.types("@"); h.rests(); rows = [those for row in drawn(h.tree) if (those := [p for p in row if p[1][:5] == "take "])]
+  assert ["".join(p[0] for p in row).split()[:2] for row in rows] == [["≡", "docs/a.md"], ["◧", "docs/"], ["≡", "a.md"], ["≡", "b.md"]], h.page
+  assert [next(p[2] for p in row if p[0].strip() and "aside" not in p[2]).split()[0] for row in rows] == ["dim", "number", "call", "call"], rows
+  assert '"fill": "mark"' in json.dumps(h.tree), "no row is lit"
+
+@law((PARTS, "not found_none(b) and (b.words[4:5] == [None] or not excused(b))", "not excused(b)"), (PARTS, "and not found_none(b) and", "and"), (PARTS, 'if b.kind == "bash" and b.end is None else []', "if 0 else []"), (PARTS, "f\"{', failed' if those else 'Failed'} at line {bad[0]}\"", '"Computed"'))
+def came_out(hand):
+  """A command that failed says so in color, also where its program goes on from it, and a search that found nothing does not. What runs shows its last three rows, and a program that raised says at which line."""
+  h = hand(); one = h.begins("reply"); h.writes(one, "await asyncio.gather(..)")
+  two, three = h.begins("bash", "make test", "", 600, ".", None, by=one, line=1), h.begins("bash", "grep -c x a", "", 600, ".", None, by=one, line=1)
+  h.ends(two, value="2 failed", code=1, lines=1); h.ends(three, value="", code=1); h.ends(one); h.rests()
+  assert h.finds("exit 1: 2 failed", look=True) == "warn" and "warn" not in h.finds("exit 1", 1, look=True), h.page
+  h.says("So"); one = h.begins("reply"); h.writes(one, "x = 1\ny = z"); h.makes("told", name=one, text="", fault={"line": 2, "why": "NameError: z"}); h.tells(); h.ends(one); h.rests()
+  assert "Failed at line 2" in h.page and "NameError: z" in h.page, h.page
+  one = h.begins("reply"); h.writes(one, "await bash('make')"); two = h.begins("bash", "make", by=one, line=1)
+  h.step(["told", {"grows": {"in": "main", "name": two, "from": 0, "text": "row one\nrow two\nrow three\nrow four\n"}}]); h.rests()
+  assert "row one" not in h.page and all(f"row {n}" in h.page for n in ("two", "three", "four")), h.page
+
+@law((INPUT, "return me.now - at < 0.7", "return False"), (INPUT, "def not_for(q): return hasty(q) or came[q.key][1]", "def not_for(q): return False"))
+def too_soon(hand):
+  """A press in the moment in which a question comes was meant for what stood there before, and so was what he had begun to write."""
+  h = hand(); h.asks("Which one?", "Postgres", "SQLite", free=True); h.press("SQLite"); assert not h.said and "press again" in h.page, (h.said, h.page)
+  h.rests(); h.press("SQLite"); assert h.of("answer")[-1]["value"] == "SQLite", h.said
+  h.types("go on"); h.asks("Which one?", "Postgres", "SQLite", free=True); h.rests(); h.key("enter")
+  assert [one["text"] for one in h.of("say")] == ["go on"] and len(h.of("answer")) == 1, h.said
+
+@law((INPUT, "return bool(questions() or faster())", "return bool(questions())"), (INPUT, "if a := faster(): del came", "if a := None: del came"))
+def outpaced(hand):
+  """A question that another person answered first says so, and stays until he goes on."""
+  h = hand(); one = h.asks("Ship it?", kind="yes"); h.rests(); h.ends(one, True, who="@bob"); h.rests()
+  assert "bob answered" in h.page and "Ship it?" in h.page, h.page
+  h.press("go on"); h.rests(); assert "bob answered" not in h.page, h.page
+
+@law((PARTS, 'paged(show("asks in a row", questions()[0])) if questions() else ""', '""'), (INPUT, '  keys.on = ""\n  if id != view.id: goes_to(id)', "  pass"))
+def in_a_row(hand):
+  """While a list has the page a question is one row over it, and a press there brings its card."""
+  h = hand(); h.asks("Which one?", "Postgres", "SQLite"); h.rests(); h.key("f1"); h.rests()
+  assert "Which one?" in h.page and "SQLite" not in h.page, h.page
+  h.press("Which one?"); h.rests(); assert "SQLite" in h.page, h.page
+
+@law((CHOOSE, "  if not (those := below()): nums.clear()", "  those = below(); nums.clear()"), kits=("choose",))
+def number(hand):
+  """A question keeps its number while others are open, since he may just write the answer to it."""
+  h = hand(); one, *_ = [h.asks(f"Is {n} right?", "it is", "no way") for n in "ABC"]; h.rests()
+  h.ends(one, "it is"); h.rests(); assert "2  Is B right?" in h.page and "3  Is C right?" in h.page, h.page
 
 @law((WINDOW, 'if s.line["do"] not in ("open", "sessions"): do("send", s.line)', "if 0: pass"), (INPUT, 'fills(sent.pop(held_).line["text"])', 'fills(sent[held_].line["text"])'))
 def called(hand):
@@ -286,7 +352,7 @@ def nearest(hand):
   h = hand(); h.gives["paths"] = ["docs/old/notes.md", "docs/notes.md", "notes.md", "docs/notes-old.md"]
   h.types("read @notxx.md twice"); h.key("home", *["right"] * 9); h.rests()
   rows = [row for row in h.page.split("\n") if ".md" in row and "read" not in row]
-  assert ["docs/old" in rows[2], rows[0].split()[0], rows[1].split()[0]] == [True, "notes.md", "docs/notes.md"], rows
+  assert ["docs/old" in rows[2], rows[0].split()[0], rows[1].split()[0]] == [True, "≡", "≡"] and " docs/notes.md" in rows[1] and " notes.md" in rows[0], rows
   h.key("tab"); assert h.draft.split() == ["read", "@notes.md", "twice"], h.draft
 
 @law((WINDOW, 'else "…" + path[1 - max(most, 2):]', 'else path[:most]'))
@@ -310,7 +376,7 @@ def blank(hand):
   h.sends('/film @"a day.png" 3'); h.rests(); assert h.of("run")[-1]["code"] == "__builtins__['film']('a day.png', 3)", h.said
   h.sends('/cd @"my room"'); assert h.of("run")[-1]["code"] == "me.cwd = 'my room'", h.said
 
-@law((INPUT, "right=key_(name), ", ""), (INPUT, 'and not guess and', 'and'), (INPUT, 'return all(one_ in rest_ for one_ in low)', 'return False'))
+@law((INPUT, "*[key_(name)] * bool(sign), ", ""), (INPUT, 'and not guess and', 'and'), (INPUT, 'return all(one_ in rest_ for one_ in low)', 'return False'))
 def guessed(hand):
   """A command tells its key, and letters that lie apart in its name find it: enter then only writes it, and runs it once he read it."""
   h = hand(); h.types("/mod"); assert "f2" in next(row for row in h.page.split("\n") if "/model" in row), h.page

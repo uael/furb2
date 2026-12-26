@@ -64,12 +64,10 @@ def session_row(s, deep=0):
   if s["does"] in ("works", "waits", "asks", "opens"): again(1 - me.now % 1)
   return text((called(s), "bold" if s["id"] == view.id else "" if s["does"] != "rests" or unread(s) else "dim"), *show("session", s), (f"  {top_of(s).rpartition('/')[2]}" * (s.get("project") != stands.get(view.id, {}).get("project")), "faint"), (f"  {doing(s)}", "faint"), lead=[("  " * deep, ""), sign(s)], right=(f"  {since(s)}", "warn" if since(s)[:5] == "quiet" else "faint"), cut=True, on=f"goes {s['id']}", fill="quiet" if s["id"] == view.id else "")
 def counted(those):
-  """How many ask him, work, wait and are held, for the head of a list."""
+  """How many ask him, work and are held, for the head of a list. One that waits for its own command works, since he has nothing to do there."""
   some = lambda *of: sum(s["does"] in of for s in those)
-  said = lambda n, word_, look_: (f"  {n} {word_}{'s' * (n == 1 and word_ != 'paused')}" * bool(n), look_)
-  asks_ = some("asks")
-  new = sum(map(unread, those))
-  return [(f"  {asks_} ask{'s' * (asks_ == 1)} you" * bool(asks_), "warn"), (f"  {new} unread" * bool(new), "accent"), said(some("works", "opens"), "work", "dim"), said(some("waits"), "wait", "dim"), said(some("paused", "halted"), "paused", "warn")]
+  asks_, new, work_, held_ = some("asks"), sum(map(unread, those)), some("works", "opens", "waits"), some("paused", "halted")
+  return [(f"  {asks_} ask{'s' * (asks_ == 1)} you" * bool(asks_), "warn"), (f"  {new} unread" * bool(new), "accent"), *([("  ", ""), *shine(f"{work_} working", soft=True)] if work_ else []), (f"  {held_} paused" * bool(held_), "warn")]
 @draws("sessions")
 def _(below, wide):
   """The sessions of this project, then those of his others. How many work, wait and ask him stands in the head, and those that are paused elsewhere are one row."""
@@ -92,7 +90,7 @@ def _(below, wide):
   if not files_: return None
   last = sorted(files_, key=lambda path: -files_[path][2])
   counts = lambda path: [("  ", ""), (f"+{files_[path][0]}", "good"), (f" −{files_[path][1]}" * bool(files_[path][1]), "bad")]
-  return column("", text(("Changed", "bold"), (f"  {many(len(files_), 'file')}", "dim")), *[text((untemp(inside(path)), ""), lead="  ", right=counts(path), cut=True, on=f"file {path}") for path in last[:6]], text((f"  {len(last) - 6} more", "faint")) if len(last) > 6 else None)
+  return column("", text(("Changed", "bold"), (f"  {many(len(files_), 'file')}", "dim")), *[text(*named(tailed(untemp(inside(path)), wide - 4 - measured(counts(path))), lit=True), right=counts(path), cut=True, on=f"file {path}") for path in last[:6]], text((f"  {len(last) - 6} more", "faint")) if len(last) > 6 else None)
 @draws("accounts")
 def _(below, wide):
   """What each account has left, by the limit that comes first."""
@@ -103,20 +101,27 @@ def _(below, wide):
   those = [(a["name"], most, says) for a, most, says in those if most] + [(names_[0] if len(names_) == 1 else many(len(names_), "account"), None, says) for says, names_ in silent.values()]
   if not those: return None
   first = min(max(len(name) for name, *_ in those), wide // 3)
-  line = wide - first - (20 if any(most and most[1] > 0.8 for _, most, _ in those) else 9)
+  over = 2 + max((len(clock(most[2])) for _, most, _ in those if most and most[2]), default=-2)  # when it opens again
+  if wide - first - 8 - over < 5: over = 0
+  line = wide - first - 8 - over
   def left_(most, says):
     if not most: return text(says)
     _, share, until = most
-    return text(*(bar([(share, "bad" if share >= 1 else "warn" if share > 0.8 else "accent")], line) if line > 3 else []), right=[(f"  {clock(until)}" if until and share > 0.8 else "", "faint"), (f"  {min(share, 1):.0%}", "warn" if share > 0.8 else "dim")], cut=True)
-  return column(text(("Accounts", "bold"), right=("used", "faint")), *[row(text(short(name, first), w=first + 2), left_(most, says)) for name, most, says in those], "")
+    return text(*(bar([(share, "bad" if share >= 1 else "warn" if share > 0.8 else "accent")], line) if line > 3 else []), right=[(f"  {clock(until)}" if until and (over or share > 0.8) else "", "faint"), (f"{min(share, 1):>6.0%}", "warn" if share > 0.8 else "dim")], cut=True)
+  return column(text(("Accounts", "bold"), right=("resets  used" if over else "used", "faint")), *[row(text(short(name, first), w=first + 2), left_(most, says)) for name, most, says in those], "")
 @draws("side")
 def _(below):
   """What stands at the right of a wide window."""
   if not (wide := breadth()): return None
   s, inner = view.talk.state, breadth() - 4
-  used, whole_ = sum(filling()[1].values()), most_()
-  return column(show("sessions", inner), show("work", inner), column(grow=True), show("accounts", inner),
-    text(("Context", "bold"), (" ▸", "faint"), right=[(size(used) if used or whole_ else "", "dim"), (f" of {size(whole_)}" if whole_ else "", "faint")], on="view context"), text(*context_bar(inner), on="view context"),
+  all_ = filling()[1]
+  used, whole_ = sum(all_.values()), most_()
+  above_ = [show("sessions", inner), show("work", inner)]
+  kinds = [text(("■ ", KINDS[kind]), (kind, "dim"), right=(size(n), "faint"), on="view context") for kind, n in all_.items() if n >= 1]
+  accounts_ = show("accounts", inner)
+  if me.height - 6 < sum(tall(x, inner) for x in (*above_, accounts_, *kinds) if x): kinds.clear()  # what fills it stands there while there is room
+  return column(*above_, column(grow=True), accounts_,
+    text(("Context", "bold"), (" ▸", "faint"), right=[(size(used) if used or whole_ else "", "dim"), (f" of {size(whole_)}" if whole_ else "", "faint")], on="view context"), text(*context_bar(inner), on="view context"), *kinds,
     text((f"${s['cost']:,.2f}" if s.get("cost") else "", "faint", "orders /usage"), right=(short(s.get("model", ""), 18), "faint", "view model"), cut=True), w=wide, left=2, inset=2)
 @key("ctrl+b")
 def _():
@@ -217,11 +222,11 @@ def begin_(name=""):
 key("ctrl+n")(lambda: begins())
 @command
 def pin_():
-  """Keep the session that you look at at the top of its list, or let it go from there."""
+  """Keep this session at the top of its list, or let it go from there."""
   pins_([view.talk.state])
 @command
 def group_(name=""):
-  """Put the session that you look at into a group by its name. With no name it leaves its group."""
+  """Put this session into a group, by its name. With no name it leaves its group."""
   groups_([view.talk.state], name)
 
 # Where a new session works.
@@ -647,9 +652,17 @@ class Palette(Sheet):
   title = "Go to"
   def rows(self):
     those = [item(f"q {q.key}", [icon("asks"), (short(unmarked(q.text), 80), ""), (f"  {q.talk.name}", "dim")], does=[("enter", "answer", lambda q=q: (setattr(keys, "on", ""), goes_to(q.talk.id)))]) for q in questions()]
-    those += command_rows(all_commands())
-    those += [item(s["id"], [sign(s), (called(s), "")], ("session", "faint"), acts_on(s)[:1]) for s in stands.values() if s["id"] != view.id and s["does"] != "ended"]
-    if len(self.sought) > 1: those += [item(path, (path, ""), ("file", "faint"), [("enter", "name it", lambda path=path: (setattr(keys, "on", ""), one("Input").type("type", f"@{path} ")))], find=self.sought) for path, _ in values({"type": "path"}, self.sought)[:30]]
+    every = {c["name"]: c for c in all_commands()}
+    wide = min(max((len(phrase(c["about"])) for c in every.values()), default=0), max(20, me.width - 34))
+    def does(c):
+      """What a command does stands first, since one seeks an act and learns its name and its key by the way."""
+      takes_ = " ".join(w["name"] if w["must"] else f"[{w['name']}]" for w in c["words"])
+      return item(f"/{c['name']}", [(short(phrase(c["about"]), wide).ljust(wide), ""), (f"  /{c['name']}", "dim"), (f" {takes_}", "faint")], (key_for(c["name"]), "faint"), [("enter", "do it", lambda: begins_command(c))], [text((c["about"], "dim"))] * (c["about"] != phrase(c["about"])), c["about"])
+    those = [item("", ("Here", "bold")), *those, *[does(every[name]) for name in FIRST if name in every]]
+    others = [item(s["id"], [sign(s), (called(s), "")], ("session", "faint"), acts_on(s)[:1]) for s in stands.values() if s["id"] != view.id and s["does"] != "ended"]
+    those += [item("", ("Sessions", "bold"))] * bool(others) + others
+    those += [item("", ("Commands", "bold")), *[does(every[name]) for name in sorted(every) if name not in FIRST]]
+    if len(self.sought) > 1: those += [item(path, named(path, "folder" if path[-1:] == "/" else "file"), "", [("enter", "name it", lambda path=path: (setattr(keys, "on", ""), one("Input").type("type", f"@{path} ")))], find=self.sought) for path, _ in values({"type": "path"}, self.sought)[:30]]
     return those
   def found(self):
     low = self.sought.lower()
@@ -663,7 +676,7 @@ class Menu(View):
   def draw(self):
     wide = max(len(what) for what, _ in self.those) + 6
     x, y = self.at
-    return above(max(0, min(x, me.wide - wide)), max(0, min(y + 1, me.height - len(self.those) - 2)), plate(column(*[text((what, ""), lead="  ", fill="mark" if n == self.pick else "", on=f"picks {n}") for n, (what, _) in enumerate(self.those)]), "float", soft=False), wide)
+    return above(max(0, min(x, me.wide - wide)), max(0, min(y + 1, me.height - len(self.those) - 2)), plate(column(*[text((what, ""), lead="    ", fill="mark" if n == self.pick else "", on=f"picks {n}") for n, (what, _) in enumerate(self.those)]), "float", soft=False, pad=0), wide)
   def keys(self): return [("enter", "do it", lambda: self.picks(self.pick)), ("up", "", lambda: self.moves(-1)), ("down", "", lambda: self.moves(1)), ("esc", "close", self.ends), ("ctrl+c", "", self.ends)]
   def moves(self, by): self.pick = (self.pick + by) % len(self.those)
   def type(self, name, said): self.ends(); return False

@@ -65,10 +65,10 @@ def row(*x, **o):
   """Widgets side by side: one with w=20 is that wide, one with grow=True takes the rest, as also in a column."""
   return ["r", o, nodes(x)]
 def box(x, title=None, foot=None, edge="round", style="", pad=0, **o):
-  """A frame around a widget: edge is round, bar, level or none, and pad is the air inside of all but the first."""
+  """A frame around a widget: edge is round, bar, level or none, and pad is the air inside of all but the first. The rows of a level one with pad=1 go from edge to edge."""
   side = lambda sign, on="": [[sign, style + on + " aside"]]  # ▕ touches the plate, where ┃ lets the page show between
   if edge == "bar": return ["b", dict(o, before=side("▕", " on:none" * ("fill" in o)) + side(" "), after=side(" " * pad)), *nodes([x])]
-  if edge != "round": return ["b", {**o, "before": [[" ", "on:none aside"], *side(" " * (pad - 1))] if edge == "level" else side(" " * pad), "after": side(" " * pad)}, *nodes([x])]
+  if edge != "round": return ["b", {**o, "before": [[" ", "on:none aside"], *side(" " * (pad - 1))] if edge == "level" else side(" " * pad), "after": side(" " * pad * (edge != "level" or pad > 1))}, *nodes([x])]
   rule = lambda start, said, end: text(*pieces(said), lead=(start, style), right=(end, style), rest=("─", style), cut=True)
   return column(rule("╭─", title, "╮"), ["b", {"before": side("│ "), "after": side(" │")}, *nodes([x])], rule("╰─", foot, "╯"), **o)
 def aired(x, fill, **o):
@@ -111,6 +111,11 @@ ICONS = {n: (glyph, ink) for n, glyph, ink in (one.replace("_", " ").split(":") 
   stop:■:faint asks:?:warn paused:‖:warn done:✓:dim todo:□: unread:◆:accent pinned:▴:faint new:●: notice:●: ticked:[✓]:accent unticked:[_]:dim picked:◉:accent
   unpicked:○:dim folded:▸:faint open:▾:faint rises:▴:accent falls:▾:accent back:←:dim next:→:dim more:↓:faint came:└:faint gave:→:faint
   swaps:↔:faint drop:✕:faint close:×:dim swatch:■: file:≡:call folder:◧:number agent:◇:keyword person:◉:you star:✶:faint""".split())}
+def named(name, sort="file", low="", lit=False, sign=True):
+  """What has a name, as each place shows it: the sign and the ink of its sort, the folders before it dim, and the letters by which he seeks it lit."""
+  hue, end, at = ICONS[sort][1] + " bold" * lit, name[:-1].rfind("/") + 1, name.lower().rfind(low.lower()) if low else -1
+  inks = ["bold accent" if at >= 0 and at <= n < at + len(low) else "dim" if n < end else hue for n in range(len(name))]
+  return [icon(sort)] * sign + [("".join(name[n] for n, _ in some), ink) for ink, some in itertools.groupby(enumerate(inks), key=lambda one: one[1])]
 def icon(name, ink=None):
   """A sign by what it says, as icon("failed"). Its name in the style lets each client draw its own. " open" has its blank before it."""
   glyph, of = ICONS[name.strip()]
@@ -232,6 +237,7 @@ MARKS = [chr(int(one, 16)) for one in """0305 030D 030E 0310 0312 033D 033E 033F
   0485 0486 0487 0592 0593 0594 0595 0597 0598 0599 059C 059D 059E 059F 05A0 05A1 05A8 05A9 05AB 05AC 05AF 05C4 0610 0611 0612 0613 0614 0615 0616 0617 0657 0658
   0659 065A 065B 065D 065E 06D6 06D7 06D8 06D9 06DA 06DB 06DC 06DF 06E0 06E1 06E2 06E4 06E7 06E8 06EB 06EC 0730 0732 0733 0735 0736 073A 073D 073F 0740 0741 0743""".split()]
 shots, painted = {}, {}  # what came of each path, and when each image that the terminal holds was drawn last
+alike = types.SimpleNamespace(high=0)  # the rows that an image has at most while several are compared
 def picture(path, name="", wide=0, deep=0):
   """A PNG of the machine of the session as the terminal draws it, over its name, which opens it. Until it came the name stands alone."""
   if made := show("picture", path, name, wide): return made  # what a kit draws there, such as a film
@@ -243,7 +249,7 @@ def picture(path, name="", wide=0, deep=0):
   said = text((name or untemp(path), "link", f"file {path}"), (f"  {shot.why or 'loading the image' * bool(me.cell and me.linked and not shot.size)}", "faint"))
   if not me.cell or not shot.size: return said
   (across, down), (x, y) = shot.size, me.cell
-  wide, high = min(wide or READS, me.width - 2 * edge() - 6, len(MARKS)), min(max(4, me.height // 3 - 2), len(MARKS))
+  wide, high = min(wide or READS, me.width - 2 * edge() - 6, len(MARKS)), min(alike.high or max(4, me.height // 3 - 2), len(MARKS))
   part = min(1, wide * x / across, high * y / down)
   wide, high = max(1, min(wide, round(across * part / x))), max(1, min(high, round(down * part / y)))
   number = int(shot.sha[:6], 16) ^ (wide << 7 | high) or 1  # one that has another size there is another image to the terminal
@@ -964,6 +970,9 @@ def whole_code(a):
   for part_ in a.parts:
     if part_[2] and (got := given("whole", 1e9, row=part_[0])): part_[1:] = got["text"] or "", 0; a.code = "".join(p[1] for p in a.parts)
   return a.code
+def unwritten(a):
+  """Why the model wrote nothing for a program, or nothing where it wrote or was stopped."""
+  return "" if a.code or HALTED(a.error or "") else a.error or ""
 def questions():
   """Each question to this person in the sessions that he follows, that of the session in view first."""
   those = [types.SimpleNamespace(talk=t, key=f"{t.id} {q['name']}", **q) for t in talks.values() for q in t.state.get("asks", ()) if q["to"] in ("@people", me.who)]
@@ -985,7 +994,7 @@ def page():
   for one_ in sorted((o for o in view.talk.log if view.talk.past(o.row)), key=lambda o: o.place):
     if isinstance(one_, Act) and one_.place < 1 << 60:
       if show("empty", one_): continue
-      if one_.kind == "reply" and rows and isinstance(rows[-1], list): rows[-1].append(one_); continue
+      if one_.kind == "reply" and rows and isinstance(rows[-1], list) and bool(unwritten(one_)) == bool(unwritten(rows[-1][-1])): rows[-1].append(one_); continue
       if one_.kind == "reply": one_ = [one_]
     rows.append(one_)
   return rows

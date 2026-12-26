@@ -10,14 +10,15 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 | `input.py` | the draft, the card of a question, the foot, what he seeks, and how a window closes |
 | `views.py` | the side, `/sessions`, `/model`, `/context`, `/config`, `/kits`, `/help`, what ctrl+p finds, and the menu of the right button |
 
-- All but `kernel.py` and `window.py` run in one space: a name that two files define is that of the later one.
+- All files here but `kernel.py` run in one space, so a new name takes the place of an old one for all who call it: `check/hands.py` refuses a name that two files define.
 - Widgets see a copy of the names of `window.py`, without those that begin with `_`: change its lists in place, `notices[:] = ...`. A kit sees the names of `window.py` alone.
 - No kit has a name here: give a door. `show("gave search", b)` of a widget that nothing defines gives `None`, and `@draws("gave search")` in a kit fills it.
 - The first word of a press, as `part` in `on="part 3"`, is one for all files.
 - `hints()` puts `show("standing")` at the left of the foot and always keeps `esc`, the way out. At rest what the input takes stands before what a kit offers.
 - `show("side")` runs first and sets `me.width`. Each screen shows `top` and `foot`, since kits wrap these, and all but a view in place of the talk show `input`.
 - A `@draws` that raises gives what stood below it and says so in one line. What shall not stand is left out before `show()`.
-- `[words(x)] * bool(x)` works `words(x)` out also when nothing is there: write `*(words(x) for _ in [0] if x)`. So does `f"{hour(x)}" * bool(x)`: write `f".." if x else ""`.
+- `[words(x)] * bool(x)` works `words(x)` out also when nothing is there: write `[words(x)] if x else []`. `check/hands.py` refuses the form with `x[0]`.
+- What has a name is drawn by `named()`, the one door for the sign and the ink of its kind, wherever it stands. The row where he stands has `fill="mark"`, the one warm ground, and a mode that is on has `tab`: grey on grey was hard to see.
 - A piece of a row has two parts or three: `for s, look_, *on_ in pieces(x)`. One with no press gives it to the row below it. `short()` takes the blanks in front away.
 - `text(right=.., w=9)` with nothing at its left cut `effort` to `effo`. A word that ends at the right edge stands behind a text with `grow=True`, in the `w` that `measured()` gives it.
 - A row that is one choice gets a `fill`, and lights whole. A ground that takes a press and has named rows in it gives them `on="tell NAME"`.

@@ -3,7 +3,8 @@ card = state("card", key="", of="", read=0)  # the question that he turned to, t
 parts = {}  # what of the card can be longer than its place, by name, and how high that place is
 
 def ways(b): return b.words[3]["options"] if b.kind == "ask" and b.words[3:] and isinstance(b.words[3], dict) and b.words[3].get("options") else []
-def led(b): return bool(ways(b)) and b.words[3].get("led", False)
+def late(b): return bool(ways(b)) and b.end is not None and bool(b.error) and 0 < b.words[3].get("until", 0) <= b.end + 1
+def led(b): return bool(ways(b)) and (b.words[3].get("led", False) or late(b))
 def taken(b):
   """What was taken without him: the first way, or each one that weighed enough."""
   those = ways(b)
@@ -17,7 +18,15 @@ def puts_off(keys_):
 @draws("questions")
 def _(below, those):
   """Those that he put off wait elsewhere, and the one that he turned to comes first."""
-  return sorted((q for q in below() if q.key not in off()), key=lambda q: q.key != card.key)
+  if not (those := below()): nums.clear()
+  return sorted((q for q in those if q.key not in off()), key=lambda q: q.key != card.key)
+nums = state("numbers")  # by the key of a question its number and its words: it keeps it until none is open, also when it comes again
+def numbers():
+  those = sorted(questions(), key=lambda q: (q.at, q.key))
+  for q in those:
+    again_ = [n for key_, (n, said) in nums.items() if said == q.text and key_ not in [o.key for o in those]]
+    if q.key not in nums: nums[q.key] = [(again_ or [max([n for n, _ in nums.values()], default=0) + 1])[0], q.text]
+  return dict(sorted((nums[q.key][0], q) for q in those))
 
 # The card.
 
@@ -47,7 +56,20 @@ press("reads", tip="click to read on")(lambda _: reads(me.height // 4))
 @draws("asked")
 def _(below, q):
   parts.clear()
-  return long_(f"asked {q.key}", below(), max(4, me.height // 3))
+  return long_(f"asked {q.key}", column(below(), *linked(q)), max(4, me.height // 3))
+LINKED = re.compile(r"(?<!!)\[([^\]]+)\]\(([^)\s]+\.(?:md|txt|diff|patch))\)")
+def linked(q):
+  """Each text that a question links to stands whole below it, so he reads it where he answers."""
+  made = []
+  for name, path in dict.fromkeys(LINKED.findall(q.text)):
+    if said := look("choose", "text", path, q.talk.state.get("cwd") or me.folder): made += ["", text((name, "dim")), markdown(f"```diff\n{said}\n```" if path.endswith(("diff", "patch")) else said)]
+  return made
+def one_height(those, wide):
+  """The rows that each image of one question can have, since a person compares them."""
+  paths = [path for o in those for path in re.findall(r"!\[[^\]]*\]\(([^)\s]+)\)", o.get("shows") or "")]
+  for path in paths if len(paths) > 1 and me.cell else (): picture(path)  # the others are asked for before he turns to them
+  sizes = [shots[path].size for path in paths if path in shots and shots[path].size]
+  return min((max(1, round(min(down * me.cell[0] * wide / across, down) / me.cell[1])) for across, down in sizes), default=0) if len(sizes) > 1 else 0
 @draws("choices")
 def _(below, q):
   """Each answer with what speaks for and against it, its weight and, beside them or above, what the one looks like on which he stands."""
@@ -60,7 +82,7 @@ def _(below, q):
   wide = me.width - 2 * edge() - 6
   beside_ = any(o.get("shows") for o in those) and wide >= 82
   # In a low window the names of all answers stay: first what speaks for the others goes, then the look of this one behind a press.
-  room_, least = me.height - 20 - min(rows_of(q.text, wide), max(4, me.height // 3)), min(rows_of(shown_, wide), 6) + 2 if shown_ else 0
+  room_, least = me.height - 20 - min(rows_of(q.text, wide) + 99 * bool(linked(q)), max(4, me.height // 3)), min(rows_of(shown_, wide), 6) + 2 if shown_ else 0
   def left(some):
     """How many rows the look has beside or above these answers."""
     said = 2 * len(those) + 1 + sum(rows_of(closed(o["said"]), (wide * 2 // 5 if beside_ else wide) - 3) for o in some if o.get("said"))
@@ -77,7 +99,10 @@ def _(below, q):
   parts_ = [node for n, o in enumerate(those) for node in ([""] * bool(n and not few and any(o_.get("said") for o_ in those)) + [way(n, o)])]
   rows = [text((final, "warn"), lead=icon("notice", "warn")) if final else None, *parts_, *[""] * (len(parts_) > len(those)), text(("or write your own words below", "faint"), left=3) if q.form.get("free") and not low else None]
   if low: return column(*rows)
+  top_, alike.high = max(4, me.height // 3 - 2), 0
+  if high := one_height(those, wide * 3 // 5 - 6 if beside_ else wide - 6): alike.high = min(high, top_)
   image = box(long_(f"shows {q.key} {at}", markdown(shown_, wide * 3 // 5 - 6 if beside_ else wide - 6), max(4, min(me.height // 3, left(one_ if few else those) - 2))), title=(f" {short(way_name(those[at]), 40)} ", "dim"), style="line") if shown_ else None
+  alike.high = 0
   if beside_: return row(column(*rows, w=wide * 2 // 5), text(" ", w=2), column(image, grow=True))
   return column(image, *rows)
 @draws("question")
@@ -88,9 +113,8 @@ def _(below, q, n):
   tabs, at = [[(f"{k}  ", "warn" if one_.key == q.key else "faint", f"turns {one_.key}"), (short(unmarked(one_.text), 24) + "    ", "bold" if one_.key == q.key else "dim", f"turns {one_.key}")] for k, one_ in those.items()], [*those.values()].index(q)
   while at and sum(map(measured, tabs[:at + 1])) > me.width - 2 * edge() - 6: tabs, at = tabs[1:], at - 1  # the one that he sees always has its place
   return column(text(*sum(tabs, []), cut=True), "", below())
-def numbers(): return dict(enumerate(sorted(questions(), key=lambda q: (q.at, q.key)), 1))
 def turns(to):
-  card.key, card.read = to, 0
+  card.key, card.read, state("came")[to] = to, 0, [0, False]  # what he does next is meant for it
   if (q := next((q for q in questions() if q.key == to), None)) and q.talk.id != view.id: goes_to(q.talk.id)
 press("turns", tip="click to see this question")(turns)
 @key("tab")
@@ -140,7 +164,7 @@ class Later(View):
 @draws("gave ask")
 def _(below, b):
   """What was taken, and by how much it led. After an answer of his: whether its agent has read it."""
-  if led(b): return [(short(", ".join(taken(b)), max(12, me.width // 4)), ""), ("  taken for you by " + " to ".join(f"{o['weight']:g}" for o in ways(b)[:2]), "dim")]
+  if led(b): return [(short(", ".join(taken(b)), max(12, me.width // 4)), ""), ("  taken, since nobody answered in time" if late(b) else "  taken for you by " + " to ".join(f"{o['weight']:g}" for o in ways(b)[:2]), "dim")]
   if str(b.words[0])[:1] != "@" or b.end is None or b.error: return None
   return [(short(told(b.value), 60), ""), ("  read" if b.talk.last > b.last else "  sent", "faint")]
 @draws("call ask")

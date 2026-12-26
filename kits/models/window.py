@@ -57,7 +57,7 @@ def usage():
   show_view(show("usage") or "Accounts")
 @command
 def login(service: "service" = "", name=""):
-  """Sign in with Claude, ChatGPT, OpenRouter, or any service that gives a key."""
+  """Sign in to a service of models: Claude, ChatGPT, OpenRouter, or any that gives a key."""
   show_view("Accounts")
   if service: one("Accounts").begins(service, name)
 completes("service")(lambda word: KNOWN)
