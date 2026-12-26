@@ -511,7 +511,7 @@ def because(a):
   return text(*[("asked for ", "faint"), (some(came), "dim")] if came else (), ("   still open: " if came else "still open: ", "faint") if still_ else "", (some(still_), "dim"), lead="  ") if came or still_ else None
 @draws("program")
 def program(below, a, times=1):
-  """A program: its acts in one line each once it ended, and while it runs its lines with what came of each. A model that failed so many times before it wrote a word is one row."""
+  """A program: one row once it ended, that a press opens, and while it runs its lines with what came of each. A model that failed so many times before it wrote a word is one row."""
   if a.error and not a.code: return column("", text((f"{(a.words or ['the model'])[0]} did not answer{f' {times} times' * (times > 1)}: {plain(a.error)}" if not stopped(a) else "stopped before it wrote", "dim" if stopped(a) else "bad"), *[("  another model", "accent", "view model")] * (not stopped(a)), lead=icon("stopped" if stopped(a) else "failed"), most=6, left=2))
   if a.end is None and a.wrote is None: return show("writes", a)
   if not a.code: return None
@@ -520,7 +520,7 @@ def program(below, a, times=1):
   if not those and not bad and said_lines(a.code)[1]: return None
   open_ = folds.get(f"{a.key}|", bool(runs_))
   took = max([a.end or me.now, *[b.end or me.now for b in those]]) - min([a.wrote or a.at, *[b.at for b in those]]) - max([b.stood for b in those], default=0)
-  odd = [b for b in those if b.exit and not excused(b)]
+  odd = [b for b in those if failing(b)]
   failed = bad or odd and not runs_
   if runs_:
     again(1 - me.now % 1)
@@ -528,20 +528,17 @@ def program(below, a, times=1):
     commands_, done = [b for b in runs_ if b.kind != "ask"], len(those) - len(runs_)
     what = [*([("Paused", "warn")] if is_held(a.name) else shine("Running" if commands_ else "Waiting")), (f" {many(len(commands_), 'command')}" if commands_ else f" for {asked_of(asks_)}", ""), (f", {done} done" * bool(done), "dim"), (f", asking {asked_of(asks_)}" if asks_ and commands_ else "", "")]
   else: what = [*summed(those, me.width - 40), *([(f"{', failed' if those else 'Failed'} at line {bad[0]}", "dim")] if bad else [])] or [("Printed " + short(a.printed.strip().split("\n")[-1], 90) if a.printed.strip() else "Computed", "dim")]
-  each = [] if open_ or not 1 < len(those) < 6 else [act_row(a, b) for b in those]
+  if odd and not bad and not runs_ and those[1:]:  # what went wrong stands first
+    rest_ = summed([b for b in those if b is not odd[-1]], 40)
+    what = [*lit_words(odd[-1], 60), (", " + rest_[0][0][:1].lower() + rest_[0][0][1:], *rest_[0][1:]), *rest_[1:]]
   culprit = next((b for b in those if bad and wrong(b) and because_of(b) == bad[1]), None)
-  if culprit and (each or len(those) == 1): bad = None  # the row of the call says it
-  result = ("", "dim") if open_ or each else ("stopped", "dim") if those and stopped(those[-1]) else gave(those[0], me.width // 3) if len(those) == 1 and not bad else ("", "")
+  if culprit and len(those) == 1: bad = None  # the row of the call says it
+  result = ("", "dim") if open_ else ("stopped", "dim") if those and stopped(those[-1]) else gave(those[0], me.width // 3) if len(those) == 1 and not bad else (", ".join(dict.fromkeys(f"exit {b.exit}" for b in odd)), "warn") if odd else ("", "")
   right = [("  ", ""), result, (f"  {seconds(took)}" if took >= 1 and not runs_ else "", "dim"), *(controls(a.name, runs_) if runs_ else []), *[icon(" open")] * bool(open_)]
   sign = icon("paused") if runs_ and is_held(a.name) else icon("failed", "dim" if not bad or passed(a) else None) if failed else icon("stopped") if those and stopped(those[-1]) else "  " if open_ else icon("folded")
   head = text(*what, lead=sign, right=right, cut=True, on=f"open {a.key}|")
-  if not open_: return column("", box(column(head, *each, text((f"{worded(culprit, me.width // 2)}: {bad[1]}" if culprit else bad[1], "dim" if passed(a) else "bad"), lead="  ", cut=True) if bad else None), edge="none", pad=2))
+  if not open_: return column("", box(column(head, text((f"{worded(culprit, me.width // 2)}: {bad[1]}" if culprit else bad[1], "dim" if passed(a) else "bad"), lead="  ", cut=True) if bad else None), edge="none", pad=2))
   return column("", plate(column(head, because(a) if folds.get(f"{a.key}|") else None, *lines_of(a, those, runs_, bad, folds.get(f"{a.key}|") or not runs_))))
-def act_row(a, b):
-  """One act of a program that ended, with what came of it. A press opens all of it."""
-  name = f"{a.key}|{b.name}"
-  head = text(*lit_words(b, me.width - 40), lead=[("  ", ""), icon("failed", "dim") if wrong(b) or failing(b) else icon("file") if b.kind in ("read", "write") else ("· ", "faint")], right=[("  ", ""), gave(b, me.width // 3), (f"  {seconds(b.lasted)}" if b.lasted >= 1 else "", "faint")], cut=True, on=f"open {name}")
-  return column(head, box(detail(b), edge="none", left=4)) if folds.get(name) else head
 def is_held(name): return name in view.talk.state.get("held", [])
 def controls(name, runs_=()):
   """The two presses at the row of what runs. A pause holds the program, and each command of it that runs stands still."""

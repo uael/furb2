@@ -234,7 +234,7 @@ def came_out(hand):
   h = hand(); one = h.begins("reply"); h.writes(one, "await asyncio.gather(..)")
   two, three = h.begins("bash", "make test", "", 600, ".", None, by=one, line=1), h.begins("bash", "grep -c x a", "", 600, ".", None, by=one, line=1)
   h.ends(two, value="2 failed", code=1, lines=1); h.ends(three, value="", code=1); h.ends(one); h.rests()
-  assert h.finds("exit 1: 2 failed", look=True) == "warn" and "warn" not in h.finds("exit 1", 1, look=True), h.page
+  assert h.finds("exit 1", look=True) == "warn" and "Ran make test, ran grep" in h.page, h.page  # what failed stands first
   h.says("So"); one = h.begins("reply"); h.writes(one, "x = 1\ny = z"); h.makes("told", name=one, text="", fault={"line": 2, "why": "NameError: z"}); h.tells(); h.ends(one); h.rests()
   assert "Failed at line 2" in h.page and "NameError: z" in h.page, h.page
   one = h.begins("reply"); h.writes(one, "await bash('make')"); two = h.begins("bash", "make", by=one, line=1)
