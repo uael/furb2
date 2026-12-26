@@ -369,9 +369,9 @@ def cache(world):
     holds(w.of not in BROUGHT or 280 < used["lasts"] <= 300, "nobody is told when the cache ends:", used)
     holds(used["read"] >= 0.99 * before, n, used, "and the one before had", before)  # a share of the whole says nothing: most of that is the system text
     before = whole(used)
-    w.goes_on(one, ["read7", "[image one.png]"] if n == 2 else ["reply1", "129"], ["@ada", "On"])
+    w.goes_on(one, ["read7", "[image one.png]"] if n == 2 else ["reply1", "129"], ["@ada", "On" if n < 2 else "Again\n[image one.png]\n[image one.png]"])
   asked = json.dumps(w.asked()[-1]["body"])
-  holds(all(0 < asked.find("one%d" % n) < asked.find("two%d" % n) for n in range(5)) and base64.b64encode(b"\x89PNG" + b"x" * 99).decode() in asked, "a thought or the image is missing")
+  holds(all(0 < asked.find("one%d" % n) < asked.find("two%d" % n) for n in range(5)) and asked.count(base64.b64encode(b"\x89PNG" + b"x" * 99).decode()) == 1, "a thought is missing, or the image does not go once")
 
 
 @play()
@@ -398,6 +398,19 @@ def stays(world):
   holds(one.text == w.ask(order="reset").done().text == 'say("b")\n', "the past went to another account")
   w.history = [["@ada", "Another"], ["turn", "0"]]
   holds(w.ask("b", order="reset").done().text == 'say("a")\n', "a new past did not take the account whose rest is lost first")
+
+
+@play("desk")
+def images(world):
+  """Of more images than a request holds the oldest go as words, and the others stay where they stood."""
+  w = world(a="")
+  for name in "abcd":
+    with open("%s/%s.png" % (w.at, name), "wb") as file: file.write(b"\x89PNG" + name.encode() * (6 << 20))
+  for rows, goes in ((["[image a.png]\n[image b.png]", "[image a.png]\n[image c.png]"], "c"), (["[image c.png]\n[image d.png]"], "cd")):
+    w.goes_on(w.ask().done(), *[["look%d" % n, row] for n, row in enumerate(rows)])
+    w.ask().done()
+    body = json.dumps(w.asked()[-1]["body"])
+    holds([body.count(base64.b64encode(name.encode() * 900).decode()[8:]) > 0 for name in "abcd"] == [name in goes for name in "abcd"] and "[image a.png]" in body, "not the oldest went:", goes, len(body))
 
 
 @play("quill", "codex", "desk")
@@ -428,9 +441,12 @@ def keeps(world):
   """The past of an agent at rest, and that of a long reply, is read once more before its maker lets go, and never beside the next reply."""
   w = world(a="")
   short = "sys.path.append(%r); import %s as maker; maker.KEEPS = 52; import ask; ask.main()" % (os.path.dirname(w.settings["makers"][-1]["path"]), w.of)
+  with open(w.at + "/one.png", "wb") as file: file.write(b"\x89PNG")
+  w.history.insert(0, ["@ada", "[image one.png]"])
   w.ask(code=short, keep=2).done()
   time.sleep(8)
   holds(len(w.asked()) == 3, "read again so often:", len(w.asked()) - 1)
+  holds(len({json.dumps(one["body"]) for one in w.asked()}) == 1, "what is read to keep it is another past")
   first = w.ask(code=short, keep=1).done().last("used")["kept"]
   holds(first, "the next reply does not say what that cost")
   time.sleep(4)
@@ -574,6 +590,9 @@ FAULTS = [
   ("apart", "ask.py", "except Exception as no:\n      def fails", "except KeyError as no:\n      def fails"),
   ("apart", "ask.py", "one.join(max(0, until - time.time()))", "one.join()"),
   ("made_up", "ask.py", "found = MADE_UP.match(line)", "found = None"),
+  ("cache", "ask.py", " and line[1] not in self.shown", ""),
+  ("images", "ask.py", "while total > most:", "while False:"),
+  ("keeps", "ask.py", "      t.shown = set()", "      pass"),
   ("cache", "ask.py", 'if kept.get("beside") == self.beside(n, *more) else {}', 'if False else {}'),
   ("together", "ask.py", "return fcntl.flock(self.first, fcntl.LOCK_EX | fcntl.LOCK_NB)", "return None"),
   ("together", "ask.py", "*[(0, 0)] * bool(self.start)", ""),

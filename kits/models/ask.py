@@ -102,7 +102,7 @@ class Try:
     self.shared = self.places[-2] if self.places[1:] else self.start  # what other agents can begin with too: forks all but the last turn, and a new one, or one after a cut, the row `first`
     warm = self.warm()
     self.model = warm.get("model") if warm.get("account") == self.account.name else None  # its whole name while the cache lasts, since a newer one behind a short name reads none of it
-    self.used, self.thought, self.kept, self.since, self.heard, self.first, self.stop = {}, [], 0, time.time(), False, None, lambda: None
+    self.used, self.thought, self.kept, self.since, self.heard, self.first, self.shown, self.stop = {}, [], 0, time.time(), False, None, set(), lambda: None
     self.read, self.pictures, total, most = self.since, {}, 0, 20 << 20
     for name in dict.fromkeys(name for _, read in self.turns for _, text in read for name in IMAGE.findall(text)):
       path = os.path.join(ask["images"], name)
@@ -152,16 +152,17 @@ class Try:
     return [(end, -1), *[(end - 1, -1)] * bool(end), *[(0, 0)] * bool(self.start)]
 
   def beside(self, n, *more):
-    names = [name for _, read in self.turns[:n] for _, text in read for name in IMAGE.findall(text) if name in self.pictures]
-    return digest(names, *more)
+    names = dict.fromkeys(name for _, read in self.turns[:n] for _, text in read for name in IMAGE.findall(text) if name in self.pictures)
+    return digest([*names], *more)
 
   def pieces(self, rows):
-    """What the model reads, as texts and (kind, base64) of the images that they name. The row `first` is a piece of its own, so that a mark can stand at its end."""
+    """What the model reads, as texts and (kind, base64) of the images that they name, each where it is named first: a maker asks once for each row. The row `first` is a piece of its own, so that a mark can stand at its end."""
     told = ["#%s\n%s" % (name, HEAD.sub(" #", text)) for name, text in rows]
     text, at = "\n\n".join(told), len("\n\n".join(told[:sum(name == "first" for name, _ in rows)]))
     if at: yield text[:at]
     for line in IMAGE.finditer(text, at):
-      if line[1] in self.pictures and "image" not in self.way.without:
+      if line[1] in self.pictures and line[1] not in self.shown and "image" not in self.way.without:
+        self.shown.add(line[1])
         yield text[at:line.end()]
         data = self.pictures[line[1]]
         yield {"iVBO": "png", "/9j/": "jpeg", "R0lG": "gif", "UklG": "webp"}.get(data[:4], "png"), data
@@ -218,6 +219,7 @@ def patient(t):
 
   def pump():
     try:
+      t.shown = set()  # what is read again to keep it names each image anew
       for line in t.maker.begin(t): box.put(line)
       box.put(None)
     except Exception as no: box.put(no)
