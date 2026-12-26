@@ -33,6 +33,12 @@ def laid_out():
       inks_.append([len(shown_), len(shown_) + len(words_in(*t)), f"chip-{t[0]}"]); shown_ += words_in(*t)
     else: shown_ += sign
   return shown_, inks_, [*at, len(shown_)]
+@on("joins")
+def joins(early_):
+  """What he wrote before his kept draft stood goes on in it at its caret, as if he had typed it a moment later."""
+  if (was := early_.get("draft")) and was != dict(draft):
+    n, draft.things = len(draft.things), [*draft.things, *was["things"]]
+    change(draft.caret, draft.caret, "".join(chr(ord(sign) + n) if ord(sign) >= SIGN else sign for sign in was["text"]))
 def picked(): return tuple(sorted((draft.start, draft.caret))) if draft.start is not None and draft.start != draft.caret else None
 def change(lo, hi, new=""):
   draft.text, draft.caret, draft.start, hand.pick, hand.shut = draft.text[:lo] + new + draft.text[hi:], lo + len(new), None, 0, ""

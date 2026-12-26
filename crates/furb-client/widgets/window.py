@@ -446,14 +446,15 @@ def is_kept(got, why):
   me.unkept = why
   if why: notice(f"What you write here cannot be kept now: {why}", "bad", 30)
 def takes_state(first=False):
-  """Put what is kept of the session in view in the place of what stands here. What he wrote before the first one stood goes on in it."""
-  had = me.notes.get(f"window.{view.id}") or {}
-  if first: had = had | {k: dict(v) for k, v in kept.items() if v != firsts.get(k, {})}
+  """Put what is kept of the session in view in the place of what stands here."""
+  early_ = {k: dict(v) for k, v in kept.items() if v != firsts.get(k, {})} if first else {}
+  had = early_ | (me.notes.get(f"window.{view.id}") or {})
   for name in [name for name in kept if name not in firsts]: del kept[name]
   for name in {*firsts, *had}:
     one_ = kept.setdefault(name, State())
     one_.clear(); one_.update(json.loads(json.dumps(firsts.get(name, {}))) | had.get(name, {}))
   me.dirty = False
+  if first: emit("joins", early_)
 def copy(text):
   """Put a text on the clipboard of this person, also over ssh."""
   do("act", {"copy": base64.b64encode(text.encode()).decode()})
