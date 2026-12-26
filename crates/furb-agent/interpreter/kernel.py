@@ -59,7 +59,8 @@ def pack():
   for k, v in [*names.items(), *((f"me.{k}", v) for k, v in vars(furb.me).items())]:
     if k[:2] == "__" or k == "_" or isinstance(v, furb.Call) and v.done() and k == v.id: continue
     mine = getattr(v, "__module__", "") == "__main__" and getattr(v, "__qualname__", "") == k
-    try: rows[k] = (inspect.getsource(v) if mine else f"{k} = {literal(v)}", "") if mine or small(v) else (f"{k} = _", dump(v))
+    at = f"furb://__main__/{k}"  # where a def stands that crossed before: to seek it by its tokens took half of a pack
+    try: rows[k] = ((source(at) if at in repr(getattr(v, "__code__", "")) else inspect.getsource(v)) if mine else f"{k} = {literal(v)}", "") if mine or small(v) else (f"{k} = _", dump(v))
     except BaseException: rows[k] = "raise", ""
   return dump({k: vars(furb)[k] for k in ("asks", "news", "held", "calls")}), rows
 
