@@ -135,6 +135,14 @@ def _():
   w.reply("pause(program.get())\nlater = 1\n")
   assert w.replies() and w.all("look") and w.state["held"] and "You owe: judge.ask7." in w.past("turn").splitlines()[-1], w.past("turn")
 
+@law("After a cut each kit stands there once, and its verbs work at the first call", '[t for t in history if t[0][-5:] != "first"]', "history")
+def _():
+  w, _ = start("forget((), 'short')\nsay('so')\n")
+  w.done()
+  w.say("Go on")
+  w.reply("page('there')\nprint(await bash('ls'))\n")
+  assert w.log.count(None) == 2 and [w.past("first").count(f'"""{name}: ') for name in ("web", "rules", "watch")] == [1, 1, 1] and w.all("page") == ["there"] and "Refused" not in w.past(), w.past()
+
 @law("The turn says what is owed", "[*asks, *['a person a word']", "[*['a person a word']")
 def _():
   w, _ = start("x = 1\n")
