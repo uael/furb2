@@ -1,7 +1,7 @@
 """ended.py: what he asked for tells its end in the talk, in his words and with what he can try now. The core knows no list of such things: a kit that has one says emit("finished", ..)."""
 
 ends = state("ended", back={})  # by its key the place of each end that he missed and that stands together with others
-came = types.SimpleNamespace(back=False)
+returned = types.SimpleNamespace(back=False)
 
 def ends_in(t): return [s for s in t.log if isinstance(s, Said) and s.sort == "ended"]
 @on("finished")
@@ -12,13 +12,13 @@ def finished(t, row, at, on_, title, result="", sign="done"):
   for s in had: t.log.remove(s)
   t.log.append(Said(t, row, at, "", title, sort="ended", more=result, sign=sign, on=on_, since=0 if t.come else None))  # since: when he began to look at it, as long as it is new to him
 @on("focused")
-def _(here_): came.back = came.back or here_
+def _(here_): returned.back = returned.back or here_
 
 @draws("room")
 def gathers(below):
   """As he comes, what ended since he last looked stands together over all else that is new to him, and stays there."""
-  if view.talk.come and (news.opens or came.back):
-    came.back, new, all_ = False, unseen(), ends_in(view.talk)
+  if view.talk.come and (news.opens or returned.back):
+    returned.back, new, all_ = False, unseen(), ends_in(view.talk)
     if (those := [s for s in all_ if s in new])[1:] and those[0].key not in ends.back:
       at = min((one_[0] if isinstance(one_, list) else one_).place for one_ in new) - 0.5
       ends.back = dict([*ends.back.items()][-40:]) | {s.key: at for s in those}
