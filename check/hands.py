@@ -38,7 +38,7 @@ def nodes(node):
 class Hand:
   """A window on one session, `main`, whose clock moves with each step. It is its daemon too, which keeps rows, notes and questions, and answers each line at once, or not while `deaf`."""
   deaf = False
-  def __init__(self, change=(), kits=(), notes=None, waits=(), wide=120, high=40, **stands):
+  def __init__(self, change=(), kits=(), notes=None, waits=(), wide=120, high=40, opens={}, **stands):
     self.change, self.now, self.n, self.row, self.tree, self.said, self.did, self.faults = change, 1.8e9, 0, 0, None, [], [], []
     self.notes, self.rows, self.sessions, self.gives, self.settings = {} if notes is None else notes, {}, {}, {}, []
     self.gives["models"] = [{"name": name, "kit": "furb", "efforts": levels, "window": 200000, "version": "", "by": "ada", "why": ""} for name, levels in (("opus", ["low", "medium", "high", "max"]), ("swift", ["low", "high"]), ("tiny", []))]
@@ -50,7 +50,7 @@ class Hand:
     self.kernel.begin("".join(f"\f{name}\n{self.text(f'{WIDGETS}/{name}')}\n" for name in names))
     self.furb = self.kernel.furb
     self.own = next(space for kit, _, _, f, _ in self.furb.made if kit == "furb" and "laid_out" in (space := getattr(f, "__globals__", {})))
-    self.step(["open", {"id": f"w{id(self):x}", "session": "", "at": None, "folder": "/home/ada/room", "width": wide, "height": high, "cell": [10, 20], "cuts": 0, "waits": [*waits]}])
+    self.step(["open", {"id": f"w{id(self):x}", "session": "", "at": None, "folder": "/home/ada/room", "width": wide, "height": high, "cell": [10, 20], "waits": [*waits], **opens}])
     self.links({"kits": [{"name": pathlib.Path(kit).name.removeprefix("furb-"), "title": "", "about": "A kit", "on": True, "window": self.text(f"{kit if '/' in str(kit) else f'kits/{kit}'}/window.py"), "settings": {name: one["default"] for name, one in tomllib.loads(self.text(f"{kit if '/' in str(kit) else f'kits/{kit}'}/kit.toml")).get("settings", {}).items() if "default" in one}, "folder": ""} for kit in kits]})
     self.rests()
   def links(self, *told):
@@ -921,6 +921,17 @@ def shrinks(hand):
   """The bar of the context bears a mark where the agent makes its past shorter by itself: at its setting, or at 0.6 of what its model reads."""
   h = filled(hand); row = next(row for row in h.page.split("\n") if "┿" in row or "━" in row).strip(); assert abs(row.find("┿") / len(row) - 0.6) < 0.03, row
 
+@law((WINDOW, 'if me.off[name] == code: code = ""', "if 0: pass"), (WINDOW, "elif me.bare: me.bare = 0.0; takes_kits()", "elif 0: pass"), (WINDOW, "[name] = me.off[name] or code", "[name] = code"), (INPUT, "if why := is_off(name): return why", "pass"), ("crates/furb-client/widgets/widgets.py", '*[[is_off(), "warn", 0.0]] * bool(is_off())', ""), (WINDOW, "finally: runs[5:] = was", "finally: pass"))
+def kits_come_back(hand):
+  """A kit in whose code a step was cut goes off alone, and the window says so and what brings it back until its code is another one. When no kit did it twice, all are off for a while and come back by themselves."""
+  tried = lambda more="": {"kits": [{"name": name, "title": "", "about": "", "on": True, "settings": {}, "folder": "", "window": f'@command\ndef {name}_it():\n  """Do it"""\n  notice("{name} did it{more}")\n'} for name in ("bad", "good")]}
+  h = hand(opens={"off": ["bad"]}); h.links(tried()); h.rests(); assert "bad computed too long" in h.page and "good" not in h.page, h.page
+  h.sends("/good_it"); assert "good did it" in h.page; h.types("/bad_"); assert "/bad_ is off with the kit bad" in h.page, h.page
+  h.types("it"); h.key("enter"); h.rests(60); assert h.draft == "/bad_it" and "bad did it" not in h.page and "bad computed too long" in h.page, h.page
+  h.links(tried(" anew")); h.rests(); assert "computed too long" not in h.page; h.key("enter"); assert "bad did it anew" in h.page, h.page
+  h = hand(opens={"bare": 30.0}); h.links(tried()); h.rests(); assert "its kits are off" in h.page; h.sends("/good_it"); assert "comes back in" in h.page.lower() and "good did it" not in h.page, h.page
+  h.rests(40); assert "kits are off" not in h.page; h.key("enter"); assert "good did it" in h.page, h.page
+  h.furb.guarded("bad", "it", lambda: h.furb.guarded("good", "it", lambda: None) or h.said.append(bytes(h.furb.runs[5:]).rstrip(b"\0"))); assert h.said[-1] == b"bad" and not any(h.furb.runs[5:]), h.furb.runs
 @law((CONTEXT, 'if re.fullmatch(r"\\w+ = \\{\\}", head)', "if 0"), (CONTEXT, '"r" * ("\\\\" in said) + ', ""), (CONTEXT, "whole_ = '\"\"\"' not in said and", "whole_ ="), (CONTEXT, "[[one_[0][:2000], *one_[1:]] for one_", "[(one_[0][:2000], *one_[1:]) for one_"))
 def shows_python(hand):
   """Each part of the context stands there as the Python that the model gets, under the name of what it is, and so does what comes with the next reply."""
@@ -1140,7 +1151,7 @@ def still_rows(hand):
   for _ in range(6): h.key("down"); assert high() == was, h.page
   h.key("up", "enter"); assert "Number 5.\n" in h.page and high() == was, h.page
 
-@law((WINDOW, 'setattr(self, "at", i.name), ', "0, "), (WINDOW, "if share <= 0 or", "if 1 or"), (WINDOW, 'had["got"] = x', "pass"), (VIEWS, "name != other and me.now - since_ < STOOD", "0"), (SETTINGS, 'why in [*((name, why) for name, (_, why) in loads.last.items()), *me.broken.items()]', "why in []"), (WINDOW, "    me.broken[name] = fault(why)\n", ""))
+@law((WINDOW, 'setattr(self, "at", i.name), ', "0, "), (WINDOW, "if share <= 0 or", "if 1 or"), (WINDOW, 'had["got"] = x', "pass"), (VIEWS, "name != other and me.now - since_ < STOOD", "0"), (SETTINGS, ', *((name, why) for name, (_, why) in loads.last.items()), *me.broken.items()]', "]"), (WINDOW, "    me.broken[name] = fault(why)\n", ""))
 def grouped(hand):
   """Each kit stands in the group of what it is now, with how many are on in the head. One that he turns goes there at once, lit and with him on it, and so does one that another window turned or that failed, there with the reason."""
   h = hand(); row = lambda word: h.page.index(word) if word in h.page else 9 ** 9; sets = lambda **on: [{"key": f"kits.{name}.on", "type": "yes or no", "about": "", "value": now} for name, now in on.items()]

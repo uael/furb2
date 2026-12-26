@@ -15,7 +15,7 @@ import ast, base64, bisect, collections, difflib, functools, inspect, itertools,
 
 me = types.SimpleNamespace(heard=0.0, who="", at="", may="command", people=[], broken={}, home="", root="", folder="", offset=0, id="", opens="", begins=None, width=80, wide=80, height=24, room=18, now=0.0, due=None, linked=False, why="", since=0.0, began=0.0,
   near=0.0, drawn=0.0, saved=0.0, told=0.0, focused=True, paper="#16161c", cell=None, releases=False, count=0, late=None, seq=0, did=0.0, dirty=False, acting=False, rests="", rests_at=(0, 0), rows=[0], skip=0, hits=0, laid={}, theme=None,
-  status=None, asked="", barred="", accounts=[], settings=[], wrong=[], unkept="", kits={}, notes={}, newer="", own="", waits=None)
+  status=None, asked="", barred="", accounts=[], settings=[], wrong=[], unkept="", kits={}, notes={}, newer="", own="", waits=None, off={}, bare=0.0)
 out, made, doors, notices = [], [], {}, []
 loading, files = "furb", {"furb"}  # whose code is read now, and the names of the code that a fault can name
 
@@ -504,12 +504,24 @@ def takes_kit(name, code, settings):
   loaded[name] = [code, settings]
   for one_ in [p for p in beside_it.values() if p.kit == name]: one_.end(); del beside_it[one_.name]
   load(name, code, settings=settings)
+def takes_kits():
+  """Give the window what each kit that is on brings, but for one in whose code a step was cut: that one waits until its code is another one, or until he turned it off and on."""
+  for name, one_ in me.kits.items():
+    code = one_.get("window", "") if one_["on"] and me.now >= me.bare else ""
+    if name in me.off:
+      me.off[name] = me.off[name] or code
+      if me.off[name] == code: code = ""
+      else: del me.off[name]
+    guarded(name, "window.py", takes_kit, name, code, one_.get("settings") or {})
+runs = bytearray([1, 107, 105, 116, 2, *[0] * 59])  # whose code runs now, always at one place of the memory: window.rs reads it there once a step was cut
 def guarded(kit, name, f, *x):
   """Run a function of furb or of a kit. What it raises shows as one line."""
+  was, runs[5:] = runs[5:], kit.encode()[:58].ljust(59, b"\0")
   try: return f(*x)
   except Exception as why:
     notice(f"{name} of {kit} failed: {fault(why)}", "bad", 20)
     return FAILED
+  finally: runs[5:] = was
 
 beside_it = {}  # the programs that run beside the window, by name
 class Program:
@@ -561,12 +573,19 @@ def keeps_state():
   """Say what the view keeps to the daemon. While the link is cut the newest word on it waits alone."""
   me.dirty, me.saved = False, me.now
   if not me.linked: [sent.pop(k) for k, s in [*sent.items()] if s.line.get("name") == f"window.{view.id}"]
-  if view.id: me.notes[f"window.{view.id}"] = now_ = json.loads(json.dumps({k: v for k, v in kept.items() if v != firsts.get(k, {})})); send("note", name=f"window.{view.id}", value=now_, then=is_kept)
+  if view.id: me.notes[f"window.{view.id}"] = now_ = json.loads(json.dumps(kept_now())); send("note", name=f"window.{view.id}", value=now_, then=is_kept)
+def kept_now(): return {k: v for k, v in kept.items() if v != firsts.get(k, {})}
 def waits():
   """What he said and has no answer stands on this machine too, and while the link is cut also what he writes. So when this window is killed, the next one says it by the same keys, and each counts once."""
   those = [s.line for s in sent.values() if s.line["do"] in ("say", "ask", "answer", "run", "note") and not s.got]
   if me.linked and all(line["do"] == "note" for line in those): those = []
   if me.waits not in (None, those): me.waits = those; out.insert(0, ["waits", those, None])
+def is_off(command=""):
+  """What stands on the screen as long as kits of the window are off, since a step was cut. With a command only when one of them has it."""
+  those = [name for name, one_ in me.kits.items() if (name in me.off or me.bare) and one_["on"] and re.search(rf"(?m)^@command.*\n(?:@.*\n)*def {re.escape(command)}", one_.get("window", "")) or not command and name in me.off]
+  if command: return f"/{command} is off with the kit {those[0]}. " + (f"It comes back in {seconds(me.bare - me.now)}" if me.bare else "/reload brings it back") if those else ""
+  if me.bare: return f"The window computed too long twice, so its kits are off for half a minute. /reload brings them back at once"
+  return f"{' and '.join(those)} computed too long, so the window goes on without {'them' if those[1:] else 'it'}. /reload brings {'them' if those[1:] else 'it'} back" if those else ""
 def is_kept(got, why):
   """While the disk refuses, one line says so and the window goes on."""
   me.unkept = why
@@ -1299,7 +1318,7 @@ def hears(said):
       for asked_, had in seen.items():
         if asked_.startswith('["models"'): had["at"] = -99  # who is signed in says which of them are ready
     case "kits":
-      for one_ in x: me.kits[one_["name"]] = one_; takes_kit(one_["name"], one_.get("window", "") if one_["on"] and not me.cuts else "", one_.get("settings") or {})
+      me.kits.update({one_["name"]: one_ for one_ in x}); takes_kits()
     case "newer": me.newer = x
     case "removed":
       stands.pop(x, None); talks.pop(x, None); view.was[:], view.ahead[:] = ([one_ for one_ in those if one_.id != x] for those in (view.was, view.ahead))
@@ -1360,9 +1379,8 @@ def receive(kind, *x):
   if me.acting: me.focused, notices[:] = True, [n for n in notices if n[1] != "bad"]  # his next act ends it
   match [kind, *x]:
     case ["open", about]:
-      me.__dict__.update({k: about[k] for k in ("id", "folder", "width", "height", "cell")}, wide=about["width"], opens=about.get("session") or "", cuts=about.get("cuts", 0), at=about.get("at") or "", began=me.now, since=me.now, waits=about.get("waits"))
+      me.__dict__.update({k: about[k] for k in ("id", "folder", "width", "height", "cell")}, wide=about["width"], opens=about.get("session") or "", off=dict.fromkeys(about.get("off") or ()), bare=me.now + about["bare"] if about.get("bare") else 0.0, at=about.get("at") or "", began=me.now, since=me.now, waits=about.get("waits"))
       sent.update({line["key"]: types.SimpleNamespace(line=line, at=me.now, got=False, row=0, then=None, acted=True) for line in me.waits or ()})
-      if me.cuts: notice("the window computed too long and began again, without the views of the kits. /reload brings them back", "warn", 60)
     case ["linked"]: links()
     case ["lost", why]: me.since = me.now if me.linked else me.since; me.linked, me.why = False, why
     case ["told", said]: me.heard = me.now; me.seq += "grows" not in said; guarded("furb", "a line of the session", hears, said)
@@ -1394,6 +1412,8 @@ def draw():
   waits()
   if me.near != me.now and me.now < me.drawn + 0.2 and not me.dirty: me.due = min(me.due or 1e300, me.drawn + 0.2); return None
   notices[:] = [n for n in notices if n[2] > me.now]
+  if me.bare > me.now: again(me.bare - me.now)
+  elif me.bare: me.bare = 0.0; takes_kits()
   if notices: again(min(n[2] for n in notices) - me.now)
   if (theme := show("theme")) != me.theme:
     me.theme = theme
@@ -1411,6 +1431,7 @@ def draw():
     me.asked = status[2]
     if not me.focused: do("act", {"notify": status[3]})
   if me.dirty and view.id:
+    do("keeps", {"key": f"{me.id}.kept", "do": "note", "name": f"window.{view.id}", "value": kept_now()})  # window.rs has it at once, for a step that is cut before the daemon has it
     if me.now - me.saved >= 0.3: keeps_state()
     else: again(0.3)
   if me.linked and me.focused:  # somebody looks, and the daemon counts him as gone 35 seconds after this line

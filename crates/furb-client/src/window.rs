@@ -30,6 +30,9 @@ const FUEL: u64 = 10_000_000_000;
 /// After so many faults of its widgets, each within so many seconds of the one before, a window ends and says why.
 const FAULTS: u32 = 3;
 const CALM: f64 = 30.0;
+/// What the widgets keep in their memory before the name of the kit whose code runs now, which zeros fill up to so many bytes: `runs` in window.py.
+const RUNS: &[u8] = b"\x01kit\x02";
+const NAMED: usize = 64;
 /// What stands in `HANDED` for a furb that a window tries before it goes on in it: that one draws its first page for nobody, and its end says whether it can.
 const TRIES: &str = "tries";
 /// So many snapshots of widgets stay, those that were used last. Each is some 25 MB.
@@ -95,10 +98,14 @@ struct Window<'a> {
   clock: Option<f64>,
   /// What the window itself has to tell the widgets.
   next: Events,
-  /// How many sandboxes failed, how many of them one soon after the other, and when the last one did.
+  /// How many sandboxes failed, how many of them one soon after the other by no fault of a kit, and when the last of these did.
   cuts: u32,
   faults: u32,
   failed: f64,
+  /// The kits in whose code a step was cut: each goes off alone.
+  off: Vec<String>,
+  /// The line that keeps what he writes and where he stands, as the widgets gave it last. The next sandbox begins with it.
+  kept: String,
   /// When what moves by itself is drawn next, and the seconds between two pictures.
   picture: f64,
   pace: f64,
@@ -176,7 +183,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
     work.join().unwrap_or_else(|_| Err(Fault("the interpreter of the window did not begin".to_owned())))
   })?;
   let mut window = Window {
-    here, session: here.session.to_owned(), interpreter, texts, sandbox, face, painter: Painter::default(), hand: Hand::default(), link, waits: PathBuf::new(), room, row: 0, clock: None, next: Events::default(), cuts: 0, faults: 0, failed: 0.0,
+    here, session: here.session.to_owned(), interpreter, texts, sandbox, face, painter: Painter::default(), hand: Hand::default(), link, waits: PathBuf::new(), room, row: 0, clock: None, next: Events::default(), cuts: 0, faults: 0, failed: 0.0, off: Vec::new(), kept: String::new(),
     picture: 0.0, pace: if env::var_os("SSH_CONNECTION").is_some() { FAR } else { PICTURE }, wrong: String::new(), goes: Goes::On,
   };
   window.begin()?;
@@ -207,8 +214,11 @@ impl Window<'_> {
     let (room, at) = (self.room, at());
     // The folder in which he stands is one of this machine.
     let folder = if at.is_some() { PathBuf::new() } else { env::current_dir()? };
-    let (waits, torn) = self.waited(&id);
-    self.next.add(&("open", json!({"id": id, "waits": waits, "session": self.session, "at": at, "folder": folder, "width": room.wide / room.column, "height": room.high, "cell": room.cell, "cuts": self.cuts})))?;
+    let (mut waits, torn) = self.waited(&id);
+    waits.extend(serde_json::from_str::<Value>(&mem::take(&mut self.kept)));
+    // When it is no kit, the second fault in a row takes all of them off for a while.
+    let bare = if self.faults > 1 { CALM } else { 0.0 };
+    self.next.add(&("open", json!({"id": id, "waits": waits, "session": self.session, "at": at, "folder": folder, "width": room.wide / room.column, "height": room.high, "cell": room.cell, "off": self.off, "bare": bare})))?;
     torn.iter().try_for_each(|path| self.next.add(&("note", format!("what waited here from before cannot be read, so a message of yours can be lost. It stands in {}", path.display()))))
   }
 
@@ -324,12 +334,12 @@ impl Window<'_> {
       events.first(news);
     }
     let said = self.sandbox.hear(now(), self.row, events.whole()).map(|text| &*arena.alloc_str(text));
-    events.0.clear();
     let answer = said.and_then(|text| serde_json::from_str::<Answer<'_>>(text).map_err(|why| Stopped::Raised(why.to_string())));
     let Answer { clock, calls, page } = match answer {
       Ok(answer) => answer,
-      Err(Stopped::Cut(why) | Stopped::Raised(why)) => return self.fails(&why),
+      Err(Stopped::Cut(why) | Stopped::Raised(why)) => return self.fails(&why, events),
     };
+    events.0.clear();
     // A widget that asks to be drawn without end gets the pace of what moves, and takes the machine from nobody.
     self.clock = clock.map(|at| at.max(now() + self.pace));
     for (kind, one, more) in calls {
@@ -351,12 +361,26 @@ impl Window<'_> {
     Ok(())
   }
 
+  /// The kit whose code ran as the last step ended, which the memory of the sandbox still says.
+  fn runs(&self) -> Option<String> {
+    let mut names = self.sandbox.memory().windows(NAMED).filter_map(|place| place.strip_prefix(RUNS)).map(|name| name.split(|sign| *sign == 0).next().unwrap_or_default());
+    names.find(|name| !name.is_empty() && *name != b"furb" && name.iter().all(|sign| sign.is_ascii_alphanumeric() || b"-_".contains(sign))).and_then(|name| String::from_utf8(name.to_vec()).ok())
+  }
+
   /// A step with no answer: the widgets begin again in a new sandbox, and hear the daemon from the start. The page stays until they give another one.
-  fn fails(&mut self, why: &str) -> Result<()> {
-    self.faults = if now() - self.failed < CALM { self.faults + 1 } else { 1 };
-    (self.failed, self.cuts) = (now(), self.cuts + 1);
+  /// A kit in whose code it ended goes off alone, and what he typed in that step is heard again, since no other one stumbles over it.
+  fn fails(&mut self, why: &str, events: &mut Events) -> Result<()> {
+    let mut typed: Vec<Value> = serde_json::from_slice(&mem::take(&mut events.0)).unwrap_or_default();
+    let kit = self.runs().filter(|kit| !self.off.contains(kit));
+    typed.retain(|one| kit.is_some() && matches!(one[0].as_str(), Some("type" | "paste")));
+    self.cuts += 1;
+    if kit.is_none() {
+      self.faults = if now() - self.failed < CALM { self.faults + 1 } else { 1 };
+      self.failed = now();
+    }
+    let place = kit.as_ref().map(|kit| format!(", in the kit {kit}")).unwrap_or_default();
     let faults = self.here.place.home.faults();
-    File::options().create(true).append(true).open(&faults).and_then(|mut file| writeln!(file, "{:.0} the window: {why}", now())).map_err(Fault::at(&faults))?;
+    File::options().create(true).append(true).open(&faults).and_then(|mut file| writeln!(file, "{:.0} the window{place}: {why}", now())).map_err(Fault::at(&faults))?;
     let last = why.lines().last().unwrap_or_default();
     if self.faults >= FAULTS {
       return Err(Fault(format!("the window failed {FAULTS} times in a row: {last}\nAll of it stands in {}", faults.display())));
@@ -364,8 +388,11 @@ impl Window<'_> {
     self.next.0.clear();
     self.sandbox = fresh(&self.here.place.cache, &self.interpreter, &self.texts)?;
     self.link.anew();
+    let alone = kit.is_some();
+    self.off.extend(kit);
     self.begin()?;
-    self.next.add(&("note", format!("the window failed and began again: {last}")))
+    typed.iter().try_for_each(|one| self.next.add(one))?;
+    if alone { Ok(()) } else { self.next.add(&("note", format!("the window failed and began again: {last}"))) }
   }
 
   /// Does what a widget asks for.
@@ -374,6 +401,7 @@ impl Window<'_> {
     match kind {
       "send" => self.link.give(one),
       "waits" => self.keeps(one)?,
+      "keeps" => one.clone_into(&mut self.kept),
       "session" => text()?.clone_into(&mut self.session),
       "theme" => self.painter.dress(Tree::of(one, arena)?),
       "act" => self.face.does(serde_json::from_str(one)?)?,

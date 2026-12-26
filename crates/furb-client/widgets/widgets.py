@@ -48,7 +48,7 @@ def _(end): folded.symmetric_difference_update({float(end)})
 def screen(below):
   """The page. What stands over the input are the views that stand by the facts, such as the card of a question. What is lifted lies over the rows before it, so nothing moves when it comes or goes."""
   news.live = False  # until the talk is drawn: what the painter says of another page tells nothing of the place in it
-  told_ = [told_of(*one_[:3]) for one_ in notices]
+  told_ = [told_of(*one_[:3]) for one_ in [*notices, *[[is_off(), "warn", 0.0]] * bool(is_off())]]
   those = [v for v in views() if v.name != "Input" and v.stands()]
   floats = [node for v in those if v.floats for node in [guarded(v.kit, v.name, v.draw)] if node is not FAILED]
   whole_ = next((v for v in reversed(those) if v.room), None) or next((under for v in those if v.floats and (under := one(v.was)) and under.room), None)

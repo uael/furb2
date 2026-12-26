@@ -214,7 +214,7 @@ key("f6")(lambda: show_view("Branches"))
 | `class Mine(Page)` | one long thing that scrolls: `body()` gives its widgets from the top |
 | `class Mine(View)` | rows over the input that stand as long as `stands()` says so. `draw()` gives them, `keys()` its keys while it has them, by `keys.on = "Mine"` |
 | `@command` | `def name(words)` is `/name`, and its docstring the line in the list. A kind in quotes as its type completes a word, as in `agent.py` |
-| `@completes("branch")` | `f(word)` gives what a word of that kind can be, each as `[name, what it is]` |
+| `@completes("branch")` | `f(word)` gives what a word of that kind can be, each as `[name, what it is]`. The last word is all that is left, with its blanks, and enter on a choice of it runs the command: so none is an example, and one that he writes on ends with `:` or `/` |
 | `@press("branch", tip="..")` | `f(rest)` takes a press on each thing whose `on=` is `branch`, maybe with more words. `tip`, a text or a function of `rest`, stands in the foot under the pointer. With `acts=True`, for what sends or stops, a press just as it comes does nothing. `is_sure(name)` is true at the second press |
 | `@menu("session")` | `f(rest)` gives what the right button offers there, each as `[words, function]` |
 | `@key("f6")` | a key that nothing else takes at that moment. `/help` shows its docstring |

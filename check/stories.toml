@@ -2163,19 +2163,30 @@ send /quit
 raw \x1b\[\?1049l
 raw \x1b\[\?25h
 raw \x1b\[\?2004l'''
-fault = '''tui window 7 | After a fault of its own the window stands there again by itself with the draft
+fault = '''tui window 7 | After a kit computed without end the window stands there again by itself, with the draft and all other kits. It says which one is off until he brings it back
 file ../h/kits/tried/kit.toml title = "Tried"\nabout = "A part of the window"\n
-file ../h/kits/tried/window.py @key("f9")\ndef loops():\n  """computes without end"""\n  while True: pass
+file ../h/kits/tried/window.py @key("f9")\ndef loops():\n  """computes without end"""\n  while True: pass\n@command\ndef tries():\n  """Try it"""\n  notice("it was tried")\n
+file ../h/kits/other/kit.toml title = "Other"\nabout = "A part of the window"\n
+file ../h/kits/other/window.py @command\ndef others():\n  """Another one"""\n  notice("the other one is there")\n
 open
 see/20 kits ▾
 type my draft
-see my draft
-wait 1
 key f9
-see began again
+see tried computed too long
 see my draft
 type s
-see/1 my drafts'''
+see/1 my drafts
+key ctrl+u
+type /tries
+see /tries is off with the kit tried
+key ctrl+u
+send /others
+see the other one is there
+see tried computed too long
+send /reload
+gone/20 tried computed too long
+send /tries
+see it was tried'''
 ended = '''tui window 7 | It calls a session ended only once nothing of it runs and no link can come back
 model await bash("echo $$ > pid; exec sleep 29.25")
 open

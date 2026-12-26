@@ -181,7 +181,7 @@ def _(t, r):
 @draws("broken")
 def _(below):
   """Each kit that is on and could not be loaded, here or by the agent, with the reason."""
-  return {name: why for name, why in [*((name, why) for name, (_, why) in loads.last.items()), *me.broken.items()] if why and (me.kits.get(name) or {}).get("on")}
+  return {name: why for name, why in [*((name, "It computed too long, so it is off in this window. /reload brings it back") for name in me.off), *((name, why) for name, (_, why) in loads.last.items()), *me.broken.items()] if why and (me.kits.get(name) or {}).get("on")}
 class Kits(Values):
   """Each kit in the group of what it is now. One that he turns goes there at once, and he with it."""
   hint, on_ = "Search kits by name or by what they are for", 0

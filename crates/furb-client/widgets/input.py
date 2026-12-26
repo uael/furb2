@@ -225,7 +225,7 @@ def found(whole_=False):
     for w in got: at_.setdefault(file_(w), len(at_))
     got.sort(key=lambda w: (at_[file_(w)], w[0].count("/")))
   if sign == "/" and low: got += [[OLDER[w], f"/{w} is this one here"] for w in OLDER if w.startswith(low) and command_of(OLDER[w]) and OLDER[w] not in [g[0] for g in got] and OLDER[w] != low][:2]
-  if sign == "/" and len(low) > 1: got = got or [w for w in those if apart(low, w[0].lower())] or [w for name in difflib.get_close_matches(low, [w[0] for w in those], 2) for w in those if w[0] == name]
+  if sign == "/" and len(low) > 1 and not is_off(low): got = got or [w for w in those if apart(low, w[0].lower())] or [w for name in difflib.get_close_matches(low, [w[0] for w in those], 2) for w in those if w[0] == name]
   if named_so.word != (view.id, sign, at[1]) or me.now - named_so.since < 0.3: return got
   names_ = {tuple(w[:2]) for w in named_so.seen}
   return [*named_so.seen, *(w for w in got if tuple(w[:2]) not in names_)]  # what he sees stays under his finger, and enter takes it, also when the list was read anew meanwhile
@@ -272,7 +272,7 @@ def listed(below):
   at_ = got and (view.id, *word()[:2])
   if named_so.word != at_: named_so.word, named_so.seen, named_so.since = at_, [], me.now
   if not got and unsure() and word()[1]: return plate(column(text(*shine("looking for", "dim"), (f" {word()[1]}", ""), lead="  ", cut=True), *[""] * (named_so.rows - 1) * (me.now - named_so.at < 2)), "fill", soft=False, edge="level")
-  if not got: return plate(text((f"nothing is named {nobody()}", "warn"), lead="  ", cut=True), "fill", soft=False, edge="level") if nobody() else None
+  if not got: return plate(text((nobody()[:1] == "/" and is_off(nobody()[1:]) or f"nothing is named {nobody()}", "warn"), lead="  ", cut=True), "fill", soft=False, edge="level") if nobody() else None
   lit_, (sign, low, _), room_ = lit_name(), word(), me.width - 2 * edge() - 4
   at = max(lit_, 0) % len(got)
   sign = sign if sign in ("/", "$") else ""
@@ -459,6 +459,7 @@ def why_not(line):
   """Why a line that begins with a slash cannot run as it stands, or nothing."""
   name, _, rest = line[1:].partition(" ")
   if not (c := command_of(name)):
+    if why := is_off(name): return why
     near_ = next(iter(difflib.get_close_matches(name, [c["name"] for c in all_commands()], 1)), "")
     return (f"no command is named /{name}" + f". Did you mean /{near_}?" * bool(near_)) if commands() else ""  # those of the session are not here yet
   if needs := as_call(c, rest)[1]: return f"/{name} needs {' and '.join(needs)}: {c['about']}"
