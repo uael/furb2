@@ -9,7 +9,7 @@ default = 250000
 about = "A lower one forgets more often, a higher one costs more with each reply. No past passes 0.6 of what its model reads"
 
 [settings.limits]
-title = "The same for one model"
+title = "Shrink a past above, by model"
 type = "table"
 default = {}
 about = "Such as opus = 300000, for each model whose name begins so"
