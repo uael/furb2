@@ -53,10 +53,10 @@ def takes(kit):
 def _(below): return [*(below() or []), *[text((f"Let {title} answer, which is on this machine", "accent"), lead="  ", on=f"takes {kit}", cut=True) for title, kit in outside().values()]]
 
 @draws("account")
-def _(below, a):
+def _(below, a, wide):
   """The one row of an account that shows no limits: the press for a missing sign-in, or why it does not answer."""
   why = a.get("why") or ""
-  if way := re.search(r"/login( [\w.-]*[\w-]){1,2}", why): return text(("not signed in", "warn"), right=("  /login", "accent", f"orders {way[0]}"), cut=True)
+  if way := re.search(r"/login( [\w.-]*[\w-]){1,2}", why): return text(("not signed in", "warn"), right=("  /login", "accent") if wide >= 21 else None, on=f"orders {way[0]}", cut=True)
   if not a["limits"] and (why or a.get("who") not in (None, "", "billed by use")): return text((why, "warn") if why else ("limits unknown", "faint"), cut=True)
 
 @on("signs")

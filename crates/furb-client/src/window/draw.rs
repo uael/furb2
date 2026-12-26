@@ -814,7 +814,8 @@ impl<'a> Frame<'_, 'a> {
     let measure = Some(self.columns(opts.get("measure"))).filter(|most| *most > 0).map_or(wide, |most| most.min(wide));
     let inner = measure.saturating_sub(indent).max(2 * column);
     let right = clip(&right, wide * 2 / 3);
-    let first = if right.is_empty() { inner } else { inner.min(wide.saturating_sub(indent + span(right) + column)).max(2 * column) };
+    let apart = if right.first().is_some_and(blank) { 0 } else { column };
+    let first = if right.is_empty() { inner } else { inner.min(wide.saturating_sub(indent + span(right) + apart)).max(2 * column) };
     let mut more = self.list();
     let found = if opts.get("cut").yes() {
       let mut line = body.split(|cell| cell.glyph == NEWLINE).next().unwrap_or_default();
@@ -1419,6 +1420,13 @@ mod tests {
     assert_eq!(stands.chars().count() + hidden, 110, "{code}");
     assert!(code.ends_with(" 9 s") && name.ends_with('…'), "{code} {name}");
     assert!(row(json!({"cut": true, "role": "code"}), 12).ends_with('…'), "a narrow cell keeps its words");
+  }
+
+  /// The bar of each account ended in `…` with a free column behind it.
+  #[test]
+  fn what_stands_at_the_right_behind_a_blank_of_its_own_takes_no_more_room() {
+    let row = |right: &str| drawn(&json!(["t", {"cut": true, "right": [[right, ""]]}, [["not signed in", ""]]]), 21, 1).1.remove(0);
+    assert_eq!([row("  /login"), row("  /logins")], ["not signed in  /login", "not signed …  /logins"]);
   }
 
   /// A drag that went past the end of a short talk marked nothing, and one that began there marked what stood above the pointer.

@@ -246,7 +246,8 @@ def _(path): return [("open it", lambda: presses(f"file {path}")), ("name it in 
 @draws("accounts")
 def _(below, wide):
   """What each account has left, by the limit that comes first."""
-  those = [(a, max(a.get("limits") or [], key=lambda one_: one_[1], default=None), show("account", a)) for a in me.accounts]
+  room_ = wide - 2 - min(max((len(a["name"]) for a in me.accounts), default=0), wide // 3)
+  those = [(a, max(a.get("limits") or [], key=lambda one_: one_[1], default=None), show("account", a, room_)) for a in me.accounts]
   silent = {}
   for a, most, says in those:
     if says: silent.setdefault(str(says), (says, []))[1].append(a["name"])
