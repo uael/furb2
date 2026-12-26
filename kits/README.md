@@ -213,7 +213,7 @@ key("f6")(lambda: show_view("Branches"))
 | `class Mine(View)` | rows over the input that stand as long as `stands()` says so. `draw()` gives them, `keys()` its keys while it has them, by `keys.on = "Mine"` |
 | `@command` | `def name(words)` is `/name`, and its docstring the line in the list. A kind in quotes as its type completes a word, as in `agent.py` |
 | `@completes("branch")` | `f(word)` gives what a word of that kind can be, each as `[name, what it is]` |
-| `@press("branch", tip="..")` | `f(rest)` does what a press does on each thing whose `on=` is `branch` and maybe more words. `tip` stands in the foot under the pointer |
+| `@press("branch", tip="..")` | `f(rest)` does what a press does on each thing whose `on=` is `branch` and maybe more words. `tip`, a text or a function of `rest`, stands in the foot under the pointer |
 | `@menu("session")` | `f(rest)` gives what the right button offers there, each as `[words, function]` |
 | `@key("f6")` | a key that nothing else takes at that moment. `/help` shows its docstring |
 | `@on("row")` | `f(talk, row)` hears each row of a session. Also `"view"` when he goes to another session, `"says"` with his words, where True takes them from the agent, `"strikes"` with each key as `f(name, said)`, where True takes it from the view, and each kind of `Told` in [`furb-protocol`](../crates/furb-protocol/src/lib.rs), as `"notes"` or `"state"` |
@@ -233,6 +233,7 @@ A function that raises shows as one line with its place in your file, and what s
 | `questions` | the questions to him, in their order: the first is on the card, and one that you leave out waits elsewhere |
 | `gave search, b` | what came of a call of your kind `search`, at the right end of its row: `("3 found", "dim")`, or several such pieces |
 | `call search, b` | all that such a call gave, once he opens it |
+| `line, a, n, pieces` | line `n` of an open program: `[pieces, *widgets that stand below it]` |
 | `accounts, wide` | rows of the side above its bar, for what is left of something |
 | `skills` | what `$` offers, each as `[name, what it is]` |
 | `fence chart, text, wide` | a fence of that name in any Markdown |

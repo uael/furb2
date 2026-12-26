@@ -173,9 +173,8 @@ def _(*_):
   """A tab that came before the names were there takes the first one now, and then come the keys behind it."""
   if me.late is None or not found() and me.now - me.late[0] < 1.5: return
   (_, *keys_), me.late = me.late, None
-  me.acting = True  # they are his, only later
-  takes()
-  for key_ in keys_: strikes(*key_)
+  his(takes)
+  for key_ in keys_: his(strikes, *key_)
 
 @draws("list")
 def listed(below):
@@ -454,8 +453,10 @@ def hints(those, left=()):
 @draws("foot")
 def foot(below):
   """What a press on the thing under the pointer does, or the keys that do something now."""
-  tip_ = next((more_["tip"] for _, _, more_ in doors.get(("press", me.rests.removeprefix("tell ").split(" ")[0]), []) if more_.get("tip")), "")
-  if tip_: return text((tip_, "dim"), lead="  ", cut=True)
+  what, _, rest = me.rests.removeprefix("tell ").partition(" ")
+  kit, tip_ = next(((kit, more_["tip"]) for kit, _, more_ in doors.get(("press", what), []) if more_.get("tip")), ("", ""))
+  if callable(tip_): tip_ = guarded(kit, f"what a press on {what} does", tip_, rest)
+  if tip_ and tip_ is not FAILED: return text((tip_, "dim"), lead="  ", cut=True)
   if hand.quit > me.now: again(hand.quit - me.now); return text(("press ", "dim"), ("ctrl+c", ""), (" again to close this window. What runs goes on", "dim"), lead="  ", cut=True)
   v, work = holder(), at_work()
   those = [(name, what) for name, what, _ in v.keys() if what]

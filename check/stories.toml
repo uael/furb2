@@ -1743,7 +1743,7 @@ see/9 it came: a door'''
 opens = '''tui window 5 | He presses an agent, sees its work alone, talks with it, and goes back
 do {"do": "begin", "folder": "$P", "name": "two"}
 do {"do": "say", "in": "two", "text": "The red door"}
-wait 1
+holds furb log two | grep "heard: The red door"
 say Hi
 see heard: Hi
 open 160x40

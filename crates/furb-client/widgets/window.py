@@ -736,6 +736,7 @@ class Talk:
     self.id, self.state, self.log, self.acts, self.loose, self.here, self.away, self.open = id, stands.get(id, {}), [], {}, collections.defaultdict(list), set(), [], set()
     self.first = self.last = 0
     self.whole = self.asking = self.come = False
+    self.orders = []  # commands from before it knew any
   @property
   def name(self): return self.state.get("name") or stands.get(self.id, {}).get("name", "")
   def hear(self, r):
@@ -795,7 +796,7 @@ class Talk:
         if had := next((s for s in self.log[-50:] if isinstance(s, Said) and s.sort == "stop" and a.name in s.names), None): had.place = r["row"] + 0.5  # it stands below what it ended
         if a.kind in ("reply", "run"): a.wrote = r["at"]
         else: a.end = r["at"]
-        if a.kind in ("bash", "write"): me.did = me.now
+        if a.kind in ("bash", "write", "look"): me.did = me.now
   def grows(self, name, since, more, thinks=False):
     if not (a := self.acts.get(name)): return
     if thinks: a.thinks = (a.thinks + more)[-20000:]
@@ -846,8 +847,9 @@ def given(do_, every=10, **words_):
     had.update(got=got if got is not None else had["got"], why=why, way=False, came=True)
     me.seq += 1
     if why and do_ == "look": notice(f"{words_['kit']} cannot look: {why}", "bad", 20)
-  if me.linked and not had["way"] and me.now - had["at"] > (2 if me.did > had["at"] else every): had.update(at=me.now, way=True); send(do_, then=takes, **words_)
-  if not had["way"] and every < 3600: again(had["at"] + every - me.now)  # what shows it may have no other reason to be drawn
+  due = had["at"] + (2 if me.did > had["at"] else every)
+  if me.linked and not had["way"] and me.now > due: had.update(at=me.now, way=True); send(do_, then=takes, **words_)
+  if not had["way"] and due < me.now + 3600: again(due - me.now)  # what shows it may have no other reason to be drawn
   return had["got"]
 def look(kit, name, *words_, every=10):
   """What a function in look.py of a kit gives, as given() does it."""
@@ -872,7 +874,7 @@ def goes_to(id, back=False):
   me.seq += 1
   emit("view", id)
   early[:], those = [], [*early]
-  for key_ in those: me.acting = True; strikes(*key_)
+  for key_ in those: his(strikes, *key_)
 def older(until=None, then=None):
   """Ask for what stands before the page, when the session has more, down to a row."""
   t = view.talk
@@ -950,6 +952,7 @@ def order(line):
   if own := doors.get(("command", name)):
     got, named = words(own[-1][1], rest)
     return guarded(own[-1][0], f"/{name}", lambda: own[-1][1](*got, **named))
+  if not commands(): view.talk.orders.append(line); return notice(f"/{name} waits until the session has begun", "dim")
   if not (c := next((c for c in commands() if c["name"] == name), None)): return notice(f"no command is named /{name}", "warn")
   code_, needs = as_call(c, rest)
   if needs: return notice(f"/{name} needs {' and '.join(needs)}", "warn")
@@ -966,6 +969,7 @@ def hears(said):
       stands[x["id"]] = x
       t = talks.setdefault(x["id"], Talk(x["id"]))
       t.stand(x)
+      if x["commands"] and x["id"] == view.id: those, t.orders = t.orders, []; [his(order, line) for line in those]
       if me.opens in (x["id"], x["name"]) and me.opens: me.opens = ""; goes_to(x["id"])
     case "rows": pages(x)
     case "grows" if x["in"] in talks: talks[x["in"]].grows(x["name"], x["from"], x["text"], x.get("thinks", False))
@@ -990,12 +994,14 @@ def hears(said):
     case "given": answered(x["key"], x["value"])
     case "refused": answered(x["key"], None, x["why"])
   emit(kind, x)
+def his(f, *x):
+  """Do what a key or a press of his asked for and what could not come at once. It speaks for him as that did."""
+  was, me.acting = me.acting, True
+  try: return f(*x)
+  finally: me.acting = was
 def answered(key_, value, why=""):
   if not (s := sent.pop(key_, None)): return
-  if s.then:  # what follows from a press of his is his too
-    was, me.acting = me.acting, s.acted
-    try: s.then(value, why)
-    finally: me.acting = was
+  if s.then: his(s.then, value, why) if s.acted else s.then(value, why)
   elif why: emit("not taken", s.line, why); notice(f"not done: {why}", "bad", 30)
 def lists(those):
   """How sessions stand that changed. One that asks this person is followed, so that its question stands here whole."""

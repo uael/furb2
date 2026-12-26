@@ -502,11 +502,13 @@ def lines_of(a, those, runs_, bad, whole):
     gives = (f"{len(busy)} running", "dim") if len(busy) > 1 else (f"{len(some)} done", "dim") if some[1:] and not busy else gave(busy[0] if busy else one_, wide // 3) if some else ("", "")
     time_ = max(b.lasted for b in some) if some else 0
     expects = usual(busy[0]) if len(busy) == 1 else ""
-    made_.append(text(*[[s, "faint"] for s, *_ in rows[n - 1]] if n in skips else rows[n - 1], lead=[(f"{sign[0]:>3}  ", f"{sign[1]} aside")], role="code", cut=not (whole and opened),
+    own, *under = show("line", a, n, rows[n - 1]) or [rows[n - 1]]
+    made_.append(text(*[[s, "faint"] for s, *_ in own] if n in skips else own, lead=[(f"{sign[0]:>3}  ", f"{sign[1]} aside")], role="code", cut=not (whole and opened),
       right=[("  ", ""), gives, (f"  {expects}" * bool(expects), "faint"), (f"  {seconds(int(time_) if busy else time_)}" if time_ >= 1 else "", "dim")] if some else None, fill="live" if busy else "", on=f"open {name}" if some else ""))
     if bad and bad[0] == n and not any(b.error for b in some): made_.append(text((bad[1], "bad"), lead=("  └  ", "faint aside"), most=6))
     if len(some) > 1 and (busy or opened): made_ += [row_of(a, b, wide) for b in some if whole or b.end is None]
     elif some and opened: made_.append(row(text(("  └  ", "faint aside"), w=5), box(detail(one_), edge="none", grow=True)))
+    made_ += under
   if before < len(rows) and not whole and any(rows[before:]): made_.append(gap(before, len(rows) + 1))
   return made_
 def row_of(a, b, wide):
