@@ -3377,6 +3377,17 @@ size 70x20
 see Getting furb ready
 see 2s
 see/120 What shall we do'''
+stays = '''client window 9 | An answer that is written behind a command stands from its beginning, and stays there when the command and the reply end
+model await bash("while [ ! -e go ]; do sleep 0.1; done")\nsay("""The top of it\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24""")
+open 70x20
+send Go
+see The top of it
+see more lines
+$ touch go
+window 1
+see Done
+see The top of it
+see more lines'''
 new-below = '''client window 2 | While he reads further up, one row over the input says how much came below, a press leads to where it begins, and the next one to its end
 model say("The top of one" + "".join(f"{chr(10)}{n}. a line of one" for n in range(1, 41)))
 model await bash("while [ ! -e go ]; do sleep 0.1; done")\nsay("The top of two" + "".join(f"{chr(10)}{n}. a line of two" for n in range(1, 41)) + chr(10) + "The end of two")
@@ -3407,6 +3418,10 @@ key enter
 see Everything
 key esc
 gone Everything
+see The end of two
+wheel up 40
+see The top of one
+wheel down 40
 see The end of two'''
 new-since = '''client window 2 | When he comes back to a session, its page begins where that begins which he has not seen, under a line that says so
 model say("The top of one" + "".join(f"{chr(10)}{n}. a line of one" for n in range(1, 41)))

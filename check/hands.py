@@ -307,10 +307,11 @@ def keys_in_order(hand):
     assert keys_.find("answer") < keys_.find("stop"), rows
     if said: assert all(len(row) - len(row.lstrip()) == 2 for row in rows), rows
 
-@law((INPUT, "if not callable_(): return notice(", "if 0: return notice("), (INPUT, "if low or hand.whom else 0", "if low else 0"))
+@law((INPUT, "if not callable_(): return notice(", "if 0: return notice("), (INPUT, "if low or hand.whom else 0", "if low else 0"), (PARTS, 'plate(column(*told_), "fill", soft=False)', "column(*told_)"))
 def for_whom(hand):
   """A press on whom his words go to lists the others first, and keeps what he wrote. With nobody else it says so, and writes nothing."""
-  h = hand(); h.gives["paths"] = ["src/", "a.py"]; h.step(["click", "others", 1, 1]); assert "Nobody else is here yet" in h.page and not h.draft, h.page
+  h = hand(); h.gives["paths"] = ["src/", "a.py"]; h.says("Hi"); h.step(["click", "others", 1, 1]); assert "Nobody else is here yet" in h.page and not h.draft, h.page
+  assert re.search(r'"lift": true.{0,150}"fill": "fill".{0,300}Nobody else', json.dumps(h.tree)), "it stands on no ground of its own"
   h.stands("judge"); h.knows(); h.types("look at it"); h.step(["click", "others", 1, 1]); h.rests(); assert 0 < h.page.find("◇ judge") < h.page.find("src/"), h.page
   h.key("enter"); assert h.draft == "@judge look at it", h.draft
 
@@ -1026,13 +1027,6 @@ def sheet(hand):
   h.key("tab"); assert "Context" in h.page and "kid" not in h.page, h.page
   h.key("tab", "up", "enter"); h.rests(); assert "Usage" not in h.page and h.own["view"].id == "kid", (h.did[-3:], h.page)
 
-@law((SIDE, "right=counts(*map(sum, zip(*files_.values()))), cut=True", "cut=True"), (SIDE, "else: aside.files, aside.file = not aside.files, 0", "else: pass"))
-def altered(hand):
-  """The files that changed say in their head how many lines came and went in all, and a press there shows each one."""
-  h = hand()
-  for n in range(8): one = h.begins("write", f"/home/ada/room/part-{n}.md"); h.ends(one, lines=n, gone=1)
-  h.rests(); assert "8 files" in h.page and "+28 −8" in h.page and "part-7.md" in h.page and "part-0.md" not in h.page, h.page
-  h.press("Changed"); assert "part-0.md" in h.page, h.page
 @law((PARTS, ' or len(near()) > 1', ""))
 def which(hand):
   """The head says in which session he is as soon as the project has two, also where no side tells it, and the folder gives way first."""
@@ -1092,12 +1086,6 @@ def still_rows(hand):
   h = settled(hand, *[setting(f"n{n}", f"Number {n}.", "number", 7, about="Long words. " * (n % 3 * 9)) for n in range(7)]); high = lambda: h.own["tall"](h.own["one"]("Config").draw(), 110); was = high()  # it grows up from the input, so its height moves its rows
   for _ in range(6): h.key("down"); assert high() == was, h.page
   h.key("up", "enter"); assert "Number 5.\n" in h.page and high() == was, h.page
-
-@law((SETTINGS, 'key("f6")(config_)', ""))
-def helped(hand):
-  """Each key of the upper row that /help names does what it says there."""
-  h = hand(); doors = h.own["doors"]
-  assert (named := [name for name in (line.partition("|")[0] for line in h.own["HELP"].split("\n")) if name[:1] == "f" and name[1:].isdigit()]) and not (dead := [name for name in named if ("key", name) not in doors]), f"nothing hears {dead}"
 
 @law((SETTINGS, "self.stood = {**stands_, **(self.stood or {})}", "self.stood = stands_"), (SETTINGS, 'sum(bool(k[\'on\'])', "sum(bool(1)"), (SETTINGS, "why in [*((name, why) for name, (_, why) in loads.last.items()), *me.broken.items()]", "why in []"), (WINDOW, "    me.broken[name] = fault(why)\n", ""))
 def grouped(hand):

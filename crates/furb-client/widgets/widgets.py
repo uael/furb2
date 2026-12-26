@@ -43,7 +43,7 @@ def theme(below):
 folded = set()  # by when it goes: what the window says to him that he pressed to one row
 def told_of(said, look_, end):
   """What the window says to him. A press folds a long one to a row, its sign as red as before, and the next one opens it."""
-  long_ = "\n" in said or len(said) > me.width - 2 * edge() - 3
+  long_ = "\n" in said or len(said) > me.width - 2 * edge() - 6
   return text((short(said) if end in folded else said, look_), lead=icon("notice", look_), cut=end in folded, most=6, on=f"notice {end}" if long_ else "")
 @press("notice", tip="click to fold or open it")
 def _(end): folded.symmetric_difference_update({float(end)})
@@ -63,7 +63,7 @@ def screen(below):
     return column(paged(show("top")), paged(show("asks in a row", questions()[0])) if questions() else "", middle_, paged(column(*(told_ or [""]), *floats)), *under_, paged(show("foot")))
   over_ = [node for v in those if not v.room and not v.floats for node in [guarded(v.kit, v.name, v.draw)] if node and node is not FAILED]
   if not middle_ and is_first(): return opening(over_, told_, floats)
-  far, told_ = behind if middle_ else lambda node: node, paged(column(*told_), lift=True) if told_ else None  # a list over the talk leaves it in its place, half as bright
+  far, told_ = behind if middle_ else lambda node: node, paged(plate(column(*told_), "fill", soft=False), lift=True) if told_ else None  # a list over the talk leaves it in its place, half as bright
   air = [""] * (me.height >= 24)  # what he reads, what he types and what the keys do stand apart
   return column(far(paged(show("top"))), "", far(show("room")), far(show("new")) or "", None if middle_ else told_, *[far(paged(node)) for node in over_], None if middle_ else paged(show("list"), lift=True),
     far(paged(show("input"))), paged(middle_, lift=True), *air, told_ if middle_ else None, *floats, paged(show("foot")))
