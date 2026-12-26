@@ -614,7 +614,7 @@ def sheet(hand):
   h = hand(wide=70); h.stands("kid", since=h.now - 900); h.knows(); h.rests(); assert "Sessions" not in h.page, h.page
   h.key("ctrl+b"); assert "Usage" in h.page and "kid" in h.page, h.page
   h.key("tab"); assert "Context" in h.page and "kid" not in h.page, h.page
-  h.key("tab", "up", "enter"); h.rests(); assert "Usage" not in h.page and "to kid" in h.page, (h.did[-3:], h.page)
+  h.key("tab", "up", "enter"); h.rests(); assert "Usage" not in h.page and h.own["view"].id == "kid", (h.did[-3:], h.page)
 
 @law((SIDE, "right=counts(*map(sum, zip(*files_.values()))), cut=True", "cut=True"), (SIDE, "else: aside.files, aside.file = not aside.files, 0", "else: pass"))
 def altered(hand):
