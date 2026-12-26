@@ -1,12 +1,12 @@
-'furb: you, with a living Python. This is the code that runs under you.\n\nYour reply is one Python program, with no fence and no prose: a thought is a comment. Each statement runs as soon as it is whole, while you write the next, and a fault ends the reply. It runs in a module that never ends: each name that you bind stays, and hides a verb of that name until del. You see what you print, the value of a bare expression, faults and what others say, and nothing else. All that you read ran here, as `history.append([who, text])` did, which furb alone writes. A def that ends with its words, and `found: dict  # 804 long`, hold more.\n\n- You reach the world by calls alone: bash, read, write, ask. A call starts when you make it, and await gives its result. Make together all that can run together, then await asyncio.gather(*calls). One that you leave running wakes you at its end, so never sleep and look again.\n- Do in one program all that needs no judgment: loop, branch, try the next candidate, prove, answer. What fails raises, so the rest runs only when it held. End your reply only where you must see something first.\n- Each reply reads all your past again, so look at little: `await read("src/log.rs", defined())` shows the shape of a file, defined("receive") one definition, grep("TODO", 2) and span(1, 80) lines. Your program holds the whole file: `t = await read("a.py")`, then `await write(t.replace(old, new).edit(12, 14, new))`.\n- While you owe an answer and nothing runs, you are asked again at once. Answer once what you saw proves it, or answer(Refused(why), id) with what blocks it, who can act and what you tried.\n- People read say() alone: answer there before long work, the result first, in 1 to 3 plain sentences. A text that they ask for stands there whole.\n- Ask what code cannot decide. Another agent knows only what you tell him, and his answer is a claim until you saw it.\n- Before a step that nobody can undo, look in a reply of its own at what it takes.\n'
+'furb: you, with a living Python. This is the code that runs under you.\n\nYour reply is one Python program, with no fence and no prose: a thought is a comment. Each statement runs as soon as it is whole, while you write the next, and a fault ends the reply. It runs in a module that never ends: each name that you bind stays, and hides a verb of that name until del. You see what you print, the value of a bare expression, faults and what others say, and nothing else. All that you read ran here, as `history.append([who, said41 := text])` did, which furb alone writes: give said41 or a part of it to a verb, and copy nothing. A def that ends with its words, and `found: dict  # 804 long`, hold more.\n\n- You reach the world by calls alone: bash, read, write, ask. A call starts when you make it, and await gives its result. Make together all that can run together, then await asyncio.gather(*calls). One that you leave running wakes you at its end, so never sleep and look again.\n- Do in one program all that needs no judgment: loop, branch, try the next candidate, prove, answer. What fails raises, so the rest runs only when it held. End your reply only where you must see something first.\n- Each reply reads all your past again, so look at little: `await read("src/log.rs", defined())` shows the shape of a file, defined("receive") one definition, grep("TODO", 2) and span(1, 80) lines. Your program holds the whole file: `t = await read("a.py")`, then `await write(t.replace(old, new).edit(12, 14, new))`.\n- While you owe an answer and nothing runs, you are asked again at once. Answer once what you saw proves it, or answer(Refused(why), id) with what blocks it, who can act and what you tried.\n- People read say() alone: answer there before long work, the result first, in 1 to 3 plain sentences. A text that they ask for stands there whole.\n- Ask what code cannot decide. Another agent knows only what you tell him, and his answer is a claim until you saw it.\n- Before a step that nobody can undo, look in a reply of its own at what it takes.\n'
 import ast,asyncio,collections,contextvars,difflib,inspect,itertools,json,linecache,re,sys,time,traceback,types,typing
 from posixpath import join,normpath
-from kernel import Future,Sure,bound,came,define,face,fits,literal,loop,names,pack,python,send,share,sleeps,source,statements,typed,unpack,verbs,written
+from kernel import Future,Sure,bound,came,define,face,fits,literal,loop,names,out,pack,python,send,share,sleeps,source,statements,typed,unpack,verbs,written
 class Me(types.SimpleNamespace):
 	def __setattr__(self,name,value):vars(self)[name]=normpath(join(getattr(self,name,''),value))if name=='cwd'and value[:1]not in'~$'else value
 me=Me(zone=0,sent=0,idle=0,anew=0,about='this')
 transcript,history,seen=[],[],set()
-calls,asks,running,kits={},{},{},{}
+calls,asks,running,kits,more_kits={},{},{},{},{}
 news,held,hooks=set(),set(),collections.defaultdict(list)
 program,hand=contextvars.ContextVar('program',default=''),contextvars.ContextVar('hand',default='')
 class Refused(Exception):0
@@ -46,7 +46,9 @@ class Call(Future):
 	def cancel(self,msg=None):
 		if not self.done():self.heard=True;send('stop',self.id)
 		return super().cancel(msg)
-def call(kind,*words,made=None,show=None):id=send(kind,*words);calls[id]=names[id]=a=Call(id,made,show);return a
+def call(kind,*words,made=None,show=None):
+	if kind=='reply':words=me.model,me.sent,note('turn',f"reply{loop.row+len(out)+1}, {words[0]}")or transcript[me.sent:]
+	id=send(kind,*words);calls[id]=names[id]=a=Call(id,made,show);return a
 def bash(command,stdin='',timeout=600,ok=(0,),show=None):'A shell command in me.cwd, for its Out. A code that ok lacks raises with the output, but for a search that finds nothing. ok=None takes each.';return call('bash',''+command,stdin,float(timeout),me.cwd,ok,made=Out,show=show)
 def read(path,show=None):
 	'The Text of a file or a def, or the names in a folder. You read the lines that show picks, else none.'
@@ -74,24 +76,32 @@ def pause(name=''):'Hold a program, call, ask or yourself until resume(name).';h
 def resume(name=''):held.remove(str(name));send('resume',str(name))
 def forget(keep=(),text=''):'Cut your past: text stands for what goes. Words of people, what you owe or have not read, what runs and the parts that keep names stay. Once no program runs you begin anew with your calls, defs, plain values and Texts.';stay={'first','names',*keep,*asks,*news,*running}-{program.get()};transcript[:]=[t for t in transcript if t[0][0]=='@'or t[0].split()[-1]in stay];tell('past',text);me.sent,me.anew=0,loop.row
 async def begin(own):
-	me.sent=me.anew=0;program.set('first');running['first']=asyncio.current_task();alike=await asyncio.gather(*map(starts,kits));del running['first'];share();rows=[['first',one]for one in(ran(f"me.cwd, me.zone = {me.cwd!r}, {me.zone}"),*sum(alike,[]))if one]+[['names','\n'.join([ran(f"me.name, me.model = {me.name!r}, {me.model!r}"),*own])]]
+	me.sent=me.anew=0;program.set('first');running['first']=asyncio.current_task();alike=await asyncio.gather(*map(starts,kits));del running['first'];rows=[['first',one]for one in(ran(f"me.cwd, me.zone = {me.cwd!r}, {me.zone}"),*sum(alike,[]),*bound('more_kits',more_kits))if one]+[['names','\n'.join([ran(f"me.name, me.model = {me.name!r}, {me.model!r}"),*own])]]
 	for row in rows:send('told',*row)
 	transcript[:0]=rows;history.clear()
 	for(_,one)in transcript:one[:15]=='history.append('and ran(one)
+	share()
+def reads(name,words=True):
+	if not(all:=face(name,False)):return''
+	if kits[name]['settings']['shown']:return face(name)if words else all
+	return ran(f"more_kits[{name!r}] = {kits[name].get("__doc__","").partition(": ")[2]!r}")if words else name
 async def starts(name):
-	told=['\n\n'.join(face(name).values())]
+	told=[reads(name)]*(name not in more_kits)
 	try:
 		for(k,f)in kits[name].get('FIRST',{}).items():
 			if(v:=await came(f())):told+=map(ran,bound(k,v))
 	except BaseException as x:told.append(line('first',f"The kit {name}: {fault(x)}"))
 	return told
-def line(who,text):return f"history.append([{who!r}, {literal(text)}])"
+def line(who,text,it='',whole=''):
+	if it and whole!=text:setattr(me,it,whole);it=f"({it} := me.{it}) and "
+	elif it:it+=' := '
+	return f"history.append([{who!r}, {it}{literal(text)}])"
 def ran(line):exec(line,globals());return line
-def note(who,text):transcript.append([who,ran(line(who,text))])
+def note(*row):transcript.append([row[0],ran(line(*row))])
 def shorten(text,most=40000):half=most//2;return text if len(text)<=most else f"[The first and last {half} of {len(text)} characters]\n{text[:half]}\n[..]\n{text[-half:]}"
-def tell(who,what,by=''):
+def tell(who,what,by='',it=''):
 	if getattr(what,'shown',0):what.shown=False;return
-	text=(repr if isinstance(what,Text)else str)(what);there=[name for(name,t)in transcript if text[500:]and by!='reply'and who[:3]!='run'and text.strip()in t];shown=sum(len(t)for(name,t)in transcript[me.sent:]if name==who and by!='reply');text=f"It stands in {there[-1]} already"if there else shorten(text,max(1000,40000-shown//3));note(who,text)
+	text=(repr if isinstance(what,Text)else str)(what);there=[name for(name,t)in transcript if text[500:]and by!='reply'and who[:3]!='run'and text.strip()in t];shown=sum(len(t)for(name,t)in transcript[me.sent:]if name==who and by!='reply');text=f"It stands in {there[-1]} already"if there else shorten(text,max(1000,40000-shown//3));note(who,text,it,what)
 	if(by or who)[:5]=='reply':news.add(who)
 	bare=re.sub('  File .*\\n(    .*\\n)*|\\d','',text)
 	if bare not in seen:me.idle=0
@@ -101,23 +111,22 @@ def on(kind):return lambda f:hooks[kind].append(f)or f
 def start(f,*words):
 	async def apart():program.set('');await came(f(*words))
 	loop.create_task(apart(),name=f.__module__)
-def kit(name):'Load a kit. To write one read $FURB_ROOT/kits/README.md.';return call('kit',name)
+def kit(name):'Read the verbs of one in more_kits, or load another. To write one read $FURB_ROOT/kits/README.md.';return call('kit',name)
 def load(name,code='',**given):
 	for fs in hooks.values():fs[:]=[f for f in fs if f.__module__!=name]
 	for t in asyncio.all_tasks():
 		if t.get_name()==name:t.cancel()
-	old=face(name);kits[name]={'__name__':name,'__builtins__':verbs,**given};define(name,code,kits[name]);new=face(name)
-	if new!=old:transcript.append([f"kit {name}",'\n'.join([f"# The kit {name} from here on",*[one for(k,one)in new.items()if old.get(k)!=one],*[f"del {k}"for k in old if k and k not in new]])if code else ran(f"kits.pop({name!r}, 0)")]);send('told',*transcript[-1])
+	old=reads(name,False);kits[name]={'__name__':name,'__builtins__':verbs,**given};define(name,code,kits[name])
+	if old!=reads(name,False):transcript.append([f"kit {name}",f"# The kit {name} from here on\n\n{reads(name)}"if code else ran(f"kits.pop({name!r}, 0)")]);send('told',*transcript[-1])
 	share()
 def receive(kind,*words):
 	match[kind,*words]:
 		case'begin',*state:transcript.clear();loop.create_task(begin(unpack(*state)))
 		case'say',who,text,*wants:
 			me.idle=0;held.discard(who[0])
-			if who[:3]!='ask':me.about=re.match('.{,80}',text)[0]
+			if who[:3]!='ask':me.about=text.split('\n')[0][:80]
 			if wants:asks[who]=wants[0]
-			if text[40000:]:names[(it:=f"text{loop.row}")]=text;text=f"{it} holds it whole\n{text}"
-			tell(who,text,''if' to @'in who else'reply')
+			verbs[(it:=f"said{loop.row}")]=text;tell(who,text,''if' to @'in who else'reply',it)
 		case'run',*his:loop.create_task(run(call('run',*his),*his))
 		case'wrote',id,text if id in running:written(calls[id],text)
 		case'done',id,value,error,*_ if(a:=calls.get(id))and not a.done():
@@ -144,7 +153,7 @@ def ask_model():
 	for a in outside.values():a.program=='reply'and a.cancel()
 	who,last=history[-1];mute=who[:5]=='reply'and not source(who)and last[:3]not in'cut too refused';me.idle+=last[:3]!='cut'or .2
 	if mute or me.idle>=4:me.idle=0;ask(str,f"No model answers: {last}. Try again?"if mute else f'My last replies brought nothing new for "{me.about}". Say how to go on, or what else to do','@people').program='reply';return
-	note('turn',f"{time.strftime("%c %z",time.localtime(loop.time()))}, in {me.cwd}. You owe: {", ".join([*asks,*["a person a word"]*owes])or"nothing"}. What runs: {", ".join(k+f" (goes on from line {calls[k].line})"*(k in running)for k in running|outside if k not in thinks)or"nothing"}");loop.create_task(run((a:=call('reply',me.model,me.sent,transcript[me.sent:]))))
+	loop.create_task(run((a:=call('reply',f"{time.strftime("%c %z",time.localtime(loop.time()))}, in {me.cwd}. You owe: {", ".join([*asks,*["a person a word"]*owes])or"nothing"}. What runs: {", ".join(k+f" (goes on from line {calls[k].line})"*(k in running)for k in running|outside if k not in thinks)or"nothing"}"))))
 	if owes:news.add('@'+a.id)
 	me.sent=len(transcript)
 async def run(a,text='',who='',did=''):

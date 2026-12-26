@@ -12,8 +12,8 @@ FILES = {".git/HEAD": "", ".agents/skills/tone/SKILL.md": skill("tone", "How to 
 def lists(w):
   """The list has the skills of the project, of the person and of his plugins, once each, and marks a broken one"""
   past = w.past("first")
-  assert "tone: How to speak and more" in past and "Another" not in past and "red: About red" in past and "ship: Ship it well" in past and "hail: How to greet" in past, past
-  assert "torn: " in past and "broken: its head has no end" in past, past
+  assert "'tone': 'How to speak and more" in past and "Another" not in past and "'red': 'About red" in past and "'ship': 'Ship it well'" in past and "'hail': 'How to greet" in past, past
+  assert "'torn': '" in past and "broken: its head has no end" in past, past
 
 def turns(w):
   """A skill that is on is read, its code runs after a yes, and both are there after a compact, as the file is by then"""
@@ -78,14 +78,15 @@ def finds(w):
   assert got.index("red: ") < got.index("tone: ") and "ship" not in got and "No skill is about zebra" in w.go("await skills('zebra')"), got
 
 def bound(w):
-  """The list has 3,000 tokens at most, and names each skill"""
+  """The list has 3,000 tokens at most and names each skill, and one without words there says them when it is asked for"""
   for n in range(150): w.put(f"home/.claude/skills/far{n}/SKILL.md", skill(f"far{n}", "Far " * 60, "x"))
-  got = w.go("print(await skills())")
-  assert "far149" in got and len(got) < 12000, len(got)
+  w.go("forget()")
+  past = w.past("first")
+  assert "'far149': ''," in past and "'tone': 'How" in past and len(past) < 14000 and "far149: Far Far" in w.go("print(await skills('far149'))"), len(past)
 
 prove("kits/skills", {
   finds: ("-fits[name]", "0"),
-  bound: ("if room > 0 else name", ""),
+  bound: ('if room > 0 else ""', ""),
   broken: ("bool(wrong)}\\n{text}", "0}\\n{text}"),
   lists: ("found.setdefault(", "found.__setitem__("),
   turns: ("and foreign and", "and not foreign and"),

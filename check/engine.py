@@ -1,7 +1,9 @@
 """The engine in a small world. Each law has a scene and a fault that breaks it, and random walks mix them all.
 It writes engine.min.py too, which a model reads and an agent runs: engine.py without its comments. The walks play that one.
 uv run -q --no-project -p 3.14 --with python-minifier python -B check/engine.py [walks]"""
-import ast, builtins, json, linecache, pathlib, random, sys, time, types
+import ast, builtins, json, linecache, pathlib, random, re, sys, time, types
+sys.path.insert(0, str(pathlib.Path(__file__).parent / "scripted"))
+from scripted import words
 HOME = pathlib.Path(__file__).parent.parent / "crates/furb-agent"
 TEXTS, LAWS = [(HOME / "text/engine.py").read_text(), (HOME / "interpreter/kernel.py").read_text()], []
 KITS = {"web": """'web: pages.'
@@ -38,7 +40,8 @@ class World:
     self.log.append(None)
     self.step("set", "me.name, me.model, me.cwd = 'main', '', '.'")
     self.step("begin", *state)
-  def loads(self, name, code): return f"load({name!r}, {code!r})"
+  less = frozenset()  # the kits of which an agent reads one entry
+  def loads(self, name, code): return f"load({name!r}, {code!r}, settings={ {'shown': name not in self.less}!r})"
   def load(self, name, code="", **settings): self.step("set", self.loads(name, code, **settings))
   def step(self, *event):
     match event:
@@ -68,18 +71,28 @@ class World:
       if kind == "stop" and words[0] in self.state["asks"]: self.step("run", f"stop({words[0]!r})")
       if kind == "answer" and words[0] in self.open: self.end(*words)
       if kind == "run" and id in self.open: self.wrote(id, words[0])
+      if kind == "kit" and words[0] in KITS:  # the host shows it from here on
+        self.less -= {words[0]}
+        self.load(words[0], KITS[words[0]])
+        self.end(id, f"{words[0]} is on")
       if kind == "ask" and id in self.open and words[0] == "main": self.step("say", id, words[2], words[1])
   def runs(self, rows, anew):
     """What a model reads is Python, and with none of its programs it makes the same past."""
     if anew: self.twin = {**vars(self.heap.furb), "history": [], "me": types.SimpleNamespace(), "kits": {}}
+    vars(self.twin["me"]).update({k: v for k, v in vars(self.heap.furb.me).items() if k[:4] == "said"})  # which crossed as data
     for who, line in rows:
       ast.parse(line)
-      if not who.startswith(("program ", "by the hand ")): exec(line, self.twin, {} if who == "names" else None)
+      if who.startswith(("program ", "by the hand ")): continue
+      exec(line, self.twin, {} if who == "names" else None)
+      assert line[:15] != "history.append(" or words(line) == self.twin["history"][-1][1], line
     assert self.heap.furb.me.anew or (had := self.twin["history"]) == self.heap.furb.history[:len(had)]  # between a cut and the new start it is longer
   def rows(self, those=None):
     """Each row of the past with its words, or with what ran."""
-    return [(who, ast.literal_eval(line[15:-1])[1] if line[:15] == "history.append(" else line) for who, line in those or self.heap.furb.transcript]
+    return [(who, words(line)) for who, line in those or self.heap.furb.transcript]
   def past(self, name="", rows=None): return "".join(f"{text}\n" for who, text in self.rows(rows) if name in who)
+  def name(self):
+    """The name of what somebody said last."""
+    return [line.partition(" := ")[0].split("(")[-1].split()[-1] for _, line in self.heap.furb.transcript if re.match(r"history.append\(\[[^,]+, \(?said\d+ := ", line)][-1]
   def replies(self): return len(self.all("reply"))
   def all(self, kind): return [words[1] for words in self.open.values() if words[0] == kind]
   def done(self, kind="bash"): self.end(self.last(kind))
@@ -244,12 +257,12 @@ def _():
   w.wrote(id, "print('kept', r)\n")
   assert "PatternError" in w.past(id) and "kept make ran" in w.past(id)
 
-@law("Words that are too long for a turn stand whole in a name", "names[it := ", "_ = [it := ")
+@law("Words that are too long for a turn stand whole in a name", "setattr(me, it, whole)", "me.other = whole")
 def _():
   w, _ = start()
   w.say("a" * 30000 + "the middle" + "b" * 30000)
   assert "the middle" not in w.read
-  w.reply(f"print({w.read.split(' holds it whole')[0].split()[-1]}[29990:30020])\n")
+  w.reply(f"print({w.name()}[29990:30020])\n")
   assert "aaathe middlebbb" in w.past("reply")
 
 @law("A state that this engine cannot take ends the step, so the one before goes on", "begin(unpack(*state))", "begin([])")
@@ -357,13 +370,69 @@ def _():
 
 @law("A kit that shows a model nothing leaves no empty row in its past, from a start or a load", " if one] + [[", "] + [[")
 def _():
-  KITS["quiet"] = "_kept = 1\n"
+  KITS["quiet"] = "'quiet: it hears.'\n_kept = 1\n"
   try: w, _ = start()
   finally: del KITS["quiet"]
   assert w.log.count(None) == 1 and all(line for _, line in w.heap.furb.transcript), w.heap.furb.transcript
-  w.load("quiet", "_kept = 2\n")
+  assert "quiet" not in w.past("first"), w.past("first")
+  w.load("quiet", "'quiet: it hears more.'\n_kept = 2\n")
   w.load("quiet")
   assert all(line for _, line in w.heap.furb.transcript) and not w.past("kit quiet"), w.past()
+
+@law("A kit that is not shown is one entry of more_kits, its verbs work, and kit() shows them from then on", 'if kits[name]["settings"]["shown"]: return', "return")
+def _():
+  World.less = {"web"}
+  try: w, _ = start("page('a')\n")
+  finally: World.less = frozenset()
+  assert "more_kits = {\n'web': 'pages.',\n}" in w.past("first") and "def page" not in w.past() and "web heard Hello" in w.past() and w.all("page") == ["a"], w.past()
+  w.less = {"web"}
+  w.say("Go on")
+  w.reply("await kit('web')\n")
+  assert w.past("kit web").count("def page") == 1, w.past()
+  w.reply("forget()\n")
+  w.end([id for id, one in w.open.items() if one[1] == "rules"][0])
+  assert w.log.count(None) == 2 and w.past("first").count("def page") == 1 and "'web': " not in w.past("first"), w.past()
+  w.load("web")
+  assert w.past("kit web") == "kits.pop('web', 0)\n", w.past("kit web")
+
+@law("A list and a dict of short values are each one row of a start, and a dict of whole files has a row for each", '"\\n" in "".join(map(str, v.values()))', "v")
+def _():
+  KITS["data"] = "FIRST = {'known': lambda: {'a': 'One, two', 'b': '', 'c': {'d': 'e'}}, 'few': lambda: ['x', 'y']}\n"
+  try: w, _ = start()
+  finally: del KITS["data"]
+  first = w.past("first")
+  assert "known = {\n'a': 'One, two',\n'b': '',\n'c': {'d': 'e'},\n}" in first and "few = ['x', 'y']" in first and "known_rules['a.md'] = " in first and w.twin["known"] == {"a": "One, two", "b": "", "c": {"d": "e"}}, first
+
+@law("What somebody says has a name that holds all of it, unchanged by what comes next, by a cut and by its length", 'verbs[it := f"said{loop.row}"] = text', 'verbs[it := "said"] = text')
+def _():
+  first, long = 'Say "it\'s" and \'\'\'no\'\'\' \\\\n \\\\\\\\ 👋\nthen go', "ab" * 30000 + "the end"
+  w, _ = start()
+  w.say(first)
+  one, id = w.name(), w.last()
+  w.part(id, "x = 1\n")
+  w.say("And then?")
+  w.wrote(id, f"print([{one}, {w.name()}])\n")
+  assert repr([first, "And then?"]) in w.past(id) and one != w.name(), w.past()
+  w.say(long)
+  two = w.name()
+  w.reply("forget()\n")
+  w.end([id for id, one in w.open.items() if one[1] == "rules"][0])
+  assert w.log.count(None) == 2 and "the end" in w.past() and len(w.past()) < 60000
+  w.say("And now?")
+  w.reply(f"print({one} == {first!r}, {two} == 'ab' * 30000 + 'the end', len(history[-1]))\n")
+  assert "True True 2" in w.past(), w.past()
+
+@law("A turn names the reply that it begins, also when a kit calls something right before it", "len(out) + 1}, {words[0]}", "len(out)}, {words[0]}")
+def _():
+  KITS["before"] = 'def call(kind, *words, **how):\n  if kind == "reply": below["call"]("look", "before", "now", [])\n  return below["call"](kind, *words, **how)\n'
+  try: w, id = start()
+  finally: del KITS["before"]
+  named = w.past("turn").split(",")[0]
+  assert named == id and w.all("look"), w.past("turn")
+  w.reply("silent = 41\n")
+  w.say("What did you do?")
+  w.reply(f"print(source({named!r}))\n")
+  assert "silent = 41" in w.past().split("What did you do?")[-1], w.past()
 
 @law("What is bound and what is unread crosses into the next heap", "*asks, *news,", "*asks,")
 def _():
@@ -471,7 +540,7 @@ def _():
   w.wrote(id, "1\n")
   assert "x = 1" in w.past() and "a.py, 2 lines" not in w.past() and w.past().count("make ran") == 1
 
-@law("A kit that loads again as it was tells nothing", "if new != old:", "if 1:")
+@law("A kit that loads again as it was tells nothing", "if old != reads(name, False):", "if 1:")
 def _():
   w, _ = start()
   w.load("web", KITS["web"])
@@ -479,14 +548,28 @@ def _():
   w.load("web", KITS["web"].replace("Read a page.", "Read a whole page."))
   assert "whole page" in w.past("kit web")
 
-@law("A kit that changed tells what is new in it and what is gone, and nothing else", " if old.get(k) != one]", "]")
+@law("Other words of a kit alone wait for the next start, and one that was never opened tells its entry once and no change of its verbs", 'face(name) if words else all', "face(name)")
+def _():
+  w, _ = start()
+  w.load("web", KITS["web"].replace("web: pages.", "web: pages and more."))
+  assert not w.past("kit web"), w.past("kit web")
+  w.less = {"door"}
+  door = "'door: ways in.'\ndef opens():\n  'Open it.'\n"
+  w.load("door", door)
+  assert w.past("kit door") == "# The kit door from here on\n\nmore_kits['door'] = 'ways in.'\n", w.past("kit door")
+  w.load("door", door.replace("ways in", "ways out").replace("Open it", "Open it softly"))
+  assert w.past("kit door").count("from here on") == 1 and w.heap.furb.more_kits["door"] == "ways in.", w.past("kit door")
+  w.load("door")
+  assert w.past("kit door").endswith("kits.pop('door', 0)\n"), w.past("kit door")
+
+@law("A kit that changed tells how it stands from then on, without what is gone", "from here on\\n\\n{reads(name)}", "from here on\\n\\n{old}")
 def _():
   w, _ = start()
   door = '"""door: ways in."""\ndef opens():\n  """Open it."""\ndef shuts():\n  """Shut it."""\n'
   w.load("door", door)
   w.load("door", door.replace("Shut it.", "Shut it softly.").replace("def opens", "def unlocks"))
-  told = w.past("kit door")
-  assert told.count("ways in") == 1 and "softly" in told and "def unlocks" in told and "\ndel opens" in told
+  told = w.past("kit door").split("# The kit door from here on")
+  assert len(told) == 3 and "ways in" in told[2] and "softly" in told[2] and "def unlocks" in told[2] and "opens" not in told[2], told
 
 @law("What a person or furb runs finds the verbs, whatever names a program bound", "k in self or k not in verbs", "k in names")
 def _():
@@ -496,7 +579,7 @@ def _():
   w.step("run", "# @ada\nforget()")
   w.done()
   told = w.past("first")
-  assert "rules ran" in told and "iterable" not in told and "could not cross" not in w.past() and all(told.count(f'"""{name}: ') == 1 for name in KITS), w.past()
+  assert "rules ran" in told and "iterable" not in told and "could not cross" not in w.past() and all(told.count(f'"""{name}: ') == (name != "rules") for name in KITS), w.past()
   w.say("Go on")
   w.reply("page('there')\nprint('now', kept, names, loaded)\n")
   assert "now 6 7 True" in w.past() and w.all("page") == ["there"]
@@ -669,6 +752,7 @@ def _():
   there = {getattr(n, "asname", 0) or n.name for one in told.body for n in [one, *getattr(one, "names", ())] if hasattr(n, "name")} | {n.id for one in told.body if isinstance(one, ast.Assign) for n in ast.walk(one) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
   w.reply(f"got = [{', '.join(sorted(there))}]\nread_ = [inspect.getsource(v) for v in got if inspect.isfunction(v)]\n")
   assert len(w.heap.names["got"]) == len(there) and len(w.heap.names["read_"]) > 50, w.read
+  there |= {n.target.id for _, line in w.heap.furb.transcript if line[:15] == "history.append(" for n in ast.walk(ast.parse(line)) if isinstance(n, ast.NamedExpr)}
   hidden = {k for k in w.heap.verbs if k.isidentifier()} - there - {*dir(builtins)}.union(*w.heap.furb.kits.values())
   assert not hidden, hidden
 
@@ -757,7 +841,7 @@ def _():
   w.say("Cut")
   w.reply("resume('watch1')\nforget()\n")
   w.end([id for id, one in w.open.items() if one[1] == "rules"][0])
-  assert w.log.count(None) == 2 and "watched_now = {}\nwatched_now['watch1'] = ('date', 5)\n" in w.past("first")
+  assert w.log.count(None) == 2 and "watched_now = {\n'watch1': ('date', 5),\n}\n" in w.past("first")
   later("four")
   later("five")
   assert "five" in w.past("watch1")

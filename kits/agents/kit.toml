@@ -1,5 +1,6 @@
 title = "Agents"
 about = "Several agents work at once, and each is a session of its own."
+shown = true
 
 [settings.most]
 title = "Agents that one may begin"

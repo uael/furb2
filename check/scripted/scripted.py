@@ -15,9 +15,11 @@ def echo(ask):
   yield "".join("".join(re.findall(r"(?ms)^```\w*\n(.*?)^```", text)) or "say(%r)\n" % text for text in words) or "pass\n"
 
 
+SAID = re.compile(r"""^(history\.append\(\[(?:'[^']*'|"[^"]*"), )(?:said\d+ := |\((said\d+) := me\.\2\) and )""")  # the name of what somebody said
+
 def words(line):
   """What a line puts before the model, or the line itself when it is a program."""
-  try: return ast.literal_eval(line[15:-1])[1] if line.startswith("history.append(") else line
+  try: return ast.literal_eval(SAID.sub(r"\1", line)[15:-1])[1] if line.startswith("history.append(") else line
   except (ValueError, SyntaxError): return line
 
 

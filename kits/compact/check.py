@@ -103,6 +103,15 @@ def people(w):
   his = w.past("@ada")
   assert "Word 39" in his and "Word 1 " not in his and len(his) < 25000 and his.count("[image ") == 6 and "(image a0.png)" in his, his[-300:]
 
+def named(w):
+  """A long message of a person is whole under its name, also where a cut left only its two ends in the row"""
+  w.go("@start " + "word " * 4000 + "end")
+  name = w.name()
+  used(w, 260000)
+  chosen(w)
+  w.go("later = 1")
+  assert w.log.count(None) == 2 and "start word" in w.past() and "word " * 2000 not in w.past() and "True" in w.go(f"print({name} == 'start ' + 'word ' * 4000 + 'end')"), w.past()[-3000:]
+
 def long(w):
   """A past that the model refuses as too long is cut without a question"""
   w.go("print('x' * 30000)")
@@ -200,6 +209,7 @@ def walks(w):
   assert seen > 7, seen
 
 prove("kits/compact", {
+  named: ("line(*t, *_name(old[1]))", "line(*t)"),
   begins: [("me.used > _most()", "me.used > 9 * _most()"), ("me.tried * 7 / 6", "0")],
   once: [("int(id[5:]) < me.anew", "me.anew"), ("me.tried = -1\n", "me.tried = 0\n")],
   goes_on: [("news.update(", "set("), (' and a.id not in source(who))', ")")],
@@ -218,5 +228,5 @@ skill = lambda name, text: f"---\nname: {name}\ndescription: How\n---\n{text}\n"
 prove("kits/compact kits/skills kits/memory", {
   off: ("()): await skill(name, False)", "()): pass"),
   stays: ('t[0] = "first"  #', 't[0] = "past"  #'),
-  walks: [('t[1][:10] == "The skill " or', ""), ('"\\\\" in one or ', "")],
+  walks: [('t[1][:10] == "The skill " or', ""), ('if "\\\\" in text: ', "if 0: ")],
 }, files={".git/HEAD": "", "AGENTS.md": "Root rule\n" * 200, ".agents/skills/tone/SKILL.md": skill("tone", "Speak low"), ".agents/skills/red/SKILL.md": skill("red", "Red is warm\n" * 1800)})

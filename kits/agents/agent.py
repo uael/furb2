@@ -9,10 +9,10 @@ def _furb(do, who="", **words):
   return a
 
 async def models(find=""):
-  """The models that start_agent() can take: the first ones of each account, or those that find names."""
+  """The names that start_agent() can take, the newest first: three of each account, or with a word up to 60 that hold it."""
   rows = [one for one in reversed(await _furb("models")) if not one.get("why") and find in one["name"]]  # the newest first
   few = rows[:60] if find else [one for _, those in itertools.groupby(rows, key=lambda one: one.get("by")) for one in itertools.islice(those, 3)]
-  return f"Models: {', '.join(one['name'] for one in few)}" + f". models('word') tells more of {len(rows)}" * (len(rows) > len(few))
+  return [one["name"] for one in few]
 
 async def _machine(): return (await bash("uname -srm")).strip()
 

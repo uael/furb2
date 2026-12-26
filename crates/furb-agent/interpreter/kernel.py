@@ -1,7 +1,7 @@
 """kernel: the Python under furb, which no model reads.
 
 It makes a heap a pure function of its events: the time comes with them, and a call is named by its row."""
-import ast, asyncio, base64, builtins, collections, contextvars, difflib, gc, importlib, inspect, io, itertools, json, linecache, pickle, re, sys, time, traceback, types, typing
+import ast, asyncio, base64, builtins, collections, gc, importlib, inspect, io, itertools, json, linecache, pickle, re, sys, types, typing
 
 out, verbs, turns = [], {}, itertools.count()
 main = sys.modules["__main__"] = types.ModuleType("__main__")
@@ -85,7 +85,7 @@ def unpack(state="", rows={}):
   return [f"# {len(old)} older names are bound too: {', '.join(old[-300:])}"] * bool(old) + [*told.values()][-60:] + [f"# These could not cross: {', '.join(lost)}"] * bool(lost)
 
 def literal(v):  # the check of a provider calls it with no furb, so it reads nothing of one
-  """A value as Python writes it. A text of some lines stands between three quotes, raw where that can hold it."""
+  """A value as Python writes it, a text of some lines in three quotes, raw where it can."""
   if not isinstance(v, str): return repr(v)
   text = str(v)
   if repr(text)[1:-1] == text: return repr(text)
@@ -95,9 +95,11 @@ def literal(v):  # the check of a provider calls it with no furb, so it reads no
   return q + re.sub(rf"{q}|{q[0]}\Z|[\ud800-\udfff]", lambda m: "".join("\\" + c if c == q[0] else f"\\u{ord(c):04x}" for c in m[0]), text) + q
 
 def bound(k, v):
-  """The lines that give a value its name, one for each key of a dict."""
-  show = lambda v: literal(furb.shorten(v) if isinstance(v, str) else v)
-  return [f"{k} = {{}}", *(f"{k}[{at!r}] = {show(one)}" for at, one in v.items())] if type(v) is dict else [f"{k} = {show(v)}"]
+  """The lines that name a value, for files one for each key."""
+  if v and type(v) is dict:
+    if "\n" in "".join(map(str, v.values())): return sum((bound(f"{k}[{at!r}]", one) for at, one in v.items()), [f"{k} = {{}}"])
+    return [f"{k} = {{\n" + "".join(f"{at!r}: {literal(one)},\n" for at, one in v.items()) + "}"]
+  return [f"{k} = {literal(furb.shorten(v) if isinstance(v, str) else v)}"]
 
 def python(text):
   """A program as it stands in the past. What does not parse never ran, so it is a comment there."""
@@ -105,9 +107,11 @@ def python(text):
   except Exception: return "".join(f"# {one}\n" for one in re.split(r"[\0\r\n]+", text) if one)
   return text
 
-def face(name):
-  """What a model reads of a kit: its words, then each verb by its name."""
-  return {getattr(one, "name", ""): ast.unparse(ast.Module([one], [])) for one in shown(ast.parse(source(name))).body}
+def face(name, words=True):
+  """The verbs of a kit as a model reads them, behind the words of the kit itself."""
+  node = shown(ast.parse(source(name)))
+  node.body = [one for one in node.body if words or hasattr(one, "name")]
+  return ast.unparse(node)
 
 def shown(node):
   """A kit, a class or a def with its words, and all in it that has some."""

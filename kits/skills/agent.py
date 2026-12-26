@@ -1,13 +1,20 @@
 """skills: texts for the tasks that need them. Turn one on before the work that it fits."""
 COMMANDS = {"skills": "What each skill is for, and which are on"}
-FIRST = {"known_skills": lambda: skills(), "skills_on": lambda: _on_again()}
+FIRST = {"known_skills": lambda: _known(), "skills_on": lambda: _on_again()}
 vars(me).update({"skills": [], "trusts": {}} | vars(me))
 _one, _count = asyncio.Lock(), itertools.count()
 
 def _found(): return call("look", "skills", "skills", [me.cwd, folder])
 
+async def _known():
+  room, known = 9000, {}
+  for name, (_, about, _) in (await _found()).items():
+    room -= len(name + about)
+    known[name] = " ".join(about.split()) if room > 0 else ""
+  return known
+
 async def skills(find=""):
-  """What each skill is for. With words, those that hold one of them, the nearest first."""
+  """What each skill is for, as a text, also those to which known_skills gives none. With words, those that hold one of them, the nearest first."""
   rows, room, found = [], 9000, await _found()
   fits = {name: sum(word in f"{name} {found[name][1]}".lower() for word in find.lower().split()) for name in found}
   for name in sorted(found, key=lambda name: -fits[name]):
@@ -30,7 +37,7 @@ async def skill(name: "skill", on=True):
   if code and foreign and me.trusts.get(name) != code:
     if await ask(bool, f"The skill {name} came with this project and brings code. May it run?\n{path}", "@people"): me.trusts[name] = code
     else: code = ""
-  if code: load(f"skill {name}", code)
+  if code: load(f"skill {name}", code, settings={"shown": True})
   if name not in me.skills: me.skills.append(name)
   return f"The skill {name}, {path}{f', is broken: {wrong}' * bool(wrong)}\n{text}"
 

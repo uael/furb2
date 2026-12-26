@@ -180,4 +180,4 @@ choices = ["Nowhere: a name that you bind is there for all agents", "Into the te
 right = "C"
 at = "kits/README.md"
 line = "It is on as soon as it stands there, an open session takes each change within seconds"
-text = "Load a kit. To write one read $FURB_ROOT/kits/README.md"
+text = "To write one read $FURB_ROOT/kits/README.md"

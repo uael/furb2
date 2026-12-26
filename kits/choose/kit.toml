@@ -1,5 +1,6 @@
 title = "Choose"
 about = "A question comes as a card with weighed answers, and one that leads clearly is taken without you."
+shown = true
 
 [settings.lead]
 title = "Take the best when it leads by"

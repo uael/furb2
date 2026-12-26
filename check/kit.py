@@ -84,10 +84,18 @@ class Kit(engine.World):
     self.settle()
     return self.plain("\n\n".join(f"#{who}\n{text}" for who, text in self.rows()[before * (heap is self.heap):]))
 
+def reads_wrong(w):
+  """What an agent reads at its start of these kits in a form that is not that of a start."""
+  for name, kit in w.heap.furb.kits.items():
+    if "\n" in w.heap.furb.more_kits.get(name, ""): return f"{name}: its docstring is its entry in more_kits, so it has one line"
+    for k in kit.get("FIRST", {}):
+      if isinstance(v := vars(w.heap.furb).get(k), str) and re.match(r"([^,:\n]*: )?[\w./@-]+(, [\w./@-]+){2,}", v): return f"{name}: {k} is a text with names between commas. A list or a dict holds them: {v[:80]}"
+
 def prove(kits, laws, **words):
   """Each law holds on the kit as it stands, and breaks with its planted fault: (old, new) in a file of that kit, or with each of a list. Neither the engine nor another kit of furb keeps a thing under the same name of `me`."""
   blind = 0
   if why := kept.clashes(*(pathlib.Path(one).resolve() for one in kits.split())): raise SystemExit(why)
+  if why := reads_wrong(Kit(*kits.split(), **words)): raise SystemExit(why)
   laws = {law: plants if isinstance(plants, list) else [plants] for law, plants in laws.items()}
   those = touched.chosen(kits.split()[0], {law.__name__: (inspect.getsource(law), plants) for law, plants in laws.items()})
   for law, plants in laws.items():

@@ -1,5 +1,6 @@
 title = "Compact"
 about = "Lets the agent choose what stays of its past, once that is too long."
+shown = true
 
 [settings.limit]
 title = "Shrink a past above"

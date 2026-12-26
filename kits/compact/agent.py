@@ -28,11 +28,19 @@ def _most():
 
 def _rows(): return [[who, _said(who, one)] for who, one in transcript]
 
+_NAMED = re.compile(r"""history\.append\(\[(?:'[^']*'|"[^"]*"), (?:(said\d+) := |\((said\d+) := me\.\2\) and )""")
+
+def _name(one):
+  """The name of what somebody said and all that it holds, which a cut keeps."""
+  return (it := named[1] or named[2], verbs[it]) if (named := _NAMED.match(one)) else ()
+
 def _said(who, one):
   """The words of a row, or what ran. A cut reads thousands, so Python reads only one with a backslash."""
   if one[:15] != "history.append(": return one
-  if "\\" in one or one[:len(head := f"history.append([{who!r}, ")] != head: return ast.literal_eval(one[15:-1])[1]
+  head = named[0] if (named := _NAMED.match(one)) else f"history.append([{who!r}, "
+  if one[:len(head)] != head: return ast.literal_eval(one[15:-1])[1]
   text = one[len(head):-2]
+  if "\\" in text: return ast.literal_eval(text)
   return text[3:-3] if text[:3] in ("'''", '"""') else text[1:-1]
 
 def _sizes(rows=None):
@@ -66,7 +74,7 @@ def _parts(names, mine=""):
     elif (name := t[0].split()[-1]) in stay: t[:] = re.sub(r"^program|^(?=\S*ask\d+$)", lambda m: "you ran" if m[0] else "answered ", t[0]), _KEY.sub("[a key]", t[1] if name in names else shorten(t[1], 20000 if sizes[name] < 8000 else 3000))
     else: continue
     t[1] = _IMAGE.sub(lambda m: m[0] if next(six) < 6 else f"({m[1]})", t[1])
-  transcript[:] = [old if tuple(t) == one else [t[0], old[1] if t[0] in ("first", "gone") else line(*t)] for t, one, old in zip(rows, was, transcript)]
+  transcript[:] = [old if tuple(t) == one else [t[0], old[1] if t[0] in ("first", "gone") else line(*t, *_name(old[1]))] for t, one, old in zip(rows, was, transcript)]
   return stay
 
 async def _shrink():
