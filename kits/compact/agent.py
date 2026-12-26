@@ -1,6 +1,6 @@
 """compact: you choose what stays of a past that grew too long. me.used says how many tokens it had at your last reply."""
 COMMANDS = {"compact": "Make the past of the agent shorter, and say what must stay", "clear": "Begin anew: the agent forgets what stands here, and you can still read it"}
-vars(me).update({"used": 0, "window": 0, "cut": None, "tried": 0} | vars(me))  # cut: the row at which this past began anew. tried: its size when it was asked last
+vars(me).update({"used": 0, "window": 0, "cut": None, "tried": 0, "until": 0} | vars(me))  # cut: the row at which this past began anew. tried: its size when it was asked last. until: when its maker forgets it
 _must, _why = [], set()  # what must stay, and what woke the agent, while it is asked
 _KEY = re.compile(r"\b(?:sk|pk|hf|npm|glpat|gh[pousr]|github_pat|xox[abprs])[-_](?=[\w-]*\d)[\w-]{12,}|\b(?:AKIA|AIza|eyJ)[\w.-]{12,}")
 _IMAGE = re.compile(r"(?m)^\[(image [\w-]+\.\w+)\]$")
@@ -72,7 +72,9 @@ By themselves stay the newest {work:,.0f} tokens of work, what you owe, the last
     keep, off = (re.findall(r"[\w:-]+", " ".join(re.findall(rf"(?m)^\W*{word}:(.*)", got))) for word in ("keep", "off"))
     for name in off:
       if name in vars(me).get("skills", ()): await skill(name, False)
-    forget(_parts(keep, a.id), "What people said above is done, but for what is open here.\n" + _KEY.sub("[a key]", re.sub(r"(?m)^\W*(keep|off):.*\n?", "", got)) + "".join(f"\nSaid after that: {one}" for one in late))
+    stay = _parts(keep, a.id)
+    lost = [name for name in dict.fromkeys(keep) if name in sizes and name not in (*stay, *asks)]
+    forget(stay, "What people said above is done, but for what is open here.\n" + f"These found no room, and past('words') finds them: {', '.join(lost)}\n" * bool(lost) + _KEY.sub("[a key]", re.sub(r"(?m)^\W*(keep|off):.*\n?", "", got)) + "".join(f"\nSaid after that: {one}" for one in late))
     me.tried = 0
   finally: _must.clear(), _why.clear()
 
@@ -80,13 +82,19 @@ By themselves stay the newest {work:,.0f} tokens of work, what you owe, the last
 async def _full(id, value, error, *_):
   if id[:5] != "reply" or int(id[5:]) < me.anew: return  # asked before the cut
   if _must: _why.update(me.why)
+  me.until = loop.time() + lasts - 30 if (lasts := (value or {}).get("lasts")) else 0
   if str(error)[:8] == "too long": forget(_parts(_sizes()), "Your past was too long for your model, so its older part is gone: past('words') finds it.")
-  elif me.used <= me.tried * 7 / 6: return
-  elif me.used > _most(): compact()
-  elif me.used > settings["rest"] and (lasts := (value or {}).get("lasts")):  # as its maker says how long the past stays in the cache
+  else: await _due()
+
+async def _due():
+  """After each reply and each load of this kit: a past that is too long is cut, and one at rest before its maker forgets it."""
+  if me.used <= me.tried * 7 / 6: return
+  if me.used > _most(): compact()
+  elif me.until and me.used > settings["rest"]:
     sent = me.sent
-    await asyncio.sleep(max(0, lasts - 30))
+    await asyncio.sleep(max(0, me.until - loop.time()))
     if me.sent == sent: compact()
+start(_due)
 
 @on("begin")
 def _large(state="", rows={}, *_):

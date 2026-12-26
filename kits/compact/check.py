@@ -85,7 +85,17 @@ def keeps(w):
   assert "This must stay: the color" in w.past("ask")
   w.go("/compact('the size')")
   chosen(w, part)
-  assert "all here" in w.past() and "Said after that: the size" in w.past(), w.past()
+  assert "all here" in w.past() and "Said after that: the size" in w.past() and "no room" not in w.past(), w.past()
+
+def lost(w):
+  """A part that it names and that found no room is named in what stands for the past"""
+  w.go("for n in range(9): print('ab' * 19000, n)")
+  part = [who for who, text in w.heap.furb.history if "abab" in text][-1]
+  w.go("print('cd' * 15000)")
+  w.load("compact", engine.KITS["compact"], start=20000)
+  w.go("/compact()")
+  chosen(w, part)
+  assert f"These found no room, and past('words') finds them: {part}" in w.past("past") and "abab" not in w.past(), w.past("past")
 
 def people(w):
   """Of the words of people the newest stay, and a year of them fills no past"""
@@ -127,6 +137,29 @@ def small(w):
   w.load("compact", engine.KITS["compact"], limits={"scripted": 300000, "scripted/echo": 40000})
   used(w, 41000)
   assert "newest 4,444 tokens" in w.past("ask"), w.past("ask")
+
+def reads_less(w):
+  """A model that reads less than the limit is asked at 0.6 of what it reads"""
+  w.step("set", "me.used, me.window = 40000, 60000")
+  w.go("print('work', 'done')")
+  assert len(w.state["asks"]) == 1
+
+def loads(w):
+  """A past that is too long is asked for also when this kit loads, and one at rest when it loads meanwhile"""
+  w.go("@Go on")
+  w.step("wrote", w.last(), "say('so')\n")
+  w.step("set", "me.used, me.window = 160000, 1000000")
+  w.end(w.last(), {"lasts": 800})
+  w.load("compact", engine.KITS["compact"])
+  w.go("+700")
+  assert not w.state["asks"]
+  w.go("+100")
+  [id] = w.state["asks"]
+  w.step("run", f"stop({id!r})")
+  w.step("set", "me.used = 260000")
+  assert not w.state["asks"]
+  w.load("compact", engine.KITS["compact"])
+  assert w.state["asks"]
 
 def again(w):
   """One that somebody stopped comes again only once the past grew by a sixth"""
@@ -223,6 +256,9 @@ prove("kits/compact", {
   key: ('_KEY.sub("[a key]", re.sub', '(lambda _, text: text)("", re.sub'),
   newest: ("work > 0 and", "0 and"),
   small: ("key=len, ", "key=lambda one: -len(one), "),
+  lost: ("if name in sizes and", "if 0 and"),
+  reads_less: ("0.6 * (me.window or 1e9)", "1e9"),
+  loads: ("\nstart(_due)\n", "\n"),
   again: ("me.tried * 7 / 6", "0"),
   fails: ("except Exception as x: tell(f", "except KeyError as x: tell(f"),
   images: ("next(six) < 6", "1"),
