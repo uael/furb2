@@ -1,0 +1,6 @@
+changes: holds (34.4 s, 24 of processor)
+reload_texts: holds (34.8 s, 23 of processor)
+names: holds (10.7 s, 12 of processor)
+places: holds (5.5 s, 4 of processor)
+breaks-3: holds (66.7 s, 135 of processor)
+installs: holds (38.3 s, 25 of processor)
