@@ -10,12 +10,28 @@ if "--deaf" in sys.argv: os.environ["FURB_PLAYED"] = str(pathlib.Path(__file__).
 import play
 
 EXPERTS = "core", "daemon", "tui", "painter", "models", "knowledge", "proofs"
+PLACES = int(os.environ.get("WALL", 9))  # how many plays and checks of kits run at once on a machine of 14 cores, for all walls together
 FIRST = {"real": "work-day.thin", "window": "work-day.window"}  # without these no other play of that kind can hold, and each would wait for its time
 
 def owner(story): return story.who if story.who in EXPERTS or (play.root / "kits" / story.who).is_dir() else "kits outside"
 
+@contextlib.contextmanager
+def place():
+  """One of the places of this machine, which all walls share: so the wall of one kit goes at once between the plays of a whole one."""
+  def takes(one):
+    try: return fcntl.flock(one, fcntl.LOCK_EX | fcntl.LOCK_NB) is None
+    except OSError: return False
+  (at := play.root / "target/places").mkdir(parents=True, exist_ok=True)
+  those = [open(at / str(n), "w") for n in range(PLACES)]
+  try:
+    while not any(map(takes, those)): time.sleep(0.2)
+    yield
+  finally:
+    for one in those: one.close()
+
 def judged(story, kills=0):
-  try: return play.play(story, kills)
+  try:
+    with place(): return play.play(story, kills)
   except Exception as fault: return f"the play itself: {fault!r}", ""
 
 def outside():
@@ -26,7 +42,7 @@ def told(kit):
   """The stories of a kit outside, each with why it is red: its lines `KIT way hour | words` in check.py, by what play.tells() printed of them. One of which nothing is printed never ran."""
   name, check, root = play.named(kit), kit / "check.py", os.environ.get("STILL", str(play.root))
   env = {key: value for key, value in os.environ.items() if key != "FURB_KITS"} | {"PYTHONPATH": f"{root}/check", "FURB_ROOT": root, "PYTHONDONTWRITEBYTECODE": "1"}
-  with tempfile.TemporaryFile("w+") as out:
+  with place(), tempfile.TemporaryFile("w+") as out:
     ran = subprocess.Popen(["uv", "run", "-q", "--no-project", "-p", "3.14", "--with", "pyte", "--with", "python-minifier", check], cwd=root, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
     try: ended = f"check.py ended with {ran.wait(1200)}"
     except subprocess.TimeoutExpired: ended = "check.py took over 20 minutes"
@@ -64,12 +80,9 @@ def main():
     time.sleep(30)
   plays, all_, why = [one for one in those if one.steps and (one.way != "model" or "FURB_ACCOUNTS" in os.environ)], {one.name: one for one in play.stories()}, {}
   if "--deaf" in sys.argv:
-    with concurrent.futures.ProcessPoolExecutor(8) as pool: blind = [one.name for one, got in zip(plays, pool.map(judged, plays)) if not got and one.way != "count"]
+    with concurrent.futures.ProcessPoolExecutor(PLACES) as pool: blind = [one.name for one, got in zip(plays, pool.map(judged, plays)) if not got and one.way != "count"]
     sys.exit(f"BLIND: {blind}" if blind else f"{len(plays)} plays are red on a furb with nobody in it")
   kept.parent.mkdir(exist_ok=True)
-  turn = open(kept.with_suffix(".turn"), "w")
-  try: fcntl.flock(turn, fcntl.LOCK_EX | fcntl.LOCK_NB)
-  except OSError: print("Another wall runs, and this one begins at its end", flush=True), fcntl.flock(turn, fcntl.LOCK_EX)
   still = pathlib.Path(tempfile.mkdtemp(prefix="fw", dir="/tmp"))
   if built:  # the program and its texts as they stand now, whatever others write or build meanwhile
     shutil.copytree(play.root, still, symlinks=True, ignore=shutil.ignore_patterns("target", ".git"), dirs_exist_ok=True)
@@ -88,20 +101,22 @@ def main():
   for one in plays:
     if one.way in dead: why[one.name] = f"{FIRST[one.way]} is red {dead[one.way]}", ""
     else: go.append(one)
-  with concurrent.futures.ProcessPoolExecutor(int(os.environ.get("WALL", 5))) as pool:
+  with concurrent.futures.ProcessPoolExecutor(PLACES) as pool:
     runs = [pool.submit(told, kit) for kit in kits]
     for one, got in zip(go, pool.map(judged, go, [kills] * len(go))): why[one.name] = got
     its = {kit: run.result() for kit, run in zip(kits, runs)}
   new = lambda one, got: got and got[0] != last.get(one.name, [""])[0]
   again, fell = [one for one in go if new(one, why[one.name])], [kit for kit in kits if any(new(*one) for one in its[kit])]
   print(f"{time.strftime('%H:%M')} Once more, with less beside them:", *(one.name for one in again), *map(play.named, fell), flush=True)
-  with concurrent.futures.ProcessPoolExecutor(2) as pool:
+  with concurrent.futures.ProcessPoolExecutor(3) as pool:
     runs = [pool.submit(told, kit) for kit in fell]
     for one, got in zip(again, pool.map(judged, again, [kills] * len(again))): why[one.name] = got
     its |= {kit: run.result() for kit, run in zip(fell, runs)}
   for one, got in (pair for kit in kits for pair in its[kit]):
     those.append(one)
     why[one.name] = got
+  stand = {*EXPERTS, *map(play.named, outside())}
+  why |= {one.name: (f"nobody holds it: {one.who} is no owner and no kit that stands", "") for one in those if one.who not in stand and owner(one) != one.who}
   those.sort(key=lambda one: one.hour)
   counts = collections.defaultdict(lambda: [0, 0, 0])
   for one in those: counts[owner(one)][2 if one.name not in why else 1 if why[one.name] else 0] += 1
@@ -111,6 +126,8 @@ def main():
   if not asked: print(laws())
   reds = [one for one in those if why.get(one.name)]
   for one in reds[:22]: print(f"{one.hour} {one.who} {one.name}: {why[one.name][0][:150]}")
+  fcntl.flock(turn := open(kept.with_suffix(".lock"), "w"), fcntl.LOCK_EX)
+  last = json.loads(kept.read_text()) if kept.exists() else {}  # another wall may have ended meanwhile
   kept.write_text(json.dumps({name: got for name, got in last.items() if name not in {one.name for one in those} and name.partition(".")[0] not in map(play.named, kits)} | {one.name: why[one.name] for one in reds}, indent=1))
   if not asked:
     with (play.root / "target/wall.jsonl").open("a") as file: file.write(json.dumps({"at": time.strftime("%F %T"), "kills": bool(kills), **counts}) + "\n")
