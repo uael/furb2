@@ -664,21 +664,27 @@ impl<'a> Frame<'_, 'a> {
     lines
   }
 
-  /// At most so many rows, of which one says how many are hidden.
+  /// At most so many rows, of which one says how many are hidden. Those that hold nothing, as the air of a box, go with no word.
   fn fit(&mut self, mut lines: Rows<'a>, most: usize, tail: bool) -> Rows<'a> {
-    let hidden = lines.len().saturating_sub(most.max(1)) + 1;
-    if hidden == 1 {
+    let most = most.max(1);
+    if lines.len() <= most {
       return lines;
     }
-    let beside = if tail { lines.last() } else { lines.first() };
-    let mut told = self.all(beside.into_iter().flatten().copied().take_while(blank).map(|cell| Cell { style: Style::default(), on: 0, ..cell }));
-    told.extend(self.said(text!(self.arena, "… {hidden} more rows"), "faint"));
     if tail {
-      lines.drain(..hidden);
-      lines.insert(0, told);
+      lines.reverse();
+    }
+    let hidden = |from| lines.iter().skip(from).filter(|line| line.iter().any(|cell| !blank(cell) && cell.style.marks & ASIDE == 0)).count();
+    if hidden(most) == 0 {
+      lines.truncate(most);
     } else {
-      lines.truncate(lines.len() - hidden);
+      let hidden = hidden(most - 1);
+      let mut told = self.all(lines.iter().next().into_iter().flatten().copied().take_while(blank).map(|cell| Cell { style: Style::default(), on: 0, ..cell }));
+      told.extend(self.said(text!(self.arena, "… {hidden} more row{}", if hidden == 1 { "" } else { "s" }), "faint"));
+      lines.truncate(most - 1);
       lines.push(told);
+    }
+    if tail {
+      lines.reverse();
     }
     lines
   }
@@ -1174,6 +1180,7 @@ mod tests {
     let part = |from: usize| drawn(&json!(["c", {}, [["c", {"named": "part", "from": from, "most": 3}, [["t", {}, [["1\n2\n3\n4\n5\n6", ""]]]]]]]), 20, 3);
     assert_eq!(part(0).1, ["1", "2", "… 4 more rows"]);
     assert_eq!(part(2).1, ["3", "4", "… 2 more rows"]);
+    assert_eq!(drawn(&json!(["c", {"most": 2}, [["t", {}, [["1\n2\n ", ""]]]]]), 20, 2).1, ["1", "2"], "a row that holds nothing goes with no word");
     let (mut painter, rows) = part(9);
     assert_eq!(rows, ["4", "5", "6"], "the end is the last that he can reach");
     assert!(painter.news().is_some_and(|said| said.starts_with(r#"["laid",[["part",6]]"#)));
