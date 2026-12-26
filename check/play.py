@@ -99,7 +99,8 @@ class Link:
     line = self.open[key] = {"key": key, "in": self.session, "do": do, **words}
     try: self.put(line)
     except (OSError, AttributeError): pass  # it goes again with the next link
-    self.world.until(lambda: key in self.got, 20, f"no answer to {do}")
+    try: self.world.until(lambda: key in self.got, 20 if self.session else 120, f"no answer to {do}")  # the first daemon of a machine compiles its Python, on a slow Mac for a minute
+    except Red as why: raise Red(f"{why}. The daemon wrote: {(self.world.home / 'faults').read_text()[-900:] or 'nothing'}")
     kind, value = self.got[key]
     if kind == "refused": raise Red(f"{do} is refused: {value}")
     self.last = value

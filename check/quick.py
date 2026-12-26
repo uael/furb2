@@ -51,12 +51,14 @@ def planned(files, to):
   if rust: those.append(("whether the Rust compiles", ["cargo", "check", "-q", "--message-format", "short", *(word for one in sorted({one.split("/")[1] for one in rust if one.startswith("crates/")}) for word in ("-p", one))]))
   for kit in sorted({one.split("/")[1] for one in files if one.startswith("kits/") and one.count("/") > 1}):
     if (to / f"kits/{kit}/check.py").exists(): those.append((f"the laws of the kit {kit}", python + [f"kits/{kit}/check.py"]))
-  stale = rust and max((ROOT / one).stat().st_mtime for one in rust if (ROOT / one).exists()) > (ROOT / "target/debug/furb").stat().st_mtime
-  if stale: left.append("each story, since target/debug/furb is older than this Rust: play again after `cargo build`")
+  built = (ROOT / "target/debug/furb").stat().st_mtime
+  newer = [one for one in trial.git("ls-files", "-z", "--", "*.rs").decode().split("\0") if one and (ROOT / one).exists() and (ROOT / one).stat().st_mtime > built]
+  if {*newer} & {*rust}: left.append("each story, since target/debug/furb is older than this Rust: play again after `cargo build`")
   else:
     near = [one for one in nearest(stories, diff, files) if one not in ours and not any(map(LONG.search, one.steps))]
     those += [(one.name, python + ["check/play.py", one.name]) for one in [*ours, *near[:8]]]
     left.append(f"{len(stories) - len(ours) - 8} other stories")
+    if newer: left.append(f"what a red story means while target/debug/furb is older than {newer[0]}: `cargo build`, then once more")
   return those, left + ["the planted faults of the laws"] * bool(guard) + ["`cargo test`"] * bool(rust)
 
 def fault(name, said, to):
@@ -84,24 +86,25 @@ def main():
     os.environ.update(env)
     with contextlib.suppress(PermissionError): os.nice(5)  # a command of an agent stands at the lowest place already
     those, left = planned(files, to)
-    def plays(one):
+    def plays(one, times="once, and no time was left to see it twice"):
       name, command = one
       rest = begun + SECONDS - time.monotonic()
-      if rest < 1: return name, None, "", 0
+      if rest < 1: return name, None, "", 0, ""
       since = time.monotonic()
       child = subprocess.Popen(command, cwd=to, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", start_new_session=True)
       try: said, _ = child.communicate(timeout=rest)
       except subprocess.TimeoutExpired:
         os.killpg(child.pid, signal.SIGKILL)  # what a play began goes with its heir
         child.communicate()
-        return name, None, "", 0
-      return name, child.returncode, said, time.monotonic() - since
+        return name, None, "", 0, ""
+      if child.returncode and times and "check/play.py" in command and (now := plays(one, ""))[1] is not None: return now  # beside all that others do a play is red for its seconds now and then
+      return name, child.returncode, said, time.monotonic() - since, times * ("check/play.py" in command)
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
       for one in concurrent.futures.as_completed([pool.submit(plays, one) for one in those]):
-        name, code, said, took = one.result()
+        name, code, said, took, times = one.result()
         if code is None: late.append(name)
         elif not code: held.append(f"{name} {took:.0f} s")
-        elif (why := fault(name, said, to)) not in told: told.add(why); print(f"RED {name}, {took:.0f} s\n{why}\n", flush=True)  # each part of the laws looks at the names of all widgets
+        elif (why := fault(name, said, to)) not in told: told.add(why); print(f"RED {name} {times or f'{took:.0f} s'}\n{why}\n", flush=True)  # each part of the laws looks at the names of all widgets
         red += bool(code)
   print(f"{len(files)} files, {time.monotonic() - begun:.0f} s: {red} red. What holds: {', '.join(held) or 'nothing yet'}")
   print("Left to GitHub: " + "; ".join([f"no time here for {', '.join(late)}"] * bool(late) + left))

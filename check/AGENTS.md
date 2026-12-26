@@ -52,7 +52,7 @@ To change a tool here, take first what costs most over a day: the seconds of a r
 - A planted fault names the state in which it acts, lasts as long as the check looks, and plays only the part whose law sees it. One that only the collector shows gets a scene with `gc.collect()`. One that needs a race makes what the race leaves. One that is slow waits by the clock and computes nothing, and one that shall cost work computes `sum(range(1000))` 4,000 times: `json.dumps` of one long text cost nothing that could be measured.
 - For a check that breaks by chance play its one law 12 times in one play, before and after, and print what it saw. One that holds alone and fails beside two others can be a fault of the window: give it two names more before you believe either.
 - A `Pool` whose process dies waits for ever.
-- After a change of what a helper gives play each check that `git grep` names, and plant numbers of the size of real ones. After a change of words look for the old ones: `git grep -lF 'the text' -- check kits`.
+- After a change of what a helper gives play each check that `git grep` names, and plant numbers of the size of real ones. After a change of words look for the old ones: `git grep -lF 'the text' -- check kits`, and in each `../furb-*/check.py`, which reads the words of a row too.
 
 ## The window in a play
 
