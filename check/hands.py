@@ -229,7 +229,7 @@ def over(hand):
   assert "note" in told[:told.index("say")] and h.notes["window.main"].get("draft", {}).get("text", "") == "", told
 
 @law((INPUT, "if said_[-1] == ", "if 0 and said_[-1] == "), (INPUT, "if said_ != past_.said:", "if 1:"))
-def twice(hand):
+def elsewhere(hand):
   """What another window of his sent is over in this one too, and what he wrote here alone stays."""
   h = hand(); h.types("one plan"); h.rests()
   n = hand(notes=json.loads(json.dumps(h.notes))); assert n.draft == "one plan"
