@@ -878,7 +878,7 @@ do {"do": "set", "name": "spare", "value": "$P/../disk", "place": "person"}
 do {"do": "begin", "folder": "$P", "name": "two"}
 do {"do": "say", "in": "two", "text": "Hello"}
 holds/20 cat ../disk/* | grep -a "heard: Hello"
-kill daemon
+kill link
 $ rm -rf $(dirname $(find ../h -path "*/$(sqlite3 ../h/index "select id from session where name = 'two'")/log")); furb ask two "What is it?"; furb log two
 see heard: What is it?
 see heard: Hello
@@ -912,12 +912,12 @@ do {"do": "begin", "folder": "$P", "name": "two"}
 do {"do": "say", "in": "two", "text": "Hello"}
 holds/20 furb log two | grep "heard: Hello"
 wait 3
-kill daemon
+kill link
 $ log=$(find ../h -path "*/$(sqlite3 ../h/index "select id from session where name = 'two'")/log"); rm -f $log-*; head -c 8192 /dev/zero | dd of=$log conv=notrunc 2>/dev/null; furb ask two "What is it?"; furb log two
 see heard: What is it?
 see heard: Hello
 see You go on from its second copy
-kill daemon
+kill link
 $ log=$(find ../h -path "*/$(sqlite3 ../h/index "select id from session where name = 'two'")/log"); rm -f $log-*; head -c 8192 /dev/zero | dd of=$log conv=notrunc 2>/dev/null; rm -r ../h/spares; furb ask two "What now?"; furb log two
 see heard: What now?
 see It had no second copy, so you begin anew
@@ -960,7 +960,7 @@ do {"do": "begin", "folder": "$P", "name": "two"}
 do {"do": "say", "in": "two", "text": "Hello"}
 holds/20 furb log two | grep "heard: Hello"
 wait 3
-kill daemon
+kill link
 $ log=$(find ../h -path "*/$(sqlite3 ../h/index "select id from session where name = 'two'")/log"); rm -f $log-*; head -c 8192 /dev/zero | dd of=$log conv=notrunc 2>/dev/null; rm -f ../h/index-*; echo this is no list of the sessions at all > ../h/index; furb repair
 see second copy stands in its place
 see The list of the sessions could not be read

@@ -17,7 +17,7 @@ A play is the lines below the head of a story in check/stories.toml. Each line i
   read, unread          what the model was given with its last request has TEXT, or has it not
   file PATH TEXT, wait 1, kill daemon, kill window, kill all as a machine that goes down, kills 9 of the daemon by chance while the play goes on
   walk 150 7            so many keys, presses, words and sizes of chance, by a seed: the window lives, and at the end it takes a word
-After `kill daemon` the link of the play starts the next one at once. What needs none, as a damaged file, takes a home of its own: `$ mkdir ../h2 && cp ../h/furb.toml ../h2 && export FURB_HOME=$(cd ../h2 && pwd) && ..`
+After `kill daemon` the link of the play starts the next one at once. `kill link` cuts that first, for what needs none, as a damaged file, until a step speaks again.
 Wait for what shows that it is so, never for a time: a session reads its kits before its first reply, so after `wait 1` on a full machine the second message joins the first, and the play judges something else.
 $P is the folder of the project and $R that of furb. The play of a number runs there, with the home of who runs it. One of the way `model` asks a real model, by the settings in FURB_ACCOUNTS, which costs something.
 """
@@ -53,6 +53,11 @@ class Red(Exception):
   """What did not come, for the owner of the story."""
 
 def named(kit): return pathlib.Path(kit).expanduser().resolve().name.removeprefix("furb-")
+
+CACHE = pathlib.Path.home() / ".cache/furb"
+def shares(here, there):
+  """What is compiled takes a minute and bears the name of its bytes, so each home has what another one made. By links: `furb repair` in a play took it from all."""
+  with contextlib.suppress(OSError): shutil.copytree(here, there, copy_function=os.link, dirs_exist_ok=True)
 
 def flat(value):
   if isinstance(value, dict): value = [*value.values()]
@@ -156,9 +161,10 @@ class World:
     self.at = pathlib.Path(tempfile.mkdtemp(prefix="fp", dir="/tmp"))
     self.home, self.folder, self.model = self.at / "h", self.at / "p", self.at / "m"
     for one in (self.home, self.folder, self.model, self.at / "u"): one.mkdir()
-    (self.at / "u/.cache").mkdir()
-    (cache := pathlib.Path.home() / ".cache/furb").mkdir(parents=True, exist_ok=True)
-    (self.at / "u/.cache/furb").symlink_to(cache)  # the compiled interpreter, which bears the name of its bytes: each home compiled it anew for a minute
+    self.cache = self.at / "u/.cache/furb"
+    self.cache.mkdir(parents=True)
+    (self.cache / "interpreter").symlink_to(CACHE / "interpreter")
+    shares(CACHE / "made", self.cache / "made")
     for name, code in {"pbcopy": f"cat > {self.at}/clip", "editor": """printf ' and more' >> "$1" """, **dict.fromkeys(("open", "xdg-open"), f'echo "$1" >> {self.at}/opened')}.items():
       (self.at / name).write_text(f"#!/bin/sh\n{code}\n")
       (self.at / name).chmod(0o755)
@@ -199,6 +205,7 @@ class World:
   def kill(self, what="daemon"):
     if what == "window": return self.windows.pop().process.kill()
     if what == "all": return self.sweep()
+    if what == "link" and self.link_: self.link_.over, self.link_ = True, None  # so nobody begins the daemon again
     with contextlib.suppress(ProcessLookupError): (pid := self.serves()) and os.kill(pid, signal.SIGKILL)
   def kills(self, times):
     """The daemon dies so often, each time at a moment of chance."""
@@ -336,6 +343,7 @@ class World:
     own = {self.link_ and self.link_.session, *(one.stem for one in (self.home / "scripted").glob("*.json"))}
     for one in (pathlib.Path.home() / ".Trash").glob("furb *.gone"):  # a Mac has one trash for all, whatever HOME says: 22 sessions of plays lay in that of the person
       if one.name[-21:-5] in own: shutil.rmtree(one, ignore_errors=True)
+    shares(self.cache / "made", CACHE / "made")
     shutil.rmtree(self.at, ignore_errors=True)
     if self.at.exists(): subprocess.run(f"chmod -R u+w {self.at}; rm -rf {self.at}", shell=True)  # a play had shut a folder
   def sweep(self):
@@ -395,7 +403,9 @@ def prove(kit, laws):
         for one in there: one.write_text(one.read_text().replace(old, new))
         if not play(story, kits=[copy]): why, as_ = f"it is green with {new!r} for {old!r} too", "BLIND"
     return name, story.says, why, as_
-  with concurrent.futures.ThreadPoolExecutor(3) as pool: bad = [one[0] for one in pool.map(law, [name for name in laws if not sys.argv[1:] or name in sys.argv[1:]]) if tells(*one) or one[2]]
+  asked = [one for one in sys.argv[1:] if one[0] != "-"]
+  if not (those := [name for name in laws if not asked or name in asked]) and laws: sys.exit(f"no story here has the name {asked}: {[*laws]}")
+  with concurrent.futures.ThreadPoolExecutor(3) as pool: bad = [one[0] for one in pool.map(law, those) if tells(*one) or one[2]]
   if bad: sys.exit(1)
 
 if __name__ == "__main__":
