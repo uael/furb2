@@ -1,0 +1,50 @@
+alone-36: holds (124.5 s, 51 of processor)
+alone-3: holds (141.6 s, 59 of processor)
+alone-44: holds (200.0 s, 69 of processor)
+alone-32: holds (88.4 s, 55 of processor)
+alone-23: holds (126.5 s, 59 of processor)
+alone-38: holds (85.2 s, 74 of processor)
+alone-26: holds (59.5 s, 41 of processor)
+alone-33: holds (30.2 s, 40 of processor)
+alone-41: holds (56.9 s, 39 of processor)
+window-2: fails (214.8 s, 121 of processor)
+  rewinds_on: FAULT 'esc again to rewind' did not come in 90 s:
+  publishes: FAULT 'Try it in a minute' did not come in 90 s:
+    ▕ Publish Tally for everyone, as ada/furb-tally?
+    ▕ Public at  ada/furb-tally
+    ▕ Your copy  /tmp/furb-client-75fvr0gb/home/repos/ada-furb-tally
+    ▕ Yours   agent.py, kit.toml
+    ▕ New   LICENSE (MIT), README.md, check.py, a test at each push
+    ▕ No key, private path or name of yours was found in these 69 lines. That look
+    ▕ knows the usual forms alone.
+    ▕   1  # Tally   markdown
+    ▕   2
+    ▕   3  Counts the files of a folder.
+    ▕ 1 to 16 of 26 lines
+    ▕ ● What was public once nobody takes back.
+    ▕   1  Publish it
+    ▕   2  Not now
+    ▕   Submit   choose an answer first
+    ▕ Choose above, or write your own words
+    ▕ answers main
+    ▕   Context ▸   ≈ 7.5k
+     pgdn read on   ↑ ↓ move   ⌃C refuse   ⌃L later   esc write your own words   limit unknown
+    came and went: ┃ Message main
+    came and went: ┃   Prompt    Python   ⌃Y   to main   script  effort   here   ▪ room   21 kits
+    came and went: Waiting for your answer   / commands   @ files   ⌃P palette                                          limit unknown
+    came and went: ┃ main asks                                                             waits 9s
+    came and went: ┃ main asks                                                            waits 59s
+  lands: sees what was planted: 'half a word more' did not come in 15 s:
+      resizes: 27 frames, 40 rows jump, 0 cells flash, 10 inputs show after 185.0 ms at the median and 310.8 ms at most
+  resizes: sees what was planted: jump: 40 rows moved where none may, as (seconds, rows down, how many, one of them): [(0.15, -1, 4, '▕ thing 2 of many'),
+  early_orders: sees what was planted: 'it2came' did not come in 15 s:
+  heals: sees what was planted: 'to main +script' did not come in 90 s:
+  nears: sees what was planted: the text of the change stands twice:   furb  /tmp/furb-client-5vkfc5dh/room                      1.0k
+  resumes: sees what was planted: 'No agent is paused or stopped' did not come in 15 s:
+  trails: sees what was planted: 'The sum is right now' did not come in 15 s:
+  one_row: sees what was planted: 'main asks you +Which color.* click to answer' did not come in 15 s:
+  puts_off: sees what was planted: 'for later  Which store' did not come in 15 s:
+  names_own: SKIPPED, only macOS has the wall that keeps a file
+  lists_all: sees what was planted: '(?s)Working\\b.*\\n +Saw the wood +shop +running a command +(now|\\dm).*\\n +Idle\\b.*(Paint the door +shop|Feed the ca
+  rewinds_anew: sees what was planted: 'esc again to rewind' did not come in 15 s:
+  drops: sees what was planted: 'it came as 1 image between name it and for me, 720 wide' did not come in 15 s:
