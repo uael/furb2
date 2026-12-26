@@ -967,10 +967,13 @@ impl<'a> Frame<'_, 'a> {
     }
     let first = Some(opts.get("first").text()).filter(|key| !key.is_empty());
     let (mut parts, mut tall, mut met) = (self.list(), 0, false);
-    for one in node.at(2).list().iter().rev() {
+    // What he reads is laid out too, however tall what came below it is.
+    let before = &self.painter.before;
+    let reads = node.at(2).list().iter().position(|one| before.iter().any(|id| id.0 == item(one.at(0).text()))).filter(|_| opts.get("stay").yes() && opts.get("still").yes());
+    for (n, one) in node.at(2).list().iter().enumerate().rev() {
       let (key, lines) = (one.at(0).text(), self.block(one.at(1), wide, None));
       self.laid.push((key, lines.len()));
-      let shown = top.is_some() || tall < high + skip || (to || first.is_some()) && !met;
+      let shown = top.is_some() || tall < high + skip || reads.is_some_and(|at| n >= at) || (to || first.is_some()) && !met;
       met |= key == first.unwrap_or(hit.at(0).text());
       tall += lines.len();
       if shown {
