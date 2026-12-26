@@ -122,7 +122,7 @@ def status(below):
 
 # The place where he reads.
 place = state("place", key="", skip=0, seen=0)  # the last row that he sees and how many of its own are below, or no key at the end, and the row up to which he saw all
-sight = types.SimpleNamespace(hold="", drawn={}, folds={}, last="", keys=[], ends=True, seek=None, hit=None, to=False, none="", left=0.0)  # hold: the row that he pressed
+sight = types.SimpleNamespace(place=None, hold="", drawn={}, folds={}, last="", keys=[], ends=True, seek=None, hit=None, to=False, none="", left=0.0)  # hold: the row that he pressed
 def typed_as(code_):
   """A program of a person as he wrote it: /name with its words where it is one command, and what a press of his ran in the words of that press."""
   code_ = re.sub(r"\A\s*__builtins__\['(\w+)'\]\(", r"\1(", code_)
@@ -159,6 +159,7 @@ def room(below):
   if not rows or not new and fresh(): return middle(show("welcome") if t.come else text(*shine("Loading the session", "dim")) if me.now - me.began >= 1 else again(1) or "")
   if news.opens and reaches(lets.most, lambda: vars(me).update(near=me.now)): return middle(text(*shine("Loading the session", "dim")) if me.now - me.near >= 1 else again(1) or "")
   if folds != sight.folds: sight.folds = {**folds}; sight.drawn.clear()  # what he opens shows at once, and also while the link is cut
+  settles()
   still_ = (place.key, place.skip) == (sight.last, me.skip)  # he did not move since the last frame
   if place.key and place.key not in keys:  # it stands in one row with others now, or is gone, and the one above it is still there
     was = sight.keys[sight.keys.index(place.key)::-1] if place.key in sight.keys else []
@@ -167,6 +168,7 @@ def room(below):
     place.key = to
   place.skip = max(place.skip, 0) * bool(place.key)
   first, news.live = first_row(rows), True
+  sight.place = (place.key, place.skip) if still_ and not first else None
   at, skip, hold = keys.index(first or place.key) if first or place.key else len(rows) - 1, place.skip * (not first), sight.hold
   if sight.to and sight.hit: at = keys.index(sight.hit[0]) if sight.hit[0] in keys else at
   if hold or sight.to or first or still_ and place.key:  # what gets shorter around the row that he reads, or what he opens or seeks, can need a screen of the rows below it, and only the painter knows how many
@@ -188,10 +190,13 @@ def room(below):
 
 @on("laid")
 def _(*_):
-  """The painter says where the page stands: at its end it follows what comes, and else it stays at the row that he reads."""
   if not news.live: return  # a page of its own stands there
-  sight.hold, sight.to = "", False
-  place.key, place.skip = ("", 0) if sight.ends and not me.skip else (sight.last, me.skip)
+  sight.hold, sight.to, sight.place = "", False, (place.key, place.skip)
+  settles()
+def settles():
+  """Where the painter left the page, which it says only when that changed: at its end it follows what comes, and else it stays at the row that he reads."""
+  if (place.key, place.skip) == sight.place: place.key, place.skip = ("", 0) if sight.ends and not me.skip else (sight.last, me.skip)
+  sight.place = None
 
 lets = types.SimpleNamespace(at=0.0, every=10, most=3000, sessions=3)  # after how many seconds it looks again, how many things of a session stand here, and how many sessions where he was
 @on("rows", "sessions")
@@ -211,6 +216,7 @@ def scroll(rows):
   """Move by so many rows, up when it is above zero."""
   keys = page_keys()
   if not keys: return
+  settles()
   at, skip = keys.index(place.key) if place.key in keys else len(keys) - 1, place.skip + rows
   tall, leap_ = lambda n: me.laid.get(keys[n], 4), skip > 20 * me.height
   sure = lambda n: leap_ or keys[n] in me.laid  # how tall a row is that no frame had yet the painter finds, and only a leap over hundreds of rows guesses it

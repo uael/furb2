@@ -80,7 +80,7 @@ def first_row(rows):
   return next((key_of(one_) for one_ in those if says_it(one_) and one_.key != news.past and (speaks(one_) or me.laid.get(key_of(one_), 1 << 30) > me.room)), "")
 def with_line(key_, node): return column("", text(("new ", "accent"), rest=("─", "line"), left=2), node) if key_ == news.line else node
 @on("view")
-def _(_): news.__dict__.update(first="", met="", past="", line="", start="", opens=True)
+def _(_): sight.place = None; news.__dict__.update(first="", met="", past="", line="", start="", opens=True)
 @on("laid")
 def _(*_):
   if not news.live: return

@@ -634,6 +634,19 @@ def at_once(hand):
   row = h.makes("call", name="say#", kind="say", by="", line=None, words=["", "", "\n".join(f"- row {n} of it" for n in range(90))])
   h.tells(last=len(h.rows["main"]) - n); h.step(); assert f'"first": "{row}"' in json.dumps(h.tree), json.dumps(h.tree)[:3000]
 
+@law((PARTS, "if (place.key, place.skip) == sight.place:", "if 0:"), (PARTS, "  settles()\n  at, skip", "  at, skip"))
+def silent(hand):
+  """A row below what he reads goes, and the painter says nothing, since all that he sees stands as it did: the next frame and his wheel go on from there."""
+  for turns in (False, True):
+    h = hand(); feed = lambda node: node if node[:1] == ["f"] else next((got for one in node if isinstance(one, list) and (got := feed(one))), None)
+    h.sends("Go"); h.says("Go", who="@ada"); one = h.begins("reply"); h.writes(one, "say(" + repr("\n".join(f"- row {n} of it" for n in range(90))) + ")"); h.rests()
+    first = feed(h.tree)[1]["first"]; assert first, h.page[-900:]
+    for _ in range(2): h.step(["laid", [[first, 92], [one, 2]], 60, [0], 0, 34], far=1)
+    h.ends(one)
+    if turns: h.key("wheelup")
+    else: h.rests()
+    assert (told := feed(h.tree)[1])["skip"] == 60 + 3 * turns and told["still"] != turns, told
+
 @law((PARTS, "if news.opens and reaches(", "if 0 and reaches("), (NEWS, 'return "" if lacks() else news.start', "return news.start"), (NEWS, "if way_ and lacks() and me.linked:", "if 0:"), (PARTS, "[*unknown_, *(", "[*unknown_[:9], *("), (NEWS, "else high_ - 1)", "else high_)"), (NEWS, "'over ' * (sure_ and", "'over ' * (0 and"))
 def opens_at_new(hand):
   """A session in which hundreds of rows came opens where that begins which he has not seen, and says how much of it is below him, less as he reads. Where it is more than a window holds it opens at the end and says that too, and one press leads there."""
@@ -642,7 +655,7 @@ def opens_at_new(hand):
   def lies(many=20):
     for _ in range(many):  # what the painter says of a page whose rows are two lines each
       _, o, rows = feed(h.tree)[:3]; keys = [key for key, _ in rows]
-      h.step(["laid", [[key, 2] for key, _ in [*rows, *o.get("far", [])]], max(0, 2 * (len(keys) - keys.index(o["first"])) - 34) if o.get("first") else o.get("skip", 0) if isinstance(o.get("skip", 0), int) else 0, [0], 0, 34]); h.rests()
+      h.step(["laid", [[key, 2] for key, _ in [*rows, *o.get("far", [])]], max(0, 2 * (len(keys) - keys.index(o["first"])) - 34) if o.get("first") else o.get("skip", 0) if isinstance(o.get("skip", 0), int) else 0, [0], 0, 34], far=1)
   def comes(name, n):
     h.stands(name, by="main"); h.knows(); said = lambda word: h.makes("call", name, name="say#", kind="say", by="", line=None, words=["", "", word])
     seen = said("Old"); [said(f"Word {k}") for k in range(n)]
@@ -840,7 +853,7 @@ def begins_anew(hand):
   h = hand(wide=150, high=50); h.says("Blue it is", "@ada"); old = h.begins("reply"); h.writes(old, 'say("Old")'); h.ends(old); h.rests(3); assert "Done" in h.page, h.page
   one = h.begins("reply"); h.writes(one, "make()"); run = h.begins("run", "@ada", CLEARS); h.ends(run); h.rests(); assert "Blue" not in h.page and "/clear" not in h.page and "make" in h.page, h.page
   h.says("Green it is"); h.ends(one); h.makes("cut", text="A person began anew here by /clear."); h.tells(); h.rests(); assert "Green" in h.page and "Blue" not in h.page and "anew" not in h.page and "Done" in h.page, h.page
-  h.key("back"); h.rests(); assert "Blue" in h.page and "Green" not in h.page, h.page
+  h.key("back"); assert "Blue" in h.page and "Green" not in h.page, h.page
   h.key("forward"); h.rests(); assert "Blue" not in h.page, h.page
   h.key("back"); h.rests(); h.key("esc"); h.rests(); assert "Blue" not in h.page, h.page
   h.key("back"); h.rests(); assert "Blue" in h.page, h.page; h.sends("red"); h.rests(); assert "Blue" not in h.page, h.page
