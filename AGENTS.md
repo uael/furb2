@@ -21,11 +21,13 @@ So the log is what is true. Every process may die between two steps, and the sam
 | `crates/furb-daemon/`, `crates/furb/` | the sessions of a person on this machine, and the program `furb` | `src/lib.rs` | core |
 | `crates/furb-client/widgets/` | the views, in Python | `crates/furb-client/src/lib.rs` | client |
 | `crates/furb-client/src/`, `crates/furb-tui/` | what lays the views out, and the terminal that draws them | `src/lib.rs` | tui |
-| `kits/` | one power in each folder. The core names none | `kits/README.md`, and `kits/PROVIDER.md` for a model | `models/` and `scripted/` providers, `choose/` and each `window.py` client, all else engine |
+| `kits/` | one power in each folder. The core names none | `kits/README.md`, and `kits/PROVIDER.md` for a model | `models/` and `scripted/` providers, `choose/` client, all else engine |
 | `clients/` | one file for each of Python, TypeScript and Rust, which a person copies beside his program | `docs/drive.md` | apps |
 | `check/`, `.github/` | the bounds, the stories, what plays them, and the runs at GitHub | `check/stories.toml` | dx |
-| `release/` | the archives, the line that installs one, and what tries both | `.github/workflows/release.yml` | knowledge |
-| `docs/`, `.agents/skills/`, each `AGENTS.md` | why furb is as it is, and how its parts are made | `docs/design.md` | knowledge |
+| `release/` | the archives, the line that installs one, what tries both, and what brings a commit into your furb | `.github/workflows/release.yml` | knowledge |
+| `docs/`, `.agents/skills/` | why furb is as it is, and how its parts are made | `docs/design.md` | knowledge, `measure/` loop |
+
+A folder has one owner, with all in it, its `AGENTS.md` and its `window.py` too. Only what lies directly in the root, in `crates/` and in `kits/` goes by its name: `Cargo.*`, `.cargo/` and `rust-toolchain.toml` core, `.gitignore` dx, `kits/README.md` engine, `kits/PROVIDER.md` providers, all else knowledge.
 
 What is not of a first start is a kit in a repository of its own, and its `check.py` holds its stories: such a kit belongs to `apps`, `kits` or `voice`. What comes next is for `product`, and how the work goes for `loop`.
 
