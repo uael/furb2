@@ -90,6 +90,8 @@ def control():
 if __name__ == "__main__":
   if not sys.argv[1:]: sys.exit(control())
   if sys.argv[1] == "--commit":
-    found = [one for one in faults(".", f"HEAD..{staged('.')}") if "holds an image" not in one]  # its title is not written yet
-    if found: sys.exit(refusal(found))
+    found = faults(".", f"HEAD..{staged('.')}")
+    images = [one for one in found if "holds an image" in one]  # its title is not written yet
+    if len(found) > len(images): sys.exit(refusal([one for one in found if one not in images]))
+    if images: sys.stderr.write(f"Name it in the message of this commit, or no push of anybody goes through: {'; '.join(one.partition(' holds')[0] for one in images)}\n")
   elif found := faults(".", sys.argv[1], "--not", "--remotes"): sys.exit(refusal(found))
