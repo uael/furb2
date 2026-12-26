@@ -2783,11 +2783,11 @@ press session of Recipes
 see @loop of Recipes
 type is it done?
 key enter
-see heard: @loop (session
+see sent to loop, and not to main
 type @loo
 press session of Recipes
 key enter
-see What shall we do'''
+see heard: ◇ loop is it done?'''
 slash = '''client window 2 | / opens the commands by kit, $ the skills and @ files, folders and agents, the best first with the letters lit, hidden files and other folders too
 file sub/other-file.txt a\n
 file .agents/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it softly.\n
@@ -3595,7 +3595,7 @@ read Say it softly.'''
 
 [while-away]
 night = '''dx real 9 | Eight hours go by with nobody there, through limits, a lost network, hung replies and kills, and each item ends or names who must act
-try home a="$(printf 'status 503 overloaded\npause 99\ntext await bash("sleep 3.1; echo one >> done"); say("one is over")\nlimit 6\ntext await bash("sleep 3.2; echo two >> done"); say("two is over")\nthinks so | cut\ntext await bash("echo three >> done"); say("three is over")\nstatus 401 invalid bearer token\nstatus 401 invalid bearer token')" && printf 'stall = 3\nquiet = 1\n' >> ../h/furb.toml
+try home a="$(printf 'status 503 overloaded\npause 99\ntext await bash("sleep 3.1; echo one >> done"); say("one is over")\nlimit 6\ntext await bash("sleep 60.2; echo two >> done")\nthinks so | cut\ntext await bash("echo two >> done"); say("two is over")\ntext await bash("echo three >> done"); say("three is over")\nstatus 401 invalid bearer token\nstatus 401 invalid bearer token')" && printf 'stall = 3\nquiet = 1\n' >> ../h/furb.toml
 say one
 state/30 sleep 3.1
 kill daemon
@@ -3603,7 +3603,7 @@ holds/30 grep one done
 say two
 state/9 limit
 kill daemon
-state/30 sleep 3.2
+state/30 sleep 60.2
 kill all
 holds/30 grep two done
 wait 2
