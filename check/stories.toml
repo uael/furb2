@@ -2785,15 +2785,16 @@ see On here
 see Agents
 see Choose
 see Compact
+see Images
 see Import
 see Kit store
 see Memory
 see Models
 see Skills
 see Starters
-see 10 on
+see 11 on
 $ ls $R/kits | grep -v '[.]md$' | tr '\n' ' '
-see agents choose compact import memory models skills starters store'''
+see agents choose compact images import memory models skills starters store'''
 offers = '''providers window 9 | It offers what stands open in his folder, a press puts one into the input, and with no account one press plays a real piece of work
 $ git init -q . && git config user.email a@b.c && git config user.name Ada && echo one > door.py && git add . && git commit -qm 'A door' && echo two > door.py
 $ perl -pi -e 's|^model = .*|model = "haiku"|' $FURB_HOME/furb.toml
