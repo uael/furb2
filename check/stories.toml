@@ -1022,6 +1022,10 @@ $ kill -CONT $(lsof -t "$FURB_HOME/socket" | head -1) && echo goes
 see goes
 window 1
 see heard: Hello
+see a drafts
+wait 1
+kill window
+open
 see a drafts'''
 shell = '''painter window 7 | However the window ends, by a key, a fault or a signal, the shell has its keys, pointer and screen as before
 open
