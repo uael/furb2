@@ -126,7 +126,7 @@ def status(below):
 
 # The place where he reads.
 place = state("place", key="", skip=0, seen=0)  # the last row that he sees and how many of its own are below, or no key at the end, and the row up to which he saw all
-sight = types.SimpleNamespace(place=None, hold="", drawn={}, folds={}, last="", keys=[], ends=True, seek=None, hit=None, to=False, none="", left=0.0)  # hold: the row that he pressed
+sight = types.SimpleNamespace(place=None, hold="", opened="", came=(), drawn={}, folds={}, last="", keys=[], ends=True, seek=None, hit=None, to=False, none="", left=0.0)  # hold: the row that he pressed
 def typed_as(code_, did=""):
   """A program of a person as he wrote it: /name with its words where it is one command, and what a press of his ran in the words of that press."""
   if did: return did
@@ -190,7 +190,7 @@ def room(below):
     at -= 1
   if at < 0 and t.first and not t.whole and not hides(): older(); made.append(["older", text(*shine("loading more", "dim"), lead="  ")])
   if len(sight.drawn) > 400: sight.drawn.clear()
-  return feed(made[::-1], skip, seek=sight.seek or "", hit=sight.hit, to=sight.to, first=first, far=far, hold="" if sight.to else hold, stay=not sight.ends or skip > 0, still=still_, calm=not any(a.kind == "reply" for a in running()), yields=me.height < 32 and bool(asked_here()), **({"bar": [max(0, all_ - me.room - below_), me.room, all_]} if all_ > me.room else {}), left=edge(), inset=edge())
+  return feed(made[::-1], skip, seek=sight.seek or "", hit=sight.hit, to=sight.to, first=first, far=far, hold="" if sight.to else sight.hold, stay=not sight.ends or skip > 0, still=still_, calm=not any(a.kind == "reply" for a in running()), yields=me.height < 32 and bool(asked_here()), **({"bar": [max(0, all_ - me.room - below_), me.room, all_]} if all_ > me.room else {}), left=edge(), inset=edge())
 
 @on("laid")
 def _(*_):
@@ -218,6 +218,7 @@ def lets_go_of(*_):
 
 def scroll(rows):
   """Move by so many rows, up when it is above zero."""
+  sight.opened = ""
   keys = page_keys()
   if not keys: return
   settles()
@@ -242,7 +243,8 @@ def holds(key_, name):
   """Open or close a thing of the page. Its first row stays under his pointer."""
   folds[name] = not folds.get(name)
   opens(f"row {name}", (lambda: holds(key_, name)) if folds[name] else None)
-  sight.hold, me.dirty = key_, True
+  sight.hold = sight.opened = key_
+  sight.came, me.dirty = (), True
 
 # What people and agents said.
 BEHIND = re.compile(r'<pasted lines="(\d+)">\n|!\[([^\]\n]+)\]\(((?:[^()\n]|\([^()\n]*\))+)\)')
@@ -331,6 +333,7 @@ def whole_of(row, left, said, pick):
   """A text of a row, whole. A row holds 8 kB of it, and the rest is asked for once he sees it."""
   if not left: return said
   got = given("whole", 1e9, row=row)
+  if got and sight.opened and row not in sight.came: sight.hold, sight.came = sight.opened, (*sight.came, row)  # what comes stands above what he saw of it, and the row that he pressed stays
   return pick(got) if got else said
 
 def hour_beside(said, right):
