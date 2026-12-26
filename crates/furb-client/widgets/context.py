@@ -18,11 +18,11 @@ texts = {}  # what each part says, by its session, its place and its size
 known = types.SimpleNamespace(got=None, of=None, parts=[], at=None)
 
 def text_at(n, size_):
-  """All that a part of the past says, or None until the daemon gave it."""
+  """All that a part of the past says, or None until the daemon gave it: until then its time of asking stands there."""
   key_ = view.id, n, size_
   def comes(got, why): texts[key_] = got[0].get("text", "") if got else ""; me.seq += 1
-  if key_ not in texts: texts[key_] = None; send("context", then=comes, part=n)
-  return texts[key_]
+  if key_ not in texts: texts[key_] = me.now; send("context", then=comes, part=n)
+  return texts[key_] if isinstance(texts[key_], str) else None
 
 FILE = re.compile(r"(?!\$ |https?:)([^\s,]*[./][^\s,]*), (\d+ of )?\d+ lines")
 def told_as(name, head):
@@ -189,6 +189,7 @@ class Context(Page):
     those, alone_, made_ = self.those(), self.part is not None, []
     if not breadth() and not alone_: made_.append((f"panel {reads.by}{self.kind}", lambda: column(*panel(me.width - 2 * edge()))))
     if self.kind == "Files" and not alone_: return made_ + [(f"file {p.at}", lambda p=p: self.head_of(p)) for p in those]
+    for p in those[-8:]: said_of(p)  # the end is here before he goes there
     for n, p in enumerate(those):
       said = said_of(p) if alone_ else p.said
       many_ = max(1, -(-(said.count("\n") + 1) // ROWS)) if alone_ and said else 1
@@ -203,7 +204,10 @@ class Context(Page):
   def drawn(self, p, k, late):
     said, alone_ = said_of(p), self.part is not None
     head = [text(("Comes with the next reply", "bold")), ""] * late + [self.head_of(p), ""] if not k else []
-    if said is None: return column(*head, text(*shine("loading", "dim"), lead="  "), "")
+    if said is None:
+      asks_ = max(at for n_ in p.nums if isinstance(at := texts[view.id, *n_], (int, float)))
+      if (left := asks_ + 0.4 - me.now) > 0: again(left)  # most come at once, and a word that stands for a moment is a blink
+      return column(*head, text(*(shine("loading", "dim") if left <= 0 else [""]), lead="  "), "")
     return once((p.at, k, late, alone_), lambda: self.written(p, k, said, head))
   def written(self, p, k, said, head):
     """The same once its text is there."""
