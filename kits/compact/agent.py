@@ -26,11 +26,18 @@ def _most():
   name = max((one for one in settings["limits"] if me.model.startswith(one)), key=len, default="")
   return min(settings["limits"].get(name, settings["limit"]), 0.6 * (me.window or 1e9))
 
-def _rows(): return [[who, ast.literal_eval(one[15:-1])[1] if one[:15] == "history.append(" else one] for who, one in transcript]  # their words, or what ran
+def _rows(): return [[who, _said(who, one)] for who, one in transcript]
+
+def _said(who, one):
+  """The words of a row, or what ran. A cut reads thousands, so Python reads only one with a backslash."""
+  if one[:15] != "history.append(": return one
+  if "\\" in one or one[:len(head := f"history.append([{who!r}, ")] != head: return ast.literal_eval(one[15:-1])[1]
+  text = one[len(head):-2]
+  return text[3:-3] if text[:3] in ("'''", '"""') else text[1:-1]
 
 def _sizes(rows=None):
   sizes = collections.Counter()
-  for who, text in rows or _rows(): sizes[who.split()[-1]] += len(text) / 2.5 + 1200 * len(_IMAGE.findall(text))
+  for who, text in rows or _rows(): sizes[who.split()[-1]] += len(text) / 2.5 + 1200 * ("[image " in text and len(_IMAGE.findall(text)))
   return sizes
 
 def _rooms(sizes):
@@ -38,28 +45,28 @@ def _rooms(sizes):
   start = min(settings["start"], _most() / 2)
   return start / 3, max(start / 4.5, start * 0.8 - sum(sizes[name] for name in ("first", *asks)))
 
-def _parts(names, mine="none"):
+def _parts(names, mine=""):
   """What stays: the newest work, whatever is named, and the named parts that fit. Of the words of people some 8,000 tokens, and the newest six images."""
   back = [text for text in vars(me).get("rules", {}).values() if text[500:]]
   rows = _rows()
+  was = [*map(tuple, rows)]
   for t in rows:
     if t[1][:10] == "The skill " or t[0][0] != "@" and any(text in t[1] for text in back): t[0] = "first"  # until the next start, which brings them anew
   sizes, stay, said, six = _sizes(rows), [], 24000, itertools.count()
   work, room = _rooms(sizes)
   for name in dict.fromkeys(t[0].split()[-1] for t in rows[::-1] if t[0][0] != "@"):
-    if name not in (*asks, mine) and mine not in source(name) and (work > 0 and re.search(r"(?<!ask)(?<=[a-z])\d+$", name) or name in names and sizes[name] <= room):
+    if name not in (*asks, mine) and (work > 0 and re.search(r"(?<!ask)(?<=[a-z])\d+$", name) or name in names and sizes[name] <= room) and not (mine and mine in source(name)):
       stay.append(name)
       work, room = work - sizes[name], room - sizes[name]
   for t in rows[::-1]:
     if t[0][0] == "@":
       t[1] = shorten(t[1], 8000)
       said -= len(t[1])
-      if said < 0: rows.remove(t)
+      if said < 0: t[0] = "gone"
     elif (name := t[0].split()[-1]) in stay: t[:] = re.sub(r"^program|^(?=\S*ask\d+$)", lambda m: "you ran" if m[0] else "answered ", t[0]), _KEY.sub("[a key]", t[1] if name in names else shorten(t[1], 20000 if sizes[name] < 8000 else 3000))
     else: continue
     t[1] = _IMAGE.sub(lambda m: m[0] if next(six) < 6 else f"({m[1]})", t[1])
-  there = {*map(tuple, transcript)}
-  transcript[:] = [t if tuple(t) in there else [t[0], line(*t)] for t in rows]
+  transcript[:] = [old if tuple(t) == one else [t[0], old[1] if t[0] in ("first", "gone") else line(*t)] for t, one, old in zip(rows, was, transcript)]
   return stay
 
 async def _shrink():

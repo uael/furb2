@@ -181,7 +181,7 @@ def walks(w):
   for n in range(60):
     match did := "compact" if n == 0 else dice.choice(["work", "work", "say", "compact", "clear", "forget", "rules"]):
       case "work": w.go(f"print('{chr(97 + n % 26)}' * {dice.randrange(60000)})")
-      case "say": word = f"Word {n} of his"; w.go("@" + word)
+      case "say": word = f"Word {n} of his"; w.go(f"@{word}\nC:\\new")
       case "compact":
         w.go("/compact()")
         w.go("later = 1")
@@ -195,7 +195,7 @@ def walks(w):
       seen, rows = seen + 1, w.rows()
       long = [text for who, text in rows if len(text) > 1000 and who[-5:] != "first"]
       past = w.past()
-      holds = {"bound": sum(map(len, past)) / 2.5 < 99000, "twice": len(long) == len({*long}), "skill": past.count("Red is warm") == 1800, "rule": past.count("Root rule") == 200, "word": word in past, "owed": "judge.ask7" in w.state["asks"] and "Tell me the color" in past}
+      holds = {"bound": sum(map(len, past)) / 2.5 < 99000, "twice": len(long) == len({*long}), "skill": past.count("Red is warm") == 1800, "rule": past.count("Root rule") == 200, "word": word in past, "same": [tuple(t) for t in w.heap.furb.kits["compact"]["_rows"]()] == [*map(tuple, rows)], "owed": "judge.ask7" in w.state["asks"] and "Tell me the color" in past}
       assert all(holds.values()), (n, word, holds, past.count("Red is warm"), past.count("Root rule"), [who for who, _ in rows])
   assert seen > 7, seen
 
@@ -206,7 +206,7 @@ prove("kits/compact", {
   finds: [("if state: me.cut", "if 0: me.cut"), ("transcript[:] = [t for t in transcript if t[0] in asks]", "pass"), ("said, True)", "said)")],
   heavy: ("> 1000000", "> 10000000"),
   keeps: [("stay.append(name)", "pass"), ("except Exception as x: tell(f", "except KeyError as x: tell(f")],
-  people: [("if said < 0: rows.remove(t)", "pass"), ("next(six) < 6", "1")],
+  people: [('if said < 0: t[0] = "gone"', "pass"), ("next(six) < 6", "1")],
   long: ('[:8] == "too long"', '[:8] == "too"'),
   rests: [("lasts - 30", "lasts + 30"), ('me.used > settings["rest"]', "me.used > 0")],
   newest: [("work > 0 and", "0 and"), ('_KEY.sub("[a key]", re.sub', '(lambda _, text: text)("", re.sub')],
@@ -218,5 +218,5 @@ skill = lambda name, text: f"---\nname: {name}\ndescription: How\n---\n{text}\n"
 prove("kits/compact kits/skills kits/memory", {
   off: ("()): await skill(name, False)", "()): pass"),
   stays: ('t[0] = "first"  #', 't[0] = "past"  #'),
-  walks: ('t[1][:10] == "The skill " or', ""),
+  walks: [('t[1][:10] == "The skill " or', ""), ('"\\\\" in one or ', "")],
 }, files={".git/HEAD": "", "AGENTS.md": "Root rule\n" * 200, ".agents/skills/tone/SKILL.md": skill("tone", "Speak low"), ".agents/skills/red/SKILL.md": skill("red", "Red is warm\n" * 1800)})
