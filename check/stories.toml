@@ -783,6 +783,14 @@ say Remember 77
 see heard: Remember 77
 run compact("Keep the number")
 read Keep the number'''
+dashed = '''client window 3 | /context names a kit by its whole name, also with a dash in it
+file ../h/kits/two-words/kit.toml title = "Two"\nabout = "It is there"\ndefault = true\n
+file ../h/kits/two-words/agent.py """two-words: it is there."""\n
+open 120x40
+send Hello
+see heard: Hello
+send /context
+see the kit two-words'''
 full = '''client window 3 | /context says how full the past is and which parts fill it, in tokens, each file once, and how much came from the cache
 open
 send Hello
