@@ -1117,7 +1117,7 @@ run print(await bash("(sleep 3; python3 -c 'import time; open(\"began\", \"w\");
 see/9 A part of it still runs after its end
 holds/20 test -e began
 holds/20 ! pgrep -f "[s]leep.77.4"
-see/20 for the memory'''
+see/20 GB of memory'''
 
 [feels-finished]
 look = '''client eye 1 | He accepts how it looks, on images of a real session'''
@@ -1674,7 +1674,18 @@ see/1 third
 key enter
 see/3 heard: third
 holds/2 test $(furb sessions | grep -c works) -ge 15'''
-at-once = '''core year 9 | What he says goes to his agent at once, also while a slow disk reads the past of others'''
+at-once = '''core real 9 | What he says goes to his agent at once, also while the long past of others plays again
+say Hello
+see heard: Hello
+$ for n in 1 2 3 4 5 6; do (furb begin b$n; for i in 1 2 3 4 5 6 7 8; do furb run b$n "x = sum(n * n for n in range(4000000))"; done) & done; wait; echo over
+see/90 over
+kill daemon
+$ rm -f ../h/sessions/*/heap; for n in 1 2 3 4 5 6; do (furb run b$n 'print("back")' > back$n 2>&1 &); done
+holds/20 furb sessions | grep opens
+say Now
+see/3 heard: Now
+holds/1 furb sessions | grep opens
+holds/90 test $(cat back* | grep -c back) = 6'''
 opens = '''core real 9 | A session of usual size answers within a second after he opens it
 say Hello
 see heard: Hello
