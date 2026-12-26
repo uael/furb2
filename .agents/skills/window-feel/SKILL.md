@@ -98,14 +98,14 @@ Motion tells that something works or that something changed for him. A window wi
 
 | It says | It looks like | Its measure |
 |---|---|---|
-| this works now | a light rolls over the word of the work in six ways of one family: a wave, a breath, a glide with a tail, a tide, a bloom from the middle, a ripple. Its color wanders into the accent and back | a round of 2.4 s, slow at both ends. After three rounds the next way comes in over 1.2 s, on the same clock, with no pause and no jump |
+| this works now | one light goes over all words that say so, from the top to the bottom and back: through a word, over the gap, and into the one below at the side where it went out. It has six forms of one family: round, a breath, a glide with a tail, a tide, two that part and meet, a ripple. Its color wanders into the accent and back | 20 columns a second and slow at both ends, so one word alone has a round of 2.4 s. After 7.2 s the next form comes in over 1.2 s, on the same clock, with no pause and no jump |
 | this line runs | its number turns into the spinner of its kind, and its ground is lit | one cell, 8 signs a second |
 | this began to need you | its ground rises in its hue once and falls back | 1.4 s, once, never again for the same thing |
 | this takes time | the seconds count | from the first second on, in a column that does not move |
 | he thinks | his last words pass in one row | at most 10 times a second, no row more |
 | he dictates | small bars move with the loudness of his voice from the first moment that the bar is held, and lie flat when nothing is heard | no row moves |
 
-- Each word that says what goes on now glows, in each place: `shine(word)`. One word at a time has the whole light, the lowest that glows, and each other one has a third of it at half the pace. `soft=True` is for a word that only repeats what works elsewhere, such as the foot, the side and a count. The six ways, their round and their steps stand in `crates/furb-client/src/window/draw.rs`. A spinner stands only where a line of a program or one command runs, in the place of its number or its sign. The window draws both from the clock, thirty and eight times a second, so nothing else runs for them.
+- Each word that says what goes on now glows, in each place: `shine(word)`. All of them share the one light, so what works belongs together and one place at a time draws the eye: a light for each word was too much. Where it is not, a word keeps a faint swell. One that comes, goes or scrolls lets no other word flash: judge that by a picture with time to the right and the cells of all words below each other, since single frames show neither the way of the light nor a leap. A spinner stands only where a line of a program or one command runs, in the place of its number or its sign. The window draws both from the clock, thirty and eight times a second, so nothing else runs for them.
 - Ease the light in and out. A hard spot that jumps from letter to letter looks cheap.
 - Each great moment, a program that begins, a question that comes and work that ends, has one small motion of its own, finished to the last frame.
 - Motion changes ink and ground. It never moves a row, never changes a width and never delays a key.

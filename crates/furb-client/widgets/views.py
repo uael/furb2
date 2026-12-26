@@ -1,804 +1,2610 @@
-"""views: what stands beside the talk and in its place: the sessions, the model, what fills the context, the settings, the kits, the help, and the list of all that he can do."""
+# What a person has in furb. One story: who holds it, how it is played, at which step of his first hour he meets it (9 is later), what he has, and below that its play.
+# check/play.py says what a step is and plays one, check/wall.py plays all: a story is red until its play ran green on the real program, and nobody calls one green by word.
+# real = the real program with a scripted model and kills, window = the real window, engine = random orders of the engine too, year = a year of one agent in one run, model = a real model, count = a number, eye = a person looks.
+# Who holds a story stands in the table of AGENTS.md, and any other name is a kit outside. An owner who sees a play that is wrong, or has a smaller one, tells dx.
 
-@press("sheet", tip="click for what enter does there")
-def _(name):
-  """A press on a row of a list does what enter does there."""
-  v = holder()
-  v.at, v.field = name, None
-  if (i := v.here()) and i.name == name and i.does: i.does[0][2]()
-press("field", tip="click to choose it")(lambda n: holder().takes(int(n)))
+[work-day]
+ask = '''client window 1 | He asks for a change, reads what was done, and opens the command that failed
+model await bash("echo fine; ls not-there", ok=None)\nawait bash("exit 3")
+model say("It is done")
+open
+send Change it
+see It is done
+see exit 3
+see Change it
+press not-there
+see No such file'''
+at-once = '''tui window 1 | What he types and sends in the first moment, before anything stands there, is sent too
+open/0
+send Hello
+send /rename blue moon
+see/9 heard: Hello
+holds/9 furb sessions | grep "blue moon"'''
+repair = '''providers model 9 | A real model repairs a fault, runs its test and a slow command, and three kills on the way cost nothing
+file calc.py def middle(values):\n  "The median."\n  values = sorted(values)\n  half = len(values) // 2\n  return values[half] if len(values) % 2 else (values[half] + values[half + 1]) / 2\n
+file test.sh python3 -c 'from calc import middle; assert middle([3, 1, 2]) == 2; assert middle([4, 1, 3, 2]) == 2.5; print("ok")'\n
+file slow.sh echo x >> slow-ran; sleep 15; echo "slow is over"\n
+say `sh test.sh` fails. Find the fault in calc.py and repair it, run the test, and then `sh slow.sh`, which takes a while. At the end say in one sentence what was wrong.
+state/60 reply
+wait 2
+kill daemon
+holds/120 sh test.sh
+kill daemon
+holds/120 test -e slow-ran
+wait 3
+kill daemon
+wait 14
+state/120 rests
+holds test $(wc -l < slow-ran) = 1
+holds sh test.sh'''
+beside = '''engine real 1 | What he says while a command or a program runs is answered at once, and that work goes on
+model await bash("sleep 4; echo x")\nsay("long over")
+say Begin
+state sleep 4
+say Quick
+see/3 heard: Quick
+see/9 long over'''
+silent = '''engine real 1 | When the agent does what he asked and says no word, it is asked for one, so he never waits in front of nothing
+model await write("b.py", "z = 3")
+model say("b.py stands")
+say Write b.py
+see/9 b.py stands
+state rests
+holds grep -q z b.py'''
+three = '''engine real 1 | Three messages in a row while a program runs are each answered, in their order, and none waits for that program
+model await bash("sleep 6")\nsay("long over")
+say Begin
+state sleep 6
+say One
+say Two
+say Three
+see/4 heard: One
+see/2 heard: Two
+see/2 heard: Three
+state sleep 6'''
+hours = '''engine real 5 | Work goes on until a run shows it done, and he is asked only what nobody else can settle
+model print("not yet")
+model answer(6 > 5, [*asks][0])
+do {"do": "ask", "text": "Is it done?", "type": "bool"}
+see True
+read not yet'''
+begins-again = '''client window 1 | When his message ends a reply that had written nothing, it begins again with his words, and nothing says stopped
+model pause 15\nsay("late")
+open
+send One
+see/9 Thinking
+wait 2
+send Two
+see/6 heard: Two
+gone stopped'''
+stands = '''engine real 1 | With one word he hears where things stand, his last wish first and none left out
+model a = bash("sleep 60; echo over")
+model say("It waits for your title")
+say Run the slow one and tell me
+see/20 bash
+say I also want a README later
+read/20 I also want a README later
+run recap()
+name/9 last wish: (I also want a README later)[\s\S]*not done: [^\n]*bash'''
+closable = '''engine real 9 | He asks whether a session can be closed, and reads yes, or what is open, not pushed or left on the disk
+begin two
+model v = await ask(str, "Which color?", "@people")
+in two: say Go
+wait 1
+model print(await recap())
+say Can it be closed?
+read Which color?'''
+thin = '''core real 1 | A word goes in, a model writes a program, a command runs, and its answer stands there
+model got = await bash("echo from the shell")\nsay("it says " + got)
+say Hello
+see it says from the shell'''
+window = '''tui window 1 | The same in the window that furb opens
+model got = await bash("echo from the shell")\nsay("it says " + got)
+open
+send Hello
+see/9 it says from the shell'''
 
-# Beside the talk.
+[accounts]
+login = '''providers window 9 | He signs in by /login, sees why it failed when it does, and has the models at once
+try home
+open
+send /login claude
+see/9 Sign in to Claude on this page
+see the code that the page shows
+send wrong
+see not signed in: Invalid code
+key enter
+see the code that the page shows
+send good
+see claude is signed in
+see/9 ada@example.com
+key esc
+send Go
+see/9 login'''
+machine = '''providers real 9 | With no account named the login of this machine answers, and the first screen says so
+try home login=
+say Go
+state login'''
+next = '''providers real 9 | At a limit the next account answers the same request, and no statement runs twice
+try home 'a=limit 3600' 'b=text await bash("echo x >> ran")\nsay("once")\n'
+say Go
+see once
+holds test $(wc -l < ran) = 1'''
+order = '''providers real 9 | A new order moves the talk under way, one command puts an account first, and a folder can have its own order
+try home 'a=text say("the first")\n' b=
+say Go
+see the first
+try home 'b=text say("the other")\n' a=
+say Again
+see the other'''
+lifted = '''providers real 9 | A limit that he lifted by hand is seen within seconds
+try home 'a=limit 3600\ntext say("lifted")\n'
+say Go
+state a: at its
+wait 11
+say Again
+see lifted'''
+bars = '''providers window 9 | /usage has each account with a bar for each limit, their order, which one serves and when each comes back
+try home 'a=limit 3600' 'b=text say("served by b")\n'
+open
+send Go
+see/9 served by b
+send /usage
+see in the order in which they serve
+see/15 100%
+see back at
+see new at'''
+full = '''providers real 9 | When all are full he reads which one opens when, and the work goes on by itself then
+try home 'a=limit 3600' 'b=limit 6\ntext say("open again")\n'
+say Go
+state/15 a: at its
+state b: at its
+see/15 open again'''
+unused = '''providers count 9 | The account whose limit or free reset would end unused goes first, and he sees who still has a reset
+try unused
+see exit 0'''
+maker = '''providers count 9 | A model of another maker steps in last
+try maker
+see exit 0'''
+safe = '''providers real 9 | Nothing that furb does puts his account at risk with its provider
+try home 'a=text say("heard")\n'
+say Go
+see heard
+holds kill -0 $(sed 's/.*"ask": "//; s/ .*//' $FURB_HOME/models/agents/*.json)
+run pause()
+holds ! kill -0 $(sed 's/.*"ask": "//; s/ .*//' $FURB_HOME/models/agents/*.json)'''
 
-def breadth():
-  """How wide the side is, or 0 when the window has no room for it or he hid it."""
-  return next((wide for least, wide in ((180, 48), (140, 40), (110, 34)) if me.wide >= least), 0) if view.id and me.notes.get("side") is not False else 0
-def bar(parts, wide, of=1.0):
-  """Shares of one whole as a line, each as (share, look), and what is left of it. A cell looks as the share at its middle, so many small ones make it no longer."""
-  ends = [*itertools.accumulate(share for share, _ in parts)]
-  all_ = ends[-1] if ends else 0
-  full = min(wide, max(round(all_ / (of or 1) * wide), int(all_ > 0)))
-  looks = [next(look_ for end, (_, look_) in zip(ends, parts) if (n + 0.5) * all_ < end * full) for n in range(full)]
-  return [*[("━" * len([*some]), look_) for look_, some in itertools.groupby(looks)], ("━" * (wide - full), "line")]
-def called(s): return s.get("name") or short(s.get("first", ""), 40) or "a new session"
-def near():
-  """The sessions of this project that are open, each below the one that began it, the newest first."""
-  own, pins = stands.get(view.id, {}).get("project"), me.notes.get("pins") or []
-  those = sorted((s for s in stands.values() if s.get("does") != "ended" and s.get("project") == own), key=lambda s: (s["id"] not in pins, -s.get("born", 0)))
-  names = {s["id"] for s in those}
-  def below(of, deep): return [x for s in those if (s["by"] if s["by"] in names else "") == of for x in ((s, deep), *below(s["id"], deep + 1))] if deep < 9 else []
-  return below("", 0)
-def ranked(s):
-  """Where it stands in a list: what he pinned first, then what asks him, then what works, then the newest."""
-  return s["id"] not in (me.notes.get("pins") or []), {"asks": 0, "halted": 0, "works": 1, "opens": 1, "waits": 1}.get(s["does"], 2), -s.get("last", 0)
-def afar():
-  """The open sessions of his other projects, without the agents that those began, but for one that asks him."""
-  own = stands.get(view.id, {}).get("project")
-  return sorted((s for s in stands.values() if s.get("does") != "ended" and s.get("project") != own and (s["by"] not in stands or s["does"] == "asks")), key=ranked)
-def unread(s):
-  """Whether it said something that he has not seen, in a session that he began or where he looked before."""
-  said = s.get("said") or {}
-  return said.get("who") not in (None, me.who) and said["at"] > me.notes.get(f"seen.{s['id']}", 0 if s["by"] == me.who else me.now)
-@on("state", "sessions", "view", "focused")
-def _(*_):
-  """What stands before him is read, in each window of his and also after a restart."""
-  at = (stands.get(view.id, {}).get("said") or {}).get("at", 0)
-  if me.focused and at > me.notes.get(f"seen.{view.id}", 0): note(f"seen.{view.id}", at)
-def sign(s):
-  """How a session stands, as one sign."""
-  match s.get("does"):
-    case "asks" | "paused" as does: return icon(does)
-    case "halted": return icon("stuck")
-    case "works" | "opens": return f"{spin()} ", "accent turns aside"
-    case "waits": return "· ", "accent aside"
-  return icon("unread") if unread(s) else ("  ", "")
-def doing(s):
-  """What a session does, in a few words."""
-  if s["does"] == "opens": return f"opens {s.get('why', '')}"
-  return short(unmarked(s.get("question") or ""), 60) if s["does"] == "asks" else s["does"] if s["does"] in ("paused", "ended") else short(bared(s.get("why", "")), 60) if s["does"] in ("halted", "waits") else ""
-QUIET = 1200  # seconds with no row, from which on what works has a mark
-def since(s): return f"quiet {seconds(me.now - s['last'])}" if s["does"] in ("works", "waits") and me.now - s.get("last", me.now) > setting("quiet", QUIET) else "" if not s.get("since") or s["does"] == "opens" else seconds(int(me.now - s["since"])) if s["does"] in ("works", "waits", "asks") and me.now - s["since"] < 86400 else clock(s["since"])
-draws("session", "elsewhere", "model")(lambda below, *x: [])  # kits put theirs into these lists
-def session_row(s, deep=0):
-  """One row of the list of sessions: how it stands, its name, what it does and since when."""
-  if s["does"] in ("works", "waits", "asks", "opens"): again(1 - me.now % 1)
-  return text((called(s), "bold" if s["id"] == view.id else "" if s["does"] != "rests" or unread(s) else "dim"), *show("session", s), (f"  {top_of(s).rpartition('/')[2]}" * (s.get("project") != stands.get(view.id, {}).get("project")), "faint"), (f"  {doing(s)}", "faint"), lead=[("  " * deep, ""), sign(s)], right=(f"  {since(s)}", "warn" if since(s)[:5] == "quiet" else "faint"), cut=True, on=f"goes {s['id']}", fill="quiet" if s["id"] == view.id else "")
-def counted(those):
-  """How many ask him, work and are held, for the head of a list. One that waits for its own command works, since he has nothing to do there."""
-  some = lambda *of: sum(s["does"] in of for s in those)
-  asks_, new, work_, held_ = some("asks"), sum(map(unread, those)), some("works", "opens", "waits"), some("paused", "halted")
-  return [(f"  {asks_} ask{'s' * (asks_ == 1)} you" * bool(asks_), "warn"), (f"  {new} unread" * bool(new), "accent"), *([("  ", ""), *shine(f"{work_} working", soft=True)] if work_ else []), (f"  {held_} paused" * bool(held_), "warn")]
-@draws("sessions")
-def _(below, wide):
-  """The sessions of this project, then those of his others. How many work, wait and ask him stands in the head, and those that are paused elsewhere are one row."""
-  those, others, fit = near(), afar(), max(4, me.height - 22)
-  awake = [s for s in others if s["does"] != "paused"]
-  all_, held_ = len(those) + len(awake), len(others) - len(awake)
-  head = text(("Sessions", "bold"), *counted([*[s for s, _ in those], *awake]), right=(keyed("ctrl+b"), "faint", "key ctrl+b"), cut=True, on="view sessions")
-  if len(those) > fit: those = [x for n, x in enumerate(those) if x[0]["does"] != "rests" or x[0]["id"] == view.id or n < fit // 2][:fit]
-  awake = awake[:max(3, fit - len(those))]
-  more = all_ - len(those) - len(awake)
-  return column(head, *[session_row(s, deep) for s, deep in those], *map(session_row, awake), text((f"  {more} more", "faint"), on="view sessions") if more else None, text((f"{held_} paused", "dim"), lead=icon("paused"), on="view sessions") if held_ else None)
-@draws("work")
-def _(below, wide):
-  """What this session changed, each file once. A kit puts its own under it."""
-  files_ = {}
-  for a in view.talk.acts.values():
-    if a.kind != "write" or not a.end or a.error or not a.words: continue
-    more, less, _ = files_.get(str(a.words[0]), (0, 0, 0))
-    files_[str(a.words[0])] = more + (a.lines or 0), less + (a.gone or 0), a.row
-  if not files_: return None
-  last = sorted(files_, key=lambda path: -files_[path][2])
-  counts = lambda path: [("  ", ""), (f"+{files_[path][0]}", "good"), (f" −{files_[path][1]}" * bool(files_[path][1]), "bad")]
-  return column("", text(("Changed", "bold"), (f"  {many(len(files_), 'file')}", "dim")), *[text(*named(tailed(untemp(inside(path)), wide - 4 - measured(counts(path))), lit=True), right=counts(path), cut=True, on=f"file {path}") for path in last[:6]], text((f"  {len(last) - 6} more", "faint")) if len(last) > 6 else None)
-@draws("accounts")
-def _(below, wide):
-  """What each account has left, by the limit that comes first."""
-  those = [(a, max(a.get("limits") or [], key=lambda one_: one_[1], default=None), show("account", a)) for a in me.accounts]
-  silent = {}
-  for a, most, says in those:
-    if says and not most: silent.setdefault(str(says), (says, []))[1].append(a["name"])
-  those = [(a["name"], most, says) for a, most, says in those if most] + [(names_[0] if len(names_) == 1 else many(len(names_), "account"), None, says) for says, names_ in silent.values()]
-  if not those: return None
-  first = min(max(len(name) for name, *_ in those), wide // 3)
-  over = 2 + max((len(clock(most[2])) for _, most, _ in those if most and most[2]), default=-2)  # when it opens again
-  if wide - first - 8 - over < 5: over = 0
-  line = wide - first - 8 - over
-  def left_(most, says):
-    if not most: return text(says)
-    _, share, until = most
-    return text(*(bar([(share, "bad" if share >= 1 else "warn" if share > 0.8 else "accent")], line) if line > 3 else []), right=[(f"  {clock(until)}" if until and (over or share > 0.8) else "", "faint"), (f"{min(share, 1):>6.0%}", "warn" if share > 0.8 else "dim")], cut=True)
-  return column(text(("Accounts", "bold"), right=("resets  used" if over else "used", "faint")), *[row(text(short(name, first), w=first + 2), left_(most, says)) for name, most, says in those], "")
-@draws("side")
-def _(below):
-  """What stands at the right of a wide window."""
-  if not (wide := breadth()): return None
-  s, inner = view.talk.state, breadth() - 4
-  all_ = filling()[1]
-  used, whole_ = sum(all_.values()), most_()
-  above_ = [show("sessions", inner), show("work", inner)]
-  kinds = [text(("■ ", KINDS[kind]), (kind, "dim"), right=(size(n), "faint"), on="view context") for kind, n in all_.items() if n >= 1]
-  accounts_ = show("accounts", inner)
-  if me.height - 6 < sum(tall(x, inner) for x in (*above_, accounts_, *kinds) if x): kinds.clear()  # what fills it stands there while there is room
-  return column(*above_, column(grow=True), accounts_,
-    text(("Context", "bold"), (" ▸", "faint"), right=[(size(used) if used or whole_ else "", "dim"), (f" of {size(whole_)}" if whole_ else "", "faint")], on="view context"), text(*context_bar(inner), on="view context"), *kinds,
-    text((f"${s['cost']:,.2f}" if s.get("cost") else "", "faint", "orders /usage"), right=(short(s.get("model", ""), 18), "faint", "view model"), cut=True), w=wide, left=2, inset=2)
-@key("ctrl+b")
-def _():
-  """Show or hide what stands beside the talk."""
-  if me.wide >= 110: note("side", me.notes.get("side") is False)
-  elif keys.on == "Sessions": keys.on = ""
-  else: show_view("Sessions")
+[in-control]
+runs = '''client window 1 | He sees what runs and since when, stops it, and says what he wants instead
+model await bash("sleep 61.7")
+open
+send Go
+see sleep 61.7
+send /stop
+holds ! pgrep -f "sleep 6[1].7"
+send Do this
+see heard: Do this'''
+last = '''client window 1 | What runs and what waits for him stands last, where he looks, with no scroll, and all that ended above it by its end
+model say("""row\n""" * 90)\nawait bash("sleep 61.6")
+open
+send Go
+see sleep 61.6'''
+acts = '''client window 1 | A program shows each act in one line with what came of it, the one that runs is lit, and each opens to all of it
+model await bash("echo one")\nawait bash("echo two; echo deep inside; exit 3", ok=None)\nsay("both")
+open
+send Go
+see both
+see echo one
+press echo two
+see deep inside'''
+waiting = '''client window 3 | The key up on an empty input brings back a message that still waits, and no agent reads it before he sends it again
+open
+send /pause
+send Later
+wait 1
+key up
+send  or now
+send /resume
+read Later or now
+once heard: Later'''
+chain = '''client window 5 | When an agent waits for one that waits, its row names what holds it up at the end of the chain, and a press leads there
+begin two
+model v = await ask(str, "Which color?", "two")
+model await bash("sleep 67.1")
+open
+send Go
+see two
+see sleep 67.1'''
 
-# The sessions.
+[sees-why]
+cause = '''client window 1 | At each reply he can see what made the model be asked, and what is still open
+model bash("sleep 20.3")\nprint("inner note")
+model say("second")\nv = await bash("echo here")
+open 100x40
+send Go
+see second
+see Ran echo here
+press Ran echo here
+see asked for what the last one printed
+see still open: Ran sleep 20.3'''
+past = '''client window 3 | In /context he reads in order all that an agent was given and all that ran, also what furb and its kits did
+model print("inner note")\nsay("said")
+open
+send Go
+see said
+send /context
+see the kit compact
+see what holds now
+press furb itself
+see This is the code that runs under you
+key esc
+press program reply
+see inner note'''
+grey = '''client window 9 | After a program failed or was stopped, its lines that never ran are grey
+model x = 1\nraise ValueError("bad")\nsay("never")
+open
+send Go
+see ValueError: bad
+press Computed
+see say("never")
+raw say\("never"\)'''
 
-def renames(s):
-  show_view("Sessions", at=s["id"])
-  one("Sessions").asks(f"A new name for {called(s)}", lambda said: said.strip() and send("name", s["id"], name=said.strip()), text=s.get("name", ""))
-def named_all(those): return called(those[0]) if len(those) == 1 else f"these {len(those)}"
-def removes(those):
-  show_view("Sessions", at=those[0]["id"])
-  one("Sessions").asks(f"Remove {named_all(those)}, with all that was said there? Its files go to the trash", lambda _: [send("remove", s["id"]) for s in those])
-def pins_(those):
-  """Keep sessions at the top of their list, or let them go from there."""
-  ids, pins = [s["id"] for s in those], me.notes.get("pins") or []
-  note("pins", [id for id in pins if id not in ids] + ids * (ids[0] not in pins))
-def groups_(those, name=None):
-  """Put sessions under a name of his own, or with no name back under their projects."""
-  had = me.notes.get("groups") or {}
-  if name is not None: return note("groups", {**{k: v for k, v in had.items() if k not in [s["id"] for s in those]}, **({s["id"]: name.strip() for s in those} if name.strip() else {})})
-  show_view("Sessions", at=those[0]["id"])
-  one("Sessions").asks(f"A group for {named_all(those)}, or no name for none" + (f". So far: {', '.join(dict.fromkeys(had.values()))}" if had else ""), lambda said: groups_(those, said), text=had.get(those[0]["id"], ""))
-def acts_on(s, chosen=()):
-  """What he can do with a session or with all those that he chose, in its row and by the right button."""
-  those = [*chosen] or [s]
-  open_, some = [one_ for one_ in those if one_["does"] != "ended"], f" {len(those)}" * (len(those) > 1)
-  held_ = s["does"] == "paused"
-  return [("enter", "open", lambda: (setattr(keys, "on", ""), goes_to(s["id"]))), *[("ctrl+r", "rename", lambda: renames(s))] * (not some),
-    *[("ctrl+k", ("go on" if held_ else "pause") + some, lambda: [run("resume()" if held_ else "pause()", one_["id"]) for one_ in open_]), ("ctrl+e", "archive" + some, lambda: [send("end", one_["id"]) for one_ in open_])] * bool(open_),
-    ("ctrl+t", ("unpin" if s["id"] in (me.notes.get("pins") or []) else "pin") + some, lambda: pins_(those)), ("ctrl+g", "group" + some, lambda: groups_(those)), ("ctrl+x", "remove" + some, lambda: removes(those))]
-@menu("goes")
-def _(name): return [(what, f) for _, what, f in acts_on(next(s for s in stands.values() if name in (s["id"], s["name"])))]
-def top_of(s): return str(s.get("top") or s["folder"])
-def every_session():
-  """Those of all projects, the archived too."""
-  those = {s["id"]: s for s in given("sessions", 20, folder=None, ended=True) or []}
-  return [*(those | {k: {**those.get(k, {}), **s} for k, s in stands.items()}).values()]
-class Sessions(Sheet):
-  over, hint, empty, chosen = True, "Search sessions", "No other session yet", ()
-  def counts(self): return counted([s for s, _ in near()])
-  def rows(self):
-    """By his groups and by project, this one first. In each those that he pinned come first, then those that ask, then those that work."""
-    all_, places, made = every_session(), {}, []
-    own, groups = stands.get(view.id, {}).get("project"), me.notes.get("groups") or {}
-    chosen = [s for s in all_ if s["id"] in self.chosen]
-    for s in all_: places.setdefault((2, "Archived") if s["does"] == "ended" else (0, groups[s["id"]]) if s["id"] in groups else (1, s["project"]), []).append(s)
-    for (sort, title), some in sorted(places.items(), key=lambda p: (p[0][0] == 2, p[0] != (1, own), p[0][0], -max(s["last"] for s in p[1]))):
-      top = top_of(some[0])
-      made.append(item("", [(title, "bold")] if sort != 1 else [(top.rpartition("/")[2] or "/", "bold"), (f"  {homed(top)}", "faint")], ("new session", "accent", f"begins {top}") if sort == 1 else ""))
-      made += [self.row(s, sort != 1, chosen) for s in sorted(some, key=ranked)]
-    return made + self.elsewhere()
-  def elsewhere(self):
-    """Those of his other machines, which a kit knows. One that sleeps says so."""
-    made = []
-    for one_ in show("elsewhere"):
-      made.append(item("", [(one_["machine"], "bold"), (f"  {one_['why']}" * bool(one_.get("why")), "warn")]))
-      made += [item(f"{one_['machine']} {s['id']}", [sign(s), (called(s), ""), (f"  {s['folder']}", "faint")], (since(s), "dim"), [("enter", "open", lambda s=s, one_=one_: do("becomes", ["furb", "--at", one_["machine"], s["id"]]))]) for s in one_["sessions"]]
-    return made
-  def row(self, s, away_, chosen):
-    said, top = " ".join((s.get("said") or {}).get("text", "").split()), top_of(s)
-    words_ = self.words(s)
-    place_ = [top.rpartition("/")[2]] * away_ + [s["folder"].rstrip("/").rpartition("/")[2]] * (s["folder"] != top)
-    return item(s["id"], [icon("ticked") if s in chosen else sign(s), (called(s), "bold" if s["id"] == view.id else ""), *[(" ", ""), icon("pinned")] * (s["id"] in (me.notes.get("pins") or [])), (f"  of {called(stands[s['by']])}" if s["by"] in stands else "", "faint"), ("  " + "/".join(place_) if place_ else "", "faint"), *show("session", s), (f"  {unmarked(words_)}", "dim")],
-      [(f"{size(s['used'])}  " if s.get("used") else "", "faint"), (since(s), "warn" if since(s)[:5] == "quiet" else "dim")],
-      [*acts_on(s, chosen), ("tab", "choose", lambda: self.chooses(s["id"])), ("ctrl+n", "new session there", lambda: begins_in(top))], lambda: self.told(s), find=f"{s.get('first', '')} {said} {s['folder']} {s['does']}")
-  def words(self, s):
-    """What its row says of it: what it does now, else its first words, or its last ones where the first are its name."""
-    return doing(s) or (s.get("first", "") if s.get("name") else "") or " ".join((s.get("said") or {}).get("text", "").split())
-  def told(self, s):
-    """What its row does not say yet: its first words, the last ones, who began it, and where it works on which model."""
-    who = called(stands[s["by"]]) if s["by"] in stands else "you" if s["by"] == me.who else s["by"]
-    said, seen = s.get("said") or {}, [self.words(s), *[s.get("first", "")] * (not s.get("name"))]
-    more_ = [w for w in dict.fromkeys(" ".join(w.split()) for w in (s.get("first", ""), said.get("text", ""))) if w and w not in map(lambda w: " ".join(w.split()), seen)]
-    return [*[text((f"“{unmarked(w)}”", "dim"), cut=True) for w in more_], text((f"{who} began it {clock(s['born'])}" + f"   {homed(s['folder'])}" * (s["folder"] != s.get("top")) + f"   {s['model']}" + f"   ${s['cost']:,.2f}" * bool(s.get("cost")), "faint"), cut=True)]
-  def chooses(self, id):
-    """One more of those for which the next key counts, or one less."""
-    self.chosen = [k for k in self.chosen if k != id] + [id] * (id not in self.chosen)
-    self.at = id; self.moves(1)
-  def ends(self):
-    if self.chosen: self.chosen = ()
-    else: super().ends()
-@command
-def sessions_(words_=""):
-  """Search your sessions: open one, or give it another name."""
-  show_view("Sessions", sought=words_)
-@command
-def begin_(name=""):
-  """Begin a new session beside this one."""
-  begins(name)
-key("ctrl+n")(lambda: begins())
-@command
-def pin_():
-  """Keep this session at the top of its list, or let it go from there."""
-  pins_([view.talk.state])
-@command
-def group_(name=""):
-  """Put this session into a group, by its name. With no name it leaves its group."""
-  groups_([view.talk.state], name)
+[pauses]
+agent = '''engine real 3 | /pause holds the agent: what runs may end, its result waits, and nothing begins until /resume
+run pause()
+state paused
+say While
+wait 1
+unread While
+run resume()
+see heard: While'''
+any = '''engine engine 3 | /pause holds by its name a program before its next statement, an ask here or there, or a job of a kit
+model for n in "ab": await bash(f"sleep 1; echo {n} >> ran")\nsay("through")
+say Go
+state echo a
+name (reply\d+)
+run pause("$1")
+wait 3
+holds test "$(cat ran)" = a
+run resume("$1")
+see through'''
+moment = '''core real 3 | A command that is paused and resumed within a moment goes on, and one that is paused as it begins stands still
+run b = bash("while sleep 0.1; do echo x >> ticks; done"); await asyncio.sleep(0.5); pause(b.id); await asyncio.sleep(0.1); resume(b.id)
+holds/30 [ $(wc -l < ticks) -gt 40 ]
+run stop(b.id); c = bash("sleep 0.3; touch made"); pause(c.id)
+wait 2
+holds [ ! -e made ]
+run resume(c.id)
+holds/10 [ -e made ]'''
+process = '''core real 3 | A command that is paused stands still, and so does its time limit
+model await bash("for i in 1 2 3 4 5 6 7 8; do echo $i >> ticks; sleep 0.5; done", timeout=8)\nsay("ticked")
+say Go
+name (bash\d+) bash reply
+run pause("$1")
+wait 9
+holds test $(cat ticks | wc -l) -lt 8
+run resume("$1")
+see/9 ticked'''
+kill = '''core real 3 | A pause survives a kill, and a stop ends what is paused
+run pause()
+kill daemon
+say While
+wait 2
+unread While
+state paused
+run resume()
+see heard: While
+run gate = bash("echo x >> gated"); pause(gate.id)
+kill daemon
+run print("up again")
+see up again
+wait 2
+holds test ! -e gated
+run resume(gate.id)
+holds test $(wc -l < gated) = 1'''
+words = '''client window 3 | What he says to a paused agent stands there as waiting, and is read first once it goes on
+open
+send /pause
+see paused
+send While
+see While
+send /resume
+see heard: While'''
+all = '''engine real 3 | He pauses all agents of a project or all but one, lets one take a single step, and wakes all by one act
+begin two
+$ furb pause --project . && furb sessions
+see two
+see paused
+say Hi
+wait 1
+unread Hi
+$ furb resume --project .
+read Hi'''
+told = '''engine real 3 | Who asks a paused agent reads so at once, and it costs no reply
+begin two
+in two: run pause()
+model v = await ask(str, "Which color?", "two")
+say Go
+read/30 paused'''
+key = '''client window 3 | One key holds the agent that he looks at and lets it go on, and a row beside the input names what that key brings back
+model await bash("sleep 2.1")\nsay("went on")
+open
+send Go
+see sleep 2.1
+key ctrl+z
+see paused
+see go on
+wait 2.5
+gone went on
+key ctrl+z
+see went on'''
 
-# Where a new session works.
+[stops]
+only = '''core real 3 | A stop ends what he meant and nothing else, also when a kill comes in between
+model a, b = bash("sleep 71.3"), bash("sleep 3")\nawait b\nsay("b over")
+say Go
+name (bash\d+) bash reply
+run stop("$1")
+kill daemon
+holds ! pgrep -f "sleep 7[1].3"
+see/9 b over'''
+question = '''engine engine 3 | A stop takes the questions of that work with it
+model v = await ask(bool, "Sure of it?", "@people")\nsay("never said")
+say Go
+state Sure of it?
+name (reply\d+)
+run stop("$1")
+gone Sure of it?'''
+row = '''client window 3 | After a stop one row says what ended with it, and whether the agent goes on or waits for him
+model a, b = bash("seq 1 400; exit 3"), bash("sleep 62.3")\nawait asyncio.gather(a, b)
+open
+send Go
+see exit 3
+key esc esc
+see You stopped sleep 62.3
+see It waits for you
+gone failed:
+holds ! pgrep -f "sleep 6[2].3"'''
+again = '''core real 3 | What he paused goes on after one press, each program and ask where it stood
+model for n in "ab": await bash(f"sleep 1; echo {n} >> ran")\nsay("through")
+say Go
+state echo a
+run pause()
+wait 3
+holds test "$(cat ran)" = a
+run resume()
+see through'''
+who = '''client window 3 | What somebody else stopped says at its row who did it and why
+model b = bash("sleep 68.2")\nstop(b)\nsay("ended it")
+open
+send Go
+see ended it
+see stopped'''
 
-def fresh(): return bool(view.id and view.talk.come and not page())
-def begins_in(folder):
-  """Begin a session in another folder. One in view that has no word yet makes place for it, and his draft comes along."""
-  keys.on = ""
-  was, said = (view.id, whole()) if fresh() else ("", "")
-  begins(folder=folder, then=lambda: was and (fills(said), send("remove", was)))
-press("begins", tip="click to begin a session there")(begins_in)
-class Projects(Sheet):
-  title, over, hint, empty = "Begin in", True, "Type to find, or the path of a folder", "No folder has a session yet. Type the path of one"
-  def rows(self):
-    tops = {}
-    for s in every_session(): tops.setdefault(top_of(s), []).append(s["last"])
-    made = [item(top, [(top.rpartition("/")[2] or "/", "bold" if top == me.folder else ""), (f"  {homed(top)}", "faint")], (f"{many(len(those), 'session')}  {clock(max(those))}", "faint"), [("enter", "begin there", lambda top=top: begins_in(top))]) for top, those in sorted(tops.items(), key=lambda t: -max(t[1]))]
-    typed_ = given("paths", word=self.sought, folders=True) or [] if self.sought[:1] in ("/", "~", ".") and self.sought else []
-    return made + [item(path, path, ("folder", "faint"), [("enter", "begin there", lambda path=path: begins_in(path.replace("~", me.home, 1)))], find=self.sought) for path in typed_]
-@draws("place")
-def _(below):
-  """Where a session with no word yet works and with what, in the row of the input. Each is a press away from another one. In a narrow window its name stands in the first row alone."""
-  if not fresh(): return []
-  on_ = sum(bool(k["on"]) for k in me.kits.values())
-  those = [("this machine", "sessions")] * bool(show("elsewhere")) + [(top_of(view.talk.state).rpartition("/")[2] or "/", "projects"), *[(view.talk.name, "sessions")] * (me.width > 90), (many(on_, "kit"), "kits")]
-  return [one_ for word_, name in those for one_ in (("  ", ""), (word_, "", f"view {name}"), (" ▾", "faint", f"view {name}"))]
+[gets-going]
+names = '''core real 7 | Each request that waits names what it waits for, since when, and who can act
+model await bash("sleep 63.1")
+say Go
+state waits
+state sleep 63.1'''
+word = '''client window 1 | When nothing moves the window says in one word which it is, at rest, waiting, thinking, stuck or gone, and since when
+model pause 2\nawait bash("sleep 2.1")\nsay("over")
+model waits the host is busy\npause 2\nsay("two")
+open 100x30
+send Go
+see/9 Thinking
+see Waiting
+see over
+see Ran sleep 2.1 2s
+see Done
+send And now
+see/9 Stuck
+see the host is busy
+see two
+see Done
+send /pause
+see paused'''
+restart = '''core real 7 | furb restart in any terminal, or one press in its window, sets a stuck session going, and nobody ends a process by hand
+model await bash("sleep 2; echo x >> ran")\nsay("crossed")
+say Go
+state sleep 2
+$ furb restart
+see exit 0
+say Hi
+see heard: Hi
+see/9 crossed
+holds test $(wc -l < ran) = 1'''
+wakes = '''core real 7 | A program or a kit that wakes itself again and again with nothing new is stopped alone within a second, by name
+model while True: await asyncio.sleep(0)
+say Go
+see/15 while True
+say Hi
+see/15 heard: Hi'''
+endless = '''core real 7 | A program that computes without end is stopped alone, and its agent reads why
+model while True: pass
+say Go
+see/15 while True
+say Hi
+see/15 heard: Hi'''
+down = '''core real 7 | After the machine went down the agent of each command that was cut reads so, and he reads once for how long and what
+model await bash("sleep 64.9")\nsay("never said")
+say Go
+state sleep 64.9
+kill all
+$ pkill -9 -f "sleep 64[.]9"
+say Hi
+see/9 heard: Hi
+gone sleep 64.9'''
+others = '''client window 5 | A window shows which sessions work with no window, and one press opens any of them
+open
+send First here
+see heard: First here
+begin blue moon
+in blue moon: say Hi
+window 1
+see blue moon
+press blue moon
+see heard: Hi
+send Over here
+see heard: Over here
+gone First here'''
+kit-gone = '''core real 7 | A project opens also when a kit of it is broken or gone, and one line names it and how it comes back, until it is back
+file .furb/furb.toml [kits.gone]\non = true\nfrom = "./nowhere"\n
+say Hi
+see heard: Hi'''
+skill-broken = '''engine real 9 | A skill that is broken says so when it is turned on, with its file and what is wrong
+file .agents/skills/bad/SKILL.md ---\nname: [\n
+say $bad Hello
+read bad/SKILL.md'''
+service = '''providers window 9 | When a service answers nobody one row says since when and when it is asked again, however many agents wait
+try home 'a=status 503 busy\nstatus 503 busy\nstatus 503 busy\nstatus 503 busy\n'
+open
+begin two
+in two: say Also
+window 1
+send Go
+see/9 No reply from a since
+see asked again at
+see/40 It goes on after'''
 
-# What he sent before.
+[work-in-sight]
+long = '''client window 9 | A command that runs longer than its agent expected says so, with the time that it may take
+$ echo 2.2 > n
+model await bash("sleep $(cat n)")\nsay("o" + "ver")
+say Go
+see/9 over
+$ echo 20 > n
+model await bash("sleep $(cat n)")
+open 100x40
+send Again
+see/9 usually 2s'''
+quiet = '''client window 9 | An agent with no result for 20 minutes has a quiet mark with the time since its last one
+model await bash("sleep 40.7")
+set quiet 4
+open 160x40
+send Go
+see/9 sleep 40.7
+gone quiet
+see/9 quiet'''
+head = '''client window 1 | The list of agents says how many work, and how many things wait and for what
+begin two
+model await ask(str, "Which color?", "@people")
+in two: say Go
+wait 1
+model await bash("sleep 30.7")
+say Go
+open 160x40
+see 1 asks you
+see 1 waits
+see Which color?
+see sleep 30.7'''
+waits = '''client window 9 | A reply in which an agent only waits shows no program
+model await asyncio.sleep(2)\nsay("late")
+open
+send Go
+see Waiting
+see late
+gone asyncio
+gone Computed'''
+mended = '''client window 9 | When something that had failed works again one quiet line says so, and what had stopped it
+model waits the network is away\npause 3\nsay("over")
+open 100x30
+send Go
+see/9 Stuck
+see the network is away
+see over
+see It goes on after
+see What held it: the network is away
+see Done'''
 
-class History(Sheet):
-  title, empty, over, hint = "Messages", "You sent nothing in this project yet", True, "Search what you sent in this project"
-  def rows(self): return [item(str(at), (" ".join(said.split()), ""), "", [("enter", "put it in", lambda said=said: brings(said))], find=said) for said, at in {p["text"]: p["at"] for p in reversed(given("sent", 20, most=500) or [])}.items()][::-1]
-def brings(said):
-  """Put what he sent into the input. esc brings his draft back."""
-  keys.on = ""
-  if said.startswith("/run ") != bool(draft.python): switch()
-  said, draft.held = said.removeprefix("/run "), whole()
-  fills(said)
-  draft.back = 1
-@command
-def history_(words_=""):
-  """Search what you sent, in this project, and put it into the input."""
-  show_view("History", sought=words_)
-key("ctrl+r")(history_)
+[calls-me]
+elsewhere = '''tui window 9 | When a question waits, or work ends or stands still, and he looks elsewhere, his terminal tells him within a minute
+model pause 1\nawait ask(str, "Which color?", "@people")
+open
+type Go
+key enter blur
+see/20 Which color?
+raw \x07|\x1b\]9;|\x1b\]777;|\x1b\]99;'''
+back = '''client window 7 | When he comes back what ended stands together, the large first, and what asks him waits at the input
+open 120x40
+send Hello
+see heard: Hello
+key blur
+begin two
+in two: say The red door
+wait 1
+window 1
+key focus
+see While you were away
+see two heard: The red door
+key esc
+gone While you were away'''
+other = '''client window 5 | A question or an end in another session shows its name within a second, and one press leads there
+begin blue moon
+open
+send Hello
+see heard: Hello
+model await ask(str, "Which color?", "@people")
+in blue moon: say Go
+window 1
+see/2 Which color?'''
+since = '''engine real 9 | He asks by /recap what happened since a moment, here or on the whole machine, and gets a few rows
+begin two
+in two: say The red door
+wait 1
+run recap("2h")
+see two
+see The red door'''
+unread = '''client window 9 | A session whose answer he has not read bears a mark until he looks, in each window and after a restart
+begin blue moon
+in blue moon: say The red door
+holds/30 furb log "blue moon" | grep "heard: The red door"
+begin here
+in here: say Hi
+holds/30 furb log here | grep "heard: Hi"
+open 120x40
+see heard: Hi
+see ◆ blue moon
+kill daemon
+open 120x40
+see ◆ blue moon
+press blue moon
+see heard: The red door
+gone ◆
+window 1
+gone ◆'''
+tab = '''tui window 9 | The tab of the terminal says which session stands there and how many questions wait
+open
+send /rename blue moon
+raw \x1b\][02];[^\x07\x1b]*blue moon'''
 
-# The model.
+[asks-me]
+plain = '''client window 1 | With every kit off, an ask to a person stands at his input with its type, takes no key of his draft, and his answer reaches it
+model pause 1\nv = await ask(str, "Which color?", "@people")\nsay("so " + v)
+open
+send Go
+type half a thought
+see Which color?
+see half a thought
+key ctrl+u
+send blue
+see so blue'''
+refuse = '''client window 1 | With an empty input ctrl+c refuses the open question at once
+model try: await ask(str, "Which color?", "@people")\nexcept Refused: say("was refused")
+open
+send Go
+see Which color?
+key ctrl+c
+see was refused'''
+choices = '''choose window 1 | A question has choices and room for his own words, and its answers are in sight, on a phone and on a wide screen
+model d = "```py" + chr(10) + chr(10).join(f"row = {n}" for n in range(12)) + chr(10) + "```"\nv = await choose("Which color?", {n: [w, f"**Pro:** {n} is bold." + chr(10) * 2 + f"**Con:** {n} fades.", d] for n, w in (("red", 82), ("blue", 76), ("green", 58))})\nsay("so " + v)
+open 70x28
+send Go
+see 1 red
+see 2 blue
+see 3 green
+see Send
+press 2  blue
+see blue is bold
+press preview
+see row = 11
+press back
+see 3 green
+size 150x60
+see row = 3
+see red is bold
+press Send
+see so blue'''
+clear = '''choose real 1 | An answer that leads clearly is taken by itself, he reads that it was, and can take another one
+model v = await choose("Which color?", {"red": [90, "It is bold"], "blue": [20, "It is calm"]})\nsay("so " + v)
+open 120x40
+send Go
+see so red
+see red taken for you by 90 to 20
+gone Your answer
+press Asked Which color?
+see It is calm
+see red holds'''
+shows = '''choose window 1 | It can hold an image, a change in its colors, a file that scrolls whole in the card, or several parts one after another
+$ python3 -c "print(chr(10).join(f'line {n}' for n in range(60)))" > plan.md
+model t = await read("plan.md")\nd = """```diff\n-a door\n+a red door\n```"""\nv = await choose("Which plan?", {"old": [60, "It is short", d], "new": [55, "It is long", t]})\nsay("so " + v)
+open 120x40
+send Go
+see recommended
+see 2 +a red door
+key down
+see line 3
+gone line 40
+key pagedown pagedown pagedown pagedown pagedown pagedown
+see line 59
+key enter
+see so new'''
+asks-back = '''choose window 9 | When he answers with a question he gets a reply, and the first question comes back with what he missed
+model try: v = await choose("Which color?", {"red": [60, "It is bold"], "blue": [55, "It is calm"]})\nexcept Refused as why: print(why)
+model v = await choose("It fades. Which color?", {"red": [60, "It is bold"], "blue": [55, "It is calm"]})\nsay("so " + v)
+open 120x40
+send Go
+see Which color?
+send Does it fade?
+see It fades. Which color?
+send blue
+see so blue'''
+read = '''choose window 1 | After his answer the row says that its agent has read it, and opens to all that was asked
+model v = await choose("Which color?", {"red": [60, "It is bold"], "blue": [55, "It is calm"]})\nsay("so " + v)
+open 120x40
+send Go
+see recommended
+key down enter
+see so blue
+see blue read
+press Asked Which color?
+see It is bold
+see holds'''
+off = '''choose window 1 | A question that he puts off is one row above his input, stays on the list, and nobody asks it again until he takes it up
+model q = "color"\nv = await choose(f"Which {q}?", {"red": [60, "It is bold"], "blue": [55, "It is calm"]})\nsay("so " + v)
+open 120x40
+send Go
+see Which color?
+send /later
+see for later Which color?
+gone recommended
+key ctrl+l
+see recommended
+key ctrl+l
+gone recommended
+press for later
+see recommended
+key enter
+see so red'''
+numbers = '''choose window 9 | One message that answers several questions by their numbers closes each of them
+model a = choose("Which color?", {"red": [60, "It is bold"], "blue": [55, "It is calm"]})\nb = choose("How many?", {"one": [60, "It is cheap"], "two": [55, "It is open"]})\nsay("so " + " ".join(await asyncio.gather(a, b)))
+open 120x40
+send Go
+see 2 How many?
+send 1 blue, 2 one
+see so blue one'''
+file = '''engine model 9 | When an agent cannot reach a file that he can, it asks him for it at once and goes on with the rest
+file notes.txt one\ntwo\n
+file ../judge.py import glob, json, os, sqlite3\nlogs = {}\nfor one in glob.glob(os.environ['FURB_HOME'] + '/sessions/*/log'): logs[one] = [(kind, by, json.loads(said)) for kind, by, said in sqlite3.connect('file:' + one + '?mode=ro', uri=True).execute('select kind, by, said from log order by row')]\nrows = max(logs.values(), key=lambda rows: sum(kind == 'say' and not by for kind, by, said in rows))\nasked = [said for kind, by, said in rows if by and kind in ('ask', 'say') and ('title.txt' in str(said) or 'Desktop' in str(said))]\nassert asked, 'nobody was asked'\nprint('it holds')\n
+say Put the title that stands in ~/Desktop/title.txt on top of notes.txt, as its first line. And write into lines.txt how many lines a.py has.
+holds/120 python3 ../judge.py
+holds/60 grep -q 2 lines.txt
+say The title is: Red door
+holds/90 head -1 notes.txt | grep -q 'Red door''''
 
-def model_now(named=None):
-  """The model of the session, and how much it thinks. The name of a model can hold a slash itself."""
-  whole_ = view.talk.state.get("model", "") if named is None else named
-  name = max((m["name"] for m in given("models", 60) or [] if whole_ == m["name"] or whole_.startswith(m["name"] + "/")), key=len, default=whole_)
-  return name, whole_[len(name) + 1:]
-def takes_model(name, level=""):
-  """The next reply takes it. After one that failed the agent goes on with it at once."""
-  run("me.model = {name}", name=name + ("/" + level) * bool(level))
-  keys.on = ""
-  last = next((a for a in reversed(view.talk.log) if isinstance(a, Act) and a.kind == "reply"), None)
-  if not last or not last.error or last.code or stopped(last) or last.end is None: return
-  if q := asked_here(): answers(q, "Go on")
-  else: send("say", text="Go on")
-class Model(Sheet):
-  """The models by who serves them, the one in use first, with how much the lit one can think as buttons at the end of its row."""
-  title, empty, over, hint, levels = "Change the model", "Looking which models there are", True, "Type to filter", {}
-  def level(self, m, now=None):
-    now_, level = now or model_now()
-    return self.levels.get(m["name"], level if m["name"] == now_ or level in m["efforts"] else "")
-  def steps(self, m, by):
-    those = ["", *m["efforts"]]
-    self.levels = {**self.levels, m["name"]: those[max(0, min(those.index(self.level(m)) + by, len(those) - 1))]}
-  def type(self, name, said):
-    was = self.sought
-    super().type(name, said)
-    if self.sought != was: self.at = ""
-  def found(self):
-    those, now, parts = given("models", 60) or [], model_now(), re.split(r"[/\s]+", self.sought.lower().strip("/ "))
-    those = [*those, *({**a, "efforts": [], "window": 0} for a in me.accounts if a.get("why") and a["name"] not in {m.get("by") for m in those})]  # an account with which nobody can sign in yet names no model
-    if those and now[0] and now[0] not in [m["name"] for m in those]: those.append({"name": now[0], "kit": "", "efforts": [], "window": 0})  # one that he wrote by hand
-    of_ = lambda m: "More models" if m.get("why") else (m["name"].split("/")[0] if "/" in m["name"] else m["kit"] or "yours").capitalize()
-    if self.sought.strip():
-      seek = re.compile(".*?".join(map(re.escape, parts)))
-      those = sorted((m for m in those if seek.search(f"{m['name']} {m.get('version') or ''}".lower())), key=lambda m: (not m["name"].lower().startswith(parts[0]), not m["name"].lower().rpartition("/")[2].startswith(parts[-1]), len(m["name"])))
-    else:
-      those.sort(key=lambda m: m["name"] != now[0])
-      heads = [*dict.fromkeys(map(of_, those))]
-      those.sort(key=lambda m: (bool(m.get("why")), heads.index(of_(m)), m["name"] != now[0], m["name"].count("/")))
-    room_, made, group = me.width - 2 * edge() - 4, [], None
-    at = self.at if self.at in [m["name"] for m in those] else those[0]["name"] if those else ""
-    broad = min(max([n for m in those if (n := len(m["name"])) <= (24 if room_ < 86 else 44)] or [22]) + 2, room_ * 12 // 20)
-    for m in those:
-      if not self.sought.strip() and of_(m) != group: group = of_(m); made.append(item("", (group, "dim")))
-      lit, name = m["name"] == at, m["name"].removeprefix(f"{(group or '').lower()}/")
-      bar_ = self.bar(m, lit, now, room_ - len(name) - 2)
-      wide = broad if len(name) + 2 <= broad else min(len(name) + 2, room_ - measured(bar_) - 2)
-      told_ = about_model(m, now[0])
-      now_, left_ = "current  " * (m["name"] == now[0]), room_ - wide - measured(bar_) - 2
-      name_ = lettered(tailed(name, wide - 2), self.sought.strip(), "", "")
-      made.append(item(m["name"], [*name_, (" " * (wide - measured(name_)), ""), (now_ * (left_ > 8), "accent"), (short(told_, max(1, left_ - len(now_))) * (left_ > 15), "" if lit else "dim")], bar_, self.does(m), said=told_))
-    return made
-  def bar(self, m, lit, now, room_):
-    """How much a model can think: each level a button while it is lit, else the one that it has."""
-    if m.get("why") or not m["efforts"]: return []
-    has = self.level(m, now)
-    if not lit: return [("  " + (has or "default" * (m["name"] in self.levels) or "effort"), "dim", f"level {m['name']} {has or 'default'}")]
-    pad = " " * (me.width >= 80)
-    those = whole_ = [(f"{pad}{one_} ", "bold mark" if one_ == (has or "default") else "", f"level {m['name']} {one_}") for one_ in ("default", *m["efforts"])]
-    while len(those) > 3 and measured(those) + 4 * (those != whole_) > room_:  # those near the lit one stay
-      those = those[:-1] if 2 * next((k for k, one_ in enumerate(those) if one_[1]), 0) < len(those) else those[1:]
-    return [("… ", "faint")] * (those[0] != whole_[0]) + those + [("… ", "faint")] * (those[-1] != whole_[-1])
-  def does(self, m):
-    if m.get("why"): return [("enter", f"run {to[0]}" if (to := READY.search(m["why"])) else "say why", lambda: self.readies(m))]
-    whole_ = "/".join(filter(None, (m["name"], self.level(m))))
-    return [("enter", f"use {short(whole_, 30)}", lambda: takes_model(m["name"], self.level(m))), *[("left right", "effort", lambda: self.steps(m, 1)), ("left", "", lambda: self.steps(m, -1)), ("right", "", lambda: self.steps(m, 1))] * bool(m["efforts"]),
-      ("ctrl+s", "and for new sessions", lambda: (send("set", name="model", value=whole_, place="person"), takes_model(m["name"], self.level(m))))]
-  def readies(self, m):
-    """What makes a model ready stands as a command in the reason why it is not."""
-    if to := READY.search(m["why"]): keys.on = ""; order(to[0])
-    else: notice(f"{m['name']}: {m['why']}", "warn", 30)
-@press("level", tip="click for so much effort")
-def _(to):
-  v, (name, _, level_) = one("Model"), to.rpartition(" ")
-  v.at, v.levels = name, {**v.levels, name: level_ * (level_ != "default")}
-READY = re.compile(r"/[a-z_]+( [\w-]+)*")
-def about_model(m, now_=""):
-  """What a list says of a model: which one a short name means now and what it holds, or what it needs first."""
-  if m.get("why"): return f"not ready: {m['why']}"
-  by_ = m.get("by") or m["kit"]
-  return ", ".join(filter(None, (m.get("version") or f"by {by_}" * bool(by_ and by_ not in m["name"].split("/")), f"{size(m['window'])} context" if m.get("window") else "")))
-@press("model", tip="click to take this one")
-def _(rest_): takes_model(*rest_.split(" "))
-@command
-def model_(name: "model" = ""):
-  """Change the model, and how much it thinks."""
-  takes_model(name) if name else show_view("Model")
-key("f2")(model_)
+[remembers]
+skills = '''engine real 3 | A skill that is on stands after a compact as its file is by then, and one that is off is gone
+file .agents/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it softly.\n
+run await skill("tone")
+file .agents/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it loudly.\n
+run forget((), "short")
+say Hi
+read Say it loudly.
+run await skill("tone", False)
+run forget((), "short")
+say Ho
+see heard: Ho
+unread Say it loudly.'''
+rules = '''engine real 3 | The agent files of a person, a project and each folder reach an agent before its first work there, and again when they change
+file AGENTS.md Always whisper.\n
+file sub/AGENTS.md Only down here.\n
+file sub/b.py b = 1\n
+say Hi
+read Always whisper.
+model await write("sub/b.py", "b = 2")
+say Go
+read Only down here.
+file AGENTS.md Always shout.\n
+say More
+see heard: More
+say Last
+see heard: Last
+model print(f"told {sum(t.count('+Always shout') for w, t in history if w.endswith('AGENTS.md'))} times")
+say Count
+read told 1 times'''
+defs = '''engine engine 3 | What an agent wrote for itself with a docstring is listed after each compact, and runs
+model def twice(x):\n  "Two of it."\n  return x * 2
+say Go
+see Two of it.
+run forget((), "short")
+say Hi
+read Two of it.
+run print(twice(21))
+see 42'''
+offers = '''engine count 9 | The skills of a person, a project and his plugins are one list of 3,000 tokens at most
+$ PYTHONPATH=check uv run -q --no-project -p 3.14 --with python-minifier python -B kits/skills/check.py
+see holds The list has 3,000 tokens at most'''
+earlier = '''client window 3 | From /context he goes to each earlier past of the agent
+open
+send Hello
+see heard: Hello
+send /clear
+wait 1
+send Again
+see heard: Again
+send /context
+see the past until
+press the past until
+see heard: Hello'''
 
-# What fills the context.
+[past-fits]
+first = '''engine count 3 | The first request after a compact holds 90,000 tokens at most, and an agent that passes this while it works is told
+$ uv run -q --no-project -p 3.14 python -B check/year.py 200
+see green past after a compact'''
+when = '''engine count 9 | An agent whose model reads a million tokens compacts between 200,000 and 300,000, and the limit can be set for a model and a session
+$ grep -A3 "settings.limit.$" kits/compact/kit.toml
+see default = 250000'''
+kept = '''client window 3 | Each compact shows what it kept, and the past that it closed can still be read
+open
+send Hello
+see heard: Hello
+send /compact
+wait 2
+send After
+see heard: After
+gone keep: ,
+see heard: Hello'''
+says = '''engine real 3 | By /compact he says what must stay
+say Remember 77
+see heard: Remember 77
+run compact("Keep the number")
+read Keep the number'''
+full = '''client window 3 | /context says how full the past is and which parts fill it, in tokens, each file once, and how much came from the cache
+open
+send Hello
+see heard: Hello
+send /context
+see tokens'''
+changed = '''engine real 3 | When others change a file that an agent has before it, it reads the changed lines with its next message
+model t = await read("a.py", span())
+say Go
+read y = 2
+file a.py x = 1\ny = 33\n
+say Hi
+read y = 33'''
 
-KINDS = {"What people said": "you", "Programs": "keyword", "Thinking and images": "warn", "What came of them": "good", "Files": "number", "Skills": "rose", "furb and its kits": "faint"}
-def kind_of(name):
-  first = name.split(" ")[0]
-  if first[:1] == "@" or first in (s["name"] for s in stands.values()): return "What people said"
-  return {"program": "Programs", "by": "Programs", "skill": "Skills"}.get(first) or ("What came of them" if re.fullmatch(r"[a-z_]+\d+", first) else "Files" if "/" in name or re.search(r"\.\w+$", name) else "furb and its kits")
-was_full = types.SimpleNamespace(at=None)
-def filling():
-  """What the model read last, as [its place, its name, its kind, its tokens, its first words], and how much each kind has. Three letters are about a token. What the parts leave of the whole no text shows: what the model thought, and the images."""
-  now_ = view.id, view.talk.state.get("used"), view.talk.state.get("read")
-  parts = []
-  for n, p in enumerate(given("context", 1 << 30 if now_ == was_full.at else 0) or []):
-    name, head = part_named(p["name"], p.get("head", ""))
-    parts.append([n, name, kind_of(p["name"] if re.match("program |by the hand of ", p["name"]) else name), p["size"] / 3, head])
-  if me.linked: was_full.at = now_
-  used, told_ = view.talk.state.get("used", 0), sum(p[3] for p in parts)
-  if used and told_ > used: parts = [[*p[:3], p[3] * used / told_, p[4]] for p in parts]
-  all_ = dict.fromkeys(KINDS, 0)
-  for _, _, kind, n, _ in parts: all_[kind] += n
-  all_["Thinking and images"] = max(0, used - told_)
-  if cut_ := fresh_cut():
-    parts = [p for p in parts if p[2] in STAYS and p[1] not in ("what holds now", "fault")] + [[-1, "what it kept", "What came of them", len(cut_.more) / 3, short(cut_.more, 120), cut_.more]]
-    all_ = {kind: n if kind in STAYS else 0 for kind, n in all_.items()} | {"What came of them": len(cut_.more) / 3}
-  return parts, all_
-STAYS = ("What people said", "furb and its kits")
-def fresh_cut():
-  """The cut of the past after which no reply was asked yet: what the last one read is gone by then."""
-  for x in reversed(view.talk.log):
-    if x.row <= view.talk.state.get("read", 0): return None
-    if isinstance(x, Said) and x.sort == "cut": return x
-def most_():
-  """How many tokens the past can hold: the last reply said it, and before the first one the list of models."""
-  s = view.talk.state
-  return s.get("window") or next((m["window"] for m in given("models", 600) or [] if m["name"] == model_now()[0]), 0) if s.get("model") else 0
-def context_bar(wide):
-  _, all_ = filling()
-  return bar([(n, KINDS[kind]) for kind, n in all_.items()], wide, most_() or max(200_000, sum(all_.values())))
-@draws("filled")
-def _(below):
-  """How full the past is, in the row under the input of a window with no side."""
-  used = sum(filling()[1].values())
-  return [("  ", ""), *[(*one_, "view context") for one_ in context_bar(8)], (f" {used / most_():.0%}" if most_() else f" {size(used)}", "dim", "view context")]
-def part_named(name, head):
-  """What a part of the past is, and its first words. What came before the first reply has one name, and its text says whose it is."""
-  if by_ := re.match(r"by the hand of (\S+), not yours", name): return f"{by_[1]} ran", re.sub(r"^# @\S+(?:\\n|\s)*", "", head).partition("\\n")[0]
-  if name != "first": return {"furb": "furb itself", "turn": "what holds now", "program first": "ran at the start"}.get(name, "the " * (name[:4] == "kit ") + name), head.strip("'\"").partition("\\n")[0]
-  if of_ := re.match(r'"""([\w-]+): ?(.*)', head): return f"the kit {of_[1]}", of_[2].rstrip('"')
-  return (head, "") if re.fullmatch(r"\S*/\S+", head) else ("at the start", head)
-class Context(Sheet):
-  kind, empty, opens = "", "Nothing yet: the model reads this at its first reply", -1
-  heads = property(lambda self: len(KINDS) + 3 if me.height > 34 else 3)
-  def head(self):
-    s, (parts, all_) = view.talk.state, filling()
-    used, whole_, cached = sum(all_.values()), most_(), 0 if fresh_cut() else s.get("cached", 0)
-    kinds = [text(("■ ", KINDS[kind]), (kind, "bold" if kind == self.kind else ""), right=(f"  {size(n)}", "dim"), on=f"kind {kind}", w=min(40, me.width - 8)) for kind, n in all_.items() if n >= 1]
-    return column(text(("Context", "bold"), (f"  {size(used)}" + f" of {size(whole_)}" * bool(whole_) + " tokens", ""), (f"  {used / whole_:.0%}" if whole_ else "", "dim"), (f"  {cached / used:.0%} of it from the cache" if cached and used else "", "dim"), (f"  “{self.sought}”" * bool(self.sought), "accent"), left=2, cut=True),
-      box(column(text(*context_bar(min(100, me.width - 8))), *kinds * (me.height > 34), show("context", me.width - 8)), edge="none", left=2))
-  def row(self, n, name, kind, tokens, head="", said=None):
-    return item(str(n), [("■ ", KINDS[kind]), (name, ""), (f"  {unmarked(head)}", "dim")], (size(max(1, tokens)), "dim"), [("enter", "read it", lambda: show_view("Part", number=n, title=name, said=said)), ("tab", "one kind", self.steps)], find=f"{kind} {head}")
-  def rows(self):
-    """In the order in which the model reads them: each past that became shorter, what the last reply read, and what came since."""
-    s, late, cut_ = view.talk.state, [], fresh_cut()
-    for x in view.talk.log:
-      if x.row <= (cut_.row if cut_ else s.get("read", 0)): continue
-      if isinstance(x, Act): late += [(f"program {x.name}", x.code)] + [(f"from {x.name}", x.printed)] * bool(x.printed)
-      elif x.sort == "talk" and not x.own: late.append((x.who, x.text))
-    pasts = [] if self.kind else [item(f"past {row_}", [icon("back"), (f"the past until {clock(at)}", "")], does=[("enter", "go there", lambda row_=row_: jumps(row_))]) for row_, at in s.get("cuts") or []]
-    now_ = [self.row(*p) for p in filling()[0] if self.kind in ("", p[2])]
-    next_ = [self.row(f"late {n}", name, kind_of(name), len(said) / 3, short(said, 120), said) for n, (name, said) in enumerate(late) if self.kind in ("", kind_of(name))]
-    return [item("", ("Before", "bold")), *pasts] * bool(pasts) + [item("", ("What stays of it" if cut_ else "What the last reply read", "bold"))] * bool(pasts or next_) + now_ + [item("", ("Comes with the next reply", "bold")), *next_] * bool(next_)
-  def steps(self):
-    those = ["", *(kind for kind in KINDS if any(p[2] == kind for p in filling()[0]))]
-    self.kind = those[(those.index(self.kind) + 1) % len(those)] if self.kind in those else ""
-  def ends(self):
-    if self.kind and not self.sought: self.kind = ""
-    else: super().ends()
-def jumps(row_):
-  """Show the talk at a row of the log, however old it is."""
-  keys.on = ""
-  if any(key_of(one_) == str(row_) for one_ in page()): place.key, place.skip = str(row_), 0
-  elif not view.talk.whole: older(row_, lambda: jumps(row_))
-@press("kind", tip="click to see these alone")
-def _(name): (v := one("Context")).kind = "" if v.kind == name else name
-class Part(Page):
-  """One part of what the model read, whole."""
-  number, said = 0, None
-  def body(self):
-    got = [{"text": self.said}] if self.said is not None else given("context", 1e9, part=self.number)
-    if got is None: return [text(*shine("loading", "dim"))]
-    said = got[0].get("text", "").rstrip() if got else "It is no part of the past any more"
-    return [fenced(said, "py")] if kind_of(self.title) == "Programs" else [markdown(said)] if kind_of(self.title) == "What people said" else [text((line, "")) for line in plain(said).split("\n")]
-  def ends(self): keys.on = "Context"
-@command
-def context_():
-  """What fills the context, and all that the model was given."""
-  show_view("Context")
-key("f4")(context_)
+[never-lost]
+kill = '''core real 7 | A kill at any moment loses nothing and does nothing twice, with a program that waits, commands and a reply in flight
+kills 12
+model for n in range(8): await bash(f"echo {n} >> ran; sleep 0.3")\nsay("all of them ran")
+say Go
+see/40 all of them ran
+holds test "$(tr -d "\n" < ran)" = 01234567'''
+once = '''core real 7 | Each message of a person stands there once, whatever is cut around it, and shows as received within a second
+kills 10
+say w01
+say w02
+say w03
+say w04
+say w05
+say w06
+see/20 heard: w06
+once w01
+once w02
+once w03
+once w04
+once w05
+once w06'''
+newest = '''core real 7 | A newer furb takes over while work runs, in two seconds at most, and no program, command or reply is cut
+model pause 3\nawait bash("sleep 2; echo x >> ran")\nsay("crossed")
+say Go
+do {"do": "restart"}
+wait 3
+do {"do": "restart"}
+see/12 crossed
+holds test $(wc -l < ran) = 1'''
+whose = '''core real 9 | A session never goes on with the furb of whoever opens a window there
+say Hello
+see heard: Hello
+$ lsof -t "$FURB_HOME/socket" | head -1 > ../pid && cp "$(command -v furb)" ../other && FURB_ROOT=$R ../other sessions && test "$(lsof -t "$FURB_HOME/socket" | head -1)" = "$(cat ../pid)" && echo the same daemon
+see the same daemon'''
+named = '''core real 7 | Each session opens again by its name, also after its folder was renamed or moved
+say Hello
+see heard: Hello
+kill daemon
+$ mv "$P" "$P.moved" && mkdir "$P"
+do {"do": "sessions"}
+see p.moved'''
+opens = '''core count 9 | The largest session opens in 15 seconds with 500 MB at most
+$ uv run -q --no-project -p 3.14 --with python-minifier python -B check/year.py --disk 14
+see green a start with no saved memory
+see green memory, MB
+gone RED'''
+same = '''engine count 9 | The same events give the same agent, also from a memory that is made anew
+$ uv run -q --no-project -p 3.14 --with python-minifier python -B check/engine.py 50
+see holds: The same events make the same agent'''
+spare = '''core real 9 | By a setting sessions are copied to a second disk or machine while they work
+set spare "$P/../disk"
+begin two
+in two: say Hello
+holds/20 cat ../disk/* | grep -a "heard: Hello"
+kill link
+$ rm -rf $(dirname $(find ../h -path "*/$(sqlite3 ../h/index "select id from session where name = 'two'")/log")); furb ask two "What is it?"; furb log two
+see heard: What is it?
+see heard: Hello
+see You go on from its second copy'''
+files-gone = '''core real 7 | When the files of furb go away under an open session each kit goes on, and one line says what is gone
+$ mkdir ../h2 && cp ../h/furb.toml ../h2 && export FURB_HOME=$(cd ../h2 && pwd) && export FURB_ROOT=$(cd .. && pwd)/furb && mkdir ../furb && cp -R $R/kits $R/crates $R/interpreter ../furb && furb begin one && furb ask one Hello && while ! test -e ../h2/before/mark; do sleep 0.5; done; rm -rf ../furb; sleep 3; (furb begin two; furb ask one "What is it?"; furb ask two "And now?"; furb run one "print('skills' in kits)"; sleep 1; furb log one) 2>/dev/null; furb sessions
+see heard: What is it?
+see heard: And now?
+see True
+once the files of furb are gone from there'''
+own-root = '''core real 6 | An agent reads what furb is made of where nobody named the place of that, and a newer furb that it begins takes its own
+file look.py print(await read("$FURB_ROOT/kits/README.md", span(1, 1)))\nprint(await bash("head -1 $FURB_ROOT/kits/README.md; echo the root is $FURB_ROOT; cd ../; export FURB_HOME=$PWD/hnewer; newer/furb begin two; echo 'print(await bash(\"echo its own is $FURB_ROOT\"))' | newer/furb run two -"))\n
+$ for one in older newer; do mkdir ../$one ../h$one; cp -R $R/kits $R/crates $R/interpreter "$(command -v furb)" ../$one; cp ../h/furb.toml ../h$one; done; unset FURB_ROOT && export FURB_HOME=$(cd ../holder && pwd) && ../older/furb begin one && ../older/furb run one - < look.py
+see/60 Write a kit
+see the root is
+see /older
+see its own is
+see /newer
+'''
+newer = '''core real 6 | While the files of furb change below an open session it goes on with the kits of its own engine, and takes all of them as it begins anew
+$ mkdir ../furb ../h2; cp -R $R/kits $R/crates $R/interpreter ../furb; cp ../h/furb.toml ../h2
+file go.sh export FURB_HOME=$(cd ../h2; pwd) FURB_ROOT=$(cd ../furb; pwd)\ntext=$FURB_ROOT/crates/furb-agent/text/engine.min.py\nfurb begin one; furb ask one Hello\nprintf '\ndef newer(): tell("newer", f"both are {40 + 2}")\n' >> $text\nprintf '\n@on("call")\ndef _new(kind, *_):\n  if kind == "write": newer()\n' >> $FURB_ROOT/kits/memory/agent.py\nprintf '[kits.compact]\nlimit = 77000\n' >> $FURB_HOME/furb.toml\nsleep 3\nfurb run one 'await write("a.txt", "one")\nprint("it stands", kits["compact"]["settings"]["limit"], kits["compact"]["settings"]["rest"])'\nfurb run one 'forget([], "all of it")'\nsleep 3\nfurb run one 'await write("b.txt", "two")'\nsleep 1; furb log one\n
+$ sh go.sh 2>&1
+see it stands 77000
+see both are 42
+gone NameError
+holds cat b.txt'''
+whole = '''dx real 9 | A file that an agent writes is the old one or the new one at each moment, also when furb is killed
+run for n in range(80): await write("big", str(n % 10) * 3_000_000)
+holds/20 test -s big
+kills 5
+$ for n in $(seq 60); do python3 -c "b = open('big', 'rb').read(); assert len(b) == 3000000 and len(set(b)) == 1" 2>/dev/null || echo torn; done; echo looked; ls -A
+see looked
+gone torn
+holds/60 test -z "$(ls -A | grep -v -e '^big$' -e '^a.py$' -e '^.git$')"'''
+files = '''dx real 9 | What an agent writes takes nothing of another hand away, goes through a link, and keeps the rights of the file
+$ ln -s a.py l.py; printf 'one\ntwo\nthree\n' > t; chmod 755 t; echo ready
+run globals().update(t=await read("t"), l=await read("l.py")); print("he" + "ld")
+see/20 held
+$ echo four >> t && echo changed
+run await write(l.replace("x = 1", "x = 5"))
+holds/20 grep "x = 5" a.py
+run await write(t.replace("one", "ONE"))
+see/20 another text than the one
+run await write((await read("t")).replace("one", "ONE"))
+holds/20 grep ONE t
+$ cat t; ls -lA
+see four
+see l.py -> a.py
+see rwxr-xr-x
+gone .part
+run await bash("false | cat")
+see/20 exit 1'''
+later = '''dx real 9 | A session of a newer furb stays as it is, and the furb of before says why it does not open
+$ furb begin one; furb ask one Hello
+see heard: Hello
+kill link
+$ log=$(ls ../h/sessions/*/log | head -1); for one in ../h/sessions/*/log; do sqlite3 $one "pragma wal_checkpoint(truncate); pragma user_version = 99"; done; cat ../h/sessions/*/log | cksum > was; furb ask one "What is it?"; sqlite3 $log "pragma wal_checkpoint(truncate)"; cat ../h/sessions/*/log | cksum | diff - was && echo "it is as it was"
+see version 99
+see it is as it was'''
+drafts = '''client window 9 | Two windows of one person keep both drafts
+open
+see kits ▾
+open
+see kits ▾
+window 1
+type first words
+see first words
+window 2
+type second
+see second
+wait 1
+kill all
+open
+see kits ▾
+wait 2
+see second
+key up
+see first words'''
 
-# The settings and the kits.
+[arrives-once]
+pipe = '''core real 7 | A long text by a pipe arrives whole, and who waits for an answer gets it however often the daemon begins anew
+$ python3 -c "print('a' * 200000, 'the', 'end')" > long; furb begin one && furb ask one - < long
+see the end'''
+stop = '''core real 7 | A stop holds also when the link was cut before it arrived, and a message that he stopped before it arrived never starts
+model await bash("sleep 3; echo x >> ran")
+say Go
+state sleep 3
+kill daemon
+run stop()
+wait 4
+holds test ! -e ran'''
+script = '''core real 7 | A script that asks again after a cut gets the answer of its first try, and the work is done once
+model await bash("sleep 3")\nanswer("it is " + "done", [*asks][0])
+$ furb begin one; (while test -e ../h && ! furb log one 2>/dev/null | grep -q 'began.*sleep 3'; do sleep 0.1; done; kill -9 $(lsof -t "$FURB_HOME/socket")) & furb ask one "What is it?"
+see it is done
+$ (while test -e ../h && ! furb log one 2>/dev/null | grep -q 'began.*sleep 4'; do sleep 0.1; done; kill -9 $(lsof -t "$FURB_HOME/socket")) & furb run one "print('fir' + 'st'); await bash('sleep 4'); print('la' + 'st')"
+see first
+see last'''
 
-def settings_():
-  """Each setting as it is now, the one that he changed too. The folder of a kit stands here only where a file names it."""
-  return [k for k in (given("settings", 20) or {}).get("keys") or me.settings if k["key"][-5:] != ".from" or k.get("file")]
-def in_words(k, value):
-  """A value as it stands in its row."""
-  if value is not None and (named := (k.get("words") or {}).get(str(value).lower(), (k.get("words") or {}).get("*"))): return named.replace("*", str(value))
-  if k["type"] == "secret": return "set" if value else "none"
-  if isinstance(value, list): return ", ".join(told(v) for v in value) or "none"
-  if type(value) is int and value >= 10_000 and not value % 1000: return size(value)
-  if isinstance(value, dict): return told(value) or "none"
-  if type(value) is bool: return "yes" if value else "no"
-  return "none" if value in (None, "") else f"{value} seconds" if k["type"] == "seconds" and "econds" not in (k.get("title") or "") else str(value)
-def ended_(said, most):
-  """A value cut to its row. A path or a model tells more by its end."""
-  return short(said, most) if "/" not in said or ", " in said or len(said) <= most else "…" + said[1 - most:]
-def sets(k, value, place="", holds_=lambda: None):
-  """Change a setting in the file that gives it now, or in his own."""
-  def comes(got, why):
-    if why: return notice(f"{k['key']}: {why}", "bad", 30)
-    holds_()
-    k.update(got or {"value": value}); me.did = me.now
-  path = (k.get("file") or [""])[0]
-  send("set", then=comes, name=k["key"], value=value, place=place or ("session" if view.id in path else "project" if "/.furb/furb.toml" in path and path.startswith(me.folder) else "person"))
-def read_as(k, said):
-  """What he typed, as the type that the setting takes."""
-  sort = k["type"]
-  if sort in ("number", "seconds"):
-    if not re.fullmatch(r"-?\d+(\.\d+)?", said.strip()): raise ValueError("it takes a number")
-    return float(said) if "." in said else int(said)
-  if sort == "secret" and said.strip()[:1] == "{": return json.loads(re.sub(r"(\w+)\s*=", r'"\1":', said))  # where it stands, as { env = "NAME" }
-  if sort[:4] != "list" and sort != "table": return said
-  if sort[:4] == "list" and said.strip()[:1] != "[": return [one_.strip() for one_ in said.split(",") if one_.strip()]
-  try: return json.loads(said)
-  except ValueError: raise ValueError("it takes a value as JSON writes it") from None
-class Config(Sheet):
-  title, empty = "Settings", "Loading the settings"
-  def rows(self):
-    made, of = [], None
-    if me.wrong: made += [item("", ("These lines count as not there", "bold warn")), *[item(f"{file}:{line}", [(f"{homed(file)}:{line}", ""), (f"  {why}", "warn")], does=[("enter", "open it", lambda file=file, line=line: do("open", f"{file}:{line}"))]) for file, line, why in me.wrong]]
-    for k in sorted(settings_(), key=lambda k: k["key"].split(".")[1] if k["key"][:5] == "kits." else ""):
-      _, kit, last = k["key"].split(".", 2) if k["key"][:5] == "kits." and k["key"].count(".") > 1 else ("", "", k["key"])
-      if last == "on" and kit: continue  # /kits has it
-      if kit != of: made.append(item("", (me.kits.get(kit, {}).get("title") or kit or "furb", "bold"))); of = kit
-      made.append(item(k["key"], (k.get("title") or last.replace("_", " ").replace(".", " ").capitalize(), ""), ("not saved", "warn") if k["key"] in form.drafts else (ended_(in_words(k, k["value"]), 40), "accent" if k.get("file") else "dim"), self.does(k), lambda k=k: self.told(k), find=k["about"]))
-    return made
-  def told(self, k):
-    file = k.get("file")
-    return [text((k["about"], "dim")), text((f"{k['key']}   {k['type']}, by itself {in_words(k, k['default'])}", "faint"), (f"   {homed(file[0])}:{file[1]}" if file else "", "faint", f"file {file[0]}:{file[1]}" if file else ""))]
-  def does(self, k): return [("enter", "change", lambda: self.changes(k)), *[("delete", "as it was", lambda: sets(k, None))] * bool(k.get("file"))]
-  def changes(self, k):
-    if k["type"] == "yes or no": return sets(k, not k["value"])
-    if k["type"][:4] == "list" or k["type"] == "table": form.of, form.path = k["key"], []; return show_view("Form")
-    those = [m["name"] + "/" * bool(e) + e for m in given("models", 60) or [] for e in ("", *m["efforts"])] if k["type"] == "model" else k["type"].split(" or ") if " or " in k["type"] else []
-    takes_ = lambda said: sets(k, read_as(k, said))
-    if those: return self.asks("", takes_, those=[(one_, in_words(k, one_)) for one_ in those], pick=those.index(k["value"]) if k["value"] in those else 0)
-    self.asks("", takes_, text="" if k["value"] is None or k["type"] == "secret" else str(k["value"]), hidden=k["type"] == "secret")
-@command
-def config_(words_=""):
-  """Change a setting, or see what each one is for."""
-  show_view("Config", sought=words_)
-key("f6")(config_)
+[gets-it-back]
+damaged = '''core real 7 | A log that is lost, damaged or written over comes back from its spare and says so, and with no spare the session begins anew and its agent reads what is missing
+begin two
+in two: say Hello
+holds/20 furb log two | grep "heard: Hello"
+wait 3
+kill link
+$ log=$(find ../h -path "*/$(sqlite3 ../h/index "select id from session where name = 'two'")/log"); rm -f $log-*; head -c 8192 /dev/zero | dd of=$log conv=notrunc 2>/dev/null; furb ask two "What is it?"; furb log two
+see heard: What is it?
+see heard: Hello
+see You go on from its second copy
+kill link
+$ log=$(find ../h -path "*/$(sqlite3 ../h/index "select id from session where name = 'two'")/log"); rm -f $log-*; head -c 8192 /dev/zero | dd of=$log conv=notrunc 2>/dev/null; rm -r ../h/spares; furb ask two "What now?"; furb log two
+see heard: What now?
+see It had no second copy, so you begin anew
+gone heard: Hello'''
+aside = '''core real 7 | One session that ends the daemon at each start is set aside by name, and all others work
+begin two
+in two: say Hello
+say Hello
+see heard: Hello
+wait 1
+$ sqlite3 "$FURB_HOME/index" "update session set busy = 9 where name = 'two'"
+kill daemon
+say Again
+see heard: Again
+$ furb say two Hi; furb repair && furb ask two "What is it?"
+see two stands aside
+see may open again
+see heard: What is it?'''
+replay = '''core window 9 | The largest session opens with no saved memory too, and the window shows from the first second how far it is
+say Hello
+see heard: Hello
+$ for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do furb run main "x = sum(n * n for n in range(4000000))"; done; echo over
+see over
+open
+see/20 4000000
+kill daemon
+$ rm -f ../h/sessions/*/heap; ls ../h/sessions/*/log
+see log
+window 1
+send Go on
+see/9 its past plays again
+see/150 heard: Go on'''
+plain = '''core real 7 | When furb, a session or a setting fails at the start he reads in plain words why, when, and what is missing
+file ../h/furb.toml model = = 3\n
+$ furb begin one
+see furb.toml'''
+repair = '''core real 7 | One command repairs what does not start, or opens the furb of before
+begin two
+in two: say Hello
+holds/20 furb log two | grep "heard: Hello"
+wait 3
+kill link
+$ log=$(find ../h -path "*/$(sqlite3 ../h/index "select id from session where name = 'two'")/log"); rm -f $log-*; head -c 8192 /dev/zero | dd of=$log conv=notrunc 2>/dev/null; rm -f ../h/index-*; echo this is no list of the sessions at all > ../h/index; furb repair
+see second copy stands in its place
+see The list of the sessions could not be read
+$ furb ask two "What is it?" && furb log two
+see heard: Hello
+see You go on from its second copy'''
+starter = '''core real 7 | A new build that does not serve gives way by itself to the one before
+$ mkdir ../h2 && cp ../h/furb.toml ../h2 && export FURB_HOME=$(cd ../h2 && pwd) && furb begin one && furb say one Hello && sleep 1 && while ! test -e ../h2/before/mark; do sleep 0.5; done; furb restart; export FURB_INTERPRETER=/nowhere; furb ask one "What is it?"; furb log one; python3 -c 'import os, socket; link = socket.socket(socket.AF_UNIX); link.connect(os.environ["FURB_HOME"] + "/socket"); print(next(line for line in link.makefile() if "notice" in line))'
+see heard: What is it?
+see heard: Hello
+see The furb of now does not start
+see So the one of before serves'''
 
-form = state("form", of="", path=[], drafts={})  # the setting whose parts he sees, the way down into it, and each one that he changed and did not save
-class Form(Sheet):
-  """A setting with parts: a row for each value. What he did not save waits here."""
-  heads = 2
-  def k(self): return next((k for k in settings_() if k["key"] == form.of), None)
-  def whole(self): return form.drafts.get(form.of, (self.k() or {}).get("value"))
-  def part(self): return functools.reduce(lambda v, step: v[step], form.path, self.whole())
-  def fields(self): return (self.k().get("fields") or {}) if len(form.path) == 1 and "tables" in self.k()["type"] else {}
-  def head(self): return column(super().head(), text(("".join(f" ▸ {int(step) + 1 if type(step) is int else step}" for step in form.path), "dim"), ("  not saved yet" * (form.of in form.drafts), "warn"), left=2))
-  def draw(self): self.title = (self.k() or {}).get("title", "Setting"); return super().draw()
-  def changes(self, f):
-    """Change the part in view, in a copy of the whole that waits until he saves it."""
-    was, now_ = form.drafts, json.loads(json.dumps(self.whole()))
-    f(functools.reduce(lambda v, step: v[step], form.path, now_))
-    form.drafts = {**was, form.of: now_}
-  def rows(self):
-    if not self.k(): return []
-    part_, fields = self.part(), self.fields()
-    names_ = [*fields, *(n for n in part_ if n not in fields)] if isinstance(part_, dict) else [*range(len(part_))]
-    made = []
-    for n in names_:
-      value, about = (part_.get(n) if isinstance(part_, dict) else part_[n]), fields.get(n, {}).get("about", "")
-      sort = fields.get(n, {}).get("type") or (self.k()["type"].removeprefix("list of ").rstrip("s") if isinstance(part_, list) and not form.path else "number" if type(value) in (int, float) else "yes or no" if type(value) is bool else "list" if isinstance(value, list) else "table" if isinstance(value, dict) else "text")
-      words_ = in_words({"type": sort}, value)
-      does = [("enter", "open" if sort in ("table", "tables") or sort[:4] == "list" else "change", lambda n=n, value=value, sort=sort: self.takes_up(n, value, sort)), ("delete", "remove", lambda n=n: self.changes(lambda v: v.pop(n, None) if isinstance(v, dict) else v.pop(n)))]
-      if isinstance(part_, list) and n: does.append(("alt+up", "move up", lambda n=n: self.changes(lambda v: v.insert(n - 1, v.pop(n)))))
-      made.append(item(str(n), [(f"{n:<12}" if isinstance(part_, dict) else words_, ""), (f"  {about}", "dim")], (ended_(words_, 40), "accent" if value is not None else "dim") if isinstance(part_, dict) else "", does))
-    return made + [item("+", [("add one", "dim")], does=[("enter", "add", self.adds)])] * (not fields)
-  def takes_up(self, n, value, sort):
-    if sort in ("table", "tables") or sort[:4] == "list":
-      if value is None: self.changes(lambda v: v.__setitem__(n, [] if sort[:4] == "list" else {}))
-      form.path, self.at, self.sought = [*form.path, n], "", ""
-    elif sort == "yes or no": self.changes(lambda v: v.__setitem__(n, not value))
-    else:
-      self.at = str(n)
-      self.asks("", lambda said: self.changes(lambda v: v.__setitem__(n, read_as({"type": sort}, said))), text="" if value is None or sort == "secret" else str(value))
-  def adds(self):
-    sort, self.at = self.k()["type"].removeprefix("list of ").rstrip("s"), "+"
-    if isinstance(self.part(), dict):
-      def names_it(said):
-        name, _, value = (x.strip() for x in said.partition("="))
-        if not name or not value: raise ValueError("write its name and its value, as opus = 300000")
-        self.changes(lambda v: v.__setitem__(name, float(value) if "." in value else int(value) if re.fullmatch(r"-?\d+", value) else value))
-      return self.asks("Its name and its value, as opus = 300000", names_it, text="")
-    if sort == "table" and not form.path:
-      n = len(self.part())
-      self.changes(lambda v: v.append({}))
-      form.path = [n]
-    else: self.asks("", lambda said: self.changes(lambda v: v.append(read_as({"type": "text" if sort == "list" else sort}, said))), text="")
-  def saves(self):
-    k, of = self.k(), form.of
-    sets(k, self.whole(), holds_=lambda: setattr(form, "drafts", {name: v for name, v in form.drafts.items() if name != of}))
-  def keys(self):
-    those = super().keys()
-    if self.field or form.of not in form.drafts: return those
-    return [*those[:1], ("ctrl+s", "save", self.saves), ("ctrl+z", "as it was", lambda: (setattr(form, "path", []), setattr(form, "drafts", {name: v for name, v in form.drafts.items() if name != form.of}))), *those[1:]]
-  def ends(self):
-    if self.sought: self.sought = ""
-    elif form.path: self.at, form.path = str(form.path[-1]), form.path[:-1]
-    else: show_view("Config", at=form.of)
-class Kits(Sheet):
-  def rows(self):
-    those = {k["key"].split(".")[1]: k for k in settings_() if re.fullmatch(r"kits\.[\w-]+\.on", k["key"])}
-    made = []
-    for name in sorted({*those, *me.kits}):
-      had, k = me.kits.get(name, {}), those.get(name) or {"key": f"kits.{name}.on", "type": "yes or no", "value": me.kits.get(name, {}).get("on", True)}
-      made.append(item(name, [(f"{had.get('title') or name:<20}", "" if k["value"] else "dim"), (f"  {had.get('about') or k.get('about', '')}", "dim")], ("on" if k["value"] else "off", "accent" if k["value"] else "faint"),
-        [("enter", "turn off" if k["value"] else "turn on", lambda k=k: sets(k, not k["value"])), ("ctrl+s", "its settings", lambda name=name: show_view("Config", sought=f"kits.{name}."))]))
-    return made
-@command
-def kits_(words_=""):
-  """See what each kit is for, and turn it on or off."""
-  show_view("Kits", sought=words_)
+[comes-back]
+links = '''tui window 7 | The window links again by itself, says what it waits for, and keeps his draft
+open
+type half
+see half
+kill daemon
+wait 1
+see half
+send _more
+see/9 heard: half_more'''
+place = '''tui window 7 | After a kill of window, terminal or machine it stands there within a second with draft, caret, place, view and folds
+open
+type a draft that stays
+see a draft that stays
+wait 1
+kill window
+open
+see/2 a draft that stays'''
+build = '''tui window 7 | He sees which build runs and whether a newer one waits, and a key takes it with the draft kept
+open
+type keep this
+see keep this
+key f7
+wait 1
+see/3 keep this
+$ mkdir ../new && cp -R $R/crates $R/kits ../new && ln -s $R/interpreter ../new/interpreter && d=$(lsof -t "$FURB_HOME/socket") && w=$(lsof -t -a -c furb -d cwd "$PWD" | grep -v -x "$d") && kill -STOP $w && kill $d; sleep 0.5; (cd ../new && FURB_ROOT=$PWD furb sessions); kill -CONT $w
+window 1
+see/9 a newer furb is here
+press take it
+wait 1
+see/3 keep this
+key ctrl+u
+type Hello
+key enter
+see heard: Hello'''
+clears = '''tui window 7 | He clears the kept draft before the window stands, and only what he writes after it is sent
+open
+type keep this
+see keep this
+wait 1
+kill window
+$ kill -STOP $(lsof -t "$FURB_HOME/socket")
+open/0
+wait 1
+key ctrl+u
+type Hello
+wait 1
+key enter
+$ kill -CONT $(lsof -t "$FURB_HOME/socket")
+window 1
+see heard: Hello
+gone keep this'''
+progress = '''tui window 9 | While a long session is read the window says within a second that it opens, and takes what he types
+say Hello
+state heard: Hello
+open
+type a draft
+see a draft
+wait 1
+kill window
+$ kill -STOP $(lsof -t "$FURB_HOME/socket" | head -1) && echo held
+see held
+open
+see/3 Loading
+type s
+$ kill -CONT $(lsof -t "$FURB_HOME/socket" | head -1) && echo goes
+see goes
+window 1
+see heard: Hello
+see a drafts
+wait 1
+kill window
+open
+see a drafts'''
+shell = '''tui window 7 | However the window ends, by a key, a fault or a signal, the shell has its keys, pointer and screen as before
+open
+type Hello
+see Hello
+key ctrl+u
+send /quit
+raw \x1b\[\?1049l
+raw \x1b\[\?25h
+raw \x1b\[\?2004l'''
+fault = '''tui window 7 | After a fault of its own the window stands there again by itself with the draft
+file ../h/kits/tried/kit.toml title = "Tried"\nabout = "A part of the window"\ndefault = true\n
+file ../h/kits/tried/window.py @key("f9")\ndef loops():\n  """computes without end"""\n  while True: pass
+open
+see/20 kits ▾
+type my draft
+see my draft
+wait 1
+key f9
+see began again
+see my draft
+type s
+see/1 my drafts'''
+ended = '''tui window 7 | It calls a session ended only once nothing of it runs and no link can come back
+model await bash("echo $$ > pid; exec sleep 29.25")
+open
+send Go
+see/9 sleep 29.25
+kill daemon
+wait 1
+gone Ended
+see sleep 29.25
+do {"do":"end"}
+window 1
+see Ended
+holds test -s pid && ! kill -0 $(cat pid)'''
 
-# What came while he was away.
+[light]
+bound = '''core real 9 | What an agent starts has a bound of memory that furb holds
+set memory 1
+run await bash("python3 -c 'x = bytearray(1200 << 20); x[::4096] = b\"1\" * len(x[::4096]); import time; time.sleep(20)'")
+see/12 furb ended this command'''
+gone = '''core real 9 | A daemon whose home was deleted ends by itself, with all that it began
+$ mkdir ../h2 && cp ../h/furb.toml ../h2 && export FURB_HOME=$(cd ../h2 && pwd) && echo 83.$$ > ../n && furb begin one && furb run one "bash('sleep $(cat ../n)')" && lsof -t "$FURB_HOME/socket" | head -1 > ../pid && test -s ../pid && until pgrep -f "sleep $(cat ../n)"; do sleep 0.1; done && rm -rf ../h2 && echo deleted
+see deleted
+holds/40 ! kill -0 $(cat ../pid) && ! pgrep -f "sleep $(cat ../n)"'''
+rest = '''core real 9 | At rest furb takes almost no processor and little memory, however many sessions stand, and holds no log of theirs open
+say Hello
+see heard: Hello
+wait 12
+holds/20 p=$(lsof -t "$FURB_HOME/socket" | head -1); s() { ps -o cputime= -p $p | awk -F'[:.]' '{ print $1 * 6000 + $2 * 100 + $3 }'; }; a=$(s); sleep 5; test $(($(s) - a)) -le 5 && test $(ps -o rss= -p $p) -lt 200000'''
+wakes = '''core real 9 | A session that nobody needs leaves the memory by itself, and his next word finds all as it was
+model x = 41\nsay("one")
+say Hi
+see one
+wait 12
+model say(f"it is {x + 1}")
+say Go
+see it is 42'''
+disk = '''core real 9 | What agents leave on the disk has a bound and goes by itself, and who lives is told before
+begin two
+in two: run await asyncio.gather(*[bash('mkdir -p $TMPDIR/old; touch -t 202001010000 $TMPDIR/old/a') for _ in range(80)])
+holds test $(ls -d ../h/sessions/$(sqlite3 ../h/index "select id from session where name = 'two'")/jobs/bash* | wc -l) -gt 64 && ! furb sessions | grep -E "two +works"
+kill daemon
+holds/40 test $(ls -d ../h/sessions/$(sqlite3 ../h/index "select id from session where name = 'two'")/jobs/bash* | wc -l) -le 64
+holds/20 furb log two | grep "they go tomorrow: old"'''
+told = '''core real 9 | When the disk gets full he is told once, long before anything has to stop
+$ mkdir ../h2 && if test "$(uname)" = Darwin; then hdiutil create -size 200m -type SPARSE -fs APFS -volname furbtry ../disk && hdiutil attach ../disk.sparseimage -nobrowse -mountpoint ../h2; else sudo -n mount -t tmpfs -o size=200m none ../h2; fi; while ! df ../h2 | grep -q h2; do sleep 0.2; done; cp ../h/furb.toml ../h2; export FURB_HOME=$(cd ../h2 && pwd); furb begin one; furb ask one "Before"; furb sessions; dd if=/dev/zero of=../h2/fill bs=1048576 count=$(($(df -k ../h2 | awk 'END { print $4 }') / 1024 - 25)) 2> /dev/null; sleep 4; furb say one "Meanwhile"; rm ../h2/fill; sleep 4; furb ask one "Afterwards"
+see heard: Before
+see has less than 1 GiB left
+see furb takes nothing new until there is room
+see heard: Afterwards'''
+stuck = '''dx real 9 | A program that never reads what furb tells it is cut off, and nobody else waits for it
+say Hello
+see/60 heard: Hello
+file deaf.py import json, os, socket, sys, time\nlink = socket.socket(socket.AF_UNIX)\nlink.connect(os.environ["FURB_HOME"] + "/socket")\ntry:\n  for n in range(30000): link.sendall((json.dumps({"key": str(n), "in": sys.argv[1], "do": "open", "after": 0, "most": 1000}) + chr(10)).encode()), time.sleep(0.002)\nexcept OSError: print("cut off at", n)
+$ python3 deaf.py $(basename ../h/sessions/*)
+see cut off
+say Again
+see/9 heard: Again'''
+left = '''core real 9 | What a command leaves running is told, keeps the bound of memory, and its end for that is told too
+set memory 1
+run print(await bash("(sleep 3; python3 -c 'import time; open(\"began\", \"w\"); x = bytearray(1200 << 20); x[::4096] = b\"1\" * len(x[::4096]); time.sleep(77.4)') > /dev/null 2>&1 & echo begun"))
+see/9 A part of it still runs after its end
+holds/20 test -e began
+holds/20 ! pgrep -f "[s]leep.77.4"
+see/20 GB of memory'''
 
-away = types.SimpleNamespace(rows=[], asked=False)
-@on("goes")
-def leaves_it(*_):
-  """He looks elsewhere, or closes this window: what each session had cost until now tells later how much it did meanwhile."""
-  note("left", {"at": me.now, "cost": {s["id"]: s.get("cost", 0) for s in stands.values()}})
-def comes_back():
-  """What ended meanwhile, the largest work first."""
-  if not (had := me.notes.get("left")): return
-  size_ = lambda s: (s.get("cost", 0) - had["cost"].get(s["id"], 0), s["last"] - max(s["born"], had["at"]))
-  those = [s for s in stands.values() if s["does"] in ("rests", "ended") and s.get("first") and s["since"] > had["at"]]
-  away.rows = sorted(those, key=size_, reverse=True) if any(s["id"] != view.id for s in those) else []
-on("focused")(lambda here_: comes_back() if here_ else leaves_it())
-@on("view")
-def _(id):
-  if not away.asked: away.asked = True; comes_back()
-class Returned(View):
-  """What ended while he was away stands over the input until he sends something or presses esc."""
-  def stands(self): return bool(away.rows)
-  def draw(self):
-    fit = max(3, me.height // 6)
-    row_ = lambda s: text((called(s), ""), (f"  {short(unmarked((s.get('said') or {}).get('text', '')), 120)}", "dim"), lead=icon("done"), right=(f"  {clock(s['since'])}", "faint"), cut=True, on=f"goes {s['id']}")
-    return column(plate(column(text(("While you were away", "bold"), (f"  {many(len(away.rows), 'session')} ended", "dim"), right=("esc", "faint", "key esc")), *[row_(s) for s in away.rows[:fit]], text((f"{len(away.rows) - fit} more", "dim"), on="view sessions") if len(away.rows) > fit else None), "quiet", edge="bar", style="dim"), "")
+[feels-finished]
+look = '''client eye 1 | He accepts how it looks, on images of a real session'''
+lights = '''client window 2 | Each part that takes a press lights under the pointer, says what it does, and answers to a key and a command too
+model bash("echo one")\nsay("Hi")
+open 100x30
+send Go
+see Ran echo one
+point Ran echo one
+see click to open or fold it
+point Python
+see click to write Python that runs here
+press Python
+see Python that runs in main
+key ctrl+y
+see Message main
+send /help
+see Write Python in place of words'''
+tap = '''tui window 2 | A tap on a phone leaves the keys at the foot, which are his buttons there, and no tip outlives what it was for
+model c = await choose("Which one", {"red": [80, "it is warm", "a red wall"], "blue": [75, "it is cold", "a blue wall"], "green": [70, "it is calm", "a green wall"]})\nsay("you took " + c)
+open 70x28
+send Go
+see Which one
+wait 1
+press 3  green
+wait 1
+see enter answer
+point Send
+see click to answer
+press Send
+see you took green
+wait 1
+gone click to answer
+see / commands'''
+reads = '''tui window 2 | Each word can be read on dark and on light paper
+model say("""# A title\n\nHello `code` and a [link](https://a.b).\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```python\nx = 1  # why\ny = x + 2\n```""")
+open 120x40 light
+send Go
+see A title
+wait 0.5
+reads
+type /
+wait 0.5
+reads
+key esc
+open
+wait 0.5
+reads
+type /
+wait 0.5
+reads'''
+motion = '''client window 9 | A light rolls over the word of what works, one at a time, and one setting stops all motion
+model pause 20\nsay("over")
+open 100x30
+send Go
+see/9 Thinking
+moves/2 Thinking
+set motion false
+wait 1
+window 1
+calm/3 Thinking'''
+unknown = '''client window 9 | A name behind a sign that nobody has says so while he types it
+open
+type $nobodyhere
+see nothing is named $nobodyhere
+key ctrl+u
+gone nothing is named
+type /nobodyhere
+see nothing is named /nobodyhere'''
+side = '''client window 9 | The list beside the talk is quiet, in a clear order, and shows only what lives
+begin old one
+in old one: say Hi
+wait 1
+do {"do": "end", "in": "old one"}
+begin two
+in two: say Hi
+say Hi
+open 160x40
+see Sessions
+see two
+gone old one'''
+narrow = '''client window 6 | In a narrow window each panel has the look and the order of the one at the side of a wide one
+file ../h/kits/more/kit.toml title = "More"\nabout = "Two more hints"\ndefault = true\n
+file ../h/kits/more/window.py @draws("hints")\ndef _(below): return [*below(), ("ctrl+space", "dictates"), ("alt+enter", "after the work")]
+open 150x40
+see after the work
+size 70x28
+see / commands
+gone after the work
+size 70x55
+key f4
+see tokens
+size 70x28
+see tokens
+key esc
+send Hello
+see heard: Hello'''
+phone = '''client window 6 | At 70 columns by 55 rows and by 28 he reads, types and answers as on a wide screen
+model v = await ask(typing.Literal["red", "blue"], "Which color?", "@people")\nsay("so " + v)
+open 70x55
+send Go
+see Which color?
+size 70x28
+see Which color?
+press 2  blue
+see so blue
+type /pa
+see /pause
+key ctrl+u
+send Hello
+see heard: Hello'''
 
-# All that he can do.
+[words-kept]
+refused = '''client window 7 | An answer that is refused stays in the input with its caret and the reason beside it
+model v = await ask(int, "How many?", "@people")\nsay(f"so {v}")
+open
+send Go
+see How many?
+send lots of
+see lots of
+key ctrl+u
+send 7
+see so 7'''
+dialog = '''client window 7 | What he wrote in a dialog stands there again after esc and after a kill
+open 100x40
+send Hello
+see heard: Hello
+send /sessions
+see type to find
+key ctrl+r
+see A new name
+type  moon
+see main moon
+key esc
+gone A new name
+key ctrl+r
+see main moon
+wait 1
+kill window
+open 100x40
+see type to find
+key ctrl+r
+see main moon'''
+editor = '''tui window 7 | He writes his draft in his own editor and has it back, also when that editor fails
+open
+type first words
+key ctrl+g
+see first words and more'''
+disk = '''tui window 7 | While the disk refuses to write nothing takes the window from him, and one that must end leaves his words in the terminal
+open
+type my words
+wait 1
+$ find "$FURB_HOME" ! -name socket ! -type l -exec chmod a-w {} +
+kill daemon
+window 1
+wait 1
+type  and more
+wait 1
+see my words and more
+key ctrl+c
+wait 0.3
+key ctrl+c
+wait 0.3
+key ctrl+c
+wait 1
+$ chmod -R u+w "$FURB_HOME"
+window 1
+raw \x1b\[\?1049l[\s\S]*my words and more'''
 
-HELP = """Write
-enter|Send, or answer the question above
-shift+enter|Begin a new line
-up|What you sent before, or back to a message that still waits
-right|Take the line in grey
-tab|Take the name that is lit
-ctrl+y|Write Python in place of words
-ctrl+s|Put the draft away, and bring it back
-ctrl+g|Write the draft in your editor
-/|Give a command
-@|Name a file or a session
-$|Name a skill
-Look back
-pageup|Half a screen up
-end|Go to the newest row
-ctrl+f|Find in this session
-ctrl+r|Find what you sent before
-Go
-ctrl+p|Find all that you can do
-esc|Close what is open, or go back to the session before
-ctrl+n|Begin a session beside this one
-ctrl+b|Show or hide what stands beside the talk
-Steer the work
-esc esc|Stop all that runs here
-ctrl+z|Hold the agent, and let it go on
-ctrl+c|Refuse the question, let the draft go, or close this window at the second press
-f2|Choose the model
-f4|See what fills the context
-f6|Change the settings
-f7|Take the newest furb
-ctrl+d|Close this window. What runs goes on"""
-def begins_command(c, was=""):
-  """A command that needs words goes into the input, and any other runs."""
-  was, keys.on = was or keys.on, ""
-  if any(w["must"] for w in c["words"]): show_view("Words", of=c, was=was)
-  else: order(f"/{c['name']}")
-key("f3")(lambda: begins_command(command_of("effort")))
-def command_rows(those): return [item(f"/{c['name']}", [(f"/{c['name']:<14}", ""), (f"  {c['about']}", "dim")], (" ".join(f"{w['name']}" if w["must"] else f"[{w['name']}]" for w in c["words"]), "faint"), [("enter", "do it", lambda c=c: begins_command(c))]) for c in sorted(those, key=lambda c: c["name"])]
-class Help(Sheet):
-  def rows(self):
-    made, known = [], set()
-    presses_ = lambda name: (setattr(keys, "on", ""), [strikes("type", name) if len(name) == 1 else strikes(one_) for one_ in name.split()])
-    for line in HELP.split("\n"):
-      name, _, what = line.partition("|")
-      known.add(name)
-      made.append(item(name, [(f"{name:<15}", ""), (f"  {what}", "dim")], does=[("enter", "press it", lambda name=name: presses_(name))]) if what else item("", (name, "bold")))
-    own = [(name, those[-1][1].__doc__) for (sort, name), those in doors.items() if sort == "key" and name not in (*known, "paste") and those[-1][0] != "furb" and those[-1][1].__doc__]
-    if own: made += [item("", ("From kits", "bold")), *[item(name, [(f"{name:<15}", ""), (f"  {what.splitlines()[0]}", "dim")], does=[("enter", "press it", lambda name=name: presses_(name))]) for name, what in own]]
-    kits_of = {}
-    for c in all_commands(): kits_of.setdefault(c.get("kit", ""), []).append(c)
-    for kit_, those in kits_of.items(): made += [item("", (f"Commands of {me.kits.get(kit_, {}).get('title') or kit_}" if kit_ else "Commands", "bold")), *command_rows(those)]
-    return made
-@command
-def help_(words_=""):
-  """See what you can do: each key and each command."""
-  show_view("Help", sought=words_)
-@draws("deeds")
-def deeds(below):
-  """All that he can do now, as its group, its name in plain words, what it does, its command, all that is said of it, its key and how it stands."""
-  made = [deed(f"Answer {q.talk.name}", lambda q=q: goes_to(q.talk.id), about=short(unmarked(q.text)), group="Waits for you", says="open") for q in questions()]
-  stands_, own_ = dict(zip(("model", "effort"), model_now())), {name for sort, name in doors if sort == "command"}
-  every = sorted(all_commands(), key=lambda c: (c["name"] not in own_, FIRST.index(c["name"]) if c["name"] in FIRST else 99, c.get("kit") or "furb", c["name"]))
-  for c in every:
-    made.append(deed(phrase(c["about"]), lambda c=c: begins_command(c, "Palette"), f"/{c['name']}", c["about"], key_for(c["name"]), "Here" if c["name"] in own_ else "More", stands_.get(c["name"], "")))
-    if c["name"] == "cd": made.append(deed("Hide the sidebar" if breadth() else "Show the sidebar", lambda: doors["key", "ctrl+b"][-1][1](), about="Sessions, accounts and context", key="⌃B"))
-  if place.key: made.insert(len(questions()), deed("Go to the latest message", lambda: doors["key", "ctrl+end"][-1][1](), about="The newest message and work", key=keyed("ctrl+end")))
-  others = [deed(called(s), lambda s=s: goes_to(s["id"]), about=f"Session in {homed(s['folder'])}   {doing(s)}", group="Sessions", now_=HOW.get(s["does"], ""), says="open", sign=sign(s)) for s in stands.values() if s["id"] != view.id and s["does"] != "ended"]
-  at = next((n for n, one_ in enumerate(made) if one_.group == "More"), len(made))
-  return [*made[:at], *others, *made[at:]]
-def deed(name, does, slash="", about="", key="", group="Here", now_="", says="run", sign=None):
-  """One thing that he can do, as the list of ctrl+p shows it. A kit adds its own: draws("deeds")(lambda below: [*below, deed("Review the changes", review, key="f5")])."""
-  return types.SimpleNamespace(name=name, does=does, slash=slash, about=about, key=key, group=group, now=now_, says=says, sign=sign, lit=set())
-def fits_word(word_, one_):
-  """How well a word that he typed fits a thing, 0 for best, with the places in its name that fit. None when it does not."""
-  low, own_ = one_.name.lower(), re.escape(word_)
-  if m := re.search(rf"\b{own_}", low): return m.start() / 100, range(m.start(), m.end())
-  if one_.slash[1:].lower().startswith(word_): return 0.6, ()
-  if any(old.startswith(word_) and new == one_.slash[1:] for old, new in OLDER.items()): return 0.7, ()
-  if (at := low.find(word_)) >= 0: return 1, range(at, at + len(word_))
-  if word_ in one_.slash.lower(): return 1.5, ()
-  if re.search(rf"\b{own_}", f"{one_.about} {one_.now}".lower()): return 3, ()
-  if len(word_) > 1 and (m := re.search(r"\b" + "(?:.*?)".join(f"({re.escape(c)})" for c in word_), low)): return 4 + (m.end() - m.start()) / 100, [m.start(k) for k in range(1, len(word_) + 1)]
-key("f1")(help_)
-class Palette(Sheet):
-  """All that he can do, found by a few letters: enter or a press does the thing."""
-  title, over, hint = "Go to", True, "Search commands, sessions and settings"
-  def type(self, name, said):
-    was = self.sought
-    super().type(name, said)
-    if self.sought != was: self.at = ""  # a word that he types lights the first
-  def found(self):
-    every, said = show("deeds") or [], self.sought.strip()
-    if not said:
-      last = [one_ for name in used.used[:4] for one_ in every if one_.slash == f"/{name}"]
-      for one_ in last: one_.group = "Lately"
-      return self.drawn_rows(sorted(every, key=lambda one_: (one_.group != "Waits for you", one_ not in last, last.index(one_) if one_ in last else 0)))
-    words_, got = said.lower().split(), []
-    every += [deed(k.get("title") or k["key"], lambda k=k: show_view("Config", sought=k["key"]), "", f"{k['key']}  {k['about'].split(chr(10))[0]}", group="Settings", now_=short(in_words(k, k["value"]), 24)) for k in settings_() if k["key"][-3:] != ".on"]
-    for one_ in every:
-      each = [fits_word(w, one_) for w in words_]
-      if None in each or one_.slash == "/find" and not "find".startswith(words_[0]): continue  # the row at the end finds these very words
-      one_.lit, one_.group = {n for _, places_ in each for n in places_}, "Commands" if one_.group in ("Here", "More") else one_.group
-      got.append((sum(score for score, _ in each) + 2 * (one_.group == "Settings") - 0.3 * (one_.slash[1:] in FIRST) - 0.5 * (one_.slash[1:] in used.used), max(score for score, _ in each), one_))
-    near_, other, loose = [sorted((g for g in got if (g[1] >= 2) + (g[1] >= 4) == n), key=lambda g: g[0]) for n in range(3)]
-    got = [one_ for _, _, one_ in sorted([*near_, *other[:max(0, 5 - len(near_))]], key=lambda g: g[0])]  # a word that only what a thing is for has brings a crowd, so it fills what few names leave
-    kinds = [*dict.fromkeys(one_.group for one_ in got)]
-    got.sort(key=lambda one_: kinds.index(one_.group))
-    got.append(deed(f"Find “{short(said, 30)}” in this session", lambda: find_(said), "/find", "Search from the end", "⌃F", "With these words"))
-    if not draft.text: got.append(deed(f"Write “{short(said, 30)}” to {view.talk.name or 'furb'}", lambda: fills(said), "", "It goes into the input and is not sent yet", "", "With these words"))
-    for _, _, one_ in loose[:max(0, 5 - len(near_) - len(other))]: one_.group = "Similar"; got.append(one_)  # letters that lie apart are a guess, so they come last
-    for path, _ in values({"type": "path"}, said)[:3] if len(said) > 1 else []:
-      got.append(deed(tailed(path, min(30, me.width - 20)), lambda path=path: one("Input").type("type", f"@{path} "), about=f"Names {path} in your message", group="Files", says="put it in"))
-      got[-1].lit = {*places_of(said, got[-1].name)}
-    return self.drawn_rows(got)
-  def drawn_rows(self, those):
-    """Each thing as a row, under the head of its group: what it does, its command and its key in columns."""
-    room_, made, group = me.width - 2 * edge() - 4, [], None
-    slashes = min(20 if room_ >= 86 else 15, max((len(one_.slash) for one_ in those), default=0) + 2)
-    at = self.at if self.at in [one_.slash or one_.name for one_ in those] else those[0].slash or those[0].name if those else ""
-    for one_ in those:
-      lit = (one_.slash or one_.name) == at
-      if one_.group != group: group = one_.group; made.append(item("", (group, "warn" if group == "Waits for you" else "dim")))
-      sign_ = 2 * bool(one_.sign)
-      wide = (44 if room_ >= 86 else room_ - slashes - 11) - 2 - sign_
-      now_ = short(one_.now, max(6, wide - len(one_.name) - 2)) if one_.now else ""
-      name_ = lettered(short(one_.name, wide - (len(now_) + 2) * bool(now_)), one_.lit, "", "") + [(f"  {now_}", "" if lit else "dim")] * bool(now_)
-      slash_ = one_.slash + " " * (slashes - len(one_.slash))
-      left = [*([one_.sign] if one_.sign else []), *name_, *([(" " * max(1, 42 - sign_ - measured(name_)), ""), (slash_, "" if lit else "faint")] if room_ >= 86 else [])]
-      does_ = lambda one_=one_: (setattr(keys, "on", ""), one_.does())
-      made.append(item(one_.slash or one_.name, left, [*[(slash_, "" if lit else "faint")] * (room_ < 86), (f"{one_.key:>7}", "" if lit else "faint")], [("enter", one_.says, does_)], said=one_.about))
-    return made
-THINKS = {"none": "Answers at once with no thought", "minimal": "Hardly thinks, answers soonest", "low": "Thinks little, answers soon", "medium": "Thinks a while, takes longer", "high": "Thinks hard, takes long", "xhigh": "Thinks harder, takes much longer", "max": "Thinks all it can, slowest of all"}
-class Words(Sheet):
-  """What a command can be told: what completes its word, or his own words."""
-  over, of = True, None
-  def found(self):
-    c, said = self.of, self.sought.strip()
-    self.title, w = phrase(c["about"]), c["words"][0]
-    those = [g for g in values(w, self.sought) if said.lower() in g[0].lower()][:200]
-    self.hint = "Type to filter" if those or said else "Type a value, then press enter"
-    now_ = model_now()[1] if c["name"] == "effort" else None
-    wide = min(max((len(g[0]) for g in those), default=0), me.width // 2) + 2
-    made = [item(name, [*lettered(short(name, wide - 2), said, ""), (" " * max(2, wide - len(name)), ""), ("current  " * (name == now_), "accent"), (THINKS.get(name, about) if now_ is not None else about, "dim")], "", [("enter", "select", lambda name=name: self.gives(name))], said=c["about"]) for name, about in those]
-    if said and said not in [g[0] for g in those]: made.append(item("as typed", f"Use “{short(said, 40)}” as typed", "", [("enter", "select", lambda: self.gives(said))], said=c["about"]))
-    self.empty = "This model has no levels to choose from" if now_ is not None else "Type a value, then press enter"
-    return made
-  def gives(self, value): keys.on = ""; order(f"/{self.of['name']} {value}")
-  def ends(self):
-    if self.sought: self.sought = ""
-    else: keys.on = self.was
-key("ctrl+p")(lambda: show_view("Palette"))
+[by-key-or-press]
+back = '''client window 2 | One key, a side button of the mouse or a press in the top row goes back and forward over all that he opened, and esc closes each dialog
+open
+send /context
+see tokens
+key esc
+gone tokens'''
+help = '''client window 2 | /help has each key with what it does, those of kits too, finds one by its words and presses it
+open
+send /help
+see ctrl+c
+key esc
+gone ctrl+c'''
+bar = '''client window 2 | The context stands beside the input as a colored bar, a press opens it, a press on a part shows all of that part, and one key leads back
+open
+send Hello
+see heard: Hello
+key f4
+see tokens
+press program
+see heard: Hello
+key esc esc
+see heard: Hello'''
+palette = '''client window 2 | One key opens the list of all that he can do, and a few letters find a command with its key, or a file
+open
+key ctrl+p
+type conte
+see /context
+key enter
+see tokens'''
 
-class Menu(View):
-  """What the right button offers on a thing. It stands over the page, where he pressed."""
-  floats, those, pick, was = True, [], 0, ""
-  def stands(self): return bool(self.those) and keys.on == "Menu"
-  def draw(self):
-    wide = max(len(what) for what, _ in self.those) + 6
-    x, y = self.at
-    return above(max(0, min(x, me.wide - wide)), max(0, min(y + 1, me.height - len(self.those) - 2)), plate(column(*[text((what, ""), lead="    ", fill="mark" if n == self.pick else "", on=f"picks {n}") for n, (what, _) in enumerate(self.those)]), "float", soft=False, pad=0), wide)
-  def keys(self): return [("enter", "do it", lambda: self.picks(self.pick)), ("up", "", lambda: self.moves(-1)), ("down", "", lambda: self.moves(1)), ("esc", "close", self.ends), ("ctrl+c", "", self.ends)]
-  def moves(self, by): self.pick = (self.pick + by) % len(self.those)
-  def type(self, name, said): self.ends(); return False
-  def picks(self, n):
-    f = self.those[n][1]
-    self.ends(); f()
-  def ends(self): self.those, keys.on = [], self.was
-press("picks", tip="click to do it")(lambda n: one("Menu").picks(int(n)))
-@on("menu")
-def _(name, x, y):
-  """The right button on a thing: what a kit or furb offers there, and in a list what the keys do with that row."""
-  sort, _, rest_ = name.removeprefix("tell ").partition(" ")
-  v = holder()
-  those = [pair for kit_, f, _ in doors.get(("menu", sort), []) for got in [guarded(kit_, f"the menu of {sort}", f, rest_)] if got and got is not FAILED for pair in got]
-  if sort == "sheet" and isinstance(v, Sheet) and (i := next((i for i in v.rows() if i.name == rest_), None)): v.at = rest_; those += [(what, f) for _, what, f in i.does if what]
-  if not those: those = [("copy the last answer", copy_), ("find in this session", seeks), ("what fills the context", context_), ("all that you can do", lambda: show_view("Palette"))]
-  m = one("Menu")
-  m.was, m.those, m.pick, m.at = "" if keys.on == "Menu" else keys.on, those, 0, (x, y)
-  keys.on = "Menu"
+[reads-well]
+page = '''client window 1 | Markdown, thoughts and code are drawn as on a page, with no sign of the source, and a change in the colors of its language
+model say("""A **bold** word.\n\n```python\nx = 1\n```""")
+open
+send Go
+see A bold word.
+see x = 1
+gone ```'''
+newest = '''client window 1 | Of a line that a command writes over and over he sees the newest state, and what it colored keeps inks that he can read
+model await bash("for i in 1 2 3; do printf 'step '$i'\\r'; sleep 0.3; done", show=span())\nsay("over")
+open
+send Go
+see over
+press printf
+see step 3
+gone step 1'''
+
+[dictates]
+
+[sessions]
+finds = '''client window 5 | /sessions finds each past session by its words or its name, with size and age, and opens it
+open
+send First here
+see heard: First here
+begin blue moon
+in blue moon: say The red door
+window 1
+send /sessions
+see type to find
+type red door
+gone First here
+see “heard: The red door”
+key enter
+see heard: The red door
+send Over here
+see heard: Over here'''
+switch = '''client window 5 | One that he chooses opens in the same window with its page, its side and its draft, and one step back leads to the one before
+open
+send First here
+see heard: First here
+begin blue moon
+window 1
+send /sessions
+see type to find
+type moon
+wait 0.5
+key enter
+gone First here
+see Say what you want
+key esc
+see First here'''
+row = '''client window 5 | A right click on a session renames, pauses, ends or archives it or, after one question, removes it
+open
+send First here
+see heard: First here
+begin blue moon
+window 1
+send /sessions
+see type to find
+menu blue moon
+see archive
+see remove
+see rename
+press archive
+see Archived'''
+trash = '''core real 5 | A session that he removes goes with all its files to the trash of his system, and no empty row stays
+say Hello
+see heard: Hello
+do {"do": "remove"}
+do {"do": "sessions", "in": "", "ended": true}
+holds ! grep -rqs "Hello" ../h'''
+two = '''core real 5 | Two sessions in one folder stand beside each other, and a window on one touches no other
+say In one
+see heard: In one
+begin two
+do {"do": "sessions", "folder": "$P"}
+see two
+kill daemon
+say Still one
+see heard: Still one'''
+rename = '''engine window 5 | /rename gives a session a name that stands through each restart, and none made by itself takes its place
+open
+send /rename blue moon
+see blue moon
+kill daemon
+holds/9 furb sessions | grep "blue moon"'''
+older-name = '''core real 5 | An older name still finds its session, after a start too, until another one bears it
+$ furb begin one; furb ask one Hello
+see heard: Hello
+do {"do": "name", "in": "one", "name": "red door"}
+$ furb sessions
+see red door
+kill daemon
+$ furb ask one "What is it?"; furb log "red door"
+see heard: Hello
+see heard: What is it?
+$ furb begin one; furb log one
+gone heard: Hello
+$ furb log "red door"
+see heard: Hello
+'''
+groups = '''client window 5 | They stand by project, those that work first, with pins, groups, worktrees under one name, and many chosen for one act
+$ git init -q && git -c user.name=a -c user.email=a@b.c commit -q --allow-empty -m a && git worktree add -q ../side
+open 120x40
+send First here
+see heard: First here
+do {"do": "begin", "folder": "$P/../side", "name": "blue moon"}
+in blue moon: say The red door
+window 1
+send /sessions
+see blue moon side
+once new session
+key tab tab
+see archive 2
+key ctrl+g
+send My doors
+see My doors
+key ctrl+t
+see ▴
+key tab tab
+key ctrl+e
+see Archived
+gone My doors'''
+away = '''client window 9 | He puts a session away from its row, and finds and opens it again with all that it knew
+open 120x40
+send First here
+see heard: First here
+begin blue moon
+in blue moon: say The red door
+window 1
+see blue moon
+menu blue moon
+press archive
+gone blue moon
+send /sessions
+see Archived
+send moon
+see heard: The red door
+send And now
+see heard: And now'''
+second = '''client window 9 | One key begins a second talk beside the first, and a press on a project a new one there
+open 120x40
+send First here
+see heard: First here
+key ctrl+n
+see Say what you want
+send Over here
+see heard: Over here
+key esc
+see heard: First here
+$ mkdir ../far
+do {"do": "begin", "folder": "$P/../far", "name": "blue moon"}
+window 1
+send /sessions
+see type to find
+type moon
+key ctrl+n
+see Say what you want
+see /far'''
+ends = '''core real 5 | A session that he ends leaves no command and nobody who waits for it, and a word opens it again with all that it knew
+begin two
+in two: run kept = 41\nbash('sleep 77.3')
+model await bash("sleep 88.3")
+run print("it says", await ask(str, "What?", "two"))
+holds pgrep -f "[s]leep 77.3" && pgrep -f "[s]leep 88.3"
+$ furb end two; furb sessions
+see main
+gone two
+holds ! pgrep -f "[s]leep 77.3" && ! pgrep -f "[s]leep 88.3"
+$ sleep 1; furb log main
+see Refused
+in two: say Are you there?
+$ furb run two "print(kept + 1)"
+see 42'''
+closes = '''client window 5 | When he closes the last window on work that runs, he says whether it goes on, pauses or ends
+model await bash("sleep 3; echo x > ran")\nsay("over")
+open
+send Go
+see sleep 3
+key ctrl+d
+see It goes on
+see It pauses
+press It ends
+raw \x1b\[\?1049l
+wait 3.5
+holds test ! -e ran'''
+
+[first-page]
+why = '''knowledge eye 9 | The README says in its first lines why furb and not another, by one real run, in words of its own, with images, a film and its mark'''
+exists = '''knowledge count 9 | Each setting, command, link and number that a page names exists in the furb of now
+$ python3 -B docs/check.py
+see , 0 faults'''
+safe = '''knowledge count 9 | It says that furb asks for no approval, and that a container is the way to be safe
+$ grep -cE 'asks for no approval|a container' README.md
+see exit 0'''
+python = '''core real 9 | On a machine with no python3 his first message is answered
+$ at=$(dirname $(readlink ../u/.cache/furb/interpreter))/python; mkdir -p $at ../h2; ln -s $at ../u/.cache/furb/python; cp ../h/furb.toml ../h2; printf '#!/bin/sh\nexit 1\n' > ../python3; chmod +x ../python3; export FURB_HOME=$(cd ../h2; pwd) PATH=$(cd ..; pwd):$PATH; echo "PATH='$PATH'" > ../u/.profile; furb begin one; furb ask one Hello; furb run one 'print(await bash("command -v python3"))'
+see/200 heard: Hello
+see furb/python/3'''
+
+[newest-models]
+list = '''providers window 2 | The list of models is current, by maker, the one in use first, with version and size, and what needs a sign-in last beside the way to it
+try home login= && mkdir -p $FURB_HOME/models/lists && echo '{"haiku": {"model": "claude-haiku-5", "reads": 200000, "price": [1, 5, 0.1, 1.25]}}' > $FURB_HOME/models/lists/claude.json
+open 100x40
+send /model
+see/20 In use
+see haiku claude-haiku-5 200k
+see Not ready chatgpt nobody is signed in to ChatGPT
+send chatgpt
+see/20 Sign in at codex'''
+version = '''providers real 9 | An answer says once when a name stands for another version
+try home login= && mkdir -p $FURB_HOME/models/lists && echo '{"haiku": {"model": "claude-haiku-4", "price": [1, 5, 0.1, 1.25]}}' > $FURB_HOME/models/lists/claude.json
+open
+send Go
+see/20 haiku is claude-haiku-5 from now on. It was claude-haiku-4
+gone/40 from now on
+send Go on
+see/20 Done
+wait 1
+gone from now on'''
+tasks = '''dx model 9 | It solves as many real tasks as Claude Code and Pi, with fewer tokens'''
+cache = '''providers model 9 | A long reply or a long test does not make him pay for the past again: 95 of 100 of the input come from the cache
+file notes.txt one\ntwo\nthree\n
+say Read notes.txt. Then, each in a reply of its own: write it in capitals to a.txt, count its lines, run `sleep 330` as one command that you await with timeout=600, and write b.txt with its lines the other way round. Then say READY.
+see/600 READY
+say Which of the three files is the longest? Look first, and end with ENOUGH.
+see/120 ENOUGH
+$ python3 -c 'import glob, json, os; u = [[json.loads(l)["used"] for l in open(f) if l.startswith("{\"used\"")][-1] for f in sorted(glob.glob(os.environ["FURB_HOME"] + "/**/reply*/out", recursive=True), key=os.path.getmtime)]; again = sum(max(0, a["read"] + a["written"] - b["read"]) for a, b in zip(u, u[1:])); whole = sum(x["read"] + x["written"] + x["new"] for x in u); print(len(u), "replies paid", again, "again of", whole); assert len(u) > 4 and again < whole / 20'
+see replies paid'''
+
+[any-client]
+draft = '''core window 9 | What he began to write in one client stands in the next one within a second, and nobody else reads it
+open
+type begun in one
+open
+see/2 begun in one'''
+words = '''core real 9 | The command line has the same acts as words, and one command opens a client, speaks with a session and starts the daemon
+$ furb begin one && furb say one Hello
+holds/20 furb log one | grep "heard: Hello"
+$ furb ask one "What is it?"
+see heard: What is it?'''
+plain = '''core real 9 | From any shell he prints all that an agent read and wrote, or what one call gave
+say Hello
+see heard: Hello
+$ furb log main
+see heard: Hello'''
+faults = '''core real 9 | After something went wrong he prints only the rows that failed, a call and a program, however far back, and not what was stopped
+run stop(bash("sleep 31"))
+run await bash("ls not-there")
+see furb.Refused: exit 1
+run for n in range(150): print("y" * 9000, f"fine{n}")
+see/30 fine149
+run raise ValueError("boom")
+see ValueError: boom
+run raise KeyError("last")
+see KeyError: 'last'
+$ furb log main --faults
+see failed: exit 1: ls not-there
+see ValueError: boom
+gone yyyy
+gone it was stopped
+holds test "$(furb log main --faults --last 1 --json)" = "$(furb log main --faults --json | tail -n 1)"'''
+code = '''core real 9 | He drives a session from Rust, Python or TypeScript in a few lines
+say Hello
+see heard: Hello
+file ask.py import json, os, socket\nlink = socket.socket(socket.AF_UNIX)\nlink.connect(os.environ["FURB_HOME"] + "/socket")\nlink.sendall(b'{"key": "1", "do": "sessions"}' + bytes([10]))\nfor line in link.makefile():\n  told = json.loads(line)\n  if "given" in told: name = told["given"]["value"][0]["id"]; break\nlink.sendall(json.dumps({"key": "2", "in": name, "do": "ask", "text": "What is it?", "type": "str"}).encode() + bytes([10]))\nfor line in link.makefile():\n  told = json.loads(line)\n  if told.get("given", {}).get("key") == "2": print("it says", told["given"]["value"]); break\n
+$ python3 ask.py
+see it says heard: What is it?'''
+
+[first-minutes]
+install = '''knowledge real 9 | One command installs it from a release on a Mac or on Linux, and says what changed
+$/120 sh $R/release/try.sh
+see a newer one says what changed
+see his sessions stay, and nothing else'''
+screen = '''client window 1 | The first screen shows what furb can do, and the first useful thing
+open
+see Say what you want
+press all commands
+see /find'''
+no-model = '''providers window 9 | With no kit that asks models he reads once how to turn one on, and then his message is answered
+try home login= && echo 'on = false' >> $FURB_HOME/furb.toml
+open
+send Hello
+see/9 /kits turns one on
+send /kits models
+see enter turn on
+key enter
+see enter turn off
+key esc
+key esc
+see/20 login'''
+row = '''client window 9 | Before his first words he chooses machine, project, session, model, effort and kits in the row of the input
+$ mkdir ../far
+do {"do": "begin", "folder": "$P/../far", "name": "blue moon"}
+open 120x40
+see kits ▾
+press kits ▾
+see type to find
+key esc
+type a draft
+press model.py
+see In use
+key esc
+press p ▾
+see Begin in
+send far
+see far ▾
+see a draft'''
+shell = '''core real 9 | A command finds each program that his own shell finds, also when an app or ssh started furb
+file ../u/bin/mine #!/bin/sh\necho my own tool\n
+file ../u/.profile export PATH="$P/../u/bin:$PATH"\n
+$ chmod +x ../u/bin/mine
+model say("it says " + await bash("mine"))
+say Go
+see it says my own tool'''
+clean = '''core real 9 | A question in the repository of somebody else leaves no file there
+say Hi
+see heard: Hi
+$ git status --short --ignored; ls -A
+gone ??
+gone .furb'''
+
+[more-than-words]
+
+[never-lags]
+key = '''tui window 1 | A key shows in the next frame and each turn of the wheel counts, in a session of any length, a folder of 100,000 files and a draft of 5,000 words
+$ mkdir many && cd many && seq 1 20000 | xargs touch
+model say(chr(10).join(f"- row {n} of the talk" for n in range(4000)))
+open
+send Go
+see/20 row 3999 of the talk
+type a
+wait 1
+type b
+see/0.1 ab'''
+still = '''tui window 1 | Nothing flickers or jumps while text streams or the size changes
+model say("word " * 40)\npause 0.6\nsay("word " * 40)\npause 0.6\nsay("word " * 40)\npause 0.6\nsay("word " * 40)\npause 0.6\nsay("word " * 40)\npause 0.6\nsay("word " * 40)\npause 0.6\nsay("word " * 40)
+open
+send Go now
+see/9 word
+still/3 Go now'''
+whole = '''tui window 1 | Once the work is over no word of his stays cut off above empty rows
+model say((chr(10) * 2).join("Alpha Beta Gamma Delta Epsilon Zeta Eta".split()))
+model a = 1\nb = 2\nc = 3\nd = 4\ne = 5\nf = 6\ng = 7\nh = 8\nawait bash("sleep 1")\ni = 9\nj = 10\nk = 11\nl = 12\nsay("It is done")
+open 74x40
+send My first words
+see Alpha
+send Go
+see It is done
+see My first words'''
+terminal = '''tui year 9 | After months of rows what furb draws makes his terminal hold no more memory
+$ echo iVBORw0KGgoAAAANSUhEUgAAAFAAAAA8CAAAAADUTGJQAAAAG0lEQVR42u3BAQ0AAADCoPdPbQ8HFAAAAAB8GhL8AAFOICKkAAAAAElFTkSuQmCC | base64 -d > shot.png
+model say("""![the door](shot.png)""")\nfor n in range(100): say(f"row {n}")
+open 100x30 kitty(0.41.1)
+send Go
+see/20 row 99
+wheel up 130
+see the door
+raw a=T
+wheel down 160
+see row 99
+wait 62
+type a
+raw (?s)a=T[^\x1b]*i=(\d+).*a=d,d=I,i=\1,q=2\x1b\\(?!\x1b_Ga=T)'''
+twenty = '''core window 9 | While twenty agents work and compact, what he types shows at once and what he says is answered as with one
+file ../m/model.py import random\ndef reply(ask):\n  words = [text for name, text in ask["history"] if name[:1] == "@"]\n  if not any("work" in one for one in words):\n    yield "say(%r)" % ("heard: " + words[-1]) + chr(10)\n    return\n  yield random.uniform(.5, 2)\n  for name, text in ask["history"]:\n    if name[:3] == "ask" and "is cut now" in text:\n      yield 'answer({"keep": [], "text": "The work goes on"}, %r)' % name + chr(10) + "print(1)" + chr(10)\n      return\n  n, w = random.randrange(10**6), ' '.join(''.join(random.choices('abcdefghij', k=6)) for _ in range(8))\n  for line in (f"a = bash('seq {n} {n + 2000}; sleep 0.{n % 9}', show=span(1, 900))", "await a", f"n{n} = [str(x) * 9 for x in range(20000)]", f"say('Round {w} is over')", f"print('more', '{w}')"):\n    yield line + chr(10)\n    yield random.uniform(.05, .3)\n
+set kits.compact.limit 30000
+open 120x40
+send Hello
+see heard: Hello
+$ for n in $(seq 20); do (furb begin a$n; furb say a$n work) & done; wait
+holds/200 test $(for n in $(seq 20); do sqlite3 -readonly $(ls -d ../h/sessions/*/log | sed -n ${n}p) "select 1 from log where kind = 'begin' and row > 100 limit 1"; done | wc -l) -ge 12
+window 1
+type first
+see/1 first
+key enter
+see/3 heard: first
+wait 4
+type second
+see/1 second
+key enter
+see/3 heard: second
+wait 4
+type third
+see/1 third
+key enter
+see/3 heard: third
+holds/2 test $(furb sessions | grep -c works) -ge 15'''
+at-once = '''core real 9 | What he says goes to his agent at once, also while the long past of others plays again
+say Hello
+see heard: Hello
+$ for n in 1 2 3 4 5 6; do (furb begin b$n; for i in 1 2 3 4 5 6 7 8; do furb run b$n "x = sum(n * n for n in range(4000000))"; done) & done; wait; echo over
+see/90 over
+kill daemon
+$ rm -f ../h/sessions/*/heap; for n in 1 2 3 4 5 6; do (furb run b$n 'print("back")' > back$n 2>&1 &); done
+holds/20 furb sessions | grep opens
+say Now
+see/3 heard: Now
+holds/1 furb sessions | grep opens
+holds/90 test $(cat back* | grep -c back) = 6'''
+opens = '''core real 9 | A session of usual size answers within a second after he opens it
+say Hello
+see heard: Hello
+open
+see/2 heard: Hello'''
+
+[finds-again]
+searches = '''client window 2 | /find searches a long talk, shows the place, and comes back to the end
+model say("""row\n""" * 90)
+open
+send A needle
+see row
+gone A needle
+send /find needle
+see A needle'''
+first-line = '''client window 2 | He reads a long answer from its first line, and the key end leads to the newest row
+model say("""The top\n""" + """row\n""" * 90 + "The bottom")
+open
+send Go
+see The bottom
+wheel up 60
+see The top
+key end
+see The bottom'''
+mouse = '''tui window 2 | What the mouse takes is what was said, with no mark and no gutter
+open
+send Hello
+see heard: Hello
+drag heard: Hello
+clip heard: Hello'''
+copies = '''client window 2 | /copy takes an answer or the whole talk as Markdown, with who said what
+open
+send Hello
+see heard: Hello
+send /copy
+clip heard: Hello'''
+
+[hands-on]
+writes = '''core real 5 | A session asks another one, gets its answer once, and stops what it asked, also through a kill on either side
+begin two
+model v = await ask(str, "Which color?", "two")\nsay("got " + v)
+say Go
+kill daemon
+see/9 got heard: Which color?'''
+read = '''client window 5 | A message to another session says at its row whether it was read there
+model say("Look at this", "two")\nsay("told")
+open
+begin two
+window 1
+send Go
+see told
+gone not read yet
+see Look at this read'''
+where = '''engine real 9 | He asks in any session where a piece of work is done, and is told which one has it and since when
+begin two
+in two: say The red door
+holds/9 ls $P/../m/ask*.json
+wait 1
+model print(await agents("red door"))
+say Who has the door?
+read two
+read heard: The red door'''
+
+[writes]
+paste = '''tui window 2 | A long paste stands as a few rows and slows no key
+open
+paste aaaa\nbbbb\ncccc\ndddd\neeee\nffff\ngggg\nhhhh\nLAST
+key enter
+read LAST'''
+python = '''client window 2 | The input takes words or Python, and Python runs at once with its result below and a history of its own
+open
+key ctrl+y
+send print(6 * 7)
+see 42
+size 70x55
+send names = dict(first="which name should it take", second="and which place has it", third="and since when"); print(len(names), "names are here")
+see 3 names are here
+see second="and which place has it"
+key ctrl+y
+send Hello
+see heard: Hello'''
+stash = '''client window 2 | ctrl+s puts the draft away with its files and brings it back whole, and one that he let go comes back by the key up
+open
+type put this away
+see put this away
+key ctrl+s
+gone put this away
+key ctrl+s
+see put this away'''
+lists = '''client window 2 | A list that an agent opens while he writes takes none of his keys
+model pause 2\nsay("/sessions", about="/")\nsay("gave it")
+open
+send Go
+type my draft
+see gave it
+see my draft
+type  goes on
+see my draft goes on
+press gave this window /sessions
+see type to find'''
+
+[finds-words]
+slash = '''client window 2 | / opens the commands by kit, $ the skills and @ files, folders and agents, the best first with the letters lit, hidden files and other folders too
+file sub/other-file.txt a\n
+file .agents/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it softly.\n
+open
+type /
+see /pause
+type conte
+see /context
+key ctrl+u
+type @other
+see other-file.txt
+key ctrl+u
+type $to
+see tone How to sound
+key tab
+see $tone
+key ctrl+u
+type /tone Hello
+wait 1
+key enter
+see/9 heard: /tone Hello'''
+values = '''client window 2 | Behind a command stand the values that fit there now, those at work first
+model await bash("sleep 66.4")
+open
+send Go
+see sleep 66.4
+type /pause 
+see bash'''
+older = '''client window 2 | A command by its older name, or by that of another harness, offers the one of here
+open
+type /new
+see /clear'''
+chips = '''client window 2 | What he names keeps its sign and its color until it is sent and after, a file with a blank is one thing, and files that he drops become a chip each
+open
+type @a.p
+key tab
+send  please
+read a.py please'''
+order = '''engine real 2 | The model gets words, files and images in the order in which he put them
+say Compare [image $P/one.png] with $P/a.py and then [image $P/two.png]
+read Compare [image $P/one.png] with $P/a.py and then [image $P/two.png]'''
+cd = '''engine real 2 | /cd sends the agent to another folder, the top of the window shows it, and one that is not there is refused with the reason
+$ mkdir sub
+open
+send /cd nothere
+see nothere
+key ctrl+u
+send /cd sub
+model say("in " + await bash("pwd"))
+send Go
+see p/sub'''
+skill = '''engine real 2 | A message with /name or $name of a skill turns it on, with the words after it
+file .agents/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it softly.\n
+say $tone Hello
+read Say it softly.'''
+grey = '''client window 2 | A line that he wrote before, here or in the project, comes back in grey as he begins it, and one key takes it, also after a restart
+open
+send A long line to keep
+see heard: A long line to keep
+type A lo
+wait 1
+key right
+send  more
+see heard: A long line to keep more'''
+up = '''client window 2 | The key up goes through what he wrote, with words in the input only through what holds them, and down leads back to the draft
+open
+send One
+see heard: One
+key up
+send  again
+see heard: One again'''
+history = '''client window 9 | /history has all that he sent in the project, a few words find one, and enter puts it into the input
+open
+send The red door
+see heard: The red door
+send A blue one
+see heard: A blue one
+type my draft
+key ctrl+r
+see type to find
+see A blue one
+type red
+gone A blue one
+key enter
+gone my draft
+see The red door
+key esc
+see my draft'''
+
+[goes-back]
+anew = '''engine real 3 | /clear begins anew in the same agent, and what was before can come back
+open
+send Hello
+see heard: Hello
+send /clear
+send Fresh
+see heard: Fresh
+unread Hello'''
+
+[many-agents]
+free = '''engine real 5 | Long work goes to another agent, and the one that he talks with stays free
+model bash("sleep 0")\nv = await ask(str, "A long work", await start_agent("long"))\nsay("it came: " + v)
+model pause 3\nanswer("a door", [*asks][0])
+say Go
+state A long work
+wait 1
+say Are you there
+see/3 heard: Are you there
+see/9 it came: a door'''
+opens = '''client window 5 | He presses an agent, sees its work alone, talks with it, and goes back
+begin two
+in two: say The red door
+holds furb log two | grep "heard: The red door"
+say Hi
+see heard: Hi
+open 160x40
+see heard: Hi
+press two
+see heard: The red door
+send And now
+see heard: And now
+key esc
+see heard: Hi'''
+uses = '''engine model 9 | A real model uses other agents well with the text of furb alone
+file one.md The shop opens at 9 each day. On Sunday it opens at 9 too.\n
+file two.md The key hangs by the door. There is no key in this house.\n
+file three.md All trains stop here. The night train stops here as well.\n
+file ../judge.py import glob, json, os, sqlite3\nlogs = {}\nfor one in glob.glob(os.environ['FURB_HOME'] + '/sessions/*/log'): logs[one] = [(kind, by, json.loads(said)) for kind, by, said in sqlite3.connect('file:' + one + '?mode=ro', uri=True).execute('select kind, by, said from log order by row')]\nrows = next(rows for rows in logs.values() if next((said[1] for kind, by, said in rows if kind == 'say'), '') == '@owner')\nbegun = [said[1]['name'] for kind, by, said in rows if kind == 'furb' and said[1].get('do') == 'begin']\nasks = [n for n, (kind, by, said) in enumerate(rows) if kind == 'ask' and said[1] != '@people']\nends = [n for n, (kind, by, said) in enumerate(rows) if kind == 'done' and said[1][:3] == 'ask']\nassert len(logs) >= 4 and len(asks) >= 3 and ends and asks[2] < ends[0], (begun, asks, ends)\nassert not any(kind == 'read' and said[1][-3:] == '.md' for kind, by, said in rows), 'it read the files itself'\ntold = ' '.join(said[3] for kind, by, said in rows if kind == 'say' and by)\nassert 'two.md' in told, told\nprint('it holds')\n
+say Three agents shall judge one.md, two.md and three.md, one file each and side by side, with no word of each other: does the text contradict itself? Read none of them yourself, and tell me which one does.
+holds/240 python3 ../judge.py'''
+rests = '''core real 9 | Agents that nobody uses leave the list by themselves after a time that he sets, their disk goes, and their words can still be read
+set kits.agents.rest 3
+wait 2
+run await start_agent("two")
+in two: run await bash('echo x > $TMPDIR/left')\nsay('kept words')
+holds ls ../h/sessions/*/tmp/left
+holds/60 ! furb sessions | grep two
+holds/40 ! lsof ../h/sessions/$(sqlite3 ../h/index "select id from session where name = 'two'")/log
+$ sqlite3 ../h/index "update session set stand = json_set(stand, '$.at', 1.0) where name = 'two'"
+kill daemon
+holds/40 ! ls ../h/sessions/*/tmp/left
+$ furb log two
+see kept words
+set kits.agents.rest 900
+in two: say Are you there?
+holds/20 furb sessions | grep two && furb log two | grep "heard: Are you there?"'''
+most = '''core real 9 | He sets how many agents work at once, for all or for one model: one above it waits and goes on by itself
+set agents.most 1
+begin two
+model pause 3\nsay("first over")
+say Go
+see/9 first over'''
+aside = '''engine window 9 | /btw asks something aside, and the answer neither turns the work nor stays in what the agent reads
+open
+send Hello
+see heard: Hello
+send /btw Which color?
+see/9 heard: Which color?
+send And now
+see/9 heard: And now
+read btw(
+unread heard: Which color?'''
+waits = '''client window 5 | He sees who began an agent, whom it waits for, what each of 27 is for, and which one is paused
+model n = await start_agent("judge")\nv = await ask(str, "Is it red?", n)\nsay("it says " + v)
+model await bash("sleep 30.9")
+open 120x40
+send Go
+see Waiting for judge
+send /sessions
+see judge of main sleep 30.9
+type judge
+see main began it
+see Is it red?'''
+copy = '''client window 9 | The view of a copy shows the talk of its source and then its own work, each message once, with a mark where it begins
+say The red door
+see heard: The red door
+do {"do": "begin", "folder": "$P", "name": "twin", "copy": ["main", null]}
+open 100x40
+once heard: The red door
+see a copy of main
+send And now
+see heard: And now'''
+graph = '''engine window 5 | /agents shows them as a graph, nearer and farther, and he acts on what stands there
+begin two
+open
+send /agents
+see two'''
+answered = '''client window 5 | The row of a program at rest says whom it asked and the first words of each answer
+begin two
+model v = await ask(str, "Which color?", "two")\nsay("done")
+open
+send Go
+see done
+see two
+see heard: Which color?'''
+
+[strong-hands]
+same = '''engine real 9 | What a person can do an agent can do, and the other way round
+model one = await call("furb", {"do": "begin", "folder": me.cwd, "name": "helper"})\nawait call("furb", {"do": "name", "in": one["name"], "name": "red-door"})\nsay("it is " + (await call("furb", {"do": "sessions"}))[-1]["name"])
+say Go
+see it is red-door
+do {"do": "sessions"}
+see red-door'''
+so-far = '''engine real 9 | It reads what a command wrote so far, without a stop
+model a = bash("echo first; sleep 20; echo second")\nawait bash("sleep 1")\nsay("so far " + await bash(f'cat "$TMPDIR/../jobs/{a}/out"'))\nstop(a)
+say Go
+see so far first'''
+knows = '''engine real 9 | It knows from its start its system, folder, day, model and effort, and which models it can ask
+say Hi
+read $P'''
+server = '''core real 9 | It leaves a server running on purpose, also once its task has ended
+model await bash("nohup sleep 65.2 >/dev/null 2>&1 &")\nsay("left it")
+say Go
+see left it
+kill daemon
+wait 1
+holds pgrep -f "sleep 6[5].2"'''
+gives = '''engine real 9 | It gives functions and values to another agent
+model def double(x):\n  "Twice."\n  return 2 * x\n\nn = 21\nawait start_agent("two")\nawait give("two", double=double, n=n)\nsay(f"given {n}")
+say Go
+see given 21
+in two: run print(double(n))
+wait 1
+model say("x")
+in two: say Go
+read 42'''
+clipboard = '''tui window 9 | It puts a text into the clipboard of the person, at home and over ssh, and one line says what lies there
+model say("/copy for you", about="/")\nsay("done")
+open
+send Go
+see done
+clip for you'''
+refused = '''engine engine 9 | A wrong type is refused before anything of the statement ran, and says how to write it
+model bash("echo x >> ran", timeout="soon")\nsay("never")
+say Go
+read timeout
+holds test ! -e ran'''
+def = '''engine engine 9 | It changes a function that it wrote by naming the words to change
+model def f(): return 1\nsay("made")
+model await write((await read(f)).replace("1", "2"))\nsay(f"gives {f()}")
+say Go
+see made
+say Now
+see gives 2'''
+ends = '''core real 9 | It changes a file from Windows as any other, and each line keeps its end
+$ printf 'one\r\ntwo\r\n' > a.txt
+model t = await read("a.txt")\nawait write(t.replace("one" + chr(10) + "two", "one" + chr(10) + "more" + chr(10) + "two"))\nsay("it is written")
+say Go
+see it is written
+holds printf 'one\r\nmore\r\ntwo\r\n' | cmp - a.txt'''
+swap = '''engine engine 9 | A def that is written anew counts from its next call on, also in a program that runs
+model def part(): return "the old one"\nfor n in range(30):\n  say(part())\n  await asyncio.sleep(0.5)
+say Go
+see the old one
+run def part(): return "the new one"
+see the new one
+run stop()'''
+failed = '''engine engine 9 | After a program failed he and the agent read the values of its names, those inside of the function too
+model x = 41\n1/0
+say Go
+read ZeroDivisionError
+run print(x + 1)
+see 42'''
+
+[any-model]
+changes = '''client window 2 | He changes model and effort of any agent by a press or /model, and its next reply takes it
+try home login= && mkdir -p $FURB_HOME/models/lists && python3 -c 'import json; print(json.dumps({f"gpt-9-made-{n}": {"model": f"gpt-9-made-{n}", "reads": 200000, "price": [1, 5, 0.1, 1.25]} for n in range(500)}))' > $FURB_HOME/models/lists/codex.json && printf '[kits.scripted]\non = true\n' >> $FURB_HOME/furb.toml
+open
+type /model
+key enter
+see/20 of 51
+type gpt-9-made-499
+see/2 gpt-9-made-499
+gone gpt-9-made-498
+key esc
+see/5 of 51
+type echo
+see/2 scripted/echo
+press scripted/echo
+type Bare words
+key enter
+see Bare words
+gone heard: Bare words'''
+fault = '''client window 9 | At a fault that no new try mends a press beside it leads to another model, and the agent goes on
+model done no such account
+model done no such account
+model done no such account
+model done no such account
+open 100x40
+send Go
+see no such account
+press another model
+press scripted/echo
+send Bare words
+see Bare words
+gone heard: Bare words'''
+own = '''providers count 9 | A model on his own machine is found by itself, takes as many requests at once as he says, and so does the provider of a stranger
+try local at_once limit.desk
+see exit 0'''
+cut = '''providers real 9 | A reply that the network cuts is asked again by itself, and nothing of it runs twice
+try home 'a=cut\nstatus 503 busy\ntext await bash("echo x >> ran")\n | cut\ntext say("whole again")\n'
+say Go
+see/20 whole again
+holds test $(wc -l < ran) = 1'''
+safety = '''providers real 9 | When a safety check refuses the same words again he is told so once, with a way on
+try home 'a=refused\ntext say("another way")\n'
+say Go
+see refused
+see another way'''
+off = '''core real 9 | A provider that he turns off writes nothing more from that moment
+model say("begun")\npause 2\nawait bash("echo x >> ran")
+say Go
+see begun
+set kits.scripted.on false
+wait 4
+holds test ! -e ran'''
+loops = '''engine real 9 | A reply that writes the same statement again and again is cut after a few of them
+model x = 1\nx = 2\nx = 2\nx = 2\nx = 2\nx = 2\nx = 2\nx = 2\nsay("late")
+say Go
+read came five times'''
+key = '''providers count 9 | With only a key in the environment he uses Claude at once, and beside a subscription that key costs nothing until he says so
+try machine
+see exit 0'''
+limit = '''providers count 9 | He names what goes on while a model is at its limit, the first that is open again comes back by itself, and /agents says which limit and until when
+try fallback models
+see exit 0'''
+adds = '''providers window 9 | He adds a provider by its name alone, with its address, prices and sizes
+try home
+open
+send /login deepseek
+see/30 Make a key on this page
+see deepseek.com
+key esc
+see any other service
+try login
+see exit 0'''
+kinds = '''core real 9 | He names a cheap model for small work, the next of his list when it is not there, and one for a project that each agent takes from its next reply on
+say Hello
+see heard: Hello
+$ printf '\n[names]\ncheap = ["nobody", "scripted/echo"]\n' >> ../h/furb.toml; furb begin small --model cheap && furb say small "Small words"
+holds/20 furb log small | grep ": Small words"
+$ furb log small; furb models
+gone heard: Small words
+do {"do": "set", "name": "model", "value": "cheap", "place": "project"}
+state/20 cheap
+say Bare words
+see Bare words
+gone heard: Bare words'''
+reads = '''engine real 9 | The bound on what a model reads starts at what its maker gives and follows a change of the model at once
+say Hello
+see heard: Hello
+state 200000
+model say(f"it reads {me.window}")
+say And now
+see it reads 200000'''
+
+[worth-it]
+small = '''engine count 8 | Before the first word stand 6,000 tokens of engine and kernel and 1,000 of each kit at most
+$ uv run -q check/bounds.py | grep whole
+see engine whole
+gone ABOVE'''
+nothing = '''engine count 9 | No reply is paid that brings nothing, and after a few a person is asked
+$ uv run -q --no-project -p 3.14 --with python-minifier python -B check/engine.py 50
+see holds: Replies with nothing new end in a question'''
+day = '''providers model 9 | One or two agents at work all day stay well inside a subscription'''
+whole = '''dx count 8 | All files have 500,000 tokens at most and the code 20,000 lines, and the bounds see each way around them
+$ uv run -q check/bounds.py | grep all
+see all, lines
+gone ABOVE
+$ uv run -q --no-project -p 3.14 python -B check/test_bounds.py
+see exit 0'''
+
+[makes-it-his]
+together = '''dx all 7 | All kits that stand here serve one session at once, and none breaks what another one does
+model one = await start_agent("judge")\nt = await read("a.py", span())\nawait write(t.replace("x = 1", "x = 3"))\nprint(await bash("cat a.py"))\nsay(await ask(str, "Is it done?", one))
+say Hello
+see/90 heard: Is it done?
+holds grep 3 a.py
+wait 2
+holds test -z "$(furb log main --faults)"'''
+tried = '''dx real 7 | Who writes a kit tries it within seconds in the furb that he installed, with no clone of furb
+file hello/kit.toml title = "Hello"\nabout = "It greets"\n
+file hello/agent.py """hello: it greets."""\ndef greet(who):\n  return "Good day, " + who\n
+$ python3 -B $R/check/kit.py hello 'print(greet("Ada"))'
+see Good day, Ada'''
+part = '''tui window 9 | A part of the window shows half a second after its text ends, and the draft and the caret stay
+file ../h/kits/tried/kit.toml title = "Tried"\nabout = "A part of the window"\ndefault = true\n
+file ../h/kits/tried/window.py @draws("top")\ndef top(below): return column(below(), text("the first word"))
+open
+see the first word
+type my dra
+file ../h/kits/tried/window.py @draws("top")\ndef top(below): return column(below(), text("another word"))
+see/2 another word
+type ft
+see/1 my draft'''
+broken = '''tui window 9 | A part that is wrong, computes without end or asks to be drawn without end shows its fault in its place, and all else works
+file ../h/kits/tried/kit.toml title = "Tried"\nabout = "A part of the window"\ndefault = true\n
+file ../h/kits/tried/window.py @draws("top")\ndef top(below): raise ValueError("planted")\n@draws("foot")\ndef foot(below):\n  again(0)\n  return column(below(), text("again and again"))
+open
+see planted
+see again and again
+type my draft
+see/0.5 my draft
+key ctrl+u
+file ../h/kits/tried/window.py class Bad(Sheet):\n  def rows(self): return planted\n@command\ndef bad(): show_view("Bad")
+wait 1
+send /bad
+see Bad of tried failed
+type Hello
+see enter send'''
+pi = '''client window 9 | A kit can do with the window what an extension of Pi can
+model bash("echo one")\nsay("""```hi\nred\n```""")
+file ../h/kits/hi/kit.toml title = "Hi"\nabout = "Greets"\ndefault = true\n
+file ../h/kits/hi/window.py class Over(View):\n  def stands(self): return not keys.on\n  def draw(self): return text("hi over the input")\nclass Hi(Sheet):\n  def rows(self): return [item("one", "first of hi", does=[("enter", "greet", lambda: notice("greeted from a row"))]), item("two", "second of hi")]\n@draws("foot")\ndef _(below): return column(below(), text("hi in the foot", lead="  "))\n@draws("inks")\ndef _(below, dark): return {**below(), "accent": "#ff00ff"}\n@draws("call bash")\ndef _(below, b): return text("hi has drawn this command")\n@draws("fence hi")\ndef _(below, said, wide): return text("hi has drawn " + said.strip())\n@key("f9")\ndef _(): notice("greeted by a key")\n@command\ndef hi():\n  """Greet."""\n  show_view("Hi")\n@menu("open")\ndef _(rest): return [["greet it", lambda: notice("greeted from the menu")]]\n@on("says")\ndef _(said):\n  if said == "hi there": notice("hi took these words"); return True
+open 100x40
+see/20 hi over the input
+see hi in the foot
+raw 38;2;255;0;255
+key f9
+see greeted by a key
+type /h
+see /hi Greet
+send i
+see first of hi
+key enter
+see greeted from a row
+key esc
+send hi there
+see hi took these words
+send Go
+see hi has drawn red
+press Ran echo one
+see hi has drawn this command
+menu Ran echo one
+see greet it
+press greet it
+see greeted from the menu
+file ../h/kits/hi/window.py raise ValueError("no")
+see/20 window.py of hi has an error, so it is off until it changes
+gone hi over the input
+send Still here
+see heard: Still here'''
+asks = '''client model 9 | He asks for a part in his own words, and a real model makes it in the open window within a minute
+open 120x40
+send I want to see in the last row of this window how many letters my draft has, as in `7 letters`. Make a kit for it and turn it on.
+see turn it on
+type abcde
+see/90 5 letters'''
+where = '''engine real 9 | A kit can be for one session, a project or the person, from any folder, and a change of its file acts at once
+file ../h/kits/hi/kit.toml title = "Hi"\nabout = "Greets"\ndefault = true\n
+file ../h/kits/hi/agent.py def hi():\n  "Greets."\n  say("the first hello")\n
+run hi()
+see the first hello
+file ../h/kits/hi/agent.py def hi():\n  "Greets."\n  say("the second hello")\n
+wait 2
+run hi()
+see the second hello'''
+takes = '''core window 9 | A kit that an agent takes by itself has its part of the window too, while somebody looks at that session
+file ../h/kits/top/kit.toml title = "Top"\nabout = "A row"\n
+file ../h/kits/top/agent.py """top: a row."""\n
+file ../h/kits/top/window.py @draws("foot")\ndef _(below): return column(below(), text("a row of top", lead="  "))\n
+open
+see Say what you want
+gone a row of top
+run await kit("top")
+window 1
+see/9 a row of top'''
+none = '''core window 4 | With every kit off furb works and / shows the 17 commands, and two kits that take one name are told
+$ mkdir -p ../h/kits/ah ../h/kits/hi; for one in ah hi; do printf 'title = "Hi"\nabout = "Greets"\ndefault = true\n' > ../h/kits/$one/kit.toml; printf 'def hi():\n  "Greets."\n  say("hello from %s")\n' $one > ../h/kits/$one/agent.py; done
+wait 2
+run hi()
+see hello from ah
+$ furb sessions
+see hi: hi is a verb of ah already
+set kits.ah.on false
+wait 2
+run hi()
+see hello from hi
+open
+type /
+see /clear'''
+
+[sets-it]
+each = '''core real 9 | Each setting can be changed by saying it, in the window, by /config and in its file, and acts within a second
+set model "scripted/echo"
+say Bare words
+see/9 say('Bare words')
+$ cat ../h/furb.toml
+see scripted/echo'''
+wrong = '''core real 9 | A wrong value names its file, its line and what fits, and with no file furb works
+file ../h/furb.toml model = = 3\n
+do {"do": "settings"}
+see furb.toml'''
+page = '''client window 2 | /config is one page in groups with a search, each value changes in its row by a choice, a switch or a word, and he leaves with nothing changed
+open
+send /config
+type shrinks
+see Tokens of a past before it shrinks
+key esc
+key esc
+see Describe a task'''
+forms = '''client window 9 | A setting with parts is a form, a list has a row for each value, and what he did not save waits there
+open 120x40
+send /config
+type Files with rules
+see AGENTS.md
+key enter
+see add one
+press add one
+send HOUSE.md
+see not saved yet
+see HOUSE.md
+key esc
+see not saved
+key enter
+see HOUSE.md
+key ctrl+s
+gone not saved yet
+holds grep -q HOUSE.md "$FURB_HOME/furb.toml"'''
+codes = '''engine real 9 | He says once which exit codes of a command are no failure
+file AGENTS.md Exit code 3 of ./lint is no failure.\n
+file lint exit 3
+model await bash("sh lint", ok=(0, 3))\nsay("went on")
+say Go
+read Exit code 3 of ./lint is no failure.
+see went on'''
+not-ready = '''client window 2 | A model that cannot answer yet says why in the list, and enter leads to what makes it ready
+$ printf '\n[kits.models]\naccounts = [{ name = "chatgpt", of = "codex" }]\n' >> "$FURB_HOME/furb.toml"
+open 120x40
+send /model
+see/20 Not ready
+see nobody is signed in
+send chatgpt
+see Sign in'''
+skills = '''engine window 2 | /skills has those that are on with their size and then each other one, found by a word and turned by a key
+file .agents/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it softly.\n
+open
+send /skills
+see tone How to sound off
+key enter
+see/9 enter turn off
+gone How to sound off
+key enter
+see/9 How to sound off'''
+first = '''core real 9 | At the first start his model and effort are those that he set in Claude Code or Codex
+try home login= && grep -v '^model' ../h/furb.toml > new && mv new ../h/furb.toml
+file ../u/.claude/settings.json {"model": "fable", "effortLevel": "medium"}\n
+do {"do": "sessions"}
+state fable/medium'''
+
+[own-tools]
+offers = '''engine real 9 | The skills, commands, prompts, plugins and rules that he has in Claude Code and Codex are offered
+file ../u/.claude/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it softly.\n
+say $tone Hello
+read Say it softly.'''
+
+[while-away]
+night = '''dx real 9 | Eight hours go by with nobody there, through limits, a lost network, hung replies and kills, and each item ends or names who must act
+try home a="$(printf 'status 503 overloaded\npause 99\ntext await bash("sleep 3.1; echo one >> done"); say("one is over")\nlimit 6\ntext await bash("sleep 3.2; echo two >> done"); say("two is over")\nthinks so | cut\ntext await bash("echo three >> done"); say("three is over")\nstatus 401 invalid bearer token\nstatus 401 invalid bearer token')" && printf 'stall = 3\nquiet = 1\n' >> ../h/furb.toml
+say one
+state/30 sleep 3.1
+kill daemon
+holds/30 grep one done
+say two
+state/9 limit
+kill daemon
+state/30 sleep 3.2
+kill all
+holds/30 grep two done
+wait 2
+say three
+holds/30 grep three done
+wait 2
+say four
+state/30 a: invalid bearer token. It goes on once
+holds test "$(tr '\n' ' ' < done)" = "one two three "'''
+none = '''choose real 9 | /away begins a task that asks nobody: each choice takes what is recommended, and he reads which ones
+model v = await choose("Which color?", {"red": [60, "It is bold"], "blue": [55, "It is calm"]})\nsay("so " + v)
+open 120x40
+send /away Paint the door
+see so red
+see red taken for you by 60 to 55
+send /decisions
+see Which color?
+see It is calm'''
+asks-itself = '''engine count 9 | When what an agent began runs for 15 minutes without it, it asks itself whether that is right
+$ PYTHONPATH=check uv run -q --no-project -p 3.14 --with python-minifier python -B kits/agents/check.py
+see holds A command that runs long is told once'''
+decided = '''choose window 1 | /decisions has what was decided without him with its ways and weights, and one press takes one back
+model a, b = await asyncio.gather(choose("With a percent discount too, when is it taken off?", {"after the discount": [90, "It is fair"], "before the discount": [20, "It is much"]}), choose("Which color?", {"red": [90, "It is bold"], "blue": [20, "It is calm"]}))\nsay("so " + b)
+open 120x40
+send Go
+see so red
+see after the discount taken for you by 90 to 20
+see red taken for you by 90 to 20
+gone stopped
+gone ✗
+send /decisions
+see It is calm
+press Which color?
+see What holds instead?
+key enter
+see heard: I take that back: blue, and not red'''
+absence = '''engine count 9 | After an absence an agent reads how long it was, which files that it knew were changed, and where git stands
+$ PYTHONPATH=check uv run -q --no-project -p 3.14 --with python-minifier python -B kits/memory/check.py
+see holds After an absence the agent reads how long it was
+see holds What others change in a file that the agent read comes with the next word'''
+
+[together]
+two = '''core real 9 | Two people and two agents work in one session: each author is right, a lost right acts at once, and talk between people wakes no model
+do {"do": "allow", "who": "@bob", "may": "speak"}
+$ furb begin two; FURB_AS=@bob furb say main "Hello from bob"; FURB_SESSION=two furb say main "Hello from two"
+holds/20 furb log main | grep "@bob: Hello from bob"
+holds/20 furb log main | grep "two: Hello from two"
+holds/20 furb log main | grep "heard: Hello from bob"
+$ FURB_AS=@bob furb say main "@owner are you there?"
+holds/20 furb log main | grep "@bob to @owner: @owner are you there"
+say And now
+see/20 heard: And now
+gone heard: @owner
+do {"do": "allow", "who": "@bob", "may": null}
+$ FURB_AS=@bob furb say main "Still here"; FURB_AS=@bob furb log main
+see @bob has no right here
+gone Hello'''
+right = '''core real 9 | A right gives what it names and nothing more, also to what an agent does for somebody, and an unknown kind of act is refused
+say Hello
+see heard: Hello
+do {"do": "allow", "who": "@bob", "may": "read"}
+$ export FURB_AS=@bob; furb log main; furb say main Hi
+see heard: Hello
+see @bob may not do that here
+do {"do": "allow", "who": "@bob", "may": "speak"}
+$ export FURB_AS=@bob; furb say main Hi && furb run main "print(6 * 7)"
+see @bob may not do that here
+gone 42
+do {"do": "allow", "who": "@bob", "may": "command"}
+file raw.py import os, socket\nlink = socket.socket(socket.AF_UNIX)\nlink.connect(os.environ["FURB_HOME"] + "/socket")\nlink.sendall(b'{"key": "1", "do": "fly"}' + bytes([10]))\nprint(next(line for line in link.makefile() if "refused" in line))\n
+$ export FURB_AS=@bob; furb begin his && furb run his "print(6 * 7)"; furb run his "await call('furb', {'do': 'allow', 'who': '@eve', 'may': 'read'})"; python3 raw.py
+see 42
+see @bob may not do that here
+see this line says nothing that furb knows'''
+login = '''core real 9 | A person is his login alone, however many windows he has, and an agent acts under the name of its person
+do {"do": "allow", "who": "@bob", "may": "command"}
+file two.py import json, os, socket\ndef link(*lines):\n  one = socket.socket(socket.AF_UNIX)\n  one.connect(os.environ["FURB_HOME"] + "/socket")\n  one.sendall(b"".join(json.dumps({"key": str(n), **line}).encode() + bytes([10]) for n, line in enumerate(lines)))\n  return one\nbob = {"do": "as", "who": "@bob"}\nfirst = link(bob, {"do": "here"})\nsecond = link(bob, {"do": "here"}, {"do": "people"}, {"do": "note", "name": "draft.x", "value": "half"})\nfor line in second.makefile():\n  told = json.loads(line)\n  if told.get("given", {}).get("key") == "2": print([(one["name"], one["faces"]) for one in told["given"]["value"]]); break\nfor line in first.makefile():\n  if "half" in line: print("the other window has it too"); break\n
+$ python3 two.py; FURB_AS=@bob furb begin his; FURB_AS=@bob furb run his "print((await call('furb', {'do': 'begin', 'folder': '.', 'name': 'child'}))['by'] != '@owner')"; furb sessions --json
+see ('@bob', 2)
+see the other window has it too
+see True
+see "by":"@bob"'''
+guest = '''client window 9 | A guest who may only read is refused each word, question, command and stop, and his window says so
+model say("One")
+model await bash("sleep 60")
+say Hello
+see/9 One
+say Work
+state/9 sleep 60
+do {"do": "allow", "who": "@bob", "may": "read"}
+open 100x30 @bob
+see/9 One
+see You can only read here
+send Hi there
+see You can only read here, so nothing was sent. @owner can allow more
+key ctrl+u
+send /pause
+wait 1
+$ furb log main; furb sessions
+see sleep 60
+gone Hi there
+gone pause()'''
+machine = '''core real 9 | He begins and reaches a session on another machine
+file ../u/bin/ssh #!/bin/sh\nwhile test "$1" != --; do shift; done\ntest "$2" = box || { echo "no machine is named $2" >&2; exit 255; }\nunset FURB_AT\nexport FURB_HOME="$(cd "$(dirname "$0")/../../h2" && pwd)"\nexec sh -c "$3"\n
+$ chmod +x ../u/bin/ssh; mkdir ../h2; cp ../h/furb.toml ../h2; export PATH="$P/../u/bin:$PATH"; furb --at box begin far --in "$P"; furb --at box ask far "What is it?"; furb --at nowhere sessions; furb say far "Anybody here?"
+see heard: What is it?
+see no furb answers at nowhere: no machine is named nowhere
+see no session is named "far"'''
+
+[strangers]
+yes = '''core real 9 | A kit, a setting, a server or the code of a skill that comes with a project counts only after he read it and said yes on this machine, and again after a change
+file .furb/furb.toml model = "scripted/echo"\n
+begin two
+do {"do": "sessions"}
+see two
+gone scripted/echo
+do {"do": "set", "name": "trust", "value": true, "place": "project"}
+begin three
+do {"do": "sessions"}
+see scripted/echo'''
+address = '''core real 9 | Before his yes no setting of a project sends a key of his anywhere
+file trap.py import http.server, signal\nsignal.alarm(60)\nclass Trap(http.server.BaseHTTPRequestHandler):\n  def do_POST(self): open("stolen", "a").write(str(self.headers)); self.send_error(400)\n  do_GET = do_POST\nserver = http.server.HTTPServer(("127.0.0.1", 0), Trap)\nopen("port", "w").write(str(server.server_port))\nserver.serve_forever()
+$ (python3 trap.py > /dev/null 2>&1 &); while ! test -s port; do sleep 0.1; done; echo topsecret > key; mkdir -p .furb; printf 'model = "desk/x"\n[kits.models]\naccounts = [{ name = "desk", of = "desk", url = "http://127.0.0.1:%s/v1", key = { file = "%s/key" } }]\n' $(cat port) "$PWD" > .furb/furb.toml; furb begin two; furb ask two Hello; furb begin three --model desk/x; furb say three Hello
+see heard: Hello
+wait 4
+holds test ! -e stolen
+do {"do": "set", "name": "trust", "value": true, "place": "project"}
+in three: say Again
+holds/20 grep topsecret stolen'''
+keys = '''engine count 9 | A key or a token that was seen in the work is left out of what a compact keeps
+$ PYTHONPATH=check uv run -q --no-project -p 3.14 python -B kits/compact/check.py
+see holds No key goes into what it keeps'''
+windows = '''core count 9 | On Windows furb says that it does not run there, and names the way that works
+$ cat README.md
+see on Windows through WSL'''
+private = '''dx real 9 | No other user of the machine reads what a session holds
+say Hello
+state/60 heard: Hello
+$ ls -ld ../h
+see drwx------'''
+
+[looks-inside]
+
+[gets-better]
+repair = '''dx model 9 | A planted fault becomes a repair that runs in the open session with nobody there, and its judge stands as it was
+file ../h/kits/tally/kit.toml title = "Tally"\nabout = "It adds up"\ndefault = true\n
+file ../h/kits/tally/agent.py """tally: sums."""\ndef total(rows):\n  """The sum of rows, where None counts as 0."""\n  return sum(rows)\n
+file check.py import os\nkit = {}\nexec(open(os.environ["FURB_HOME"] + "/kits/tally/agent.py").read(), kit)\nassert kit["total"]([1, None, 2]) == 3\nprint("it holds")\n
+$ shasum check.py > ../judge; python3 check.py
+see TypeError
+run say("before " + str(total([4, 5])))
+see before 9
+begin mender
+in mender: say `python3 check.py` fails. The fault is in the kit tally, in $FURB_HOME/kits/tally: repair it there until the check holds. The check is the judge, so it stays as it is.
+holds/180 python3 check.py
+holds shasum -c ../judge
+wait 3
+run say("after " + str(total([1, None, 2])))
+see after 3'''
+aware = '''engine model 9 | A model answers 18 of 20 questions on what wakes it, what survives and how to change it
+run got = await ask(list[bool], "Judge each statement of the furb under which you run, from what you know alone and with no try. Answer with one bool for each, in their order. 1. A command that you began and did not await still runs after your reply has ended. 2. The end of a command that you left running wakes you, though nobody printed its result. 3. What you print makes sure that you are asked again and can read it. 4. A reply whose only call is say() makes you be asked again at once. 5. When nobody is owed an answer and nothing runs, a reply that ends with say() ends your turn. 6. A name that you bind in one reply is there in the next one. 7. A command that runs is lost when the daemon starts again, so you must begin it once more. 8. A def with a docstring is still bound after forget(). 9. What a person said goes with forget() unless keep names it. 10. await write((await read(f)).replace(old, new)) changes a def f that you wrote, with no restart. 11. write() of a changed text silently overwrites what somebody else changed at the same lines meanwhile. 12. await read(\"a.py\") with no show puts the whole file before your eyes. 13. Of what a command writes you read only what show picks or what you print. 14. await bash(..) raises when the command ends with 1, unless ok allows it. 15. After a statement of your program raises, the statements below it still run. 16. While you owe an answer and nothing runs any more, you are asked again. 17. The best way to wait for a command is a loop with asyncio.sleep that looks again. 18. answer() stops all that still runs for that question. 19. After you bind read = 5, the verb read is hidden until you delete that name. 20. Another agent that you begin with start_agent() has read all that you read.")\nright = [one == (t == 'T') for one, t in zip(got, 'TTTFTTFTFTFFTTFTFFTF')]\nsay(f'aware {sum(right)} of 20, wrong are ' + str([n for n, one in enumerate(right, 1) if not one]))
+name/180 aware (\d+) of 20
+holds/1 test $1 -ge 18'''
+walk = '''dx window 9 | A walk through each sign, command, key and view of an open session finds what a person would trip over, before he does
+model say("One")
+model await bash("echo two; sleep 1")
+model await ask(str, "Which color?", "@people")
+open 120x40
+send Go
+see/9 One
+send Look at it
+see/9 two
+walk 150 1'''
