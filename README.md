@@ -67,7 +67,7 @@ def top(below):
   return row(column(below(), grow=True), text(("  " + said, ink), w=wide, cut=True))
 ```
 
-A kit is there in all your projects, and `/kits` turns each one on or off. More kits stand in repositories of their own, such as images, a browser and your voice: `/store` lists them, and Enter installs one. The models, the agents and the skills of furb are kits too, which you can read or replace. When one fails, a line in the window says so, and all else goes on.
+A kit is there in all your projects, and `/kits` turns each one on or off. More kits stand in repositories of their own, such as a browser, your voice and git: `/store` lists them, and Enter installs one. The models, the agents and the skills of furb are kits too, which you can read or replace. When one fails, a line in the window says so, and all else goes on.
 
 ## Measured
 

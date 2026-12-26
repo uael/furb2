@@ -52,7 +52,7 @@ Each kit here reaches out by a command of its own program, so the core got no do
 
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
-| The web and images | `page()` and `search_web()` give a `Text` with its shows, and `view_image()` an image in the next turn. They are kits outside, `web` and `images` | 85. In the core (30): each agent reads them at its start |
+| The web and images | `page()` and `search_web()` give a `Text` with its shows, and `view_image()` an image in the next turn. `web` is a kit outside. `images` ships with furb, since a person pastes one with no word before | 85. `web` in the core (30): each agent reads it at its start |
 | Other agents | `acp/<agent>` is a model, and `editor.py` of the kit `acp` lets an editor drive a session | 86 |
 
 What other harnesses have, by the lists of pages of Claude Code and Codex, and what stands here. The weight is of building what lacks.

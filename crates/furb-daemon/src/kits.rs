@@ -184,8 +184,8 @@ fn offered(all: &mut Offers, name: &str, kit: &Value, told: &Value) {
     all.names.entry(name.clone()).or_insert_with(|| model.as_str().unwrap_or_default().to_owned());
   }
   for (model, one) in told.get("models").and_then(Value::as_object).into_iter().flatten() {
-    let efforts = one.get("efforts").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect();
-    all.models.push(Model { name: model.clone(), kit: name.to_owned(), efforts, window: one.get("reads").and_then(Value::as_u64).unwrap_or(0), version: text(one, "model"), by: text(one, "by"), why: text(one, "why") });
+    let words = |key: &str| Some(one.get(key)?.as_array()?.iter().filter_map(Value::as_str).map(str::to_owned).collect());
+    all.models.push(Model { name: model.clone(), kit: name.to_owned(), efforts: words("efforts").unwrap_or_default(), takes: words("takes"), window: one.get("reads").and_then(Value::as_u64).unwrap_or(0), version: text(one, "model"), by: text(one, "by"), why: text(one, "why") });
   }
   for one in told.get("accounts").and_then(Value::as_array).into_iter().flatten() {
     let limits = one.get("limits").and_then(Value::as_object).into_iter().flatten().map(|(limit, both)| (limit.clone(), both.get(0).and_then(Value::as_f64).unwrap_or(0.0), both.get(1).and_then(Value::as_f64))).collect();

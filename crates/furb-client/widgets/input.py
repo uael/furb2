@@ -240,7 +240,7 @@ def takes(to=None):
   draft.caret = next((n for n in range(draft.caret, len(draft.text)) if draft.text[n].isspace() or ord(draft.text[n]) >= SIGN), len(draft.text))  # all of the name around the caret goes
   gap = " " * (not draft.text[draft.caret:draft.caret + 1].isspace())
   if id_ and sessions_named(name)[0]["id"] != id_[0]: return change(at[2] - 1, draft.caret, puts_in("session", f"{name} of {sort[11:]}", id_[0]) + gap)
-  if at[0] == "@" and sort == "file" and name[-1:] != "/": change(at[2] - 1, draft.caret, puts_in("file", f"{homed(rooted())}/{name}" if stands_off() and name[0] not in "/~" else name) + gap)
+  if at[0] == "@" and sort == "file" and name[-1:] != "/": change(at[2] - 1, draft.caret, puts_in("picture" if IMAGE.search(name) else "file", f"{homed(rooted())}/{name}" if stands_off() and name[0] not in "/~" else name) + gap)
   else: change(at[2], draft.caret, name + gap * (name[-1:] != "/"))
 press("take", tip="click to take this one")(takes)
 def takes_it():

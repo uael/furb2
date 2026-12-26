@@ -774,6 +774,9 @@ pub struct Model {
   pub efforts: Vec<String>,
   /// How many tokens it reads.
   pub window: u64,
+  /// What it takes beside words, as `image`, or null when nobody knows.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub takes: Option<Vec<String>>,
   /// The exact name for which its short one stands now, the model with its effort for which a name stands, or an empty text.
   #[serde(default, skip_serializing_if = "String::is_empty")]
   pub version: String,

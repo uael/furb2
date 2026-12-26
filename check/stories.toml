@@ -2885,6 +2885,61 @@ gone ??
 gone .furb'''
 
 [more-than-words]
+images = '''apps window 2 | With nothing installed he pastes, drops or names an image: it shows above his words, and the model sees it behind them
+$ echo iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAAAEklEQVR4nGP8z4APMOGVHbHSAEEsAROxCnMTAAAAAElFTkSuQmCC | base64 -d > one.png; for n in two three four; do cp one.png $n.png; done; printf '#!/bin/sh\ncat %s\n' $P/one.png > ../wl-paste; printf '#!/bin/sh\nexec /usr/bin/osascript "$@" furb-play\n' > ../osascript; chmod +x ../wl-paste ../osascript
+$ test ! -x /usr/bin/osascript || /usr/bin/osascript -l JavaScript -e "ObjC.import('AppKit'); const b = $.NSPasteboard.pasteboardWithName('furb-play'); b.clearContents; b.setDataForType($.NSData.dataWithContentsOfFile('$P/one.png'), 'public.png')"
+file ../u/.profile export PATH="$P/..:$PATH"\n
+open 120x40 kitty(0.41.1)
+wait 1
+key ctrl+v
+see ⊡ image-1.png
+raw \x1b_Ga=T
+paste $P/two.png
+see ⊡ image-2.png
+type and @four
+see four.png
+key tab
+see ⊡ image-3.png
+key enter
+holds test $(cat ../m/ask*.json | grep -oE '(images/[0-9]+|two|four)[.]png: [0-9x]*.n.image [0-9a-f]{64}' | cut -d: -f1 | sort -u | wc -l) = 3
+send /image three.png
+wait 1
+key enter
+holds cat ../m/ask*.json | grep -qE 'three[.]png: [0-9x]*.n.image [0-9a-f]{64}''''
+blind = '''apps window 2 | A model that takes no images says so above his words, before he sends one, and another one is a press away
+file ../h/kits/blind/kit.toml title = "Blind"\nabout = "A model that takes words alone"\n\n[provider]\nprogram = "ask.py"\nmodels = ["blind/*"]\n
+file ../h/kits/blind/ask.py print('{"models": {"blind/one": {"takes": []}}}')\n
+open 120x40
+wait 1
+paste $P/one.png
+see ⊡ image-1.png
+gone sees no images
+key ctrl+u
+send /model blind/one
+paste $P/one.png
+see one sees no images
+press another model
+type echo
+key enter
+see ⊡ image-1.png
+gone sees no images'''
+looks = '''apps window 9 | He sees what the agent looked at
+$ echo iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAAAEklEQVR4nGP8z4APMOGVHbHSAEEsAROxCnMTAAAAAElFTkSuQmCC | base64 -d > one.png
+model await view_image('one.png'); say('done')
+open 120x40 kitty(0.41.1)
+send Look
+see/20 done
+wait 1
+press one.png
+raw/20 \x1b_Ga=T'''
+film = '''apps window 9 | A film plays in the talk
+$ echo R0lGODlhAQABAIAAAP8AAAAA/yH5BAAZAAAALAAAAAABAAEAAAICRAEAIfkEABkAAAAsAAAAAAEAAQAAAgJMAQA7 | base64 -d > two.gif
+$ test -x /usr/bin/osascript || { echo iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAAAEklEQVR4nGP8z4APMOGVHbHSAEEsAROxCnMTAAAAAElFTkSuQmCC | base64 -d > 1.png; echo iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC | base64 -d > 2.png; printf '#!/bin/sh\necho 0.25\n' > ../ffprobe; printf '#!/bin/sh\nfor to; do :; done\ncp %s/[12].png "$(dirname "$to")"\n' $P > ../ffmpeg; chmod +x ../ff*; }
+file ../u/.profile export PATH="$P/..:$PATH"\n
+model say('![two.gif](two.gif)')
+open 120x40 kitty(0.41.1)
+send Show it
+raw/20 (?s)\x1b_Ga=T[^;]*i=(\d+),.*\x1b_Ga=T[^;]*i=(?!\1)'''
 
 [never-lags]
 key = '''tui window 1 | A key shows in the next frame and each turn of the wheel counts, in a session of any length, a folder of 100,000 files and a draft of 5,000 words

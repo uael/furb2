@@ -21,7 +21,7 @@ So the log is what is true. Every process may die between two steps, and the sam
 | `crates/furb-daemon/`, `crates/furb/` | the sessions of a person on this machine, and the program `furb` | `src/lib.rs` | core |
 | `crates/furb-client/widgets/` | the views, in Python | `crates/furb-client/src/lib.rs` | client |
 | `crates/furb-client/src/`, `crates/furb-tui/` | what lays the views out, and the terminal that draws them | `src/lib.rs` | tui |
-| `kits/` | one power in each folder. The core names none | `kits/README.md`, and `kits/PROVIDER.md` for a model | `models/`, `starters/` and `import/` providers, `choose/` client, `store/` apps, all else engine |
+| `kits/` | one power in each folder. The core names none | `kits/README.md`, and `kits/PROVIDER.md` for a model | `models/`, `starters/` and `import/` providers, `choose/` client, `store/` and `images/` apps, all else engine |
 | `clients/` | one file for each of Python, TypeScript and Rust, which a person copies beside his program | `docs/drive.md` | apps |
 | `check/`, `.github/` | the bounds, the stories, what plays them with the model `check/scripted/`, and the runs at GitHub | `check/stories.toml` | dx |
 | `release/` | the archives, the line that installs one, what tries both, and what brings a commit into your furb | `.github/workflows/release.yml` | knowledge |
