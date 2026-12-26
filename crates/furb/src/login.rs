@@ -5,7 +5,7 @@ use furb_protocol::{Ears, Line, Mouth, Told, What, key};
 use std::{io, process::{Command, Stdio}, thread};
 
 pub(crate) fn login((mut mouth, mut ears): (Mouth, Ears), service: String, name: String) -> Result<()> {
-  let line = |what| Line { key: key(), session: String::new(), by: String::new(), what };
+  let line = |what| Line { key: key(), session: String::new(), by: String::new(), from: None, what };
   let first = line(What::Login { service, name });
   mouth.say(&first)?;
   let of = first.key.clone();

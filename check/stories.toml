@@ -2460,6 +2460,29 @@ begin two
 model pause 3\nsay("first over")
 say Go
 see/9 first over'''
+anew = '''core real 9 | A reply that waits at a limit takes a new setting at once, also with no window and after its memory was put away
+begin two
+model waits the limit is reached\npause 60\nsay("too late")
+$ (furb say two Go > /dev/null 2>&1 &)
+wait 14
+set agents.most 9
+holds/20 furb log two | grep "heard: Go"'''
+places = '''core real 9 | With each place taken a person still gets his answer at once, and who waits has the next place before another reply of the one who had it
+set agents.most 1
+begin two
+model pause 4\nprint("one")
+model say("next is " + me.name)
+say Go
+state scripted
+run say("Work", "two")
+holds/20 furb log two | grep "next is two"
+wait 4
+begin three
+model pause 30\nsay("late")
+say Again
+wait 2
+in three: say Hi
+holds/15 furb log three | grep "heard: Hi"'''
 aside = '''engine window 9 | /btw asks something aside, and the answer neither turns the work nor stays in what the agent reads
 open
 send Hello
@@ -3011,6 +3034,128 @@ $ export FURB_AS=@bob; furb begin his && furb run his "print(6 * 7)"; furb run h
 see 42
 see @bob may not do that here
 see this line says nothing that furb knows'''
+moved = '''core real 9 | What he began goes on when furb begins anew without knowing his name
+run pass
+$ furb run main "bash('sleep 4329')"
+holds/20 pgrep -f "[s]leep 4329"
+$ kill -9 $(lsof -t "$FURB_HOME/socket"); sleep 1; USER=elsewhere furb sessions
+wait 3
+holds/1 pgrep -f "[s]leep 4329"'''
+copied = '''core real 9 | A copy is told in the list by what is said to it, and never by the words to its source
+say Hello dear source
+see heard: Hello dear source
+do {"do": "begin", "folder": "$P", "name": "twin", "copy": ["main", null]}
+wait 2
+$ furb sessions --json | python3 -c "import json, sys; [print(one['name'], 'is told by', one.get('first') or 'nothing') for one in json.load(sys.stdin)]"
+see main is told by Hello dear source
+see twin is told by nothing'''
+cut = '''core real 9 | A program that a command line ran ends with it
+run pass
+$ (furb run main "await bash('sleep ' + str(4328))" > /dev/null 2>&1 & echo $! > ../pid)
+holds/20 pgrep -f "[s]leep 4328"
+$ kill $(cat ../pid)
+holds/20 ! pgrep -f "[s]leep 4328"'''
+hers = '''core real 9 | What is asked of one person nobody else answers, and an agent reads which guest answered what it asked of all
+do {"do": "allow", "who": "@ada", "may": "speak"}
+do {"do": "allow", "who": "@bob", "may": "speak"}
+file guest.py import json, os, socket, sys\none = socket.socket(socket.AF_UNIX)\none.connect(os.environ["FURB_HOME"] + "/socket")\nlines = [{"key": "1", "do": "as", "who": "@bob"}, {"key": "2", "do": "answer", "in": "main", "name": sys.argv[1], "value": "red"}]\none.sendall(b"".join(json.dumps(line).encode() + bytes([10]) for line in lines))\none.settimeout(9)\nfor line in one.makefile():\n  if json.loads(line).get("refused") or json.loads(line).get("given", {}).get("key") == "2": print("he got", line); break\n
+run one = ask(str, "Red or blue?", "@ada"); await bash(f"echo {one.id} > ../one")
+run two = ask(str, "Red or blue?", "@people"); await bash(f"echo {two.id} > ../two")
+holds/20 test -s ../one && test -s ../two
+$ python3 guest.py $(cat ../one)
+see is for @ada to answer
+$ python3 guest.py $(cat ../two); python3 guest.py $(cat ../two)
+run print("so", await two)
+see/9 so red
+holds/9 furb log main | grep "@bob answers ask"'''
+rewound = '''core real 9 | Who waits for an answer reads that the session went back to before his question
+begin two
+model await bash("sleep 4326")
+$ (furb ask main "What is it?" > ../asked 2>&1 &)
+holds/20 pgrep -f "[s]leep 4326"
+in two: run row = int(await bash("sqlite3 ../h/sessions/$(sqlite3 ../h/index \"select id from session where name = 'main'\")/log \"select max(row) from log where kind = 'say' and said like '%What is it%'\"")); await call("furb", {"do": "back", "in": "main", "row": row})
+holds/20 grep "went back to before this question" ../asked'''
+renamed = '''core real 9 | A question that is taken back ends there with all that it began, also when who asked bears another name by then
+begin two
+model await bash("sleep 4325")
+run gone = ask(str, "How long?", "two")
+holds/20 pgrep -f "[s]leep 4325"
+do {"do": "name", "name": "other"}
+run stop(gone.id)
+holds/20 ! pgrep -f "[s]leep 4325"'''
+asleep = '''core real 9 | A session that he put away works on for an agent that asks it, by its clock too, and stays away
+begin two
+do {"do": "end", "in": "two"}
+model import asyncio\nawait asyncio.sleep(2)\nanswer("woke up", [*asks][0])
+run print("so", await ask(str, "When?", "two"))
+see/20 so woke up
+$ furb sessions
+gone two'''
+deaf = '''core real 9 | Who says something to an agent that cannot go on, or asks it, reads why it was not heard, and a stop ends its commands all the same
+begin two
+$ furb run two "bash('sleep 4327')"
+holds/20 pgrep -f "[s]leep 4327"
+$ sqlite3 ../h/sessions/$(sqlite3 ../h/index "select id from session where name = 'two'")/log "pragma wal_checkpoint(truncate); pragma user_version = 99"
+kill daemon
+run print("so", await ask(str, "Anybody?", "two"))
+see/9 two did not hear it
+run say("And you", "two")
+see/9 You said: And you
+$ furb run two "stop()"
+holds/20 ! pgrep -f "[s]leep 4327"'''
+removed = '''core real 9 | Who asks a session that is removed while it computes reads that it is gone, a person and an agent
+begin two
+$ (furb run two "sum(1 for _ in range(6 * 10 ** 7))" > ../ran 2>&1 &); sleep 1; (furb ask two "Hello there" > ../said 2>&1 &)
+run print("so", await ask(str, "Anybody?", "two"))
+do {"do": "remove", "in": "two"}
+holds/30 grep "its session was removed" ../said
+see/20 furb.Refused: its session was removed'''
+judged = '''core real 9 | Two agents of one name in two projects ask the same one, and each has its own answer
+begin judge
+$ here=$(basename "$P"); mkdir ../other; cd ../other; furb begin main; furb run main "print('there', await ask(str, 'From there?', 'judge@$here'))"
+see there heard: From there?
+$ furb log judge
+see main@other'''
+far = '''core real 9 | An agent that speaks to a session on another machine stands there by its own name and that of its machine, and has no right of a person alone
+file ../u/bin/ssh #!/bin/sh\nwhile test "$1" != --; do shift; done\ntest "$2" = box || { echo "no machine is named $2" >&2; exit 255; }\nunset FURB_AT\nexport FURB_HOME="$(cd "$(dirname "$0")/../../h2" && pwd)"\nexec sh -c "$3"\n
+$ chmod +x ../u/bin/ssh; mkdir ../h2; cp ../h/furb.toml ../h2; export PATH="$P/../u/bin:$PATH"; furb --at box begin far --in "$P"; export FURB_SESSION=main FURB_NAME=main; furb --at box say far "From an agent"; furb --at box run far "await call('furb', {'do': 'allow', 'who': '@eve', 'may': 'read'})"; unset FURB_SESSION; furb --at box log far
+see only a person can say that
+see main@
+gone @owner: From an agent'''
+names = '''core real 9 | A name means a session of the project in whose folder he types it, and one of another project is named with its folder behind an @
+say Hello
+see heard: Hello
+$ mkdir ../other; cd ../other; furb say main "Meant for here"
+see no session of this project is named
+see main@
+$ furb log main
+gone Meant for here
+$ here=$(basename "$P"); cd ../other; furb begin main; furb say main "Meant for here"; furb say "main@$here" "Meant for there"
+holds/20 furb log main | grep "heard: Meant for there"
+$ furb log main
+gone Meant for here'''
+taken = '''core real 9 | What somebody began ends with his right also when furb is killed right behind it
+do {"do": "allow", "who": "@bob", "may": "command"}
+$ FURB_AS=@bob furb run main "bash('sleep 4324')"
+holds/20 pgrep -f "[s]leep 4324"
+do {"do": "allow", "who": "@bob", "may": null}
+kill daemon
+holds/20 ! pgrep -f "[s]leep 4324"'''
+ends = '''core real 9 | Who loses his right loses what he began by it: what he ran, what his words began, and what his own sessions do. Each agent there reads it once
+do {"do": "allow", "who": "@bob", "may": "command"}
+model await bash("sleep 4321")
+$ FURB_AS=@bob furb begin his; FURB_AS=@bob furb say his Go
+holds/20 pgrep -f "[s]leep 4321"
+model await bash("sleep 4322")
+$ FURB_AS=@bob furb say main Go
+holds/20 pgrep -f "[s]leep 4322"
+$ FURB_AS=@bob furb run main "bash('sleep 4323')"
+holds/20 pgrep -f "[s]leep 4323"
+do {"do": "allow", "who": "@bob", "may": null}
+holds/20 ! pgrep -f "[s]leep 432[123]"
+say Hello
+see/20 heard: Hello
+read @bob has no right here any more'''
 login = '''core real 9 | A person is his login alone, however many windows he has, and an agent acts under the name of its person
 do {"do": "allow", "who": "@bob", "may": "command"}
 file two.py import json, os, socket\ndef link(*lines):\n  one = socket.socket(socket.AF_UNIX)\n  one.connect(os.environ["FURB_HOME"] + "/socket")\n  one.sendall(b"".join(json.dumps({"key": str(n), **line}).encode() + bytes([10]) for n, line in enumerate(lines)))\n  return one\nbob = {"do": "as", "who": "@bob"}\nfirst = link(bob, {"do": "here"})\nsecond = link(bob, {"do": "here"}, {"do": "people"}, {"do": "note", "name": "draft.x", "value": "half"})\nfor line in second.makefile():\n  told = json.loads(line)\n  if told.get("given", {}).get("key") == "2": print([(one["name"], one["faces"]) for one in told["given"]["value"]]); break\nfor line in first.makefile():\n  if "half" in line: print("the other window has it too"); break\n

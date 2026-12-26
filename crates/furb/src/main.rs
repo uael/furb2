@@ -152,7 +152,16 @@ impl Link {
   /// Says a line, and waits for what it asks for. When the daemon ends meanwhile it says the same line to the next one, which counts it once.
   fn asks(&mut self, session: &str, what: What) -> Result<Value> {
     let more = matches!(what, What::Ask { .. } | What::Run { .. });
-    let line = Line { key: key(), session: session.to_owned(), by: env::var("FURB_SESSION").unwrap_or_default(), what };
+    let (mut by, mut from) = (env::var("FURB_SESSION").unwrap_or_default(), env::current_dir().and_then(|here| here.canonicalize()).ok());
+    if at().is_some() {
+      // Another machine knows no session and no folder of this one, so an agent speaks there by its name and that of its machine.
+      from = None;
+      if !by.is_empty() {
+        let machine = process::Command::new("uname").arg("-n").output().map_or_default(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned());
+        by = format!("{}@{machine}", env::var("FURB_NAME").unwrap_or(by));
+      }
+    }
+    let line = Line { key: key(), session: session.to_owned(), by, from, what };
     loop {
       if self.ways.0.say(&line).is_ok() {
         while let Ok(Some(told)) = self.ways.1.hear() {

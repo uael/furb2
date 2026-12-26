@@ -216,7 +216,8 @@ pub(crate) struct Core {
   hello: Hello,
   sessions: BTreeMap<String, Session>,
   projects: BTreeMap<String, PathBuf>,
-  people: Vec<(String, String, May)>,
+  /// Each one with his project, or none for all, and his right. Who lost it stays with none, so that what he began ends also after a kill.
+  people: Vec<(String, String, Option<May>)>,
   faces: BTreeMap<u64, Face>,
   waits: BTreeMap<String, Waits>,
   /// When it looked last whether a setting or a kit changed.
@@ -284,11 +285,23 @@ impl Session {
   }
 
   /// Whether a change of a setting or a kit acts on it at once, and not when it wakes.
-  fn watched(&self) -> bool { !self.info.ended && (!self.faces.is_empty() || !matches!(self.phase, Phase::Away)) }
+  fn watched(&self) -> bool { !self.info.ended && (!self.faces.is_empty() || !matches!(self.phase, Phase::Away) || self.seeks()) }
+
+  /// Whether a reply of it still waits for the first word of a model.
+  fn seeks(&self) -> bool { self.stand.open.values().any(|open| open.kind == "reply" && !open.began) }
+
+  /// When its agent wants to be woken. One that was put away is woken only for a program that runs, as for who asked it since.
+  fn clock(&self) -> Option<f64> { self.stand.clock.filter(|_| !self.info.ended || !self.stand.running.is_empty()) }
+
+  /// The folder of its project by its last name.
+  fn place(&self) -> String { self.top.file_name().map_or_default(|top| top.to_string_lossy().into_owned()) }
+
+  /// Whether a name means it: its own, one that it bore before, or its own with the folder of its project behind an @.
+  fn bears(&self, name: &str) -> bool { self.info.name == name || self.stand.was.iter().any(|was| was == name) || name.rsplit_once('@').is_some_and(|(own, top)| own == self.info.name && top == self.place()) }
 
   /// When something comes due for it by itself.
   fn next(&self) -> Option<f64> {
-    let clock = if self.info.ended { None } else { self.stand.clock };
+    let clock = self.clock();
     match &self.phase {
       Phase::Busy => None,
       Phase::Away => clock,
@@ -329,7 +342,7 @@ fn word(text: &str) -> Word {
 
 impl Core {
   /// The sessions as the index holds them. Those that were at work go on at once.
-  pub(crate) fn new(hello: Hello, sessions: Vec<(Info, Stand, u32)>, projects: BTreeMap<String, PathBuf>, people: Vec<(String, String, May)>, seen: Option<Watched>) -> Self {
+  pub(crate) fn new(hello: Hello, sessions: Vec<(Info, Stand, u32)>, projects: BTreeMap<String, PathBuf>, people: Vec<(String, String, Option<May>)>, seen: Option<Watched>) -> Self {
     let (now, busy): (f64, Vec<String>) = (hello.now, sessions.iter().filter(|(.., opens)| (1..=TWICE).contains(opens)).map(|(info, ..)| info.id.clone()).collect());
     let sessions = sessions.into_iter().map(|(info, stand, opens)| {
       let why = format!("furb ended {opens} times in a row as it opened");
@@ -352,6 +365,7 @@ impl Core {
     for id in busy {
       core.steps(&id, true);
     }
+    core.ends();
     core
   }
 
@@ -363,7 +377,7 @@ impl Core {
 
   /// After how many seconds it looks again at the settings and the kits: soon while somebody is there or an agent is awake, and never when nobody would see it.
   fn watches(&self, now: f64) -> Option<f64> {
-    let awake = self.sessions.values().any(|one| matches!(one.phase, Phase::Busy | Phase::Ready { .. })) || self.faces.values().any(|face| now < face.here + HERE);
+    let awake = self.sessions.values().any(|one| matches!(one.phase, Phase::Busy | Phase::Ready { .. }) || one.seeks()) || self.faces.values().any(|face| now < face.here + HERE);
     if awake || self.limits.full { Some(WATCH) } else { (!self.faces.is_empty()).then_some(SELDOM) }
   }
 
@@ -398,6 +412,7 @@ impl Core {
         self.offers(now, OFFERS);
       }
       Happened::Left { face } => {
+        let seen = self.faces.get(&face).is_some_and(|face| face.here > 0.0);
         let who = self.faces.remove(&face).map(|face| {
           if face.here > 0.0 {
             self.gone.insert(face.who.clone(), now);
@@ -416,6 +431,13 @@ impl Core {
           }));
         }
         self.waits.retain(|_, one| one.whom != Whom::Face(face));
+        // A program that a command line ran ends with it. What a person began in a window goes on without that.
+        if !seen {
+          let cut: Vec<(String, String)> = self.sessions.iter().flat_map(|(id, one)| one.prints.iter().filter(|(_, (whom, _))| *whom == Whom::Face(face)).map(|(name, _)| (id.clone(), name.clone()))).collect();
+          for (id, name) in cut {
+            self.comes(&id, Came::new(json!(["run", format!("# furb\nstop({})", json!(name))])));
+          }
+        }
       }
       Happened::Line { whom, line } => self.line(&whom, line, now),
       Happened::Stepped { id, body, stepped } => self.stepped(&id, body, *stepped, now),
@@ -650,10 +672,10 @@ impl Core {
       Person { name: name.to_owned(), may, here: faces > 0, faces, gone: self.gone.get(name).copied().unwrap_or(0.0) }
     };
     let mut all = vec![person(&self.hello.you, May::Command)];
-    for (name, _, may) in &self.people {
+    for (name, may) in self.people.iter().filter_map(|(name, _, may)| Some((name, (*may)?))) {
       match all.iter_mut().find(|one| one.name == *name) {
-        Some(one) => one.may = one.may.max(*may),
-        None => all.push(person(name, *may)),
+        Some(one) => one.may = one.may.max(may),
+        None => all.push(person(name, may)),
       }
     }
     all
@@ -684,7 +706,7 @@ impl Core {
       if matches!(one.phase, Phase::Apart { .. }) {
         one.phase = Phase::Away;
         self.steps(&id, true);
-      } else if one.stand.clock.is_some_and(|clock| clock <= now) && !one.info.ended {
+      } else if one.clock().is_some_and(|clock| clock <= now) {
         self.comes(&id, Came::new(json!(["clock"])));
       } else if matches!(one.phase, Phase::Halted { .. }) {
         self.steps(&id, true);
@@ -740,10 +762,14 @@ impl Core {
     let Stepped { mut stand, rows, kept, refused: no, back, todo, unheard, commands: kits, halted } = stepped;
     one.heard.retain(|row| stand.outbox.remove(row));
     let gone: Vec<String> = one.stand.open.iter().filter(|(row, _)| back && !stand.open.contains_key(row)).map(|(row, open)| format!("{}{row}", open.kind)).collect();
+    let taken: Vec<(String, String)> = one.stand.asked.iter().filter(|(name, _)| back && !stand.asked.contains_key(*name)).map(|(name, key)| (name.clone(), key.clone())).collect();
     let other = one.stand.model != stand.model;
     let over = one.stand.open.iter().any(|(row, open)| open.kind == "reply" && !stand.open.contains_key(row));
     for name in gone {
       self.holds(id, "stop", &name);
+    }
+    for (name, asked) in taken {
+      self.answers(&format!("{id} stop {name}"), &asked, Value::Null, "its session went back to before this question");
     }
     let Some(one) = self.sessions.get_mut(id) else { return };
     let later = one.later.take();
@@ -767,17 +793,18 @@ impl Core {
     };
     let (mut refused, newer) = (Vec::new(), mem::take(&mut one.inbox));
     for came in unheard {
-      // Who speaks hears at once that it found no place. The end of a call waits for the next try.
-      match came.key {
-        Some(key) => refused.push(key),
-        None => one.inbox.push(came),
-      }
+      // Who speaks hears at once that it found no place. The end of a call waits for the next try, and so does an answer to this agent.
+      if came.key.as_ref().is_some_and(|key| came.kind() == "say" || self.waits.contains_key(key)) { refused.push(came) } else { one.inbox.push(came) }
     }
     one.inbox.extend(newer);
-    for key in refused {
-      if let Some(waits) = self.waits.remove(&key) {
-        self.tell(&waits.whom, Told::Refused { key: waits.key, why: halted.clone().unwrap_or_default() });
+    let name = one.info.name.clone();
+    for came in refused {
+      // A stop holds also while the agent cannot hear it: what it began ends, and it reads so once it goes on.
+      if came.kind() == "run" && came.text(1).ends_with("\nstop()") && let Some(one) = self.sessions.get(id) {
+        let runs = one.stand.open.iter().filter(|(_, open)| open.kind != "ask").map(|(row, open)| format!("{}{row}", open.kind)).filter(|name| one.started.contains(name));
+        self.acts.extend(runs.map(|name| Act::Stop { id: id.to_owned(), name, anew: None }));
       }
+      self.unheard(&name, &came, halted.as_deref().unwrap_or_default());
     }
     for (key, why) in no {
       if let Some(waits) = self.waits.remove(&key) {
@@ -791,12 +818,15 @@ impl Core {
     for call in todo {
       self.others(id, &call);
     }
+    if over {
+      // Who waits longer has a place before the next reply of this one.
+      self.places();
+    }
     self.begins(id);
     if other {
       self.renews(id);
     }
     if over {
-      self.places();
       // What it used is off the limit of its account.
       self.offers(now, OFFERS);
     }
@@ -815,6 +845,18 @@ impl Core {
     let ready: Vec<(f64, String)> = self.sessions.iter().filter_map(|(id, one)| if let Phase::Ready { since, .. } = one.phase { Some((since, id.clone())) } else { None }).collect();
     if ready.len() > MOST && let Some((_, oldest)) = ready.into_iter().min_by(|one, other| one.0.total_cmp(&other.0)) {
       self.rests(&oldest);
+    }
+  }
+
+  /// Tells who said something to a session that it did not hear it, and why: a face at once, an agent by the end of its question or by a word of furb.
+  fn unheard(&mut self, to: &str, came: &Came, why: &str) {
+    let Some(key) = &came.key else { return };
+    if let Some(waits) = self.waits.remove(key) {
+      self.tell(&waits.whom, Told::Refused { key: waits.key, why: why.to_owned() });
+    } else if came.kind() == "say" && let Some((from, name)) = key.split_once(' ') {
+      let why = format!("{to} did not hear it: {why}");
+      let said = if name.starts_with("ask") { json!(["done", name, null, why]) } else { json!(["say", "furb", format!("{why}. You said: {}", head(came.text(2), 200))]) };
+      self.comes(from, Came::keyed(key.clone(), said));
     }
   }
 
@@ -929,7 +971,7 @@ impl Core {
       let name = format!("{}{row}", open.kind);
       let Some(one) = self.sessions.get_mut(id) else { return };
       let model = one.stand.model.clone();
-      if open.kind == "reply" && self.full(&model) {
+      if open.kind == "reply" && !open.first && self.full(&model) {
         if let Some(one) = self.sessions.get_mut(id) {
           one.stuck.insert(name, Stuck { why: "as many agents work as the settings allow".to_owned(), until: None, tries: 0 });
         }
@@ -951,9 +993,12 @@ impl Core {
         one.stuck.remove(&name);
         self.acts.push(Act::Start { info: one.info.clone(), name, model });
       } else if !open.asks_people() && open.to != one.info.name {
-        let (from, kind) = (one.info.name.clone(), open.form.get("type").and_then(Value::as_str).unwrap_or("str").to_owned());
+        let kind = open.form.get("type").and_then(Value::as_str).unwrap_or("str").to_owned();
         match self.named(id, &open.to) {
-          Some(to) => self.comes(&to, Came::keyed(format!("{id} {name}"), json!(["say", format!("{from}.{name}"), format!("{}\n[{from} asks and waits for {kind}]", open.text), kind]))),
+          Some(to) => {
+            let from = self.called(id, &to);
+            self.comes(&to, Came::keyed(format!("{id} {name}"), json!(["say", format!("{from}.{name}"), format!("{}\n[{from} asks and waits for {kind}]", open.text), kind])));
+          }
           None => self.comes(id, Came::new(json!(["done", name, null, format!("nobody is named {:?}", open.to)]))),
         }
       }
@@ -965,9 +1010,9 @@ impl Core {
     let key = format!("{id} {}", call.row);
     match call.kind() {
       "say" => {
-        let Some(from) = self.sessions.get(id).map(|one| one.info.name.clone()) else { return };
         match self.named(id, call.text(1)) {
           Some(to) => {
+            let from = self.called(id, &to);
             let who = if call.text(2).is_empty() { from } else { format!("{from} about {}", call.text(2)) };
             self.comes(&to, Came::keyed(key, json!(["say", who, call.text(3)])));
           }
@@ -1019,7 +1064,13 @@ impl Core {
     if !self.sessions.get(id).is_some_and(|one| one.leaves.is_some() && !matches!(one.phase, Phase::Busy)) {
       return;
     }
-    let Some(Session { info, stand, faces, leaves: Some((whom, key)), .. }) = self.sessions.remove(id) else { return };
+    let Some(Session { info, stand, faces, inbox, prints, leaves: Some((whom, key)), .. }) = self.sessions.remove(id) else { return };
+    for came in &inbox {
+      self.unheard(&info.name, came, "its session was removed");
+    }
+    for (whom, key) in prints.into_values() {
+      self.tell(&whom, Told::Refused { key, why: "its session was removed".to_owned() });
+    }
     for (name, asked) in stand.asked {
       self.answers(&format!("{id} stop {name}"), &asked, Value::Null, "its session was removed");
     }
@@ -1053,9 +1104,20 @@ impl Core {
     }
     let begun = !one.started.insert(name.to_owned());
     if open.kind == "ask" && !open.asks_people() {
-      let ask = json!(format!("{}.{name}", one.info.name));
-      if begun && let Some(to) = self.named(id, &open.to) {
-        self.comes(&to, Came::new(json!(["run", format!("# {}\n{kind}({ask})", self.sessions.get(id).map_or_default(|one| one.info.name.clone()))])));
+      // There it bears the name with which it came, whoever has another one by now. One that nobody heard yet is heard no more.
+      let key = format!("{id} {name}");
+      let there = self.sessions.iter().find_map(|(to, one)| Some((to.clone(), one.stand.asked.iter().find(|(_, asked)| **asked == key)?.0.clone())));
+      let there = there.or_else(|| self.named(id, &open.to).map(|to| (to.clone(), format!("{}.{name}", self.called(id, &to)))));
+      if begun && let Some((to, ask)) = there {
+        let who = self.called(id, &to);
+        let Some(one) = self.sessions.get_mut(&to) else { return };
+        let came = one.inbox.len();
+        one.inbox.retain(|came| kind != "stop" || came.key.as_ref() != Some(&key));
+        if one.inbox.len() == came {
+          // When nobody else spoke there since, all that it does is for this question.
+          let all = if kind == "stop" && one.stand.spoke.0 == id { "\nstop()" } else { "" };
+          self.comes(&to, Came::new(json!(["run", format!("# {who}\n{kind}({}){all}", json!(ask))])));
+        }
       }
     } else if begun && open.kind != "ask" {
       self.acts.push(if kind == "stop" { Act::Stop { id: id.to_owned(), name: name.to_owned(), anew: None } } else { Act::Hold { id: id.to_owned(), name: name.to_owned(), on: kind == "pause" } });
@@ -1072,9 +1134,57 @@ impl Core {
       return Some(name.to_owned());
     }
     let project = self.sessions.get(near).map(|one| &one.info.project);
+    Self::best(name, project, self.sessions.values().filter(|one| one.bears(name)))
+  }
+
+  fn best<'a>(name: &str, project: Option<&String>, all: impl Iterator<Item = &'a Session>) -> Option<String> {
     let rank = |one: &Session| (one.info.name == name, Some(&one.info.project) == project, !one.info.ended);
-    let fits = self.sessions.values().filter(|one| one.info.name == name || one.stand.was.iter().any(|was| was == name));
-    fits.max_by(|one, other| rank(one).cmp(&rank(other)).then(one.info.born.total_cmp(&other.info.born))).map(|one| one.info.id.clone())
+    all.max_by(|one, other| rank(one).cmp(&rank(other)).then(one.info.born.total_cmp(&other.info.born))).map(|one| one.info.id.clone())
+  }
+
+  /// The session that a line means. A name that a person gives in a folder is one of the project there, and reaches no other project in silence.
+  fn meant(&self, who: &str, near: &str, from: Option<&Path>, name: &str) -> Result<String, String> {
+    let nobody = || format!("no session is named {name:?}");
+    if self.sessions.contains_key(near) || self.sessions.contains_key(name) || name.contains('@') {
+      return self.named(near, name).ok_or_else(nobody);
+    }
+    let all: Vec<&Session> = self.sessions.values().filter(|one| one.bears(name)).collect();
+    let project = from.map_or_else(|| all.first().map(|one| &one.info.project), |from| self.project(from));
+    let here = |one: &Session| Some(&one.info.project) == project;
+    let sure = if from.is_some() { all.iter().any(|one| here(one)) } else { all.iter().all(|one| here(one)) };
+    Self::best(name, project, all.iter().copied().filter(|one| sure && here(one))).ok_or_else(|| {
+      let others: BTreeSet<String> = all.iter().filter(|one| self.right(who, &one.info.project).is_some()).map(|one| format!("{}@{}", one.info.name, one.place())).collect();
+      if others.is_empty() { nobody() } else { format!("no session of this project is named {name:?}. Say whom you mean: {}", Vec::from_iter(others).join(", ")) }
+    })
+  }
+
+  /// The name of a session for another one: in another project its folder stands behind it, since one of the same name can be there too.
+  fn called(&self, id: &str, to: &str) -> String {
+    let Some(one) = self.sessions.get(id) else { return String::new() };
+    if self.sessions.get(to).is_none_or(|to| to.info.project == one.info.project) { one.info.name.clone() } else { format!("{}@{}", one.info.name, one.place()) }
+  }
+
+  /// Ends what somebody began who has no right to it any more: what he ran, what he asked, what his own sessions do, and what his words began where nobody spoke after him.
+  fn ends(&mut self) {
+    let lost = |who: &str, project: &str, takes: May| self.people.iter().any(|(name, ..)| name == who) && self.right(who, project) < Some(takes);
+    let mut stops: Vec<(String, String)> = Vec::new();
+    for (id, one) in self.sessions.iter().filter(|(_, one)| !one.stand.open.is_empty() || !one.stand.running.is_empty()) {
+      let (stand, project) = (&one.stand, one.info.project.as_str());
+      if lost(&self.person(id), project, May::Command) || lost(&stand.spoke.0, project, May::Speak) {
+        stops.push((id.clone(), "stop()".to_owned()));
+        continue;
+      }
+      let runs = stand.open.iter().filter(|(_, open)| lost(&open.whose, project, May::Command)).map(|(row, open)| format!("{}{row}", open.kind));
+      let asks = stand.asked.iter().filter(|(name, key)| stand.owes.contains(name) && lost(key.split(' ').next().unwrap_or_default(), project, May::Speak)).map(|(name, _)| name.clone());
+      let hands = stand.hands.iter().filter(|(_, who)| lost(who, project, May::Command)).map(|(name, _)| name.clone());
+      let names: BTreeSet<String> = runs.chain(asks).chain(hands).map(|name| format!("stop({})", json!(name))).collect();
+      if !names.is_empty() {
+        stops.push((id.clone(), Vec::from_iter(names).join("\n")));
+      }
+    }
+    for (id, code) in stops {
+      self.comes(&id, Came::new(json!(["run", format!("# {}\n{code}", self.hello.you)])));
+    }
   }
 
   /// A name that no other session of the project has.
@@ -1090,7 +1200,7 @@ impl Core {
 
   /// What somebody may do in a project, and with an empty one in all of them.
   fn right(&self, who: &str, project: &str) -> Option<May> {
-    let own = || self.people.iter().filter(|(name, of, _)| name == who && (of.is_empty() || of == project)).map(|(.., may)| *may).max();
+    let own = || self.people.iter().filter(|(name, of, _)| name == who && (of.is_empty() || of == project)).filter_map(|(.., may)| *may).max();
     if who == self.hello.you { Some(May::Command) } else { own() }
   }
 
@@ -1108,7 +1218,7 @@ impl Core {
     if who == self.hello.you {
       return Ok(());
     }
-    let anywhere = project.is_empty() && what.takes() == May::Read && self.people.iter().any(|(name, ..)| name == who);
+    let anywhere = project.is_empty() && what.takes() == May::Read && self.people.iter().any(|(name, _, may)| name == who && may.is_some());
     match self.right(who, project).or(anywhere.then_some(May::Read)) {
       Some(own) if own >= what.takes() && !what.owners() => Ok(()),
       Some(_) => Err(format!("{who} may not do that here. {} can allow it", self.hello.you)),
@@ -1135,20 +1245,19 @@ impl Core {
       Whom::Call(id, _) => Some(id.clone()),
       Whom::Face(_) | Whom::Gone(_) => self.named("", &line.by).filter(|_| face == self.hello.you),
     };
+    // One of another machine says its name and that of the machine, and is an agent here too.
+    let afar = Some(line.by.clone()).filter(|by| agent.is_none() && by.find('@').is_some_and(|at| at > 0));
     let person = agent.as_ref().map_or(face, |id| self.person(id));
-    let who = agent.as_ref().and_then(|id| self.sessions.get(id)).map_or_else(|| person.clone(), |one| one.info.name.clone());
-    let near = agent.clone().unwrap_or_default();
-    let session = if line.session.is_empty() { agent } else { self.named(&near, &line.session) };
-    if session.is_none() && !line.session.is_empty() {
-      return Err(format!("no session is named {:?}", line.session));
-    }
+    let who = agent.as_ref().and_then(|id| self.sessions.get(id)).map(|one| one.info.name.clone()).or_else(|| afar.clone()).unwrap_or_else(|| person.clone());
+    let near = agent.clone().or(afar).unwrap_or_default();
+    let session = if line.session.is_empty() { agent } else { Some(self.meant(&person, &near, line.from.as_deref(), &line.session)?) };
     let project = match &line.what {
       What::Begin { folder, .. } if session.is_none() => self.project(folder).cloned().unwrap_or_default(),
       _ => session.as_ref().and_then(|id| self.sessions.get(id)).map_or_default(|one| one.info.project.clone()),
     };
     self.may(&person, &project, &line.what)?;
     // A yes, a right and an answer to people come from a person, whatever his agents may do for him. A command of his is a program that he runs in one.
-    let his = matches!(whom, Whom::Call(id, name) if self.sessions.get(id).and_then(|one| one.stand.open.get(&row_of(name)?)).is_some_and(|open| open.his));
+    let his = matches!(whom, Whom::Call(id, name) if self.sessions.get(id).and_then(|one| one.stand.open.get(&row_of(name)?)).is_some_and(|open| !open.whose.is_empty()));
     if !near.is_empty() && !his && (matches!(line.what, What::Allow { .. } | What::Answer { .. }) || matches!(&line.what, What::Set { name, .. } if name == "trust")) {
       return Err("only a person can say that, by a line of his own".to_owned());
     }
@@ -1203,16 +1312,23 @@ impl Core {
         if !name.starts_with("ask") || !open.is_none_or(Open::asks_people) {
           return Err(format!("{name} is no question to people"));
         }
+        let to = open.map_or_default(|open| open.to.clone());
+        if !matches!(to.as_str(), "" | "@people") && to != person {
+          return Err(format!("{name} is for {to} to answer"));
+        }
+        if person != self.hello.you {
+          self.comes(&id, Came::tells(&format!("{person} answers {name}")));
+        }
         let error = if refused.is_empty() { Value::Null } else { Value::String(refused) };
         self.speaks(&id, whom, key, full, json!(["done", name, value, error]), false, false);
       }
       What::Begin { folder, name, model, copy } => {
         // An agent names a folder from where it works.
         let folder = self.sessions.get(&near).filter(|_| !folder.as_os_str().is_empty()).map(|one| one.info.folder.join(&one.stand.cwd).join(&folder).components().collect()).unwrap_or(folder);
-        let mut info = Info { id: digest(full.as_bytes()).chars().take(16).collect(), name, model, project: String::new(), folder, by: if near.is_empty() { who } else { near }, born: now, ended: false };
+        let mut info = Info { id: digest(full.as_bytes()).chars().take(16).collect(), name, model, project: String::new(), folder, by: if self.sessions.contains_key(&near) { near } else { person.clone() }, born: now, ended: false };
         let copy = match copy {
           Some((name, row)) => {
-            let of = self.named(&info.by, &name).ok_or_else(|| format!("no session is named {name:?}"))?;
+            let of = self.meant(&person, &info.by, line.from.as_deref(), &name)?;
             if let Some(one) = self.sessions.get(&of) {
               info.name = if info.name.is_empty() { one.info.name.clone() } else { info.name };
               info.model = if info.model.is_empty() { one.stand.model.clone() } else { info.model };
@@ -1248,8 +1364,10 @@ impl Core {
       }
       What::Allow { who, may, project: here } => {
         let project = if here { project } else { String::new() };
+        // Each agent that somebody used within a week reads it with its next reply, and none is woken for it.
+        let had: Vec<(String, Option<May>)> = self.sessions.iter().filter(|(_, one)| !one.info.ended && now < one.stand.last + WEEK).map(|(id, one)| (id.clone(), self.right(&who, &one.info.project))).collect();
         self.people.retain(|(name, of, _)| (name, of) != (&who, &project));
-        self.people.extend(may.map(|may| (who.clone(), project.clone(), may)));
+        self.people.push((who.clone(), project.clone(), may));
         // A lost right acts at once, also on what he looks at.
         let blind: Vec<String> = self.sessions.iter().filter(|(_, one)| self.right(&who, &one.info.project).is_none()).map(|(id, _)| id.clone()).collect();
         for (face, _) in self.faces.iter().filter(|(_, one)| one.who == who) {
@@ -1258,7 +1376,14 @@ impl Core {
             self.acts.push(Act::Tell { face: *face, told: Told::Removed(id.clone()) });
           }
         }
+        for (id, had) in had {
+          let has = self.sessions.get(&id).and_then(|one| self.right(&who, &one.info.project));
+          if has != had {
+            self.comes(&id, Came::tells(&has.map_or_else(|| format!("{who} has no right here any more"), |may| format!("{who} has the right to {} here from now on", json!(may).as_str().unwrap_or_default()))));
+          }
+        }
         self.acts.push(Act::Allow { who, project, may });
+        self.ends();
         self.tell(whom, Told::Kept { key, row: 0 });
       }
       What::Login { .. } | What::Types { .. } if matches!(whom, Whom::Call(..)) => return Err("a person signs in, by /login or `furb login`".to_owned()),

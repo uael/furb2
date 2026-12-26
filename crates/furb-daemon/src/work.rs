@@ -32,8 +32,8 @@ impl Came {
   pub(crate) fn keyed(key: String, said: Value) -> Self { Self { key: Some(key), ..Self::new(said) } }
   /// A word of furb that the agent reads with its next reply, and that wakes it for none.
   pub(crate) fn tells(text: &str) -> Self { Self::new(json!(["set", format!("tell('furb', {})", json!(text))])) }
-  fn kind(&self) -> &str { self.said.first().and_then(Value::as_str).unwrap_or_default() }
-  fn text(&self, at: usize) -> &str { self.said.get(at).and_then(Value::as_str).unwrap_or_default() }
+  pub(crate) fn kind(&self) -> &str { self.said.first().and_then(Value::as_str).unwrap_or_default() }
+  pub(crate) fn text(&self, at: usize) -> &str { self.said.get(at).and_then(Value::as_str).unwrap_or_default() }
 }
 
 /// The living part of a session.
@@ -485,7 +485,7 @@ fn opens(on: On<'_>, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<
       queue.push_front(Came::new(json!(["done", format!("{}{row}", open.kind), null, format!("it runs in {} alone, of which you are a copy", stand.name)])));
     }
     queue.push_front(Came::new(json!(["set", format!("me.name, me.model = {}, {}", json!(info.name), json!(if info.model.is_empty() { &stand.model } else { &info.model }))])));
-    gives.stand = Stand { name: info.name.clone(), was: Vec::new(), ..stand };
+    gives.stand = Stand { name: info.name.clone(), was: Vec::new(), first: String::new(), said: None, spoke: Default::default(), ..stand };
     return Ok(body);
   }
   // What a birth that failed left behind would begin it a second time, with nothing of what came between.

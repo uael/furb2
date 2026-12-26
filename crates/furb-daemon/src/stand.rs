@@ -37,6 +37,10 @@ pub(crate) struct Stand {
   pub(crate) open: BTreeMap<i64, Open>,
   /// The rows of what others have still to hear.
   pub(crate) outbox: BTreeSet<i64>,
+  /// Who spoke to it last, a person or the id of a session, and in which row.
+  pub(crate) spoke: (String, i64),
+  /// Whose hand each program is that a person ran, while it runs.
+  pub(crate) hands: BTreeMap<String, String>,
   /// The key with which each ask came that it owes, by its name.
   pub(crate) asked: BTreeMap<String, String>,
   /// The kits that it loaded by itself.
@@ -84,8 +88,10 @@ pub(crate) struct Open {
   pub(crate) began: bool,
   /// Whether it was paused before it began, as one for which somebody has to say yes. It begins with its `resume`.
   pub(crate) waits: bool,
-  /// Whether a person brought it by his own line: a program that he ran, and each call of that.
-  pub(crate) his: bool,
+  /// The person who brought it by his own line, as a program that he ran and each call of that, or nothing for what an agent does.
+  pub(crate) whose: String,
+  /// Whether it is the first reply to the words of a person, which waits for no place.
+  pub(crate) first: bool,
 }
 
 /// The beginning of a text with its line ends, at most so many characters.
@@ -117,7 +123,8 @@ impl Open {
       form,
       began: false,
       waits: false,
-      his: false,
+      whose: String::new(),
+      first: false,
       limit: (call.kind() == "bash").then(|| call.said.get(3).and_then(Value::as_f64)).flatten(),
     }
   }
@@ -156,6 +163,9 @@ impl Stand {
       self.last = event.at;
     }
     self.row = step.calls.last().unwrap_or(event).row;
+    if event.kind() == "say" && event.text(1) != "furb" && !event.text(1).contains(" to @") {
+      self.spoke = (event.key.as_deref().and_then(|key| key.split(' ').next()).unwrap_or_default().to_owned(), event.row);
+    }
     match event.kind() {
       "say" if event.text(1).starts_with('@') => {
         self.asked.extend(event.key.clone().filter(|_| event.said.len() > 3).map(|key| (event.text(1).to_owned(), key)));
@@ -205,12 +215,16 @@ impl Stand {
         }
         kind if TOLD.contains(&kind) => {}
         kind => {
+          let mut open = Open::new(call);
           if kind == "reply" {
+            open.first = self.spoke.0.starts_with('@') && self.spoke.1 > self.read;
             (self.read, self.reply) = (event.row, call.name());
             self.words.clear();
           }
-          let mut open = Open::new(call);
-          open.his = if kind == "run" { event.kind() == "run" && event.key.as_deref().is_some_and(|key| key.starts_with('@')) } else { row_of(&open.by).and_then(|row| self.open.get(&row)).is_some_and(|one| one.his) };
+          if kind == "run" && event.kind() == "run" && let Some(who) = event.key.as_deref().and_then(|key| key.split(' ').next()).filter(|who| who.starts_with('@')) {
+            self.hands.insert(call.name(), who.to_owned());
+          }
+          open.whose = self.hands.get(if kind == "run" { call.name() } else { open.by.clone() }.as_str()).cloned().unwrap_or_default();
           self.open.insert(call.row, open);
         }
       }
@@ -228,6 +242,7 @@ impl Stand {
       let begun = row_of(name).and_then(|row| self.open.get(&row)).map(|one| one.since);
       (name.clone(), self.running.get(name).copied().or(begun).unwrap_or(event.at))
     }).collect();
+    self.hands.retain(|name, _| self.running.contains_key(name) || row_of(name).is_some_and(|row| self.open.contains_key(&row)));
     (self.owes, self.held, self.clock) = (said.asks.clone(), said.held.clone(), said.clock);
     if self.does() != was || self.since == 0.0 {
       self.since = event.at;

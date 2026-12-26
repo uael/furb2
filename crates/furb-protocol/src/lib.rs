@@ -36,6 +36,9 @@ pub struct Line {
   /// The session whose agent says it, for `furb say` in a command of an agent. It has the rights of that agent.
   #[serde(default, skip_serializing_if = "String::is_empty")]
   pub by: String,
+  /// The folder from which a person says it, so that a name means a session of the project there.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub from: Option<PathBuf>,
   /// What it wants.
   #[serde(flatten)]
   pub what: What,
@@ -1017,7 +1020,7 @@ pub fn join(home: &Home, program: &Path) -> Result<(Mouth, Ears)> {
 fn as_other(mut mouth: Mouth, mut ears: Ears) -> Result<(Mouth, Ears)> {
   if let Some(who) = env::var("FURB_AS").ok().filter(|who| !who.is_empty()) {
     let own = key();
-    mouth.say(&Line { key: own.clone(), session: String::new(), by: String::new(), what: What::As { who } })?;
+    mouth.say(&Line { key: own.clone(), session: String::new(), by: String::new(), from: None, what: What::As { who } })?;
     loop {
       match ears.hear()? {
         Some(Told::Kept { key, .. }) if key == own => break,

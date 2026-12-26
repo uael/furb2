@@ -402,7 +402,7 @@ impl Site {
   pub(crate) fn env(&self, info: &Info) -> Vec<(String, String)> {
     let mut all = vec![("FURB_HOME", self.home.0.display().to_string()), ("FURB_ROOT", self.root().display().to_string()), ("FURB", self.program().unwrap_or_else(|_| self.program.clone()).display().to_string()), ("PATH", self.path().to_owned())];
     if !info.id.is_empty() {
-      all.extend([("FURB_SESSION", info.id.clone()), ("FURB_PROJECT", self.private(&info.project).display().to_string()), ("TMPDIR", self.folder(&info.id).join("tmp").display().to_string())]);
+      all.extend([("FURB_SESSION", info.id.clone()), ("FURB_NAME", info.name.clone()), ("FURB_PROJECT", self.private(&info.project).display().to_string()), ("TMPDIR", self.folder(&info.id).join("tmp").display().to_string())]);
     }
     // Many commit in one folder, and two that pack its objects at once took commits away. So no command packs by itself, unless the person set these.
     if env::var_os("GIT_CONFIG_COUNT").is_none() {
@@ -806,18 +806,14 @@ impl Index {
   }
 
   /// Who has which right in which project. An empty project stands for each one.
-  pub(crate) fn people(&self) -> Result<Vec<(String, String, May)>> {
+  pub(crate) fn people(&self) -> Result<Vec<(String, String, Option<May>)>> {
     let mut look = self.0.prepare("select name, project, may from person")?;
     let rows = look.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get::<_, String>(2)?)))?;
-    Ok(rows.filter_map(|row| row.ok().and_then(|(name, project, may)| Some((name, project, serde_json::from_value(Value::String(may)).ok()?)))).collect())
+    Ok(rows.filter_map(|row| row.ok().map(|(name, project, may)| (name, project, serde_json::from_value(Value::String(may)).ok()))).collect())
   }
 
   pub(crate) fn allow(&self, who: &str, project: &str, may: Option<May>) -> Result<()> {
-    self.0.execute("delete from person where name = ? and project = ?", [who, project])?;
-    if let Some(may) = may {
-      let may = json!(may);
-      self.0.execute("insert into person(name, project, may, gone) values(?, ?, ?, 0)", params![who, project, may.as_str().unwrap_or_default()])?;
-    }
+    self.0.execute("insert or replace into person(name, project, may, gone) values(?, ?, ?, 0)", params![who, project, json!(may).as_str().unwrap_or_default()])?;
     Ok(())
   }
 }
