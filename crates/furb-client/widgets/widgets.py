@@ -298,7 +298,7 @@ def controlled(below, s):
   of_ = ended if s.sort == "stop" else [b for b in map(s.talk.acts.get, s.names) if b and b.by]
   what = ", ".join("the question" if b.kind == "ask" else worded(b, 60).partition(" ")[2] for b in of_[:3]) + f" and {len(of_) - 3} more" * (len(of_) > 3) or ("the program" if s.text in s.talk.acts else s.text or "all that ran" if s.sort == "stop" else "the agent")
   then = "" if s.text or s.sort == "resume" or s.sort == "pause" and of_ or who != "You" else "  It waits for you" if s.sort == "stop" else "  What runs may end, and nothing new begins"
-  return column("", text((f"{who} {dict(stop='stopped', pause='paused', resume='resumed')[s.sort]} ", "dim"), (what, "dim"), (then, "faint"), lead=icon({"stop": "stopped", "pause": "paused", "resume": "next"}[s.sort]), right=[(clock(s.at), "faint")], left=2, inset=2))
+  return column("", text((f"{who} {dict(stop='stopped', pause='paused', resume='resumed')[s.sort]} ", "dim"), (short(what, max(24, me.width - 30 - len(who + then))), "dim"), (then, "faint"), lead=icon({"stop": "stopped", "pause": "paused", "resume": "next"}[s.sort]), right=[(clock(s.at), "faint")], left=2, inset=2))
 
 # The programs of an agent.
 
@@ -367,7 +367,15 @@ def detail(b):
   most = WHOLE if folds.get(f"{b.by}|{b.name}") or folds.get(f"{b.by}|{b.line}") else TAIL
   return column(*[text((f"… {len(rows) - most} lines above", "faint"))] * (len(rows) > most), *[text(r, role="code") for r in rows[-most:]])
 def sort_of(b): return VERBS.get(b.words[0]["do"] if b.kind == "furb" else b.kind, (b.kind, "call"))
-def bared(command): return re.sub(r"^\s*(?:#[^\n]*\n|cd \S+ *(?:&&|;|\n) *|export \S+ *(?:&&|;|\n) *|\w+=\S* +)+", "", command) or command  # without how it got there
+VALUE = r"""(?:\$\((?:[^()]|\((?:[^()]|\([^()]*+\))*+\))*+(?:\)|\Z)|"(?:[^"\\]|\\.)*+"|'[^']*+'|[^\s;&|()"'])*+"""
+LEADS = re.compile(rf"\s*(?:#[^\n]*(?:\n|\Z)|(?:cd|export|set) {VALUE}(?: *(?:&&|;|\n)|\s*\Z)|(?P<name>\w+)=(?P<value>{VALUE})(?:\s*(?:&&|;|\n)|\s+|\Z)|(?P<loop>while|until|for)\b[^\n;]*[;\n]\s*do\b)\s*")  # one that somebody cut short can end in the middle of a value
+def bared(command):
+  """What a command does, without how it got there: the folder, the names that it sets, and the loop around it."""
+  at, looped = 0, False
+  while m := LEADS.match(command, at):
+    at, looped = m.end(), looped or bool(m["loop"])
+    if looped and (does := re.match(r"\$\((?!\()(.+?)(\))?\Z", m["value"] or "", re.S)): return bared(does[1]) if does[2] or " " in does[1] else "a loop"  # which keeps what its work gave
+  return command[at:] or command
 def worded(b, most=90):
   """A call in the words of a row."""
   verb, thing = sort_of(b)

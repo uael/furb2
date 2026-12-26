@@ -453,6 +453,7 @@ def standing(below):
   if does == "asks": again(1 - me.now % 1); return [("Waiting", "dim"), ago(begun), ("  for an answer that you put off", "dim")]
   if end is not None and does == "rests": return [("Done", "dim"), *[(f" {seconds(end - begun)}", "faint")] * (end - begun >= 1), (f"  {clock(end)}", "faint")]
   again(1 - me.now % 1)
+  if own_ := [b for b in running() if b.kind == "bash" and b.by]: why = worded(own_[-1], max(24, me.width // 3)).partition(" ")[2]
   if does == "waits": return [("Paused", "warn") if s.get("held") else ("Waiting", "dim"), ago(begun), (f"  {'' if s.get('held') else 'for '}{why}" if why else "", "dim")]
   writes_ = [a for a in running() if a.kind == "reply" and a.wrote is None]
   if stuck := next((a.runs["stuck"] for a in writes_ if a.runs.get("stuck")), None): return [("Stuck", "warn"), ago(writes_[0].at), (f"  {short(stuck['why'], 60)}", "dim")]
