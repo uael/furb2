@@ -48,6 +48,6 @@ When it is red, first see whether the commit before yours is red too. One that f
 
 - Say the question and the number that would change your decision, before you run anything.
 - Put a case whose answer you know through the same code first. When what you count is a part, name what the number leaves out before you say it.
-- Compare two builds in turn, on one machine and in the same minutes, on the real size: a log of weeks, and not a new one. Give the median and the worst.
+- Compare two builds in turn, on one machine and in the same minutes, on the real size: a log of weeks, and not a new one. Give the median and the worst. While others fill the machine the clock says little: divide the time of the processor, `ps -o time= -p PID` before and after, by 200 steps.
 - Before you call something unused, find a known use by the same search, and look where people used it for years.
 - Look at the profile before you make something faster, and take away work before you speed it up.
