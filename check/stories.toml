@@ -586,7 +586,7 @@ gone part-0.md
 press 8 files
 see part-0.md
 menu part-0.md
-see copy its path'''
+see Copy its path'''
 one-row = '''client window 2 | All work between two answers is one row that says what it was for, and one that failed leads to the program that went on
 model # Look around\nprint(await bash("echo one"))
 model # Prove it\nawait bash("sh test.sh")
@@ -1745,6 +1745,8 @@ narrow = '''client window 6 | In a narrow window each panel has the look and the
 file ../h/kits/more/kit.toml title = "More"\nabout = "Two more hints"\ndefault = true\n
 file ../h/kits/more/window.py @draws("hints")\ndef _(below): return [*below(), ("ctrl+space", "dictates"), ("alt+enter", "after the work")]
 open 150x40
+send First
+see/15 heard: First
 see after the work
 size 70x28
 see / commands
@@ -2026,10 +2028,10 @@ window 1
 send /sessions
 see Search sessions
 menu blue moon
-see archive
-see remove
-see rename
-press archive
+see Archive
+see Remove
+see Rename
+press Archive
 see Archived'''
 trash = '''core real 5 | A session that he removes goes with all its files to the trash of his system, and no empty row stays
 say Hello
@@ -2111,7 +2113,7 @@ see heard: The red door
 window 1
 see blue moon
 menu blue moon
-press archive
+press Archive
 gone blue moon
 send /sessions
 see Archived
