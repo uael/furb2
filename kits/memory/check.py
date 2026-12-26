@@ -1,12 +1,12 @@
 """The laws of the kit memory, each with its planted fault"""
 from kit import prove
 
-FILES = {"AGENTS.md": "Root rule @more.md", "more.md": "Imported rule", "CLAUDE.md": "@AGENTS.md", "deep/AGENTS.md": "Deep rule", "deep/er/AGENTS.md": "Deeper rule", "deep/er/a.txt": "one\ntwo\n"}
+FILES = {"AGENTS.md": "Root rule @more.md", "more.md": "Imported rule", "CLAUDE.md": "@AGENTS.md", "home/.agents/AGENTS.md": "His rule", "deep/AGENTS.md": "Deep rule", "deep/er/AGENTS.md": "Deeper rule", "deep/er/a.txt": "one\ntwo\n"}
 
 def begins(w):
-  """The rules of the folder stand at the start with what they import, each once, and those below by name"""
+  """The rules of the person and of the folder stand at the start with what they import, each once, and nothing of those below"""
   past = w.past("first")
-  assert past.count("Root rule") == past.count("Imported rule") == 1 and "Deep rule" not in past and "too: deep, deep/er" in past, past
+  assert past.count("Root rule") == past.count("Imported rule") == past.count("His rule") == 1 and "eep" not in past, past
 
 def whole(w):
   """Each file comes once and whole, also long ones while somebody speaks and a call ends at the birth"""
@@ -21,25 +21,25 @@ def whole(w):
   assert past.count("The end of AGENTS.md") == past.count("The end of CLAUDE.md") == 1 and "The first and last" not in past and "already" not in past, len(past)
 
 def holds(w):
-  """The first write in a folder waits with its program until the agent has read the rules of the nearest one, then it goes by itself, and a stop ends it"""
-  got, there = w.go("await write('deep/er/b.txt', 'x')\nprint('written', 'now')"), w.folder / "deep/er/b.txt"
-  assert "Deeper rule" in got and "Deep rule" not in got and "goes by itself" in got and not there.exists() and w.replies(), got
+  """However many projects lie below, the first writes in them wait with their program, by one look, until the agent has read the rules nearest to each, once. Then they go by themselves, or a stop ends one. In its own folder none waits"""
+  for n in range(120): w.put(f"own/p{n:03}/AGENTS.md", f"Rule {n}.")
+  w.go("forget()")
+  w.go("await read('deep/AGENTS.md', span())")
+  look, looks, there = w.do_look, [], lambda: {one.parent.name for one in w.folder.rglob("x")}
+  w.do_look = lambda *words: looks.append(1) or look(*words)
+  got = w.go("for at in '.', 'deep': await write(at + '/x', 'x')\nawait asyncio.gather(*[write(at + '/x', 'x') for at in ('deep/er', *(f'own/p{n}/a/b/c' for n in range(100, 120)))])\nprint('written', 'now')")
+  assert there() == {w.folder.name, "deep"} and "Rule 119." in got and "Deeper rule" in got and "own" not in w.past("first") and len(looks) == 2 and w.replies(), (there(), looks, got)
   w.go("later = 1")
-  assert there.exists() and "written now" in w.past(), w.past()
-  w.go("await write('deep/c.txt', 'x')")
-  [id] = [id for id in w.state["held"]]
-  w.go(f"stop({id!r})")
-  assert "Deep rule" in w.past() and not (w.folder / "deep/c.txt").exists() and not w.state["held"], w.past()
-
-def knows(w):
-  """A write waits for no rules that the agent has read"""
-  w.go("await read('deep/er/AGENTS.md', span())")
-  w.go("await write('deep/er/b.txt', 'x')")
-  assert (w.folder / "deep/er/b.txt").exists() and w.past().count("Deeper rule") == 1, w.past()
+  assert "written now" in w.past()
+  w.go("await write('own/p119/a/x', 'x')\nme.cwd = 'own/p000'\nawait write('x', 'x')")
+  w.go(f"stop({[*w.state['held']][0]!r})")
+  past = w.past()
+  assert there() == {w.folder.name, "deep", "er", "a", "c"} and not w.state["held"] and [past.count(one) for one in ("Deep rule", "Deeper rule", "Rule 119.", "Rule 0.")] == [1] * 4, past
 
 def stays(w):
   """After a compact the rules stand there once and as they are now, also of a folder where the agent wrote and where it works"""
-  holds(w)
+  w.go("await write('deep/er/b.txt', 'x')")
+  w.go("later = 1")
   w.put("AGENTS.md", "New rule")
   for step in "forget()", f"me.cwd = {str(w.folder / 'deep/er')!r}\nforget()":
     w.go(step)
@@ -62,23 +62,19 @@ def changes(w):
   assert "It changed" not in w.go("@Hello again"), w.past()
 
 def few(w):
-  """What a turn shows of changes has 4,000 letters, the smallest first, and names the rest"""
+  """What a turn shows of changes has 4,000 letters, the smallest first, and names the rest, and none of a file that a cut took away"""
   for n in range(50): w.put(f"many/{n}.txt", "one\n")
   w.go("await asyncio.gather(*[read(f'many/{n}.txt', span()) for n in range(50)])")
   for n in range(50): w.put(f"many/{n}.txt", f"{n} is new\n" * (300 if n == 7 else 20))
   got = w.go("@Hello")
   assert 2000 < len(got) < 6000 and "8 is new" in got and "7 is new\n+7 is new" not in got and "many/7.txt" in got.partition("Changed too")[2], (len(got), got[-900:])
   assert "is new" not in w.go("@Go on")
-
-def cut(w):
-  """Of a file that the agent has no more before it after a cut no change is told"""
-  w.go("t = await read('deep/er/a.txt', span())")
   w.go("forget()")
-  w.put("deep/er/a.txt", "one\n2\n")
-  assert "+2" not in w.go("@Hello"), w.past()
+  w.put("many/1.txt", "It is new")
+  assert "is new" not in w.go("@Hello"), w.past()
 
-def late(w):
-  """A look that began before the agent wrote tells its own change to nobody"""
+def beside(w):
+  """What somebody else wrote at other lines of a file while the agent wrote it comes with that write, and its own change never, also after a look that began before"""
   w.put("a.txt", "one\ntwo\n")
   w.go("t = await read('a.txt', span())")
   w.say("Hello")
@@ -86,35 +82,20 @@ def late(w):
   w.end(w.last("write"))
   w.settle()
   assert (w.folder / "a.txt").read_text() == "1\ntwo\n" and "It changed" not in w.past(), w.past()
-
-def soon(w):
-  """While the agent works a rule that somebody changed or took away is told within a minute"""
-  w.go("await bash('true')")
-  w.put("more.md", "Other rule")
-  assert "Other rule" not in w.go("await bash('true')")
-  w.now += 61
-  got = w.go("await bash('true')")
-  assert "+Other rule" in got, got
-  (w.folder / "AGENTS.md").unlink()
-  w.now += 61
-  assert "holds no more" in w.go("await bash('true')"), w.past()
-
-def beside(w):
-  """What somebody else wrote at other lines of a file while the agent wrote it comes with that write"""
-  w.put("a.txt", "one\ntwo\n")
   def both(id, what, text, *_):
     w.put(what, text.replace("two", "2"))
     return [what, text.replace("two", "2"), None, text], None
   w.do_write = both
-  got = w.go("t = await read('a.txt', span())\nawait write(t.replace('one', '1'))")
-  assert "-two\n+2" in got and "+1" not in got, got
+  got = w.go("await write((await read('a.txt', span())).replace('1', 'one'))")
+  assert "-two\n+2" in got and "+one" not in got, got
 
 def rule(w):
-  """A rule that changes comes with the next word and only that once, and a change of the agent itself does not"""
-  w.put("home/.agents/AGENTS.md", "His rule")
+  """A rule that somebody changes or takes away comes with the next word, or within a minute of work, and only that once. A change of the agent itself does not"""
   w.go(f"me.cwd = {str(w.folder)!r}\nforget()")
   w.put("more.md", "Other rule")
-  got = w.go("@Hello")
+  assert "Other rule" not in w.go("await bash('true')")
+  w.now += 61
+  got = w.go("await bash('true')")
   assert "+Other rule" in got and "Root rule" not in got, got
   w.go("t = await read('AGENTS.md', span())")
   w.put("AGENTS.md", "Third rule @more.md")
@@ -135,10 +116,8 @@ def rule(w):
   assert [w.past().count(f"{one} rule") for one in ("+Fourth", "+Fifth", "+Sixth", "-Sixth")] == [1, 1, 1, 0] and w.past().count("+Third rule") == 1, w.past()
   w.go("t = await read('AGENTS.md', span())\nawait write(t.replace('Third', 'Own'))")
   assert "It changed" not in w.go("@And now"), w.past()
-  w.go(f"t = await read({str(w.folder / 'home/.agents/AGENTS.md')!r}, span())")
-  w.put("home/.agents/AGENTS.md", "His new rule")
-  got = w.go("@More")
-  assert got.count("+His new rule") == 1, got
+  (w.folder / "AGENTS.md").unlink()
+  assert "holds no more" in w.go("@Go on"), w.past()
 
 def away(w):
   """After an absence the agent reads how long it was"""
@@ -148,16 +127,12 @@ def away(w):
 
 prove("kits/memory", {
   whole: ('if "first" in running: return', "pass"),
-  knows: ("0 if known else", ""),
-  few: ("if room < 0:", "if 0:"),
-  cut: ("if one[1] in there}", "}"),
-  late: ("if me.files.get(path) is had[path]", "if 1"),
-  soon: ("me.checked > 60", "me.checked > 6000"),
+  few: [("if room < 0:", "if 0:"), ("if one[1] in there}", "}")],
   away: ("away > 3600", "away > 36000"),
   begins: ("if not text or text in seen", "if not text"),
-  holds: ("    pause(a.id)\n", ""),
-  stays: ("*wrote, *rules]", "*rules]"),
+  holds: [("      pause(a.id)\n", ""), ("me.near[at] is None or ", ""), ("if me.near.get(at) is not None: return", ""), ("0 if known else", "")],
+  stays: ("*sum(near.values(), []), *rules]", "*rules]"),
   changes: [("path := _full(value[0])", "path := value[0]"), ('re.sub("^~(?=/)", me.places[0], path)', "path"), ('running[own := f"first memory{next(_count)}"] =', '_, own =')],
-  beside: ("if value[2:]", "if 0"),
-  rule: ("async with _one:", "if 1:"),
+  beside: [("if me.files.get(path) is had[path]", "if 1"), ("if value[2:]", "if 0")],
+  rule: [("async with _one:", "if 1:"), ("me.checked > 60", "me.checked > 6000")],
 }, files=FILES)
