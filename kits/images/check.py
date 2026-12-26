@@ -29,6 +29,8 @@ def small(w):
   """A large image is made light, and says how large it was"""
   got, file = looks(w, "await view_image('shot (1).png')", 2400, 1600)
   assert "from 2400x1600" in got and file.stat().st_size <= 500_000, (got, file.stat())
+  got, file = looks(w, "await view_image('shot (1).png')", 3000, 40)
+  assert "1568x21, from 3000x40" in got, got  # light already, but a maker makes it smaller by itself only while it is new
 
 def part(w):
   """A part is cut where it was asked for"""
