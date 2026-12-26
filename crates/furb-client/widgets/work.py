@@ -363,7 +363,7 @@ def ran(below, those):
   head = text(*purposed([*words_, *with_], acts_, me.width - 2 * edge() - 6 - measured(right)), lead=sign, right=right, cut=True, on=f"open {key_}")
   return column("", box(head, edge="none", pad=2), *[box(closer(show("program" if isinstance(a, Act) else a.sort, a)) if not folds.get(f"{a.key}|") and not folds.get(f"more {a.key}") else show("program" if isinstance(a, Act) else a.sort, a), edge="none", left=2) for a in those] if open_ else [])
 def closer(node): return column(*node[2][1:]) if node and node[0] == "c" and node[2] and node[2][0] == text("") else node  # rows of one list need no air between them
-@press("open", tip="click to open or fold it")
+@press("open", tip=lambda name: of_work(name))
 def opens_it(name):
   """Open or close a run of programs, a program, one of its lines or a call, and keep its row under the pointer."""
   own, _, in_ = name.removeprefix("run ").partition("|")

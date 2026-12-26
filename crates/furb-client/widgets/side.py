@@ -177,7 +177,7 @@ def turns(name, id):
   """Fold or open what stands under a name of the list, in each window of his."""
   had = me.notes.get(name) or []
   note(name, [one_ for one_ in had if one_ != id] + [id] * (id not in had))
-press("project", tip=lambda key_: "click to open it" if key_ in (me.notes.get("shut") or []) else "click to fold it")(lambda key_: turns("shut", key_))
+press("project", tip=lambda key_: f"{next((homed(top_of(s)) for s in stands.values() if s['project'] == key_), key_)}   click to {'open' if key_ in (me.notes.get('shut') or []) else 'fold'} it")(lambda key_: turns("shut", key_))
 press("agents", tip=lambda id: "click to show fewer" if id in (me.notes.get("opened") or []) else "click to show each agent")(lambda id: turns("opened", id))
 press("renames", tip="click to give it another name")(lambda id: renames(stands[id]))
 press("archives", tip="click to put it away. A word opens it again", acts=True)(lambda id: send("end", id))
@@ -187,11 +187,11 @@ def told_of_session(name):
   if not s: return "click to go there"
   who = "you" if s["by"] == me.who else called(stands[s["by"]]) if s["by"] in stands else s["by"]
   said = [called(s), s.get("model") or "no model", f"{s['used'] / s['window']:.0%} full" if s.get("window") and s.get("used") else "", f"${s['cost']:,.2f}" if s.get("cost") else "", f"{who} began it"]
-  told_, does_ = "   ".join(filter(None, said)), "   click to go there" * (s["id"] != view.id)
+  told_ = "   ".join(filter(None, said))
   room_ = me.width - 2 * edge() - len(told_) - 7
   for_ = " ".join(unmarked(s.get("first") or "").split())
   if room_ > 12 and for_ and for_ != called(s): told_ += f"   {short(for_, room_)}"  # what it is for goes before what he knows
-  return told_ + does_ * (len(told_) + len(does_) < me.width - 2 * edge() - 4)
+  return told_ + "   click to go there" * (s["id"] != view.id)
 @press("goes", "near", tip=told_of_session)
 def _(name):
   """Another session, by its id or its name."""
@@ -228,7 +228,7 @@ def _(below, wide):
   head = text(("Changed", "bold"), (f"  {many(len(paths), 'file')}", "dim"), *[icon(" open" if aside.files else " folded")] * long_, right=counts(*map(sum, zip(*files_.values()))), cut=True, on="changed" if long_ else "")
   rows = [text(*named(tailed(untemp(inside(path)), wide - 4 - measured(counts(*files_[path]))), lit=True), right=counts(*files_[path]), cut=True, on=f"changed {path}") for path in paths[aside.file:aside.file + fit]]
   return column("", head, *rows, text(icon("more") if under else ("↑ ", "faint aside"), (f"{under or aside.file} more", "faint"), on="changed") if under or aside.file else None)
-@press("changed", tip=lambda path: "click to open it" if path else "click to fold them" if aside.files else "click to show each file")
+@press("changed", tip=lambda path: f"{homed(opened(path))}   click to open it" if path else "click to fold them" if aside.files else "click to show each file")
 def _(path):
   if path: do("open", path)
   else: aside.files, aside.file = not aside.files, 0

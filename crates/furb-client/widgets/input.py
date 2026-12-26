@@ -658,7 +658,7 @@ def foot(below):
   kit, tip_ = next(((kit, more_["tip"]) for kit, _, more_ in doors.get(("press", what), []) if more_.get("tip")), ("", ""))
   if callable(tip_): tip_ = guarded(kit, f"what a press on {what} does", tip_, rest)
   v = holder()
-  if tip_ and tip_ is not FAILED: return text(*[*show("standing"), "   "] * (v.name == "Input" and at_work()), (tip_, "dim"), lead="  ", cut=True)  # what it does now keeps its place
+  if tip_ and tip_ is not FAILED: return text(*[*show("standing"), "   "] * (v.name == "Input" and at_work()), *tipped(tip_), lead="  ", cut=True)  # what it does now keeps its place
   if v.name == "Input": return hints(show("hints"), show("standing"), all_=bool(asked_here()))
   those = [("up down", "move", "key down")] * (isinstance(v, Sheet) and (not v.field or bool(v.field.those))) + [(name, what) for name, what, _ in v.keys() if what]
   return hints([k for k in those if k[0] != "esc" or me.width >= 90 or not getattr(v, "over", False)])  # the corner of a list over the talk has it
@@ -786,6 +786,6 @@ def closes(code_=""):
   if view.id: keeps_state()
   if view.id and not view.talk.log and view.talk.come and view.talk.state.get("by") == me.who and not draft.text: send("remove")  # nobody said a word in it
   do("quit", "")
-press("file", tip="click to open it")(lambda path: do("open", path))
-press("link", tip="click to open it")(lambda url: do("open", url))
+press("file", tip=lambda path: f"{homed(opened(path))}   click to open it")(lambda path: do("open", path))
+press("link", tip=lambda url: f"{homed(opened(url))}   click to open it")(lambda url: do("open", url))
 press("clip", tip="click to copy it")(lambda said: copy(said))

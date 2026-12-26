@@ -5,12 +5,12 @@ uv run -q --no-project -p 3.14 python -B check/hands.py [LAW ..]
 A law acts as he does, `h.key("ctrl+p")`, `h.types("go")`, `h.press("Send")` for a text that he sees, and looks at `h.page`, `h.draft` and `h.said`. What `h.gives` holds is asked once and kept for its time: after a change of it `h.rests(70)`. It holds on the widgets as they are, and is
 played again with each fault that stands over it, as `@law((FILE, old, new))`: one that is green then proves nothing. A story of check/stories.toml says that the whole furb does a thing, and a law
 here that a key at a wrong moment does no harm. A kit outside plays its own by `hands.prove(LAWS)` in its check.py."""
-import ast, builtins, dis, functools, itertools, json, os, pathlib, sys, time, tomllib, types
+import ast, builtins, dis, functools, itertools, json, os, pathlib, re, sys, time, tomllib, types
 
 ROOT = pathlib.Path(os.environ.get("STILL") or pathlib.Path(__file__).resolve().parents[1])
 WIDGETS = "crates/furb-client/widgets"
 INPUT, VIEWS, PARTS, WINDOW, WORK, SIDE = (f"{WIDGETS}/{name}.py" for name in ("input", "views", "widgets", "window", "work", "side"))
-CHOOSE, CONTEXT, WAYS = "kits/choose/window.py", f"{WIDGETS}/context.py", f"{WIDGETS}/ways.py"
+CHOOSE, CONTEXT, WAYS, TIPS = "kits/choose/window.py", f"{WIDGETS}/context.py", f"{WIDGETS}/ways.py", f"{WIDGETS}/tips.py"
 LAWS, compiles = [], builtins.compile
 kept = functools.lru_cache(None)(compiles)  # each hand reads the same texts, but for the one that a fault changed
 builtins.compile = lambda text, name, mode="exec", *x, **more: (kept if isinstance(text, str) and not x and not more else compiles)(text, name, mode, *x, **more)
@@ -557,7 +557,24 @@ def seen_still(hand):
 
 # What stands over it.
 
-@law((PARTS, 'press("view", tip="click to open it")(lambda name: show_view(name.capitalize()))', 'press("view")(lambda name: fills("/model "))'))
+@law((TIPS, "return in_one(when(float(at))", "return in_one(clock(float(at))"), (WINDOW, "stands_off() or rooted(), me.home", "'', me.home"), (WINDOW, '*(map(opened, x) if kind == "open" else x)', "*x"), (INPUT, "tip=lambda url: f\"{homed(opened(url))}   ", "tip=lambda url: f\""), (TIPS, "because_of(b) if b.error or failing(b) else", ""), (TIPS, "why[2]).strip() if why", "why[2]).strip() if 0"), (TIPS, "short(first, max(20, me.width - 40))", '""'), (TIPS, "if room_ - len(does) < (len(fact) if path else min(len(fact), 40))", "if 0"), (TIPS, 'known.get("by") and', "0 and"))
+def tells(hand):
+  """What the pointer rests on says in the foot what it is before what a press does: a file its whole path, a link its address, an hour its date, work when it ran, by whom and why, a line what came of it, a paste its first line and the model who pays for it."""
+  h = hand(); h.gives["models"][0]["version"] = "Opus 9"
+  def foot(name): h.step(["rest", name, 1, 1]); said = h.page.rstrip().rpartition("\n")[2].strip(); h.step(["rest", "", 0, 0]); return said
+  h.says('See [the plan](docs/plan.md) and https://example.com/a/door\n\n<pasted lines="3">\nTraceback of it\nb\nc\n</pasted>', who="@ada")
+  one = h.begins("reply", "opus/high"); h.writes(one, "# Prove it\nr = await bash('sh test.sh')"); h.ends(h.begins("bash", "sh test.sh", "", 600, ".", None, by=one, line=2), value="1 failed\nsee above", code=1); h.ends(one); h.rests(5)
+  assert foot(h.finds("the plan")).startswith("~/room/docs/plan.md   click to open it"), foot(h.finds("the plan"))
+  h.press("the plan"); assert ["open", "/home/ada/room/docs/plan.md", None] in h.did, h.did
+  h.own["presses"]("file ~/a b.py:12"); h.own["presses"]("link https://example.com/a:8"); h.rests(); assert [one[1] for one in h.did if one[0] == "open"][1:] == ["/home/ada/a b.py", "https://example.com/a:8"], h.did
+  assert foot("link https://example.com/a/door") == "https://example.com/a/door   click to open it", foot("link https://example.com/a/door")
+  hour = next(piece[1] for row in drawn(h.tree) for piece in row if piece[1].startswith("tell when")); assert re.search(r"\d\d:\d\d:\d\d   \d+s ago", foot(hour)), foot(hour)
+  assert re.search(r"opus/high   \d\d:\d\d:\d\d.*began after you said “See the plan", foot(f"open {one}|")), foot(f"open {one}|")
+  assert re.search(r"\d\d:\d\d:\d\d   exit 1: 1 failed   click to open it", foot(f"open {one}|2")), foot(f"open {one}|2")
+  paste = next(piece[1] for row in drawn(h.tree) for piece in row if piece[1].startswith("pasted")); assert foot(paste).startswith("Traceback of it   click to open it"), foot(paste)
+  assert foot("view model").startswith("opus   effort high   Opus 9   by ada   click to"), foot("view model")
+  h.step(["size", 60, 28]); long = foot("file " + "a_folder/" * 9 + "plan.md"); assert long.startswith("…") and long.endswith("/plan.md") and "click" not in long, long
+@law((PARTS, 'press("view", tip=lambda name: of_view(name))(lambda name: show_view(name.capitalize()))', 'press("view")(lambda name: fills("/model "))'))
 def presses(hand):
   """A press on the model opens its list, and esc leaves his draft as it was."""
   h = hand(); h.types("a long message"); h.press("opus"); assert "swift" in h.page, h.page

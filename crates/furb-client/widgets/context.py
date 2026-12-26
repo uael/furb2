@@ -311,6 +311,6 @@ def context_():
   elif one("Context").stands(): keys.on = ""
   else: show_view("Context")
 key("f4")(context_)
-press("context", tip=lambda _: "click to " + (("fold it" if reads.open else "show what fills it") if breadth() else "see what fills the context") + (f"   at {size(at)} it chooses what stays" if (at := compacts_at()) else ""))(lambda _: context_())
+press("context", tip=lambda _: in_one(f"{size(view.talk.state.get('used') or 0)} of {size(most_())}" if most_() else "", f"it chooses what stays at {size(at)}" if (at := compacts_at()) else "", "click to " + (("fold it" if reads.open else "show what fills it") if breadth() else "see what fills it")))(lambda _: context_())
 @menu("context")
 def _(_): return [("fold it" if reads.open else "show what fills it", context_), ("read all of it", lambda: shows_context())]

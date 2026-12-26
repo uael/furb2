@@ -109,8 +109,8 @@ def top(below):
   return text(*[("furb  ", "bold accent")] * (not first), *back, (f"{me.at}  " * bool(me.at), "warn"), (name + "  " * bool(name), "bold", "view sessions"), (folder + "/" * bool(folder), "faint", "folder"), (last or "/", "" if name else "bold", "folder"), *[("   in ", "faint"), (tailed(off, 24), "dim")] * bool(off), right=why, cut=True)
 press("orders", tip="click to do it", acts=True)(lambda line: order(line))
 press("newer", tip="click to take the newer furb. What runs goes on")(lambda _: reload())
-press("folder", tip="click to copy the path")(lambda _: copy(rooted()))
-press("view", tip="click to open it")(lambda name: show_view(name.capitalize()))
+press("folder", tip=lambda _: f"{homed(rooted())}   click to copy it")(lambda _: copy(rooted()))
+press("view", tip=lambda name: of_view(name))(lambda name: show_view(name.capitalize()))
 
 @draws("status")
 def status(below):
@@ -265,13 +265,13 @@ def dressed(node, things, key_):
       elif m[0][0] == "@" and (to := next((s for s in stands.values() if s["name"] == m[0][1:]), None)):  # a session, as the draft wrote it or by its name alone
         word_ = [f"{icon('agent')[0]}{to['name']}", "chip-agent", f"goes {to['id']}"]
         made_ += [[said[at:m.start()], look_], word_]; at = m.end() + len((re.match(r" \(session \S+ of [^)\n]*\)", said[m.end():]) or [""])[0]); continue
-      elif "/" in m[0] or "." in m[0] or m[0][0] == "$": word_ = [m[0], "chip-file" if m[0][0] == "@" else "chip-skill", f"file {m[0][1:].strip(chr(34))}"]
+      elif "/" in m[0] or "." in m[0] or m[0][0] == "$": word_ = [m[0], "chip-file" if m[0][0] == "@" else "chip-skill", f"orders /skills {m[0][1:]}" if m[0][0] == "$" else f"file {m[0][1:].strip(chr(34))}"]
       else: continue
       made_ += [[said[at:m.start()], look_], word_]; at = m.end()
     made_.append([said[at:], look_, *on_])
   return [kind, how, [p for p in made_ if p[0]], *more]
 
-press("pasted", tip="click to open or fold it")(lambda rest: holds(rest.partition(" ")[2], f"pasted {rest}"))
+press("pasted", tip=lambda rest: of_paste(rest))(lambda rest: holds(rest.partition(" ")[2], f"pasted {rest}"))
 
 def queued(s):
   """Whether no reply has read a message yet that came more than a second ago."""
@@ -281,7 +281,7 @@ def queued(s):
 @draws("marks")
 def marks(below, s):
   """What stands at the right of a message: its hour, or how far it came."""
-  if not hasattr(s, "got"): return [("queued  ", "dim")] * queued(s) + [(clock(s.at), "faint")]
+  if not hasattr(s, "got"): return [("queued  ", "dim")] * queued(s) + [(clock(s.at), "faint", f"tell when {s.at}")]
   if (left := s.at + 0.3 - me.now) > 0: again(left); return []  # what is there at once says nothing of its way
   return [icon("done"), ("received", "dim")] if s.got else shine("sending", "dim" if me.now - s.at < 5 else "warn")
 
@@ -290,7 +290,7 @@ def beyond(said, key_, most=12):
   rest, open_ = said.count("\n") + 1 - most, folds.get(f"more {key_}")
   if rest < 18: return said, None
   return said if open_ else "\n".join(said.split("\n")[:most]), text(("show less" if open_ else f"… {rest:,} more lines", "dim"), on=f"more {key_}", cut=True)
-press("more", tip="click to open or fold it")(lambda key_: holds(key_, f"more {key_}"))
+press("more", tip=lambda key_: of_words(key_))(lambda key_: holds(key_, f"more {key_}"))
 def whole_of(row, left, said, pick):
   """A text of a row, whole. A row holds 8 kB of it, and the rest is asked for once he sees it."""
   if not left: return said

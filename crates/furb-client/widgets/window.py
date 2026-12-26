@@ -33,6 +33,11 @@ def stands_off():
   at = str(view.talk.state.get("cwd") or "")
   at = posixpath.normpath(posixpath.join(rooted(), me.home + at[1:] if at[:1] == "~" else at))
   return at if at != rooted() else ""
+def opened(what):
+  """What a press opens: an address as it is, and a file by its whole path, from where the agent stands and with no line behind it."""
+  if re.match(r"(?!file:)[a-z][\w+.-]+:(?!\d)", what): return what
+  path = re.sub(r"(:\d+)+(-\d+)?$|#L\d+.*$", "", what.removeprefix("file://"))
+  return posixpath.normpath(posixpath.join(stands_off() or rooted(), me.home + path[1:] if path[:2] == "~/" else path))
 def inside(path):
   """A path as it stands from the folder of the session."""
   return homed(str(path)).removeprefix(homed(me.folder).rstrip("/") + "/").removeprefix("./")
@@ -528,7 +533,7 @@ def is_past(of): notices[:] = [n for n in notices if n[3] != of]
 def setting(key_, usual_=None):
   """What a setting is now, or what it is where nobody says one."""
   return next((k["value"] for k in me.settings if k["key"] == key_), usual_)
-def do(kind, *x): out.append([kind, *x, None, None][:3])
+def do(kind, *x): out.append([kind, *(map(opened, x) if kind == "open" else x), None, None][:3])
 def again(wait):
   """Draw again after so many seconds."""
   me.due = min(me.due or 1e300, me.now + max(wait, 0.03))
