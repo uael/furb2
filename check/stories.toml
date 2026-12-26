@@ -4166,6 +4166,40 @@ say Hello
 see heard: Hello
 $ furb run main 'say("packs " + " ".join((await bash("git config gc.auto; git config maintenance.auto")).split()))'; sleep 1; furb log main
 see packs 0 false'''
+machine = '''core real 9 | After a restart of the machine all his windows come back in one second to one furb, and each session goes on by itself, also one that no window shows
+file ../m/model.py import pathlib\ndef reply(ask):\n  said, end = [text for name, text in ask["history"] if name[:1] == "@" or name[:4] == "bash"], chr(10)\n  if "think" in said[0]:\n    been = pathlib.Path(__file__).parents[1] / "thought"\n    if not been.exists():\n      been.write_text("once")\n      yield 60.0\n    yield "say('thought it through')" + end\n  elif "wait" in said[0]: yield "try: await bash('echo ran >> ../ran; sleep 45.1')" + end + "except Refused as x: say(f'it came back: {x}')" + end\n  elif "leave" in said[0]: yield ("left = bash('sleep 45.2')" if len(said) == 1 else "say('told of its end')") + end\n  else: yield "say('heard: ' + 'Hello')" + end\n
+begin two
+begin three
+begin four
+in two: say wait
+in three: say think
+in four: say leave
+say Hello
+see heard: Hello
+holds/20 pgrep -f "sleep 45[.]1" && pgrep -f "sleep 45[.]2" && test -e ../thought
+kill link
+kill all
+holds ! pgrep -f "sleep 45[.][12]" && test -e ../h/socket && test -e ../h/lock
+open/0
+open/0
+open/0
+open/0
+open/0
+window 1
+see/20 Sessions
+window 2
+see/20 Sessions
+window 3
+see/20 Sessions
+window 4
+see/20 Sessions
+window 5
+see/20 Sessions
+holds test $(lsof -t ../h/lock | sort -u | wc -l) = 1
+holds/20 furb log two | grep "began say.*it came back"
+holds/20 furb log three | grep "began say.*thought it through"
+holds/20 furb log four | grep "began say.*told of its end"
+holds test $(cat ../ran | wc -l) = 1'''
 held = '''core real 9 | A command whose supervisor went down with the machine says how much memory it had held
 say Hello
 see heard: Hello
