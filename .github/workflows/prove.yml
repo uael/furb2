@@ -1,4 +1,4 @@
-# Each push on both systems, as a stranger has it. Each owner has a machine of its own, so the list of the run says whose part broke, and the summary of a job what stood there.
+# Each push on both systems, as a stranger has it: one machine builds furb for each system, and many play a share each. The last job says whose part broke, and the log of each share what stood there.
 name: prove
 on:
   push: { branches: [main, tmp] }
@@ -6,6 +6,7 @@ on:
   schedule: [{ cron: "0 2 * * *" }]
   workflow_dispatch:
 permissions: { contents: read }
+concurrency: { group: "prove-${{ github.event_name }}-${{ github.ref }}" }  # a run goes to its end, and of the pushes that came meanwhile the newest plays, with all that the others brought
 env: { UV_NO_PROJECT: "1", UV_PYTHON: "3.14", PYTHONDONTWRITEBYTECODE: "1" }
 jobs:
   text:
@@ -21,52 +22,97 @@ jobs:
         run: |
           git cat-file -e "$BEFORE^{commit}" 2> /dev/null || BEFORE=HEAD^
           uv run -q check/bounds.py --range "$BEFORE..HEAD"
-      - run: uv run -q check/bounds.py
+      - run: uv run -q check/bounds.py && uv run -q python check/test_bounds.py
       - run: python3 -B docs/check.py
-      - run: for one in kits/*/check.py; do PYTHONPATH=check uv run -q python "$one"; done
-      - run: uv run -q python check/year.py
-      - run: uv run -q --with python-minifier==3.4.0 python check/engine.py 3000
-  first:
-    runs-on: macos-15  # interpreter.lock names a compiler for it alone
+      - run: uv run -q python check/year.py  # it measures time, so nothing runs beside it
+      - name: The laws of the engine and those of each kit, side by side
+        run: |
+          printf '%s\n' 'uv run -q --with python-minifier==3.4.0 python check/engine.py 3000' kits/*/check.py |
+            sed 's|^kits/.*|PYTHONPATH=check uv run -q python &|' | xargs -P 4 -I {} sh -c 'said=$(mktemp); {} > "$said" 2>&1 && echo "holds: {}" || { cat "$said"; echo "RED: {}"; exit 1; }'
+  linux:
+    runs-on: ubuntu-latest
     timeout-minutes: 40
-    outputs: { parts: "${{ steps.parts.outputs.parts }}" }
-    steps:
+    steps: &built
       - uses: actions/checkout@v7
       - *uv
-      - id: parts
-        run: echo "parts=$(uv run -q --with pyte python check/wall.py --owners)" >> "$GITHUB_OUTPUT"
-      - { id: kept, uses: actions/cache@v6, with: { path: out, key: "${{ hashFiles('crates/furb-agent/interpreter/interpreter.lock') }}" } }
-      - if: steps.kept.outputs.cache-hit != 'true'
+      - &interpreter
+        id: interpreter
+        uses: actions/cache/restore@v6
+        with: &out { path: out, key: "interpreter-${{ hashFiles('crates/furb-agent/interpreter/interpreter.lock') }}", enableCrossOsArchive: true }
+      - if: steps.interpreter.outputs.cache-hit != 'true' && runner.os == 'macOS' && github.job == 'mac'  # interpreter.lock names a compiler for it alone
         run: uv python install 3.15 && crates/furb-agent/interpreter/build.sh "$PWD/out"
-      - { uses: actions/upload-artifact@v7, with: { name: interpreter, path: "out/*.wasm\nout/*.json", if-no-files-found: error } }
-  furb:
-    needs: first
-    concurrency: { group: "${{ github.event_name }}-${{ github.ref }}-${{ matrix.part }}-${{ matrix.machine }}" }  # what plays goes to its end, and of the pushes that wait the newest plays
-    strategy: { fail-fast: false, matrix: { part: "${{ fromJSON(needs.first.outputs.parts) }}", machine: [macos-15, ubuntu-latest] } }
-    name: ${{ matrix.part }} on ${{ matrix.machine }}
-    runs-on: ${{ matrix.machine }}
-    timeout-minutes: 45
-    env: { PART: "${{ matrix.part }}", WALL: "3" }
-    steps:
-      - uses: actions/checkout@v7
-      - *uv
-      - { uses: actions/download-artifact@v8, with: { name: interpreter, path: ~/.cache/furb/interpreter } }
+      - if: steps.interpreter.outputs.cache-hit != 'true' && github.job == 'mac'
+        uses: actions/cache/save@v6
+        with: *out
+      - if: steps.interpreter.outputs.cache-hit != 'true' && github.job == 'mac'
+        uses: actions/upload-artifact@v7
+        with: { name: interpreter, path: "out/*.wasm\nout/*.json", if-no-files-found: error }
+      - &comes
+        name: The interpreter stands where furb seeks it, once the Mac built a new one
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          [ -f out/interpreter.wasm ] || until gh run download "$GITHUB_RUN_ID" -n interpreter -D out; do sleep 10; done
+          mkdir -p ~/.cache/furb && cp -R out ~/.cache/furb/interpreter && ln -s ~/.cache/furb/interpreter interpreter
       - id: kept
         uses: actions/cache/restore@v6
         with: &target
           path: |
             ~/.cargo/registry
             target
-          key: prove-${{ matrix.machine }}-${{ matrix.part == 'crates' }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-      - run: ${{ matrix.part == 'crates' && 'cargo test --workspace --no-run && cargo clippy --workspace --all-targets' || 'cargo build -p furb' }}
-      - if: always() && steps.kept.outputs.cache-hit != 'true'  # before a play, so a red one compiles nothing again
+          key: prove-${{ runner.os }}-${{ github.job }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: cargo build -p furb
+        env: { CARGO_PROFILE_DEV_OPT_LEVEL: "1" }  # a play costs less than it, and many play
+      - &keeps
+        if: always() && steps.kept.outputs.cache-hit != 'true'  # before a play, so a red one compiles nothing again
         uses: actions/cache/save@v6
         with: *target
-      - if: "!cancelled() && matrix.part == 'crates'"
-        run: cargo test --workspace && uv run -q --with python-minifier==3.4.0 python check/year.py --disk 100
-      - if: matrix.part != 'crates'
-        run: uv run -q --with pyte python check/wall.py "$PART"
-      - if: failure() && hashFiles('target/wall.json') != ''
+      - name: Without these two no other play can hold, and the first start compiles the interpreter for all
+        env: &played { FURB_PLAYED: "${{ github.workspace }}/target/debug/furb", WALL: "${{ runner.os == 'macOS' && 4 || 6 }}" }
+        run: uv run -q --with pyte python check/wall.py work-day.thin work-day.window
+      - &shows
+        if: failure() && hashFiles('target/wall.json') != ''
         run: jq -r 'to_entries[] | "### \(.key)\n\(.value[0])\n````\n\(.value[1])\n````"' target/wall.json | tee -a "$GITHUB_STEP_SUMMARY"
-      - if: "!cancelled() && github.event_name == 'schedule' && matrix.part != 'crates'"
-        run: uv run -q --with pyte python check/wall.py "$PART" --kills && uv run -q --with pyte python check/wall.py "$PART" --deaf
+      - run: tar czf "$RUNNER_TEMP/furb.tar.gz" -C ~ .cache/furb .cargo/registry/cache .cargo/registry/index -C "$PWD" target/debug/furb
+      - uses: actions/upload-artifact@v7
+        with: { name: "furb-${{ runner.os }}", path: "${{ runner.temp }}/furb.tar.gz", compression-level: 0, retention-days: 3 }
+  mac: { runs-on: macos-15, timeout-minutes: 40, steps: *built }
+  plays-linux:
+    needs: linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy: &shares { fail-fast: false, matrix: { share: [1, 2, 3, 4, 5, 6, 7, 8] } }
+    steps: &plays
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }  # a release says what changed since the one before
+      - *uv
+      - { uses: actions/download-artifact@v8, with: { name: "furb-${{ runner.os }}", path: "${{ runner.temp }}" } }
+      - run: tar xzf "$RUNNER_TEMP/furb.tar.gz" -C ~ .cache .cargo && tar xzf "$RUNNER_TEMP/furb.tar.gz" target && ln -s ~/.cache/furb/interpreter interpreter
+      - env: *played
+        run: uv run -q --with pyte python check/wall.py --part=${{ matrix.share }}/${{ strategy.job-total }}
+      - *shows
+      - if: "!cancelled() && github.event_name == 'schedule'"
+        env: *played
+        run: for how in --kills --deaf; do uv run -q --with pyte python check/wall.py --part=${{ matrix.share }}/${{ strategy.job-total }} $how || red=1; done; exit ${red:-0}
+  plays-mac:
+    needs: mac
+    runs-on: macos-15
+    timeout-minutes: 45
+    strategy: { fail-fast: false, matrix: { share: [1, 2, 3, 4] } }
+    steps: *plays
+  crates:
+    strategy: { fail-fast: false, matrix: { machine: [macos-15, ubuntu-latest] } }
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 45
+    env: { CARGO_PROFILE_DEV_OPT_LEVEL: "1" }  # for the days of year.py on the disk
+    steps:
+      - uses: actions/checkout@v7
+      - *uv
+      - *interpreter
+      - *comes
+      - id: kept
+        uses: actions/cache/restore@v6
+        with: *target
+      - run: cargo test --workspace --no-run && cargo clippy --workspace --all-targets
+      - *keeps
+      - if: "!cancelled()"
+        run: cargo test --workspace && uv run -q --with python-minifier==3.4.0 python check/year.py --disk 100

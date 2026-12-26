@@ -4,7 +4,7 @@ uv run -q --no-project -p 3.14 --with pyte python -B check/wall.py [OWNER or STO
 
 It builds furb, plays all and the check.py of each kit outside, and prints for each owner how many are green, red and without a play, then the first reds in the order in which he meets them. A play that was not red like that at the last wall
 goes once more with less beside it, so a loaded machine makes no red. target/wall.jsonl keeps each count with its hour, and target/wall.json why each red is red. --red plays what was red there. --kills ends the daemon at moments of chance while each play goes on.
---deaf plays them on a furb with nobody in it, where each play that is green is blind. --owners names the parts of prove.yml."""
+--deaf plays them on a furb with nobody in it, where each play that is green is blind. --part=2/8 is the share of the second of eight machines, as in prove.yml, where the machine that builds plays the first of each way."""
 import atexit, concurrent.futures, collections, contextlib, fcntl, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, tomllib
 if "--deaf" in sys.argv: os.environ["FURB_PLAYED"] = str(pathlib.Path(__file__).resolve().parent / "deaf/furb")
 import play
@@ -33,6 +33,23 @@ def judged(story, kills=0):
   try:
     with place(): return play.play(story, kills)
   except Exception as fault: return f"the play itself: {fault!r}", ""
+
+def timed(story, kills=0):
+  begun = time.time()
+  return judged(story, kills), time.time() - begun
+
+def weight(story):
+  """About how many seconds a play takes, so the longest begin first and no machine ends long after the others: what it waits for, a check that it begins, and each step a little."""
+  return sum(float(least or 0) + float(most or 0) / 3 + 15 * ("check/" in step) + 0.2 for step in story.steps for least, most in [re.match(r"(?:wait ([\d.]+)|\S+?/([\d.]+) )?", step).groups()])
+
+def share(plays, n, of):
+  """What the machine n of so many plays: each goes to the one that has the least yet."""
+  loads = [[0, n, []] for n in range(of)]
+  for one in plays:
+    least = min(loads)
+    least[0] += weight(one)
+    least[2].append(one)
+  return loads[n - 1][2]
 
 def told(kit):
   """The stories of a kit outside, each with why it is red: its lines `KIT way hour | words` in check.py, by what play.tells() printed of them. One of which nothing is printed never ran."""
@@ -65,7 +82,6 @@ def laws():
     says.append(f"{len(held)} {file}, {held.count('')} that nothing holds yet" + f", and gone: {gone}" * bool(gone))
   return "\n".join(says)
 def main():
-  if "--owners" in sys.argv: sys.exit(print(json.dumps(["crates", *sorted({owner(one) for one in play.stories() if one.steps})])))
   with contextlib.suppress(PermissionError): os.nice(10)  # a command of an agent stands at the lowest place already
   begun, asked, kills = time.time(), [one for one in sys.argv[1:] if one[0] != "-"], 5 * ("--kills" in sys.argv)
   last = json.loads(kept.read_text()) if (kept := play.root / "target/wall.json").exists() else {}
@@ -74,6 +90,8 @@ def main():
   fits = lambda word, one: word in (owner(one), one.who) or one.name.startswith(word)
   those = [one for one in play.stories() if not asked or any(fits(word, one) for word in asked)]
   plays, all_, why = [one for one in those if one.steps and (one.way != "model" or "FURB_ACCOUNTS" in os.environ)], {one.name: one for one in play.stories()}, {}
+  plays.sort(key=lambda one: (-weight(one), one.name))
+  if part := next((one[7:].split("/") for one in sys.argv if one[:7] == "--part="), None): those = plays = share([one for one in plays if not any(re.search(r"check/(engine|year|test_bounds)\.py", step) for step in one.steps)], *map(int, part))  # prove.yml plays the engine, the year and the bounds beside it, since they say the same on each machine
   if "--red" not in sys.argv and (idle := [word for word in asked if not any(fits(word, one) for one in plays) and word.partition(".")[0] not in ("kits" * bool(kits), *map(play.named, kits))]):
     sys.exit(f"RED: nothing plays for {', '.join(idle)}. It is no owner, no story and no kit whose folder stands beside this one, or none of its stories has a play here")
   while built := "FURB_PLAYED" not in os.environ and subprocess.run(["cargo", "build", "-q", "-p", "furb"], cwd=play.root, env={**os.environ, "CARGO_BUILD_WARNINGS": "warn"}, capture_output=True, text=True):
@@ -98,15 +116,15 @@ def main():
   copies = {kit: pathlib.Path(shutil.copytree(kit, still / kit.name, symlinks=True, ignore=play.LEFT)) for kit in (play.beside() if kits else ())}  # all of them, since one may use what stands beside it
   kits = [copies[kit] for kit in kits]
   judged(play.Story("ready", "dx real 1 | A new interpreter is compiled once\nsay Hello\nsee/150 heard: Hello"))
-  dead = {way: got[0] for way, name in FIRST.items() if any(one.way == way for one in plays) and (got := judged(all_[name]) and judged(all_[name]))}
+  dead = {way: got[0] for way, name in FIRST.items() if not part and any(one.way == way for one in plays) and (got := judged(all_[name]) and judged(all_[name]))}
   dead |= {"window": dead["real"]} if "real" in dead else {}
-  go = []
+  go, took = [], {}
   for one in plays:
     if one.way in dead: why[one.name] = f"{FIRST[one.way]} is red {dead[one.way]}", ""
     else: go.append(one)
   with concurrent.futures.ProcessPoolExecutor(PLACES) as pool:
     runs = [pool.submit(told, kit) for kit in kits]
-    for one, got in zip(go, pool.map(judged, go, [kills] * len(go))): why[one.name] = got
+    for one, got in zip(go, pool.map(timed, go, [kills] * len(go))): why[one.name], took[one.name] = got
     its = {kit: run.result() for kit, run in zip(kits, runs)}
   new = lambda one, got: got and got[0] != last.get(one.name, [""])[0]
   again, fell = [one for one in go if new(one, why[one.name])], [kit for kit in kits if any(new(*one) for one in its[kit])]
@@ -126,13 +144,14 @@ def main():
   print(f"{time.strftime('%H:%M')}, {time.time() - begun:.0f} s\n{'':14}{'green':>6}{'red':>6}{'no play':>9}")
   for name, row in sorted(counts.items(), key=lambda one: EXPERTS.index(one[0]) if one[0] in EXPERTS else 9): print(f"{name:14}{row[0]:>6}{row[1]:>6}{row[2]:>9}")
   print(f"{'all':14}" + "".join(f"{sum(column):>{wide}}" for column, wide in zip(zip(*counts.values()), (6, 6, 9))))
-  if not asked: print(laws())
+  print("The longest, in seconds:", ", ".join(f"{name} {took[name]:.0f}" for name in sorted(took, key=took.get, reverse=True)[:None if part else 12]))
+  if not asked and not part: print(laws())
   reds = [one for one in those if why.get(one.name)]
   for one in reds[:22]: print(f"{one.hour} {one.who} {one.name}: {why[one.name][0][:150]}")
   fcntl.flock(turn := open(kept.with_suffix(".lock"), "w"), fcntl.LOCK_EX)
   last = json.loads(kept.read_text()) if kept.exists() else {}  # another wall may have ended meanwhile
   kept.write_text(json.dumps({name: got for name, got in last.items() if name not in {one.name for one in those} and name.partition(".")[0] not in map(play.named, kits)} | {one.name: why[one.name] for one in reds}, indent=1))
-  if not asked:
+  if not asked and not part:
     with (play.root / "target/wall.jsonl").open("a") as file: file.write(json.dumps({"at": time.strftime("%F %T"), "kills": bool(kills), **counts}) + "\n")
   sys.exit(bool(reds))
 

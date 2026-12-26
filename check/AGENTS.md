@@ -15,7 +15,8 @@ What counts is the time from a saved file to its verdict. When all waited for on
 | a kit | its `check.py` | 0.4 to 2.1 s | 10 s |
 | a widget, on the real sessions of this home | `check/lives.py` | 4 s for 19 | 10 s |
 | the engine | `check/engine.py 300` | 12 s | 10 s |
-| all | `check/wall.py`, at GitHub after a push | 30 to 45 minutes here | none yet |
+| an open change of any part, before its commit | `check/quick.py` | 14 to 28 s, at a load of 75 | 30 s |
+| all | `check/wall.py`, at GitHub after a push | 30 to 45 minutes here, 3 there on Linux | 5 minutes there |
 
 - **When the seconds of a check are far above those of its processor, it waits for something: find what.** One check waited 59 s for looks at files that come twice a second, since its client left unread bytes in a socket, and took 6 s of processor.
 - **Beside many agents the bound is the processor, and then the files that are written.** At a load of 150 one second of it takes 16 s by the clock. A folder of 661 copies, written and deleted, took 60 s with 5 of processor, and links to the folders 5 s. So count both for each step of what all wait for.
@@ -26,7 +27,7 @@ To change a tool here, take first what costs most over a day: the seconds of a r
 
 ## Write one
 
-- Each check has a control that must fail, planted at each run, and says that it saw it.
+- Each check has a control that must fail, planted at each run, and prints by what it saw it. Read that once: a second play in one home got another name for its session, and so each planted fault seemed to be seen.
 - A fault that a session met gets the smallest play that shows it, in `check/stories.toml` or in the `check.py` of its kit, and its cause a line in `check/laws.toml`. What a person types or presses has a play in the window: a run through the socket says nothing of the window.
 - It starts what it needs with a `stdin` of its own, and drops `GIT_DIR` and each `FURB..` first. What ends a play in a `finally` raises nothing itself.
 - An exit code on which a program acts is one that Python never gives by itself, such as 3.
@@ -55,17 +56,19 @@ To change a tool here, take first what costs most over a day: the seconds of a r
 
 ## The window in a play
 
-- A press goes to the first place of its words, also in the code of a reply, in the first row and at the side: name the neighbor too. It goes to where the word stood a moment before, so in a list that moves press, look for what opens within two seconds, and press again.
+- A press goes to the first place of its words, also in the code of a reply, in the first row and at the side: name the neighbor too, but the press lands in the middle of what you wrote, so that has to be the thing itself. In a law of `hands.py` `h.step(["click", "kind Files", 1, 1])` takes a thing by its name, which holds when somebody moves the rows around it, and what the daemon answers is drawn one `h.rests()` later, so a law that looks before that is blind to its fault. It goes to where the word stood a moment before, so in a list that moves press, look for what opens within two seconds, and press again.
 - What he types stands in its field at once, so `see` with that value holds also when the session refuses it: wait for what only the saved state shows. Behind keys that filter a list wait for words that the whole list lacks.
 - A key right before `size` is read after it: wait for what the key does.
+- What furb or a kit tells the agent alone, by `tell()`, is no row of the window: `read TEXT`, or `holds furb log main | grep -F 'TEXT'` where no model is asked after it.
 - A question takes no key, word or press before it stood for 0.7 s: `wait 1` behind the `see` of each question, the second one too, or the play is red by chance.
-- The pointer stays where the last press was, lights what stands there, and its tip takes the place of the keys in the foot: `point none` before `reads` or `moves`.
+- The pointer stays where the last press was, lights what stands there, and its tip takes the place of the keys in the foot: `point none` before `reads` or `moves`. A sign that came under it just now refuses the first press, `it has just moved there`: `wait 1` between `point` and `press`.
 - Two programs with no word between them fold into one row as soon as the later one ended, so a press on the first held in four plays and missed in the fifth. Let the last program end with a `say()`, and wait for its words before the press.
 - A kit with a `window.py` that goes on or off begins the window anew, and keys of the seconds after it are lost.
-- After a restart the page of before stands at once: wait for a word that only the new window can say.
+- After a restart the page of before stands at once: wait for a word that only the new window can say. A play that waits for a window alone takes what stands there at each width and with a long name of a model, as `to main`: five fell at once when `kits ▾` no longer had room.
+- The hook of everyone runs `check/builds.py` and `check/windows.py` as they stand in the tree, so prove a change of them on a copy before you save it here.
 - The window of a guest, `open 120x40 @bob`, takes the kits of its own machine, and none of the session.
 - `pyte` knows no second screen: where the window leaves it and begins anew, the old page stands there still. A law on an empty or a wrong page reads what was written behind the last `\x1b[?1049l`, by `raw`. Windows that began are counted by `\x1b[>3u`.
-- The terminal of a program that ended gives `b""` on macOS and raises `OSError` on Linux.
+- What a play asks of the system has to be so on both: the terminal of a program that ended gives `b""` on macOS and raises `OSError` on Linux, `ls` of what is not there ends with 1 and with 2, where `cat` ends with 1 on both, what `sudo mount` brings belongs to root, and `sqlite3 -readonly` opens no log on macOS, so a count of its rows is 0 there.
 - What a window computed is the difference of `resource.getrusage(resource.RUSAGE_CHILDREN)` around its end.
 - Many rows come by one program that says them in a loop, as one step. A folder of 100,000 files stands in a second and writes none: `git update-index --index-info` with `100644 <40 digits>\t<path>` for each, then `--skip-worktree --stdin`, or git tells each as gone. What a slow link does shows only behind a program that passes one line each 0.05 s.
 - Play a view at 68x55 and at 198x66: each has faults that the other lacks. A verdict on time comes from a quiet moment alone: above a load of the number of cores a key took 4 s.
@@ -73,9 +76,9 @@ To change a tool here, take first what costs most over a day: the seconds of a r
 ## A session in a play
 
 - An end that nobody awaits, each `print` and each word of another agent ask a scripted model again: let its words act once for each message and else do nothing. Two replies that bring nothing end in a question to the people.
-- `furb run` in a step `$` stays until its program ended: put `>/dev/null 2>&1 &` behind one that shall go on. `main` is born with the first word: before `say Hello` and its `see` each `furb run main` finds no session. Each session has run a command of its own by then, so `jobs/bash*` names two folders and a test on the first bytes of both holds at once: take the newest, `ls -t .. | head -1`. And `say(TEXT, TO)` takes one text, so build it before.
-- One reply is for all that an agent owes. So a scripted model that answers only the newest ask leaves the others open for ever.
-- What a program awaits is sought by a text that the command does not hold, as `echo a red door | tr a-z A-Z`, since the program stands in the log and in the window too.
+- Behind a step `$` each `see` and `gone` reads the output of that command alone, however long it waits: what a session says later is `holds/20 furb log main | grep -E 'began say.*WORDS'`, which finds the word and not the code that says it. `furb run` in a step `$` stays until its program ended: put `>/dev/null 2>&1 &` behind one that shall go on. `main` is born with the first word: before `say Hello` and its `see` each `furb run main` finds no session. Each session has run a command of its own by then, so `jobs/bash*` names two folders and a test on the first bytes of both holds at once: take the newest, `ls -t .. | head -1`. And `say(TEXT, TO)` takes one text, so build it before.
+- One reply is for all that an agent owes. So a scripted model that answers only the newest ask leaves the others open for ever, and one that answers a kit in a form that the kit no longer takes asks on without end: the play says only that a wait never held, `furb log NAME` says why.
+- What a program awaits is sought by a text that the command does not hold, as `echo a red door | tr a-z A-Z`, since the program stands in the log and in the window too. It sees no file but by a call: `await bash("while [ ! -e go ]; do sleep 0.1; done")` holds it open until the step `$ touch go`.
 - A client that asks from the first row gets the whole past first: wait for the name of the ask that the play made.
 - Two lines on one link are answered in any order, and lines on several links get their rows in any order: send what must come after once the answer to the first, or its row, is here.
 - What a new daemon reads comes some seconds late at a load: try with `holds` until it is so, and rest for no count of seconds. One waited 2 s, so it held at a load of 40 and lost both messages at 100.
