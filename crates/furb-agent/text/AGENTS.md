@@ -1,0 +1,38 @@
+# text: what each model reads
+
+Each line here is paid at each reply of each agent of everybody who uses furb. Load `model-text` for the words and `design-agent` for how an agent runs. What only this repository needs never stands here.
+
+- `engine.min.py` is `engine.py` without its comments, and what a model reads. It counts whole against its bound of 4,000 tokens, and the area of the engine against one of its own: `uv run -q check/bounds.py` says both.
+- The faults of `check/engine.py` quote lines of `engine.py` and `kernel.py`, and those of each `check.py` lines of its kit. After you change a line run both, also as the owner of another part: `uv run -q --no-project -p 3.14 --with python-minifier python -B check/engine.py 40`. No word of `engine.py` is the name of a kit.
+
+## Before a commit
+
+- The text of the tree runs in each play of everyone at once. So write a change of `engine.py` or of the kernel in one go, and prove it at once: `check/engine.py` plays each law and its fault, then makes `engine.min.py` anew and plays the laws and random walks on that. It ends with 1 when that file is new, so run it once more.
+- A fault that no scene sees is `BLIND`, and no walk seeks it: write its scene below an `@law(text, old, new)`. One whose line is gone ends the run there. Then play the `check.py` of each kit whose text or doors changed.
+- Look at the bounds before the commit, and take lines out of the part that you change, by a simpler idea.
+- **A new text takes what an older one packed.** `pack()` of the kernel gives the past, the asks, the news, what is held, the open calls and each name, and `unpack()` of the newer text takes them at the next compact. So a field whose form changes takes a new name, with its default, and a Text or a call that was packed with other values must still open. No name is taken for granted before `begin`. A kit reads what crossed by `vars(me).update({..} | vars(me))`.
+- What stands before the ask of an agent is the same for all that begin there: one number of a row, one name or one time in it costs each 15,000 to 38,000 tokens. No check holds it here, and `models()` of the kit agents says the name of the agent there.
+- A new form of what an agent writes and Rust reads comes in three steps: the program takes both, the texts change, the program refuses the old one by the new one.
+- The text of the engine and of the kits that are on for all goes out together, since each open agent pays its whole past again for it.
+
+## A law of `check/engine.py`
+
+- It names no kit of `kits/`: `KITS` at the head holds small ones of its own, and the one of `kits/README.md`.
+- It reads `w.past()` and `w.read`. A printed text also stands in the program that prints it, so seek one that only the output holds, as `print('all', 'done')`.
+- `print` drops digits before it asks whether something is new, so a scene of more than three replies prints other words in each.
+- Look before you give the next event: each one ends in `ask_model()`, which begins the reply that waits.
+- While a program waits for an `asyncio.Event` alone the agent is asked again at once: let a `bash()` that the scene ends stand beside it.
+- What a walk takes out of the engine or puts there stands in `heap()`, since it plays all its events once more in a new one.
+- What the collector does at one line is luck: let the function that the engine calls there do it.
+
+## In the code
+
+- A new event, name or word of a call, or one that goes, also changes `needs.md` for the host and `kits/README.md` for a kit: they hold every door, and no check compares them with the code.
+- Seek a new private name first, `git grep -nw _name -- crates/furb-agent kits`: a second `_news` hid the first.
+- A timer that starts an `async def` changes its state in the callback itself: what came between that and its first line had set the state anew.
+- What computes in the product of its input, as `difflib`, uses up a step on one long table. In the furb before `_matcher()` bounded it. Here `Text.replace()` and the kit memory take it as it is.
+
+## The wall
+
+Before you argue for a line, count in the logs of real sessions how often agents do what it says, then play its case on both texts, each in a copy, as a story of the way `model` at the end of `check/stories.toml`: a real model answers there.
+**Only the owner moves a wall.** A repair that does not fit shows that its idea is wrong: redo the idea. To come below the wall, write the part that is not simple enough again from the one idea that lets a class of cases go. What moves to where nothing counts it is no cut. Ask of each line: does a model use it, does it lead to one program that ends the task, and could a kit hold it?
