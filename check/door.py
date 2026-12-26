@@ -80,7 +80,7 @@ def enters(*command):
   env = {"CARGO_HOME": str(HOME / ".cargo"), "RUSTUP_HOME": str(HOME / ".rustup")}  # by another path all that is compiled would be old
   env.update({name: os.path.expanduser(value) for name, value in os.environ.items() if re.fullmatch(TAKES, name)})
   words = behind(at, *command, lends=[os.path.expanduser(one) for one in os.environ.get("LENDS", "").split(":") if one])
-  os.execvpe(words[0], words, {**env, "DOOR": at, "HOME": at, "TMPDIR": at, "FURB_ROOT": os.environ.get("STILL", str(ROOT)), "GIT_OPTIONAL_LOCKS": "0"})
+  os.execvpe(words[0], words, {**env, "DOOR": at, "HOME": at, "TMPDIR": at, "XDG_RUNTIME_DIR": at, "FURB_ROOT": os.environ.get("STILL", str(ROOT)), "GIT_OPTIONAL_LOCKS": "0"})
 
 if __name__ != "__main__":
   if not inside(): sys.exit("Give this program as a file: it begins anew behind the door") if sys.argv[0] in ("", "-") else enters(sys.executable, *getattr(sys, "orig_argv", ["", "-B", *sys.argv])[1:])
