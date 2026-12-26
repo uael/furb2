@@ -1,6 +1,6 @@
 //! The supervisor: the whole life of the process that runs one command and writes down how it ended.
 
-use crate::{files::{replace, room, there}, held, job::{End, How, Spec, folder::{BORN, GROUP, PEAK, SUPERVISOR, halts, left, open, settle}, processes::{Kin, Leader, Weight}}};
+use crate::{files::{replace, room, there}, goes_first, held, job::{End, How, Spec, folder::{BORN, GROUP, PEAK, SUPERVISOR, halts, left, open, settle}, processes::{Kin, Leader, MARK, Weight}, together::Together}};
 use compio::{process::{Child, Command}, runtime::{JoinHandle, spawn_blocking}, time::{sleep, timeout}};
 use futures_util::{FutureExt as _, select_biased};
 use rustix::{io::{Errno, FdFlags, fcntl_setfd}, process::{Signal, kill_process_group, setsid}};
@@ -12,11 +12,9 @@ const GRACE: Duration = Duration::from_secs(2);
 /// How often a supervisor looks whether a command lives that is no child of its own.
 const LOOK: Duration = Duration::from_millis(50);
 /// So many of these looks a command gets that seems to leave something behind, and so many times KILL.
-const SETTLES: u8 = 10;
+const SETTLES: u8 = 24;
 /// How often it looks at the folder of its job and at what the command wrote there.
 const WATCH: Duration = Duration::from_millis(250);
-/// So many of these looks go by for each one at the memory.
-const LOOKS: u8 = 4;
 /// Less memory than this is not written down, so most commands cost the disk nothing.
 const NOTED: u64 = 1 << 28;
 /// More than this no command may write to its output.
@@ -24,10 +22,14 @@ const MOST: u64 = 1 << 30;
 /// With less room than this on the disk, a command that wrote more than `KEPT` is what fills it.
 const ROOM: u64 = 128 << 20;
 const KEPT: u64 = 16 << 20;
+/// What Linux ends first when it has no memory left, from 0 to 1000: a process of a command, and never furb or another program.
+const FIRST: (&str, &str) = ("/proc/self/oom_score_adj", "500");
 
 /// A claim that stands already is that of a supervisor that was killed, and an end that of one that left something running.
 pub(crate) async fn keep(folder: &Path) -> io::Result<()> {
   setsid()?;
+  // On a full machine its look at the memory would come too late.
+  goes_first();
   if folder.join("end").exists() {
     return stayed(folder).await;
   }
@@ -187,7 +189,8 @@ async fn adopted(folder: &Path, claim: &File, spec: &Spec) -> io::Result<End> {
 
 /// Whether something still runs of a command that just ended.
 async fn stays(folder: &Path) -> io::Result<bool> {
-  // macOS can tell the end of a process before it frees the locks of its files, and one that got KILL still stands in its group for a moment.
+  // macOS can tell the end of a process before it frees the locks of its files, and one that got KILL still stands in its group for a moment. What
+  // hides its variables counts for a second.
   for _ in 0..SETTLES {
     if !left(folder)? {
       return Ok(false);
@@ -231,38 +234,51 @@ impl Noted {
 
 /// Ready once the command must end, with the reason. Its time stands still while it is paused.
 async fn due(folder: &Path, claim: &File, (spec, limit): (&Spec, Option<f64>), leader: Option<Leader>) -> io::Result<How> {
-  let (mut kin, mut noted) = (Kin::default(), Noted { most: NOTED, writes: None });
+  let (mut kin, mut noted) = (Kin::of(folder), Noted { most: NOTED, writes: None });
   let (mut rest, mut last) = (Duration::from_secs_f64(limit.unwrap_or(1e9).clamp(0.0, 1e9)), Instant::now());
+  let (mut all, mut next) = (None, last);
   loop {
-    if let Some(leader) = leader && let Some(weight) = kin.weigh(leader) {
-      if let Some(share) = spec.memory && let Some(why) = kin.bound(leader, &weight, share) {
-        told(folder, spec, &why).await?;
-        return Ok(How::Memory);
+    if let Some(leader) = leader && next <= Instant::now() {
+      let began = Instant::now();
+      let Some(weight) = kin.weigh(leader) else { return Err(io::Error::other("the system does not tell its memory")) };
+      if let Some((path, _)) = &spec.together && all.is_none() {
+        all = Together::open(path).ok();
+      }
+      let others = all.as_mut().and_then(|all| all.says(weight.sum).ok()).zip(spec.together.as_ref()).map(|(others, (_, share))| (*share, others));
+      match weight.fits(spec.memory, others) {
+        // One look that takes long, as at many pages, is no reason to do nothing else.
+        Ok(wait) => next = began + Duration::from_secs_f64(wait).max(began.elapsed() * 2),
+        Err(why) => {
+          // What it holds counts no more from here on: else one that was lighter a moment ago takes it for one that stays, and ends too.
+          let _untold = all.map(|mut all| all.says(0));
+          let why = kin.end(leader, &weight, &why);
+          told(folder, spec, &why).await?;
+          return Ok(How::Memory);
+        }
       }
       noted.note(claim, &weight)?;
     }
-    for _ in 0..LOOKS {
-      if folder.join("stop").exists() || gone(folder, claim)? {
-        return Ok(How::Stopped);
-      }
-      let wrote: u64 = ["out", "err"].iter().filter_map(|name| fs::metadata(folder.join(name)).ok()).map(|one| one.len()).sum();
-      if wrote > MOST || wrote > KEPT && room(folder)? < ROOM {
-        return Ok(How::Full);
-      }
-      let went = last.elapsed();
-      last += went;
-      if halts(folder) {
-        // Its beginning moves on by as much, so another supervisor counts none of it either.
-        let alive = File::open(folder.join("alive"))?;
-        alive.set_modified(alive.metadata()?.modified()? + went)?;
-      } else {
-        rest = rest.saturating_sub(went);
-        if rest.is_zero() {
-          return Ok(How::Late);
-        }
-      }
-      sleep(WATCH.min(rest)).await;
+    if folder.join("stop").exists() || gone(folder, claim)? {
+      return Ok(How::Stopped);
     }
+    let wrote: u64 = ["out", "err"].iter().filter_map(|name| fs::metadata(folder.join(name)).ok()).map(|one| one.len()).sum();
+    if wrote > MOST || wrote > KEPT && room(folder)? < ROOM {
+      return Ok(How::Full);
+    }
+    let went = last.elapsed();
+    last += went;
+    if halts(folder) {
+      // Its beginning moves on by as much, so another supervisor counts none of it either.
+      let alive = File::open(folder.join("alive"))?;
+      alive.set_modified(alive.metadata()?.modified()? + went)?;
+    } else {
+      rest = rest.saturating_sub(went);
+      if rest.is_zero() {
+        return Ok(How::Late);
+      }
+    }
+    let look = if leader.is_some() { next.saturating_duration_since(Instant::now()) } else { WATCH };
+    sleep(WATCH.min(rest).min(look)).await;
   }
 }
 
@@ -306,7 +322,7 @@ fn signalled(leader: Option<Leader>, signal: Signal) -> io::Result<bool> {
 fn spawned(folder: &Path, spec: &Spec, out: &File, claim: File) -> io::Result<Child> {
   let [program, words @ ..] = spec.program.as_slice() else { return Err(io::Error::other("no program is named")) };
   let mut command = Command::new(program);
-  command.args(words).current_dir(&spec.cwd).envs(spec.env.iter().map(|(k, v)| (k, v))).process_group(0);
+  command.args(words).current_dir(&spec.cwd).envs(spec.env.iter().map(|(k, v)| (k, v))).env(MARK, folder).process_group(0);
   let said = if spec.apart { open(folder, "err")? } else { out.try_clone()? };
   let given = there(File::open(folder.join("stdin")))?.map_or_else(process::Stdio::null, Into::into);
   let Ok(_) = command.stdin(given);
@@ -320,5 +336,9 @@ fn spawned(folder: &Path, spec: &Spec, out: &File, claim: File) -> io::Result<Ch
   let alive = open(folder, "alive")?;
   alive.lock()?;
   fcntl_setfd(&alive, FdFlags::empty())?;
-  command.spawn()
+  let own = fs::read_to_string(FIRST.0).unwrap_or_default();
+  let _refused = own.is_empty() || fs::write(FIRST.0, FIRST.1).is_err();
+  let child = command.spawn();
+  let _refused = own.is_empty() || fs::write(FIRST.0, own.trim()).is_err();
+  child
 }

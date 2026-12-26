@@ -7,12 +7,13 @@ use std::{collections::BTreeMap, fs, path::{Path, PathBuf}};
 use toml_edit::{Array, Document, DocumentMut, InlineTable, Item, Table, TableLike, value};
 
 /// The settings of furb itself: the key, its title, its type, its default and words for its values as JSON, and what it does.
-const OWN: [(&str, &str, &str, &str, &str, &str); 8] = [
+const OWN: [(&str, &str, &str, &str, &str, &str); 9] = [
   ("model", "Model", "model", "\"\"", "{}", "Which model a new session takes, with its effort, as opus/high. With none it is the one that Codex or another such program uses here"),
   ("names", "Names for models", "table", "{}", "{}", "Each stands for a model wherever one is named, as cheap = \"haiku\", or for the first one of a list that somebody answers now"),
   ("agents.most", "Agents that work at once", "number", "0", "{\"0\": \"no bound\"}", "One above it waits until another one has its reply. With 0 all work at once"),
   ("agents.limits", "Agents of one model at once", "table", "{}", "{}", "Such as opus = 4, for each model whose name begins so"),
   ("memory", "Memory of one command", "number", "50", "{\"0\": \"no bound\", \"*\": \"* percent\"}", "How many percent of the memory of this machine a command may hold with all that it started. What holds more is ended. With 0 there is no bound"),
+  ("memory_all", "Memory of all commands together", "number", "60", "{\"0\": \"no bound\", \"*\": \"* percent\"}", "How many percent of the memory of this machine all commands of all sessions may hold together. Past it the heaviest one is ended. With 0 there is no bound"),
   ("spare", "Folder for second copies", "text", "\"\"", "{}", "Each session is copied there while it works, as to another disk"),
   ("quiet", "Mark an agent without a result after", "seconds", "1200", "{}", "The list shows since when nothing came of its work"),
   ("motion", "Motion", "yes or no", "true", "{}", "A light over what works, and signs that turn. Without it nothing in the window moves by itself"),

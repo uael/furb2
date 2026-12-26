@@ -2,8 +2,8 @@
 
 use crate::base::opened;
 use rustix::process::{Pid, Signal, getpgid, getpid, kill_process};
-use std::{fs::File, io, os::unix::fs::FileExt as _, path::Path, sync::{OnceLock, mpsc}, thread, time::{Duration, Instant}};
-use system::{all, held, machine, process};
+use std::{collections::HashSet, fs::File, io, os::unix::{ffi::OsStrExt as _, fs::FileExt as _}, path::Path, sync::{OnceLock, mpsc}, thread, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
+use system::{all, bears, held, machine, may_bear, process};
 
 /// A process as the system shows it while it lives. Its number goes to another one later, but never with the same birth.
 struct Process {
@@ -22,6 +22,12 @@ pub(crate) struct Leader {
 }
 
 impl Leader {
+  /// The one that these bytes name: its number, and its birth behind it.
+  pub(crate) fn told(row: &[u8]) -> Option<Self> { Some(Self { id: Pid::from_raw(i32::from_le_bytes(*row.first_chunk()?))?, born: u64::from_le_bytes(*row.get(4..)?.first_chunk()?) }) }
+
+  /// Whether the process that wrote its own number and birth somewhere still lives.
+  pub(crate) fn signed(self) -> bool { self.born != 0 && process(self.id).is_some_and(|now| now.born == self.born) }
+
   pub(crate) fn of(id: Pid) -> Self { Self { id, born: process(id).map_or(0, |one| one.born) } }
 
   /// The one whose id stands in a file at `place`, with its birth behind it, or nothing as long as nobody wrote it.
@@ -60,7 +66,7 @@ pub(crate) fn sign(lock: &File) -> io::Result<()> {
 /// The process that signed this file last, when it lives and is another one than this.
 pub(crate) fn signer(file: &File) -> Option<Leader> {
   // The number can be that of a stranger since, so its birth tells.
-  Leader::read(file, 0).filter(|one| one.born != 0 && one.id != getpid() && process(one.id).is_some_and(|now| now.born == one.born))
+  Leader::read(file, 0).filter(|one| one.id != getpid() && one.signed())
 }
 
 pub(crate) fn takes(path: &Path, within: Duration) -> io::Result<Option<(File, bool)>> {
@@ -90,6 +96,14 @@ pub(crate) fn takes(path: &Path, within: Duration) -> io::Result<Option<(File, b
 const HALTS: u8 = 200;
 const QUIET: u8 = 20;
 
+/// So many GB can commands take in a second at the most: one that wrote as fast as it could took 11 here, and four at once 15.
+const FASTEST: f64 = 20.0;
+/// So many seconds pass at the least and at the most between two looks at the memory.
+const SOONEST: f64 = 0.02;
+const LATEST: f64 = 1.0;
+/// What holds more than this part of a command that must end goes first.
+const HEAVY: u64 = 16;
+
 /// What a command holds at one look, each of its processes in the order of [`Kin`], and the memory of the machine.
 pub(crate) struct Weight {
   holds: Vec<u64>,
@@ -98,29 +112,87 @@ pub(crate) struct Weight {
   short: bool,
 }
 
-/// All that a command started, by what each look found. One that left the group and lost its parent stays known.
+impl Weight {
+  /// After how many seconds somebody has to look again, since up to the next bound it takes as long at the least. Past one it says in words which: the `share` of
+  /// the machine for this command, or that for `all`, of which the heaviest go until the others have room. While the machine is short of memory each is a third.
+  pub(crate) fn fits(&self, share: Option<f64>, all: Option<(f64, Vec<(u64, i32)>)>) -> Result<f64, String> {
+    let (part, why) = if self.short { (3.0, " while the machine is critically short of it") } else { (1.0, "") };
+    let (sum, machine) = (gb(self.sum), gb(self.all));
+    let of = format!("GB of the {machine:.1} GB of this machine{why}");
+    let mut room = f64::INFINITY;
+    if let Some(share) = share {
+      let most = machine * share / part;
+      if sum > most {
+        return Err(format!("with all that it started it held {sum:.1} GB of memory, and it may hold {most:.1} {of}"));
+      }
+      room = most - sum;
+    }
+    if let Some((share, others)) = all {
+      let (most, own) = (machine * share / part, (self.sum, getpid().as_raw_pid()));
+      let whole = sum + gb(others.iter().map(|one| one.0).sum());
+      if sum + gb(others.iter().filter(|one| **one < own).map(|one| one.0).sum()) > most {
+        return Err(format!("all commands of furb together held {whole:.1} GB of memory, and they may hold {most:.1} {of}. This one held {sum:.1} GB, and those that hold less go on. Run it again with fewer beside it"));
+      }
+      room = room.min(most - whole);
+    }
+    Ok((room / FASTEST).clamp(SOONEST, LATEST))
+  }
+}
+
+/// The variable that each process of a command has from its beginning, with the folder of its job, and that each one gets which it starts.
+pub(crate) const MARK: &str = "FURB_JOB";
+/// So many strangers are remembered at the most, as on a machine that builds.
+const STRANGERS: usize = 1 << 14;
+
+/// All that a command started, by what each look found: its group, the children of each, and what bears its mark, wherever that went. So one that left the group
+/// and lost its parent is found too, but for a program of macOS itself, which shows its variables to nobody: what that one starts is found again.
 #[derive(Default)]
-pub(crate) struct Kin(Vec<Process>);
+pub(crate) struct Kin {
+  all: Vec<Process>,
+  /// The groups that it had as its end began, since what loses its parent at that moment may have no other sign.
+  groups: Vec<i32>,
+  mark: Vec<u8>,
+  /// Those that bear another mark or none, by number and birth.
+  strangers: HashSet<(Pid, u64)>,
+}
 
 impl Kin {
+  pub(crate) fn of(folder: &Path) -> Self { Self { mark: [MARK.as_bytes(), b"=", folder.as_os_str().as_bytes()].concat(), ..Self::default() } }
+
   /// Looks for all of it anew, and says whether it found one more.
   fn look(&mut self, leader: Leader) -> bool {
     // Each look takes the name anew, since a process that begins another program keeps its number and its birth.
-    let (known, mut others): (Vec<_>, Vec<_>) = all().into_iter().partition(|now| self.0.iter().any(|one| (now.id, now.born) == (one.id, one.born)));
-    self.0 = known;
-    let had = self.0.len();
+    let (known, mut others): (Vec<_>, Vec<_>) = all().into_iter().partition(|now| self.all.iter().any(|one| (now.id, now.born) == (one.id, one.born)));
+    self.all = known;
+    if self.strangers.len() > STRANGERS {
+      self.strangers.clear();
+    }
+    let had = self.all.len();
     loop {
-      let ours = |one: &mut Process| one.group == leader.id.as_raw_pid() || self.0.iter().any(|known| known.id.as_raw_pid() == one.parent);
+      let ours = |one: &mut Process| {
+        one.group == leader.id.as_raw_pid() || self.groups.contains(&one.group) || self.all.iter().any(|known| known.id.as_raw_pid() == one.parent)
+          || one.born >= leader.born && !self.strangers.contains(&(one.id, one.born)) && bears(one.id, &self.mark).is_some_and(|ours| ours || !self.strangers.insert((one.id, one.born)))
+      };
       let more: Vec<Process> = others.extract_if(.., ours).collect();
       if more.is_empty() {
-        return self.0.len() > had;
+        return self.all.len() > had;
       }
-      self.0.extend(more);
+      self.all.extend(more);
     }
   }
 
+  /// Whether anything of it runs. One of the last second that has no parent any more and hides its variables counts too, since it can be a program of macOS that
+  /// begins the real one. The parent that just ended still has its number there, and shows nothing else.
+  pub(crate) fn lives(folder: &Path, leader: Leader) -> bool {
+    let (mut kin, since) = (Self::of(folder), SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_micros().saturating_sub(1_000_000));
+    let orphan = |one: &Process, all: &[Process]| !all.iter().any(|other| other.id.as_raw_pid() == one.parent);
+    let ours = kin.look(leader);
+    let young = |all: Vec<Process>| all.iter().any(|one| one.born >= leader.born && u128::from(one.born) > since && orphan(one, &all) && may_bear(one.id, &kin.mark));
+    ours || cfg!(target_os = "macos") && young(all())
+  }
+
   /// How many got the signal. One that is gone, or that belongs to another user, is no reason to spare the others.
-  fn signal(&self, signal: Signal) -> usize { self.0.iter().filter(|one| kill_process(one.id, signal).is_ok()).count() }
+  fn signal(&self, signal: Signal) -> usize { self.all.iter().filter(|one| kill_process(one.id, signal).is_ok()).count() }
 
   /// Halts all of it. One that copies itself halts only behind that call, and on a busy machine its child came after a look that had found nobody new: so many
   /// looks in a row must find none. It ends at once when it is `over`.
@@ -141,8 +213,8 @@ impl Kin {
 
   /// Halts all that a command started while it is `held`, or lets it go on. Several can do this at once for one command, as when somebody pauses and resumes it
   /// within a moment: each asks again behind its last signal, so the last signal of all is the right one.
-  pub(crate) fn settle(leader: Leader, held: impl Fn() -> bool) {
-    let mut kin = Self::default();
+  pub(crate) fn settle(folder: &Path, leader: Leader, held: impl Fn() -> bool) {
+    let mut kin = Self::of(folder);
     kin.look(leader);
     loop {
       let on = held();
@@ -156,28 +228,25 @@ impl Kin {
   /// Looks for all of it anew, and at what it holds.
   pub(crate) fn weigh(&mut self, leader: Leader) -> Option<Weight> {
     self.look(leader);
-    let holds: Vec<u64> = self.0.iter().map(|one| held(one.id)).collect();
+    let holds: Vec<u64> = self.all.iter().map(|one| held(one.id)).collect();
     let (all, short) = machine()?;
     Some(Weight { sum: holds.iter().sum(), holds, all, short })
   }
 
-  /// Ends all of it when it holds more than `share` of the memory of the machine, or than a third of that while the machine is short of it.
-  /// It gives what was too much, in words.
-  pub(crate) fn bound(&mut self, leader: Leader, Weight { holds, sum, all, short }: &Weight, share: f64) -> Option<String> {
-    let (sum, all, short) = (gb(*sum), *all, *short);
-    let (part, why) = if short { (3.0, " while the machine is critically short of it") } else { (1.0, "") };
-    let most = gb(all) * share / part;
-    if sum <= most {
-      return None;
-    }
-    let largest = holds.iter().zip(&self.0).max_by_key(|(holds, _)| **holds).map(|(holds, one)| format!("{} with {:.1} GB", one.name, gb(*holds)))?;
-    // Each is halted first, so none is gone that would tell whose child one is.
+  /// Ends all of it at once and says so, with `why` in words.
+  pub(crate) fn end(&mut self, leader: Leader, Weight { holds, sum, .. }: &Weight, why: &str) -> String {
+    let largest = holds.iter().zip(&self.all).max_by_key(|(holds, _)| **holds).map_or_default(|(holds, one)| format!(". The largest was {} with {:.1} GB", one.name, gb(*holds)));
+    let heavy: Vec<Pid> = holds.iter().zip(&self.all).filter(|(holds, _)| **holds > sum / HEAVY).map(|(_, one)| one.id).collect();
+    // Each is halted first, so none is gone that would tell whose child one is. That takes half a second, in which others can take 10 GB: so what holds much
+    // goes before it.
+    self.signal(Signal::STOP);
+    self.look(leader);
+    self.groups = self.all.iter().map(|one| one.group).collect();
+    let first = heavy.iter().filter(|one| kill_process(**one, Signal::KILL).is_ok()).count();
     self.halt(leader, || false);
-    let ended = self.signal(Signal::KILL);
-    Some(format!(
-      "furb ended this command, {ended} of its {} processes: with all that it started it held {sum:.1} GB of memory, and it may hold {most:.1} GB of the \
-       {:.1} GB of this machine{why}. The largest was {largest}.", self.0.len(), gb(all),
-    ))
+    self.all.retain(|one| !heavy.contains(&one.id));
+    let ended = first + self.signal(Signal::KILL);
+    format!("furb ended this command, {ended} of its {} processes: {why}{largest}.", heavy.len() + self.all.len())
   }
 }
 
@@ -193,7 +262,7 @@ pub(crate) fn gb(bytes: u64) -> f64 { bytes as f64 / 1e9 }
 #[cfg(target_os = "macos")]
 mod system {
   use super::Process;
-  use rustix::process::Pid;
+  use rustix::process::{Pid, getpid};
   use std::{ffi::CStr, mem::{size_of, zeroed}, ptr::null_mut};
 
   /// The level of `kern.memorystatus_vm_pressure_level` at which macOS begins to end programs.
@@ -231,6 +300,34 @@ mod system {
     if got == 0 { one.ri_phys_footprint } else { 0 }
   }
 
+  /// Whether a process has this variable from its beginning. A program of macOS shows none, nor does any in the moment in which it becomes another one, as
+  /// `/usr/bin/python3` becomes the Python of Xcode: both give nothing.
+  pub(super) fn bears(id: Pid, mark: &[u8]) -> Option<bool> {
+    // As much as all words and variables of a process may take.
+    let (mut name, mut words) = ([libc::CTL_KERN, libc::KERN_PROCARGS2, id.as_raw_pid()], vec![0_u8; 1 << 20]);
+    let mut size = words.len();
+    #[expect(unsafe_code, reason = "no safe call tells the variables of another process")]
+    // SAFETY: the name has three numbers, and the system writes at most `size` bytes into the list, which is its size. It keeps no pointer.
+    let got = unsafe { libc::sysctl(name.as_mut_ptr(), 3, words.as_mut_ptr().cast(), &raw mut size, null_mut(), 0) };
+    let mut words = words.get(..size)?.split(|sign| *sign == 0);
+    if got != 0 { None } else { words.clone().any(|word| word == mark).then_some(true).or_else(|| words.any(|word| word.starts_with(b"PATH=")).then_some(false)) }
+  }
+
+  /// Whether it has this variable, or shows none and can yet come from furb: what launchd begins, as it does each second, stands in a coalition of its own.
+  pub(super) fn may_bear(id: Pid, mark: &[u8]) -> bool { bears(id, mark).unwrap_or_else(|| coalition(id).is_some_and(|its| coalition(getpid()) == Some(its))) }
+
+  /// The number that a process shares with all that began it and that it begins, also once its parent is gone.
+  fn coalition(id: Pid) -> Option<u64> {
+    /// `PROC_PIDCOALITIONINFO` of the system, with its five numbers.
+    const COALITION: libc::c_int = 20;
+    let mut words = [0_u64; 5];
+    let size = i32::try_from(size_of_val(&words)).ok()?;
+    #[expect(unsafe_code, reason = "no safe call tells the coalition of a process")]
+    // SAFETY: the system writes at most `size` bytes into the numbers, which is their size, and keeps no pointer.
+    let got = unsafe { libc::proc_pidinfo(id.as_raw_pid(), COALITION, 0, words.as_mut_ptr().cast(), size) };
+    (got == size).then_some(words[0])
+  }
+
   fn number(name: &CStr) -> Option<u64> {
     let (mut value, mut size) = (0_u64, size_of::<u64>());
     #[expect(unsafe_code, reason = "no safe call reads a value of the system")]
@@ -239,9 +336,11 @@ mod system {
     (got == 0).then_some(value)
   }
 
-  /// The memory of the machine, and whether it is critically short of it.
+  /// The memory of the machine, and whether it is critically short of it. macOS stops with a panic once the segments of its compressor are used up, which it did
+  /// twice with no word of a pressure before, so half of them counts as short too.
   pub(super) fn machine() -> Option<(u64, bool)> {
-    Some((number(c"hw.memsize")?, number(c"kern.memorystatus_vm_pressure_level") == Some(CRITICAL)))
+    let packed = number(c"vm.compressor.segment.total").zip(number(c"vm.compressor.segment.limit")).is_some_and(|(used, most)| used > most / 2);
+    Some((number(c"hw.memsize")?, packed || number(c"kern.memorystatus_vm_pressure_level") == Some(CRITICAL)))
   }
 }
 
@@ -280,6 +379,12 @@ mod system {
     let text = fs::read_to_string(path).ok()?;
     Some(text.lines().filter_map(|line| line.split_once(':')).filter(|(name, _)| names.contains(name)).filter_map(|(_, rest)| rest.trim().strip_suffix(" kB")?.parse::<u64>().ok()).sum::<u64>() << 10)
   }
+
+  /// Whether a process has this variable from its beginning.
+  pub(super) fn bears(id: Pid, mark: &[u8]) -> Option<bool> { Some(fs::read(format!("/proc/{}/environ", id.as_raw_pid())).is_ok_and(|all| all.split(|sign| *sign == 0).any(|word| word == mark))) }
+
+  /// Whether it has this variable, which no process hides here.
+  pub(super) fn may_bear(id: Pid, mark: &[u8]) -> bool { bears(id, mark) == Some(true) }
 
   /// What it holds alone, with its part of what it shares: the copies of one server share most of theirs.
   pub(super) fn held(id: Pid) -> u64 { sum(&format!("/proc/{}/smaps_rollup", id.as_raw_pid()), &["Pss", "SwapPss"]).unwrap_or(0) }

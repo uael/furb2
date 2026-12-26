@@ -398,8 +398,14 @@ impl Site {
   }
 
   /// The share of the memory of the machine that a command of a session may hold, or nothing when it may take all.
-  pub(crate) fn memory(&self, info: &Info) -> Option<f64> {
-    let percent = self.counts(info).joined.get("memory").and_then(|one| one.as_f64()).unwrap_or(50.0);
+  pub(crate) fn memory(&self, info: &Info) -> Option<f64> { self.part(info, "memory", 50.0) }
+
+  /// The share that all commands of this person may hold together, and the file in which each says what it holds. All his homes share it, and its name says
+  /// the version of its form.
+  pub(crate) fn together(&self, info: &Info) -> Option<(PathBuf, f64)> { Some((self.cache.with_file_name("holds-1"), self.part(info, "memory_all", 60.0)?)) }
+
+  fn part(&self, info: &Info, key: &str, usual: f64) -> Option<f64> {
+    let percent = self.counts(info).joined.get(key).and_then(|one| one.as_f64()).unwrap_or(usual);
     (percent > 0.0).then_some(percent / 100.0)
   }
 

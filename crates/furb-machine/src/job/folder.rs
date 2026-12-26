@@ -28,11 +28,11 @@ pub(crate) const BORN: u64 = 8;
 /// The most memory that the command held, and that of the machine, 8 bytes each. A claim ends before it until that is much.
 pub(crate) const PEAK: u64 = 16;
 
-/// Whether something still runs of a command that ended, in its group or elsewhere.
+/// Whether something still runs of a command that ended, in its group or elsewhere. One of another user shows no mark, and one of macOS none either.
 pub(crate) fn left(folder: &Path) -> io::Result<bool> {
   let group = File::open(folder.join("claim")).ok().and_then(|claim| Leader::read(&claim, GROUP));
   // The system gives the number to nobody else while the group has a member, so another process with it says that none is left.
-  Ok(group.is_some_and(|one| one.lives() || test_kill_process_group(one.id).is_ok() && !one.replaced()) || held(&folder.join("alive"))?.is_none())
+  Ok(group.is_some_and(|one| one.lives() || test_kill_process_group(one.id).is_ok() && !one.replaced() || Kin::lives(folder, one)) || held(&folder.join("alive"))?.is_none())
 }
 
 pub(crate) fn open(folder: &Path, name: &str) -> io::Result<File> {
@@ -97,7 +97,7 @@ pub(crate) fn halts(folder: &Path) -> bool { folder.with_added_extension("held")
 
 pub(crate) fn settle(folder: &Path) {
   if let Some(leader) = File::open(folder.join("claim")).ok().and_then(|claim| Leader::read(&claim, GROUP)).filter(|one| one.lives()) {
-    Kin::settle(leader, || halts(folder));
+    Kin::settle(folder, leader, || halts(folder));
   }
 }
 
@@ -177,7 +177,7 @@ mod tests {
   #[test]
   fn a_job_that_several_make_at_once_stands_for_each_of_them() {
     let own = env::temp_dir().join(format!("furb-makes-{}", process::id()));
-    let makes = |folder: &Path| make(folder, &Spec { program: Vec::new(), cwd: own.clone(), env: Vec::new(), timeout: None, memory: None, apart: false, tells: Vec::new() }, &[]);
+    let makes = |folder: &Path| make(folder, &Spec { program: Vec::new(), cwd: own.clone(), env: Vec::new(), timeout: None, memory: None, together: None, apart: false, tells: Vec::new() }, &[]);
     fs::create_dir_all(&own).unwrap();
     for n in 0..50 {
       let folder = own.join(format!("bash{n}"));

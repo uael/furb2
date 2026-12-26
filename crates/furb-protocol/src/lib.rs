@@ -995,8 +995,8 @@ pub fn join(home: &Home, program: &Path) -> Result<(Mouth, Ears)> {
       } else {
         serve.env_remove("FURB_WHY");
       }
-      // With the token of a terminal each command of each agent could say what that terminal begins again in the place of the window.
-      serve.arg("serve").env("FURB_HOME", &home.0).env_remove("FURB_AS").env_remove("FURB_AT").env_remove("OSC7577_TOKEN").current_dir(&home.0).stdin(Stdio::null()).stdout(Stdio::null()).stderr(faults);
+      // It is no part of the command that begins it. With the token of a terminal each command of each agent could say what that terminal begins again in the place of the window.
+      serve.arg("serve").env("FURB_HOME", &home.0).env_remove("FURB_AS").env_remove("FURB_AT").env_remove("OSC7577_TOKEN").env_remove("FURB_JOB").current_dir(&home.0).stdin(Stdio::null()).stdout(Stdio::null()).stderr(faults);
       started = Some(serve.spawn().map_err(Fault::at(program))?);
       continue;
     };

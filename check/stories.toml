@@ -2303,6 +2303,23 @@ $ python3 deaf.py $(basename ../h/sessions/*)
 see cut off
 say Again
 see/9 heard: Again'''
+together = '''core real 9 | All commands of all sessions share one bound of memory: the heaviest end first and their agents read why, and what has room goes on
+file eat.py import os, sys, time\nmost = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") * float(sys.argv[1]) / 100\nsaid, x = open(f"ate{os.getpid()}", "w", 1), []\nwhile len(x) << 24 < most:\n  x.append(bytearray(b"1") * (1 << 24))\n  print(time.time(), len(x) << 24, file=said)\ntime.sleep(9)\nprint("whole")\n
+set memory 3
+set memory_all 5
+begin two
+run for one in range(2): bash("python3 eat.py 1.9", ok=None)
+in two: run for one in range(2): bash("python3 eat.py 1.9", ok=None)
+holds/30 test $(cat ../h/sessions/*/jobs/bash*/out | grep -c "together held") = 2
+holds/20 test $(cat ../h/sessions/*/jobs/bash*/out | grep -c whole) = 2'''
+away = '''core real 9 | What leaves its command keeps the bound of memory too, also once that command is over
+file eat.py import os, sys, time\nmost = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") * float(sys.argv[1]) / 100\nsaid, x = open(f"ate{os.getpid()}", "w", 1), []\nwhile len(x) << 24 < most:\n  x.append(bytearray(b"1") * (1 << 24))\n  print(time.time(), len(x) << 24, file=said)\ntime.sleep(9)\nprint("whole")\n
+file away.py import subprocess\nsubprocess.Popen(["python3", "eat.py", "7.25"], start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+set memory 3
+run print(await bash("python3 away.py"))
+see/9 A part of it still runs after its end
+see/20 GB of memory
+holds/9 ! pgrep -f "[e]at.py 7.25"'''
 left = '''core real 9 | What a command leaves running is told, keeps the bound of memory, and its end for that is told too
 set memory 1
 run print(await bash("(sleep 3; python3 -c 'import time; open(\"began\", \"w\"); x = bytearray(1200 << 20); x[::4096] = b\"1\" * len(x[::4096]); time.sleep(77.4)') > /dev/null 2>&1 & echo begun"))

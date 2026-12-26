@@ -17,7 +17,7 @@
 //!
 //! let folder = Path::new("jobs/build");
 //! let program = ["cargo", "build"].map(str::to_owned).to_vec();
-//! let spec = Spec { program, cwd: "/src/furb".into(), env: Vec::new(), timeout: Some(600.0), memory: Some(0.5), apart: false, tells: Vec::new() };
+//! let spec = Spec { program, cwd: "/src/furb".into(), env: Vec::new(), timeout: Some(600.0), memory: Some(0.5), together: None, apart: false, tells: Vec::new() };
 //! furb_machine::job::make(folder, &spec, &[])?;
 //!
 //! let end = furb_machine::job::run(folder, &Supervisor(env::current_exe()?)).await?;
@@ -36,9 +36,10 @@
 //!
 //! # When a command takes the memory of the machine
 //!
-//! Once a second the supervisor adds up what the command holds with all that it started, also what left its process group. Past
-//! [`Spec::memory`] all of that is killed at once, since a machine that is out of memory has no time for a kind end. What it held at most
-//! goes to the disk as it grows, so [`peak`] tells it also after the machine went down.
+//! The supervisor adds up what the command holds with all that it started, also what left its process group: once a second, and up to fifty times a second as
+//! it comes near a bound, since a command can take 11 GB in one second. Past [`Spec::memory`] all of that is killed at once, since a machine that is out of memory
+//! has no time for a kind end. So are the heaviest of all that share a [`Spec::together`], until the others have room, and that needs no daemon. What it held at
+//! most goes to the disk as it grows, so [`peak`] tells it also after the machine went down.
 //!
 //! # When a supervisor is killed
 //!
@@ -66,6 +67,7 @@ pub(crate) mod processes;
 mod supervisor;
 mod output;
 mod reap;
+mod together;
 
 /// What a job runs.
 #[derive(Debug, Serialize, Deserialize)]
@@ -82,6 +84,9 @@ pub struct Spec {
   /// The share of the memory of the machine, from 0 to 1, that it may hold with all that it started, or nothing when it may take all.
   /// While the machine is critically short of memory it may hold a third of that.
   pub memory: Option<f64>,
+  /// The file that all jobs with one bound share, and the part of the memory of the machine that they may hold together, as [`Self::memory`] is counted.
+  #[serde(default)]
+  pub together: Option<(PathBuf, f64)>,
   /// Whether stderr goes to a file of its own, `err`, and not to `out`.
   pub apart: bool,
   /// The words with which the program of [`Supervisor`] is started when something is ended that the command left running. What it was and why comes behind them.
@@ -110,8 +115,8 @@ pub enum How {
   Lost = 4,
   /// It wrote more than 1 GiB to `out` and `err`, or it left the disk with no room, and was ended. Both files are then cut to their first 16 MiB.
   Full = 5,
-  /// It held more than [`Spec::memory`] with all that it started, and all of that was ended at once. The last line of `out` says how much, and
-  /// which process held the most. With [`Spec::apart`] it stands in `err`.
+  /// It held more than [`Spec::memory`] with all that it started, or was the heaviest as all passed [`Spec::together`], and all of it was ended at once.
+  /// The last line of `out` says how much, and which process held the most. With [`Spec::apart`] it stands in `err`.
   Memory = 6,
 }
 
