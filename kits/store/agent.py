@@ -1,9 +1,9 @@
-"""store: kits of others. A person finds them by /store, and what comes or goes out asks him first."""
+"""store: installs, upgrades or takes away a kit that others made, and publishes one of the person."""
 import json, shlex
 COMMANDS = {"install": "Add a kit by its repository, as owner/furb-name, once you read what it can do", "upgrade": "Take what is newer in the kits that you installed, once you read what changes", "uninstall": "Take an installed kit away", "publish": "Give a kit of yours to others at GitHub"}
 
 async def install(repository: str):
-  """Add a kit, as owner/furb-name or by any address of git."""
+  """Add a kit, as owner/furb-name or by any address of git, once the person said yes. He finds them by /store."""
   one = await _store("asks", repository)
   if not await _agrees(one["said"], "Install it"): raise Refused(f"{repository} is not installed, since a person said no")
   await _store("install", one["name"])
@@ -11,7 +11,7 @@ async def install(repository: str):
   return f"The kit {one['name']} is on. /uninstall {one['name']} takes it away."
 
 async def upgrade(kit: "kit" = ""):
-  """Take what is newer in an installed kit, or in each."""
+  """Take what is newer in an installed kit, or in each, once he said yes."""
   told = []
   for one in await _store("news", kit):
     if await _agrees(one["said"], "Take it"): told.append(f"{one['name']} runs at {await _store('take', one['name'], one['commit'])} from now on.")
@@ -26,7 +26,7 @@ async def uninstall(kit: "kit"):
   return f"The kit {kit} is gone" + (f", and what you changed in it stands in {left}." if left else ".")
 
 async def publish(kit: "kit"):
-  """Give a kit of the person to others, as a public repository of his."""
+  """Give a kit of the person to others, as a public repository of his, once he said yes."""
   try: one = await _store("goes", kit)
   except Refused as why: return await ask(str, f"The person wants to give his kit {kit}, in $FURB_HOME/kits/{kit}, to everyone at GitHub. {why}\nMend that, with him where the choice is his, as kits/README.md of furb shows. Read each file for what no form finds, such as the name of a customer. Then `await publish({kit!r})` asks him: answer with what it gives.", me.name)
   if not await _agrees(one["said"], "Publish it"): raise Refused(f"{kit} stays here, since a person said no")
