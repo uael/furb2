@@ -2,6 +2,7 @@
 COMMANDS = {"skills": "What each skill is for, and which are on"}
 FIRST = ["await skills()", "await _on_again()"]
 vars(me).update({"skills": [], "trusts": {}} | vars(me))
+_one, _count = asyncio.Lock(), itertools.count()
 
 def _found(): return call("look", "skills", "skills", [me.cwd, folder])
 
@@ -45,9 +46,10 @@ def BEFORE(): return f"These skills come back whole: {', '.join(me.skills)}." * 
 async def _named(who, text, *_):
   named = re.findall(r"(?:^|\s)[$/]([\w:-]+)(?![\w/])", text)
   if who[0] != "@" or not named: return
-  running["first skills"] = asyncio.current_task()
+  running[own := f"first skills{next(_count)}"] = asyncio.current_task()  # no model is asked before each word has its own
   try:
-    found = await _found()
-    for name in named:
-      if name in found and name not in me.skills: tell(f"skill {name}", await skill(name))
-  finally: running.pop("first skills", None)
+    async with _one:
+      found = await _found()
+      for name in named:
+        if name in found and name not in me.skills: tell(f"skill {name}", await skill(name))
+  finally: running.pop(own, None)

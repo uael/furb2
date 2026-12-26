@@ -27,6 +27,13 @@ def turns(w):
   past = w.past()
   assert "Speak high" in past and "Speak low" not in past and "def low" in past and len(w.asked) == 1, past
 
+def asks(w):
+  """Code of a project that changed since the yes of a person runs only after another yes"""
+  turns(w)
+  w.put(".agents/skills/tone/tone.py", "def high(text): return text.upper()\n")
+  w.go("await skill('tone')")
+  assert len(w.asked) == 2 and "high" not in w.heap.furb.kits["skill tone"], w.asked
+
 def ends(w):
   """One that is off is gone after a compact, with its code"""
   turns(w)
@@ -46,6 +53,15 @@ def says(w):
   """One that a person names stands there before the model is asked"""
   w.go("@Take $red for it, and /usr/bin/tone")
   assert any("Red is warm" in text for _, text in w.sent[-3:]) and "tone" not in w.heap.furb.me.skills, w.sent[-3:]
+
+def both(w):
+  """Two words at once bring each skill that they name once, before the model is asked"""
+  w.say("Take $red")
+  w.say("And $red with $hail")
+  while ids := [id for id in w.open if id[:5] != "reply"]:
+    assert not w.replies(), w.open
+    w.end(ids[0])
+  assert w.replies() and w.past().count("Red is warm") == 1 and w.past().count("Hail\n") == 1, w.past()
 
 def broken(w):
   """One that is broken says so when it is turned on, with its file and what is wrong"""
@@ -70,6 +86,8 @@ prove("kits/skills", {
   lists: ("found.setdefault(", "found.__setitem__("),
   turns: ("and foreign and", "and not foreign and"),
   ends: ("me.skills.remove(name)", "pass"),
-  says: ('running["first skills"] =', "_ ="),
+  asks: ("me.trusts.get(name) != code", "name not in me.trusts"),
+  says: ('running[own := f"first skills{next(_count)}"] =', "_, own ="),
+  both: ('f"first skills{next(_count)}"', '"first skills"'),
   heavy: ("if room > 0 else f", "if 1 else f"),
 }, files=FILES)
