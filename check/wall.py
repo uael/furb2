@@ -101,7 +101,6 @@ def laws():
     says.append(f"{len(held)} {file}, {held.count('')} that nothing holds yet" + f"\nRED: a holder is gone: {gone}" * bool(gone))
   return "\n".join(says)
 def main():
-  if "--help" in sys.argv: return print(__doc__)
   with contextlib.suppress(PermissionError): os.nice(10)  # a command of an agent stands at the lowest place already
   begun, asked, kills = time.time(), [one for one in sys.argv[1:] if one[0] != "-"], 5 * ("--kills" in sys.argv)
   last = json.loads(kept.read_text()) if (kept := play.root / "target/wall.json").exists() else {}

@@ -1,7 +1,7 @@
 """The bounds see each way around them that was gone before: git itself commits planted changes in a repository of its own.
 uv run -q --no-project -p 3.14 python -B check/test_bounds.py"""
 import pathlib, re, shutil, subprocess, sys, tempfile
-import door
+import door, kept, public
 
 here = pathlib.Path(__file__).resolve().parent
 words, rows = lambda n: "#" + " word" * (n - 1), lambda n: "let a = 1;\n" * n
@@ -75,7 +75,8 @@ def main():
     git("init", "-qb", "main")
     (at / "check").mkdir()
     (at / "check/builds.py").write_text("")  # what the hook asks of Rust is no matter of a bound
-    for name in "public.py", "kept.py", "play.py", "door.py", "service.py": shutil.copy(here / name, at / "check")
+    for one in [*sys.modules.values()]:  # what the hook asks, with all that it imports
+      if one.__name__ != "__main__" and pathlib.Path(getattr(one, "__file__", None) or "/").parent == here: shutil.copy(one.__file__, at / "check")
     git("add", "-A")
     git("commit", "-qm", "0")
     git("config", "core.hooksPath", "check/hooks")

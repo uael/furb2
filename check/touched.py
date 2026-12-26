@@ -8,6 +8,7 @@ A definition that changed touches each law that calls it or plants its fault in 
 import ast, os, pathlib, re, subprocess, sys
 
 if "--all" in sys.argv: sys.argv.remove("--all"); os.environ["ALL_LAWS"] = "1"  # before a check.py reads its own words, and for each process that it begins
+if "--help" in sys.argv: sys.exit(sys.modules["__main__"].__doc__)  # for each program that plays, since all of them come by here
 KNOWN = set()
 
 def opened(kit):

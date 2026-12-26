@@ -5319,8 +5319,10 @@ see holds It opens
 $ sed -i.old 's/is shut/leans/' furb-gate/agent.py && rm furb-gate/*.old && sh gate.sh
 see AssertionError
 see exit 1
-$ python3 -B $T/check/times.py 6 sh -c 'mkdir ../third 2>/dev/null || mkdir ../fourth 2>/dev/null || exit 0; echo "RED it leans"; echo by the wall; exit 1'
-see 2 of 6 red
+$ python3 -B $T/check/times.py 4 true
+see 0 of 4 red
+$ python3 -B $T/check/times.py 6 sh -c 'echo "RED it leans"; echo by the wall; exit 1'
+see 6 of 6 red
 once by the wall'''
 windows = '''dx real 9 | A change after which the window of a kit does not load, or a drawing of it fails, is refused, and names that kit, the line and its last commit
 $ cd $R && uv run -q --no-project -p 3.14 python -B check/windows.py --plant
