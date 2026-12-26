@@ -88,8 +88,13 @@ def late(w):
 @play
 def rests(w):
   """One that an agent began ends after an hour with nothing to do, and one of a person stays"""
+  w.do_bash = lambda *_: None
+  w.go("a = bash('sleep 9000')\npause()")
+  w.go("+9000")
+  w.end(w.last("bash"), ["$ sleep 9000", "", 0])
   w.go("+9000")
   assert not w.furb.did("end")
+  w.go("/resume()")
   w.go("me.by = 'main'")
   w.go("@Go on")
   w.go("+3000")

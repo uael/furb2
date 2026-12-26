@@ -22,6 +22,16 @@ def begins(w):
   past = w.past()
   assert "The number is 42" in past and "all gone" not in past and not w.state["asks"] and w.log.count(None) == 2, past
 
+def once(w):
+  """While another program holds the cut back, nobody is asked a second time"""
+  w.do_bash = lambda *_: None
+  w.go("await bash('sleep 9000')")
+  used(w, 260000)
+  chosen(w)
+  w.go("@Go on")
+  w.go("print('more', 'work')")
+  assert not w.state["asks"] and w.log.count(None) == 1, w.past()
+
 def keeps(w):
   """A part that it names stays word for word, and what a person said must stay is in the question"""
   w.go("print('all', 'here')")
@@ -54,7 +64,8 @@ def key(w):
   assert "[a key]" in w.past("past") and "1234567890abcdef" not in w.past("past")
 
 prove("kits/compact", {
-  begins: ("or me.anew", ""),
+  begins: ("> min(", "> 9 * min("),
+  once: ("or me.anew", ""),
   keeps: ("stay.append(name)", "pass"),
   people: ("if said < 0: history.remove(t)", "pass"),
   long: ('[:8] == "too long"', '[:8] == "too"'),

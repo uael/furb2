@@ -41,6 +41,7 @@ def changes(w):
 
 def rule(w):
   """A rule that changes comes with the next word and only that once, and a change of the agent itself does not"""
+  w.put("home/.agents/AGENTS.md", "His rule")
   w.go(f"me.cwd = {str(w.folder)!r}\nforget()")
   w.put("more.md", "Other rule")
   got = w.go("@Hello")
@@ -51,6 +52,10 @@ def rule(w):
   assert "+Third rule" not in w.go("@And on") and w.past().count("+Third rule") == 1, w.past()
   w.go("t = await read('AGENTS.md', span())\nawait write(t.replace('Third', 'Own'))")
   assert "It changed" not in w.go("@And now"), w.past()
+  w.go(f"t = await read({str(w.folder / 'home/.agents/AGENTS.md')!r}, span())")
+  w.put("home/.agents/AGENTS.md", "His new rule")
+  got = w.go("@More")
+  assert got.count("+His new rule") == 1, got
 
 def waits(w):
   """No model is asked before the changes stand there"""

@@ -45,8 +45,8 @@ def broken(w):
 
 def finds(w):
   """Each word counts, the nearest one stands first, and none that fits is said"""
-  got = w.go("print(await skills('red more speak how'))")
-  assert got.index("tone: ") < got.index("red: ") and "ship" not in got and "No skill is about zebra" in w.go("await skills('zebra')"), got
+  got = w.go("print(await skills('red about speak'))")
+  assert got.index("red: ") < got.index("tone: ") and "ship" not in got and "No skill is about zebra" in w.go("await skills('zebra')"), got
 
 def bound(w):
   """The list has 3,000 tokens at most, and names each skill"""
