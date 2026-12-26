@@ -1557,8 +1557,6 @@ open
 see Say what you want
 press all commands
 see /find'''
-offers = '''starters window 9 | It offers what stands open in his folder, a press puts one into the input, and with no account one press plays a real piece of work'''
-doctor = '''starters window 9 | /doctor says what does not work here and repairs it by a press'''
 no-model = '''models window 9 | With no kit that asks models he reads once how to turn one on, and then his message is answered
 $ python3 -B $R/kits/models/try.py home login= && echo 'on = false' >> $FURB_HOME/furb.toml
 open
