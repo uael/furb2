@@ -283,7 +283,7 @@ class World:
         got = subprocess.run(rest, shell=True, cwd=self.folder, env=self.env, capture_output=True, text=True, errors="replace", timeout=400)
         wrote = f"{got.stdout}{got.stderr}\nexit {got.returncode}"
         self.face = type("Shell", (), {"text": lambda _: wrote, "now": lambda _: wrote, "once": lambda _, text: wrote.count(text)})()
-      case "try": self.step(f"$ python3 -B $R/kits/models/try.py {rest}")
+      case "try": self.step(f"$ python3 -B $R/kits/models/check.py {rest}")
       case "holds":
         ran = []
         def holds():

@@ -276,4 +276,5 @@ def by_page(page, port=0):
     if words.get("state", state) != state: continue
     if "code" in words: return words["code"], proof, back
     if "error" in words: raise Fault("person", "the page gave no sign-in: %s" % (words.get("error_description") or words["error"]))
+    if said[0] != "/": say(asks="No code stands in that. A few digits from a mail belong into the page. Here goes the whole address of the page that the browser cannot open")
   raise Fault("person", "nobody signed in within 15 minutes")

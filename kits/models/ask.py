@@ -17,7 +17,7 @@ from common import HOME, LOST, Account, Fault, far, listed, load, locked, save, 
 FINAL = "too long", "too much", "refused"  # what the same ask would only meet again
 EFFORTS = "none minimal low medium high xhigh max ultra persistent".split()
 START = "%d %f" % (os.getpid(), time.time())  # by which an agent knows its newest reply
-HEAD = re.compile(r"^#(?=@|(?:turn|past|fault|start)$|(?:kit|program) |[\w.-]*[a-z]\d+$)", re.M)  # a line of a text that would stand there as a row of its own
+HEAD = re.compile(r"^#(?=@|(?:turn|past|fault|start)$|(?:kit|program|by the hand of) |[\w.-]*[a-z]\d+$)", re.M)  # a line of a text that would stand there as a row of its own
 IMAGE = re.compile(r"^\[image ([\w-]+\.(?:png|jpeg|jpg|gif|webp))\]$", re.M)
 MADE_UP = re.compile(r"#(?:(?:bash|read|write|ask|run|reply)\d+|turn|program \w+)\s*$|</?(?:antml:)?(?:function|tool)_(?:result|output)|(<(?:antml:)?invoke name=)")
 PROSE = re.compile(r"[A-Z][\w']*,? [\w'`].*[.:!]\s*$")  # Haiku said a sentence above 3 of 7 programs, and each of them was lost by it
@@ -335,7 +335,8 @@ def models():
   until = time.time() + 15
   for one in work: one.join(max(0, until - time.time()))
   able = [name for name in sorted(told, key=lambda name: services.index(named(name)[0])) if told[name]["by"]]
-  first = claude.first() if any(named(name)[0] == "claude" for name in able) else next((name for name in able if named(name)[0] in ("codex", "local")), None)
+  services_ = {named(name)[0] for name in able}
+  first = claude.first() if "claude" in services_ else "codex" in services_ and chatgpt.first() or next((name for name in able if named(name)[0] in ("codex", "local")), None)
   cheap = "haiku" if "haiku" in able else min((name for name in able if name.startswith("codex/")), key=lambda name: (listed("codex").get(name[6:]) or {}).get("price") or [9e9], default=first)
   say(first=first, names={"cheap": cheap} if cheap else {}, models=told, accounts=sorted(rows, key=lambda row: services.index(row["of"])))
 

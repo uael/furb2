@@ -162,3 +162,11 @@ def login(name, account, settings):
   code, proof, back = by_page(page, PORT)
   trades(os.path.expanduser(path), grant_type="authorization_code", code=code, code_verifier=proof, redirect_uri=back)
   return dict(account.given, login={"file": path})
+
+
+def first():
+  """The model and the effort that a person had set in the program codex."""
+  try:
+    with open(os.path.join(os.path.expanduser(os.environ.get("CODEX_HOME") or "~/.codex"), "config.toml")) as file: kept = dict(re.findall(r'(?m)^(model|model_reasoning_effort)\s*=\s*"([^"]+)"', file.read().split("\n[")[0]))
+  except OSError: return ""
+  return "/".join(filter(None, ("codex", kept["model"], kept.get("model_reasoning_effort")))) if kept.get("model") in listed("codex") else ""

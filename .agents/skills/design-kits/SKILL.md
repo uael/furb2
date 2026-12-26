@@ -64,7 +64,7 @@ What other harnesses have, by the lists of pages of Claude Code and Codex, and w
 | A library | `furb ask` and `furb say` in a script, the socket whose lines `crates/furb-protocol` holds, or ACP from any other language through `editor.py` of the kit `acp`. The older furb had one file for each of Python, TypeScript and Rust, which ran `furb` and linked nothing | 60 |
 | Bots on pull requests, and machines in a cloud | Nothing: they are services of a company | 15 |
 
-No check shows a finished sign-in, since only a person can sign in: the `check.py` of the kit `mcp` and `kits/models/try.py` play it on stand-ins.
+No check shows a finished sign-in, since only a person can sign in: the `check.py` of the kit `mcp` and `kits/models/check.py` play it on stand-ins.
 
 ## What proved false
 

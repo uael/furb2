@@ -141,7 +141,7 @@ When a kit takes in another one, gets another name or leaves:
 What `agent.py` cannot do, such as to open a connection, stands in a program beside it, as `web.py` in the kit `web`. It says why it failed on stderr in words that the agent can act on, and exits with 1. A program that answers for a model prints lines of JSON: read `kits/PROVIDER.md` and `kits/models/openai.py` before you write one.
 What takes a second or more to open, such as a browser or a login, or must outlive one call, is held by a process that the first call starts and that answers the others at a socket, as `hold.py` in the kit `mcp`: it pays from the second call on. No session ends that process: it ends itself after ten minutes with no request, and one that finds its socket dead starts the next.
 A request that ran out of time may have been done there: before a verb tries again, let it ask the server for the thing, or send a key that makes the second try the same one.
-`try.py` runs it against a stand-in server on this machine, with a planted fault for each case: it closes in the middle, answers late, answers nonsense. The head of `kits/models/try.py` shows its words, and a step `try` of `check/play.py` runs it in a play.
+`try.py` runs it against a stand-in server on this machine, with a planted fault for each case: it closes in the middle, answers late, answers nonsense. The head of `kits/models/check.py` shows its words, and a step `try` of `check/play.py` runs it in a play.
 
 - A client of the socket takes a line only with its `\n` and joins again, since a daemon that ends cuts one in its middle.
 - `while read -r one` of the shell leaves out a last row with no line break, as `json.dump` writes it: `read -r one || [ -n "$one" ]`.
