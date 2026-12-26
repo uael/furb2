@@ -319,7 +319,7 @@ class World:
           if name == "esc": time.sleep(0.06)  # in one read with the next letter it is alt with that letter, which no hand does
       case "press" | "menu" | "drag" | "point":
         where, since = self.until(lambda: self.face.at(rest), seconds or 5, f"nothing to press: {rest}"), time.monotonic()
-        for _ in range(60 * (verb == "press" and seconds > 0)):  # a person meets what stands still, and what came under his hand takes no press
+        for _ in range(60 * (verb != "drag" and seconds > 0)):  # a person meets what stands still, and what came under his hand takes no press
           if time.monotonic() - since > 0.45: break
           time.sleep(0.05)
           if (at := self.face.at(rest) or where) != where: where, since = at, time.monotonic()
