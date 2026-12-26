@@ -53,11 +53,13 @@ impl Pool {
 }
 
 impl Line {
-  /// Waits for the next work: the oldest for which a person waits, or else the oldest, unless this thread is for him alone.
+  /// Waits for the next work: the oldest for which a person waits, or else the oldest, unless this thread is for him alone. What else waits for that session goes behind
+  /// all others, so one with hundreds of looks holds nobody up.
   fn next(&self, his: bool) -> Work {
     let mut all = held(&self.all);
     loop {
       if let Some(one) = all.iter().position(|one| one.first).or((!his).then_some(0)).and_then(|at| all.remove(at)) {
+        all.make_contiguous().sort_by_key(|waits| waits.of == one.of);
         return one.work;
       }
       all = self.came.wait(all).unwrap_or_else(PoisonError::into_inner);
@@ -77,7 +79,7 @@ mod tests {
     let ((says, hears), (opens, door)) = (mpsc::channel(), mpsc::channel::<()>());
     // One that never ends holds the only thread for all, and others wait behind it.
     pool.does("heavy", false, move || door.recv().unwrap());
-    for of in ["a", "b", "c"] {
+    for of in ["a", "a", "b", "c"] {
       let says = says.clone();
       pool.does(of, false, move || says.send(of).unwrap());
     }
@@ -87,6 +89,6 @@ mod tests {
     pool.does("his", true, move || says.send("his").unwrap());
     assert_eq!(hears.recv_timeout(Duration::from_secs(5)), Ok("his"));
     opens.send(()).unwrap();
-    assert_eq!((hears.recv(), hears.recv()), (Ok("a"), Ok("c")));
+    assert_eq!((hears.recv(), hears.recv(), hears.recv()), (Ok("a"), Ok("c"), Ok("a")), "one with much to do waits for its turn");
   }
 }
