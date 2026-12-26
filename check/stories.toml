@@ -1065,6 +1065,22 @@ say Hi
 read y = 33'''
 
 [never-lost]
+over = '''engine real 6 | A file that the program has just read can be written anew as a whole, and one that it did not read is refused with the true reason
+file README.md # Red\nRun the tests: sh test.sh\n
+model r = await read("README.md")\nawait write("README.md", "# Blue" + chr(10) + "New words" + chr(10))\nawait write("README.md", "# Green" + chr(10))\nsay("both are written")
+say Go
+see both are written
+holds test "$(cat README.md)" = "# Green"
+model await write("README.md", "# Grey" + chr(10))
+say Again
+read stands there already
+unread changed meanwhile
+holds test "$(cat README.md)" = "# Green"'''
+nowhere = '''core real 5 | A file that is not there is told with the folder in which it was sought
+say Hi
+see heard: Hi
+$ furb run main 'await read("src/clock.js")' 2>&1 | grep -q "src/clock.js: no file stands there, in .*/src" && echo it says where
+see it says where'''
 kill = '''core real 7 | A kill at any moment loses nothing and does nothing twice, with a program that waits, commands and a reply in flight
 kills 12
 model for n in range(8): await bash(f"echo {n} >> ran; sleep 0.3")\nsay("all of them ran")
@@ -1185,7 +1201,7 @@ run t = await write(t.replace("one", "ONE"))
 holds/20 grep ONE t && grep four t
 $ printf 'ONE\n2\nthree\nfour\n' > t; echo changed
 run await write(t.replace("two", "II"))
-see/20 at lines that yours changes too
+see/20 was changed meanwhile at them, and yours changes them too
 $ cat t; ls -lA
 see four
 see l.py -> a.py

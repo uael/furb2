@@ -36,7 +36,7 @@ pub(crate) fn read(places: &Places, path: &str, cwd: &str) -> Outcome<String> {
     let list: Vec<String> = names(&real).map_err(|why| of(path)(why.to_string()))?.into_iter().map(|name| if real.join(&name).is_dir() { name + "/" } else { name }).collect();
     return Ok(list.join("\n"));
   }
-  let text = text(&real).map_err(of(path))?.ok_or_else(|| format!("{path}: no file stands there"))?;
+  let text = text(&real).map_err(of(path))?.ok_or_else(|| format!("{path}: no file stands there, in {}", real.parent().map_or_default(|at| places.short(at))))?;
   Ok(plain(text))
 }
 
@@ -58,7 +58,12 @@ pub(crate) fn write(real: &Path, path: &str, before: &str, new: &str, mark: &str
     let windows = was.as_deref().is_some_and(windows);
     let [before, new] = [before, new].map(|text| if windows { text.replace("\r\n", "\n") } else { text.to_owned() });
     // A text whose file is gone makes it anew.
-    let both = was.clone().map(plain).map_or_else(|| Ok(new.clone()), |now| merged(&before, &new, &now)).map_err(|lines| format!("{path} was changed meanwhile at lines that yours changes too, so nothing is written: read it again. They are now\n{lines}"))?;
+    let both = was.clone().map(plain).map_or_else(|| Ok(new.clone()), |now| merged(&before, &new, &now)).map_err(|lines| {
+      if before.is_empty() {
+        return format!("{path} stands there already, and this write was made from no text of it, so nothing is written: read it first, then write it again");
+      }
+      format!("These lines stand there now:\n{lines}\n{path} was changed meanwhile at them, and yours changes them too, so nothing is written: read it again")
+    })?;
     if fs::metadata(real).is_ok_and(|found| found.permissions().readonly()) {
       return Err(format!("{path} is read-only: chmod u+w it first, if you may"));
     }
@@ -118,7 +123,7 @@ fn lost(at: &Path) -> String { format!("A text of someone else lost its place th
 #[expect(clippy::unwrap_used, reason = "a test ends at the first thing that is not so")]
 mod tests {
   use super::{Outcome, digest};
-  use std::{env, fs, os::unix::fs::{PermissionsExt as _, symlink}, path::{Path, PathBuf}, process, thread};
+  use std::{env, fs, path::{Path, PathBuf}, process, thread};
 
   /// Where a write notes how far it came.
   fn note(mark: &str) -> PathBuf {
@@ -131,32 +136,6 @@ mod tests {
 
   /// What it notes before the two texts change places.
   fn begun(was: &str, both: &str) -> String { format!("{} {}", digest(was.as_bytes()), digest(both.as_bytes())) }
-
-  #[test]
-  fn a_write_holds_whole_or_leaves_the_text_of_another() {
-    let own = env::temp_dir().join(format!("furb-writes-{}", process::id()));
-    fs::create_dir_all(&own).unwrap();
-    let (file, link) = (own.join("a.txt"), own.join("link"));
-    let names = || fs::read_dir(&own).unwrap().count();
-    symlink("a.txt", &link).unwrap();
-    write(&link, "link", "", "one\n", "a.write1").unwrap();
-    fs::set_permissions(&file, fs::Permissions::from_mode(0o750)).unwrap();
-    write(&link, "link", "one\n", "two\n", "a.write2").unwrap();
-    // The same call after a kill finds it done.
-    write(&link, "link", "one\n", "two\n", "a.write2").unwrap();
-    assert_eq!((fs::read_to_string(&file).unwrap().as_str(), fs::metadata(&file).unwrap().permissions().mode() & 0o777, link.is_symlink()), ("two\n", 0o750, true));
-    assert!(write(&file, "a.txt", "one\n", "three\n", "a.write3").unwrap_err().contains("read it again"));
-    // A kill between the exchange and the look at what stood there: the text of someone else goes back.
-    fs::rename(&file, own.join(".a.txt.a.write4.new")).unwrap();
-    fs::write(&file, "four\n").unwrap();
-    fs::write(note("a.write4"), begun("one\n", "four\n")).unwrap();
-    assert!(write(&file, "a.txt", "one\n", "four\n", "a.write4").is_err());
-    assert_eq!((fs::read_to_string(&file).unwrap().as_str(), names()), ("two\n", 2));
-    fs::write(&file, "one\r\ntwo\r\n").unwrap();
-    write(&file, "a.txt", "one\ntwo\n", "one\nthree\n", "a.write5").unwrap();
-    assert_eq!((fs::read_to_string(&file).unwrap().as_str(), names()), ("one\r\nthree\r\n", 2));
-    fs::remove_dir_all(own).unwrap();
-  }
 
   #[test]
   fn what_two_write_at_other_lines_holds_and_the_same_lines_are_refused() {
@@ -181,7 +160,7 @@ mod tests {
     assert_eq!(is(), old.replace("line 3\nline 4\n", "line 3: 29\nline 4: 29\n").replace("line 30\n", "line 30: 29\n"));
     for (theirs, new, why) in [("a\nB\nc\n", "a\nbb\nc\n", "@2\nB\n"), ("a\nc\n", "a\nbb\nc\n", "@2\n"), ("a\nb\nx\nc\n", "a\nb\ny\nc\n", "@3\nx\n")] {
       fs::write(&file, theirs).unwrap();
-      assert!(write(&file, "a.txt", "a\nb\nc\n", new, "no").unwrap_err().ends_with(why));
+      assert!(write(&file, "a.txt", "a\nb\nc\n", new, "no").unwrap_err().contains(&format!("now:\n{why}\na.txt was changed")));
       assert_eq!(is(), theirs);
     }
     // A kill before the two texts change places, behind that, once the note says so, and once all is done. Another may have written there since, also at
@@ -190,6 +169,8 @@ mod tests {
     for (said, stands, beside, then) in [
       (None, was, None, both), (Some(true), was, Some(both), both), (Some(true), both, Some(was), both), (Some(false), both, Some(was), both), (Some(false), both, None, both),
       (Some(true), more, Some(was), more), (Some(false), more, None, more), (Some(false), "z\r\nb\r\nC\r\n", None, "z\r\nb\r\nC\r\n"),
+      // What lay there as they changed places was the text of someone else, so it goes back.
+      (Some(true), both, Some(more), more),
     ] {
       drop(fs::remove_file(note("kill")));
       fs::write(&file, stands).unwrap();
