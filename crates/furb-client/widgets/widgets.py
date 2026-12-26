@@ -432,8 +432,8 @@ def because(a):
   acts_ = [b for b in a.talk.acts.values() if b.row < a.row]
   since_ = max((b.row for b in acts_ if b.kind == "reply"), default=0)
   came = [f"“{short(unmarked(s.text), 40)}” from {'you' if s.who == me.who else s.who}" for s in a.talk.log if isinstance(s, Said) and s.sort == "talk" and s.who != a.talk.name and since_ < s.row < a.row]
-  came += [f"the end of {worded(b, 40)}" for b in acts_ if b.by and since_ < b.last] + ["what the last one printed"] * any(b.printed and b.kind in ("reply", "run") and since_ <= b.row for b in acts_)
-  still_ = [worded(b, 40) for b in acts_ if b.by and (b.end is None or b.last > a.row)]
+  came += [f"the end of {worded(b, 40)}" for b in acts_ if shown(b) and since_ < b.last] + ["what the last one printed"] * any(b.printed and b.kind in ("reply", "run") and since_ <= b.row for b in acts_)
+  still_ = [worded(b, 40) for b in acts_ if shown(b) and (b.end is None or b.last > a.row)]
   some = lambda those_: ", ".join(those_[:3]) + f" and {len(those_) - 3} more" * (len(those_) > 3)
   return text(*[("asked for ", "faint"), (some(came), "dim")] if came else (), ("   still open: " if came else "still open: ", "faint") if still_ else "", (some(still_), "dim")) if came or still_ else None
 @draws("program")

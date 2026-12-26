@@ -437,7 +437,7 @@ def standing(below):
   if asked_here(): again(1 - me.now % 1); return [("Waits for you", "warn"), ago(asked_here().at)]
   if begun is None: return []
   if does == "asks": again(1 - me.now % 1); return [("Waiting", "dim"), ago(begun), ("  for an answer that you put off", "dim")]
-  if end is not None: return [("Done", "dim"), (f" {seconds(end - begun)}", "faint"), (f"  {clock(end)}", "faint")]
+  if end is not None and does == "rests": return [("Done", "dim"), (f" {seconds(end - begun)}", "faint"), (f"  {clock(end)}", "faint")]
   again(1 - me.now % 1)
   if does == "waits": return [("Waiting", "dim"), ago(begun), (f"  for {why}" if why else "", "dim")]
   writes_ = [a for a in running() if a.kind == "reply" and a.wrote is None]

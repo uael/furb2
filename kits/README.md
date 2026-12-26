@@ -246,6 +246,8 @@ A look is one or more of these words: `bold`, `dim`, `faint`, `accent`, `good`, 
 
 ## What you know and what you can do
 
+Your names are those of [`window.py`](../crates/furb-client/widgets/window.py), most of them here, and none of the other widgets.
+
 | Name | It is |
 |---|---|
 | `view.talk` | the session that he sees: `.name`, `.state` as `State` of the protocol, `.acts` by name, and `.log`, all that was said and each program in its order. An act has `kind`, `words`, `code`, `value`, `error`, `at`, `end` |
@@ -259,8 +261,6 @@ A look is one or more of these words: `bold`, `dim`, `faint`, `accent`, `good`, 
 | `Program("hear.py", heard, "word")` | a program of your kit where he sits, for what only that machine has, as a microphone. Each side writes one JSON to a line: `.say(at=1)`, `.end()`, and `heard(line)`, with `None` at its end and the reason in `.why` |
 | `state("mine", open=False)` | an object that stays with the view of this session, also after a restart |
 | `notice("copied")`, `copy(text)`, `again(1)` | a line for some seconds, his clipboard, and one more frame in a second |
-
-What an agent does belongs into `agent.py`, and both sides meet in a file, a note or a command.
 
 ## See it
 
