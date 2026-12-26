@@ -1346,7 +1346,7 @@ impl Core {
         for (ask, asked) in asked {
           self.answers(&format!("{id} stop {ask}"), &asked, Value::Null, &format!("{who} ended {name} before it answered"));
         }
-        self.speaks(&id, whom, key, full, json!(["run", format!("# {who}\nasks.clear()\nstop()")]), false, false);
+        self.speaks(&id, whom, key, full, json!(["run", format!("# furb put this session away for {who}\nasks.clear()\nstop()")]), false, false);
       }
       What::Note { name, value } => {
         self.notes(whom, &person, name, value);
