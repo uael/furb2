@@ -1,0 +1,82 @@
+window-12: fails (145.3 s, 66 of processor)
+  goes_past: holds (2.5 s)
+  loaded: holds (7.8 s)
+  recalls: holds (4.5 s)
+  stops_early: holds (4.0 s)
+  widths: holds (0.2 s)
+  keeps: holds (1.9 s)
+  folds_many: holds (2.9 s)
+  router_picked: holds (1.6 s)
+  asks_there: holds (5.0 s)
+  one_name: holds (10.9 s)
+  uses_up: holds (1.6 s)
+  added: FAULT a widget raised, though 'No theme is called sunset' came:
+    furb  /tmp/furb-client-_u85hz0s/room   1.0k  no price known
+     All is said, with code in it.
+    ▕ /config kits.theme.colors sunset   04:44
+     kits.theme.colors was "furb" and is "sunset" (/tmp/furb-client-_u85hz0s/home/furb.toml:6)
+    ▕ /config kits.theme.colors dawn   04:44
+     kits.theme.colors was "sunset" and is "dawn" (/tmp/furb-client-_u85hz0s/home/furb.toml:6)
+    ▕ /config kits.theme.colors sunset   04:44
+    ● tip of theme failed: KeyError: 'sunset' at line 129 of theme
+    ● No theme is called sunset, so the colors of furb stand. /theme shows those that there are
+    ● Press a line of the work to see what it did   hide
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     / commands   @ files   ⌃P palette
+  context: sees what was planted: 'Context ▸.*[\\d.]+[k%]' did not come in 15 s:
+  bears: sees what was planted: two kinds have one ink: {'◇winner': '9fb6d0', '≡docs/note.md': '9fb6d0', '≡Makefile': '9fb6d0', '≡"docs/my notes.md"': '
+  flips: sees what was planted: 'to main +script' did not come in 15 s:
+  large: sees what was planted: a key over the files took [1182.463380000001, 1729.201936000005, 1779.5080099999977, 1961.0246039999984] million instruc
+  placed: sees what was planted:   furb  /tmp/furb-client-uhb_nb15/room                                        1.0k  no price known
+  sleeps: sees what was planted: '/mcp +Off now' did not come in 15 s:
+  unreads: sees what was planted: '┃ half a thought' did not come in 15 s:
+  led: sees what was planted: 'took SQLite, 55 ahead of the next' did not come in 15 s:
+  counts_once: sees what was planted: 'Uncommitted  2 files +\\+3 −1' did not come in 15 s:
+  router_busy: sees what was planted: 'furb begins the sign-in' did not come in 5 s:
+  new_talk: sees what was planted: '┃ Paint' did not come in 15 s:
+  ends_job: sees what was planted: 'never runs again' did not come in 15 s:
+  first_page: sees what was planted: 'furb asks you before risky commands +undo' did not come in 60 s:
+  reopens: sees what was planted: 'Reopened: the hinge broke' did not come in 15 s:
+  29 scenarios, 1 faults
+alone-4: fails (233.9 s, 147 of processor)
+  strangers: breaks midsave is red, and plays again (93.7 s):   midsave: TimeoutError: no a newer furb that is made ready in 90 s, with the daemon alive. It wrote: . Open:
+  none: window alters: FAULT:    Done   / commands   @ files   ⌃P palette
+  alters: FAULT 'Changed +61 files' did not come in 45 s:
+    furb  /tmp/furb-client-tsaiunno/room   Agents   ⌃B
+     main  idle   now
+    ▕ go   04:45
+     ▸ Changed net.txt +4 −1, furb-client-tsaiunno/room/src/part00.py +1, src/part01.py +1, 58 more files …
+     It is done
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     Done   / commands   @ files   ⌃P palette
+  strangers: breaks stands holds (1.8 s)
+  strangers: window order holds (2.0 s)
+  strangers: window idles holds (22.8 s)
+  strangers: window torn holds (4.3 s)
+  strangers: window few_keys holds (2.3 s)
+  strangers: window rewinds_on holds (7.9 s)
+  strangers: window closes holds (13.2 s)
+  strangers: breaks midsave: FAULT:   midsave: TimeoutError: no a newer furb that is made ready in 90 s, with the daemon alive. It wrote: . Open:
+  runner"]
+     4043 04:47:40         ["stop","none","@runner"]
+     4044 04:47:40         ["stop","none","@runner"]
+     4045 04:47:40         ["stop","none","@runner"]
+     4046 04:47:40         ["stop","none","@runner"]
+     4047 04:47:40         ["stop","none","@runner"]
+     4048 04:47:40         ["stop","none","@runner"]
+     4049 04:47:40         ["stop","none","@runner"]
+     4050 04:47:40         ["stop","none","@runner"]
+     4051 04:47:40         ["stop","none","@runner"]
+     4052 04:47:41         ["stop","none","@runner"]
+     4053 04:47:41         ["stop","none","@runner"]
+     4054 04:47:41         ["stop","none","@runner"]
+     4055 04:47:41         ["stop","none","@runner"]
+     4056 04:47:41         ["stop","none","@runner"]
+     4057 04:47:41         ["stop","none","@runner"]
+    == /home/runner/work/furb2/.tmp/furb-breaks/15576/midsave/h/sessions/7abda34f4825 runs the build 18f4b426897ffa6a-1acde48, which had it 0 s after it stood there
+    what it did: python3 xtask/check/log.py /home/runner/work/furb2/.tmp/furb-breaks/15576/midsave
+  1 cases, 1 break, and these took longest: midsave 93.2 s
+    midsave: TimeoutError: no a newer furb that is made ready in 90 s, with the daemon alive. It wrote: . Open:
+  2 worlds, 15 plays, 2 faults
