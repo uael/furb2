@@ -20,7 +20,7 @@ import contextlib, fcntl, hashlib, json, os, pathlib, re, struct, subprocess, sy
 LIFE = {"5m": 300, "1h": 3600}  # from the start of the request that wrote or read it last
 BACK = 20                       # so many blocks a mark looks back for what an earlier request wrote at one of its own marks
 MARKS = 4                       # one more is refused
-LEAST = {"haiku-4": 4096, "opus-4-7": 2048, "opus-4-6": 4096, "sonnet-4": 1024, "sonnet-5-": 512, "sonnet-5": 1024}  # tokens before a mark counts, else 512
+LEAST = {"haiku-4": 4096}       # tokens before a mark counts, else 512, for the models in NOW
 WRITES = {"5m": 1.25, "1h": 2}
 READS = {"fable-5-": 0.025, "opus-5-5": 0.05, "opus-5-6": 0.05, "sonnet-5-5": 0.05, "sonnet-5-6": 0.05}  # else 0.1
 NOW = {"opus": "claude-opus-5-6", "sonnet": "claude-sonnet-5-6", "haiku": "claude-haiku-4-5", "fable": "claude-fable-5-2"}
@@ -91,7 +91,7 @@ class Claude:
     self.asked.update(read=read, written=max(0, upto - read), plain=total[-1] - max(upto, read), total=total[-1], weight=round(read * of(READS, self.model, 0.1) + max(0, upto - read) * WRITES[marks.get(last, "5m")] + total[-1] - max(upto, read)), bare=bare, heads=heads, until=now + LIFE[marks.get(last, "5m")])
 
   def begins(self, kind, **more):
-    """The reply begins in a moment, and what this request marks can be read from there on. It is told only once that is settled, since `passes` then moves the clock by minutes at once."""
+    """What this request marks can be read once the reply begins. It is told behind that, since `passes` then moves the clock at once."""
     at = time.time() + 0.2
     with held(self.folder, "cache") as cache:
       for one, until in self.puts.items(): cache[one] = {"ready": min(cache.get(one, {}).get("ready", 1e12), at), "until": max(cache.get(one, {}).get("until", 0), until)}
@@ -178,7 +178,7 @@ class Service:
     self.folder.mkdir()
     (self.folder / "skipped").write_bytes(struct.pack("d", 0))
     clock = self.folder / ("clock.dylib" if sys.platform == "darwin" else "clock.so")
-    subprocess.run(["cc", "-O1", "-shared", "-fPIC", "-o", clock, pathlib.Path(__file__).with_name("clock.c")], check=True)
+    subprocess.run(["cc", "-O1", "-shared", "-fPIC", *["-arch", "arm64", "-arch", "arm64e"] * (os.uname().machine == "arm64"), "-o", clock, pathlib.Path(__file__).with_name("clock.c")], check=True)  # the programs of a Mac are arm64e
     world.env.update(loads := {"SKIPPED": str(self.folder / "skipped"), "DYLD_INSERT_LIBRARIES" if sys.platform == "darwin" else "LD_PRELOAD": str(clock)})
     (world.at / "python3").write_text("#!/bin/sh\n" + "".join(f"export {name}='{value}'\n" for name, value in loads.items()) + f"exec '{sys.executable}' \"$@\"\n")  # that of a Mac takes no library
     (world.at / "python3").chmod(0o755)

@@ -3882,6 +3882,7 @@ answers says It counts 2000 rows.
 say How many rows are there?
 see/20 It counts 2000 rows
 kill daemon
+passes 8 min
 answers slow 20 s run seq -f 'label %g' 900
 answers says There are 900 labels.
 say And labels?
