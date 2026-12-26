@@ -1,0 +1,62 @@
+window-18: fails (130.5 s, 81 of processor)
+  tells: holds (10.2 s)
+      streams: 172 frames, 0 rows jump, 0 cells flash, 40 inputs show after 26.7 ms at the median and 102.5 ms at most
+  streams: holds (11.7 s)
+  dries: holds (22.0 s)
+  heads: holds (4.7 s)
+  names_it: holds (3.6 s)
+  rescues: holds (4.6 s)
+  touches: holds (4.5 s)
+  begun_by: holds (11.3 s)
+  asks_long: holds (7.3 s)
+  takes_issues: holds (12.1 s)
+  on_machine: holds (9.0 s)
+  leads: FAULT the name that was bound is not lit
+  all_keys: holds (1.2 s)
+  demo: holds (41.5 s)
+  replans: holds (9.3 s)
+  tall: sees what was planted: '(?s)Which\\? +2 of 50.*option 1\\b' did not come in 15 s:
+  climbs: sees what was planted: '┃ still here' did not come in 15 s:
+  glows: sees what was planted: the light has 2 steps
+  list_keys: sees what was planted:   /tmp/furb-client-gz5en0se/room
+  ran_what: sees what was planted: '✗ Ran nowhere/count.py' did not come in 15 s:
+  stops_cut: sees what was planted: what came after the stop ran
+  whither: sees what was planted: 'Message main in Wash the car' did not come in 15 s:
+  typed: sees what was planted: 'I read it' did not come in 15 s:
+  reads_changes: sees what was planted: a look at the changes leaves a row in the talk:
+  fetches: sees what was planted: one that stands here is offered again:
+  returns: sees what was planted: '(?s)Now the wall is dry.*New since \\d\\d:\\d\\d +─+.*and the door\\?.*The door too' did not come in 15 s:
+  runs_long: sees what was planted:   furb  /tmp/furb-client-654pp4zv/room                                            ≈ 7.5k
+  publishes: sees what was planted: 'What was public once nobody takes back' did not come in 15 s:
+  28 scenarios, 1 faults
+window-5: fails (135.8 s, 81 of processor)
+  palette: holds (5.1 s)
+  tall: holds (4.0 s)
+  bears: holds (32.7 s)
+  flips: holds (1.2 s)
+  large: FAULT a key over the files took [236.9023299999999, 392.84294000000045, 1058.7670239999989, 2175.469142] million instructions
+  placed: holds (1.4 s)
+  sleeps: holds (7.7 s)
+  unreads: holds (1.6 s)
+  led: holds (4.6 s)
+  accounts: holds (5.1 s)
+  full: holds (15.7 s)
+  holds_all: holds (13.7 s)
+  rewinds_slow: holds (13.0 s)
+  sees: holds (2.1 s)
+  marks: holds (4.7 s)
+  tilde: sees what was planted: 'Shall ~/src go' did not come in 15 s:
+  ages: SKIPPED, no build from before /home/runner/work/furb2/furb2/target/builds/852188e4a/furb stands beside it
+  empties: sees what was planted: ['walrus'] stands there after /clear:
+  homeward: sees what was planted: 'ownroom' did not come in 15 s:
+  one_sign: sees what was planted: a number stands beside the sign:
+  roomless: sees what was planted: '(?m)kid +waits for room +cargo xtask' did not come in 15 s:
+  typing: sees what was planted: '┃ the' did not come in 15 s:
+  above_input: sees what was planted: 'asks you +Which store.*click to answer' did not come in 15 s:
+  signs_in: sees what was planted: 'opus answers once you are signed in to Claude' did not come in 15 s:
+  full: sees what was planted: 'CPU full +main, sleep 41 +\\d+ of \\d+' did not come in 25 s:
+  nowhere: sees what was planted: '▪ No folder.*\\n.* Sew a coat' did not come in 15 s:
+  rewinds_on: sees what was planted: 'esc again to rewind' did not come in 15 s:
+  features: sees what was planted: 'Spending +esc[\\s\\S]*?1 h 20 min from wish to done' did not come in 15 s:
+  added: sees what was planted: 'The theme Sunset stays as it was: acent=#' did not come in 15 s:
+  29 scenarios, 1 faults
