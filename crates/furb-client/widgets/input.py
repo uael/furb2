@@ -459,7 +459,8 @@ def standing(below):
 def hints(those, left=()):
   """The keys that do something now, as many as fit, each a button too. The last one is the way out, and always stands."""
   size = lambda k: len(keyed(k[0])) + len(k[1]) + 4
-  left, ends = [("  ", ""), *pieces(list(left)), *[("   ", "")] * bool(left)], [k for k in those[-1:] if k[0] == "esc"]
+  parted = [p for one_ in pieces(list(left)) for p in ([("  ", "")] * (len(one_) > 2) + [(one_[0].strip() if len(one_) > 2 else one_[0], *one_[1:])])]  # what is a button of its own has room before it
+  left, ends = [("  ", ""), *parted, *[("   ", "")] * bool(left)], [k for k in those[-1:] if k[0] == "esc"]
   room_, shown_ = me.width - 2 * edge() - measured(left) - 2 - sum(map(size, ends)), []
   for k in those[:len(those) - len(ends)]:
     if (room_ := room_ - size(k)) > 0: shown_.append(k)

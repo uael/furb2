@@ -30,6 +30,7 @@ class Preview(Page):
 @press("preview", tip="click to see all of it")
 def previews(_=""): show_view("Preview", title=hidden[0], said=hidden[1])
 def rows_of(said, wide): return sum(1 + max(0, len(unmarked(line)) - 1) // max(1, wide) for line in said.split("\n"))
+def closed(said): return said if "```" in said else re.sub(r"\n[ \t]*\n+", "\n", said)  # what speaks for an answer is one block, and empty rows part the answers
 def reads(by):
   last = max(map(last_of, parts), default=0) if questions() else 0
   if not last and hidden and by > 0 and questions(): return previews() or True
@@ -62,7 +63,7 @@ def _(below, q):
   room_, least = me.height - 20 - min(rows_of(q.text, wide), max(4, me.height // 3)), min(rows_of(shown_, wide), 6) + 2 if shown_ else 0
   def left(some):
     """How many rows the look has beside or above these answers."""
-    said = len(those) + 2 + sum(rows_of(o["said"], (wide * 2 // 5 if beside_ else wide) - 3) for o in some if o.get("said"))
+    said = 2 * len(those) + 1 + sum(rows_of(closed(o["said"]), (wide * 2 // 5 if beside_ else wide) - 3) for o in some if o.get("said"))
     return min(room_, room_ + least - said) if beside_ else room_ - said
   one_ = those[at:at + 1] if at >= 0 else []
   few = left(those) < least
@@ -71,8 +72,10 @@ def _(below, q):
   def way(n, o):
     ticked = [icon("ticked" if n in (now_.marks or []) and now_.of == q.key else "unticked")] * several
     head = text(*map(tuple, inline(way_name(o), "bold")), ("  recommended" * (not n and not final), "accent"), lead=[(f"{n + 1}  ", "bold warn" if n == at else "faint"), *ticked], right=[*[(f"  {word_}", "accent", "preview") for word_ in hidden[2:] if n == at], (f"  {o['weight']:g}", "dim")], cut=True)
-    return column(head, box(column(markdown(re.sub(r"(?<!`)`([^`\n]+)`(?!`)", r"\1", o["said"]) if n == at else o["said"], 0, "dim"), **{"most": max(2, room_ - len(those))} if low else {}), edge="none", left=3 + 4 * several) if o.get("said") and (n == at or not few) else None, fill="mark" if n == at else "", on=f"answer {q.key} {n + 1}")
-  rows = [text((final, "warn"), lead=icon("notice", "warn")) if final else None, *[way(n, o) for n, o in enumerate(those)], text(("or write your own words below", "faint"), left=3) if q.form.get("free") and not low else None]
+    said = closed(o.get("said", ""))
+    return column(head, box(column(markdown(re.sub(r"(?<!`)`([^`\n]+)`(?!`)", r"\1", said) if n == at else said, 0, "dim"), **{"most": max(2, room_ - len(those))} if low else {}), edge="none", left=3 + 4 * several) if said and (n == at or not few) else None, fill="mark" if n == at else "", on=f"answer {q.key} {n + 1}")
+  parts_ = [node for n, o in enumerate(those) for node in ([""] * bool(n and not few and any(o_.get("said") for o_ in those)) + [way(n, o)])]
+  rows = [text((final, "warn"), lead=icon("notice", "warn")) if final else None, *parts_, *[""] * (len(parts_) > len(those)), text(("or write your own words below", "faint"), left=3) if q.form.get("free") and not low else None]
   if low: return column(*rows)
   image = box(long_(f"shows {q.key} {at}", markdown(shown_, wide * 3 // 5 - 6 if beside_ else wide - 6), max(4, min(me.height // 3, left(one_ if few else those) - 2))), title=(f" {short(way_name(those[at]), 40)} ", "dim"), style="line") if shown_ else None
   if beside_: return row(column(*rows, w=wide * 2 // 5), text(" ", w=2), column(image, grow=True))
@@ -118,7 +121,10 @@ def later():
   elif those := one("Later").those(): takes_up(f"{those[0][0].id} {those[0][1]['name']}")
   else: notice("no question waits for you", "dim")
 @draws("hints")
-def _(below): return [*below(), *[("ctrl+l", "later")] * bool(questions())]
+def _(below):
+  those = below()
+  at = next((n for n, k in enumerate(those) if k[0] in ("/", "@")), len(those))  # what the question takes stands before what is always there
+  return [*those[:at], *[("ctrl+l", "later")] * bool(questions()), *those[at:]]
 @press("takeup", tip="click to take it up")
 def takes_up(key_):
   puts_off([k for k in off() if k != key_])
@@ -142,7 +148,7 @@ def _(below, b):
   """All that was asked, each way with what spoke for it, and what holds."""
   if not ways(b): return None
   held = taken(b) if led(b) else [str(v) for v in (b.value if isinstance(b.value, list) else [b.value])]
-  rows = [column(text((o["label"], "bold" if o["label"] in held else ""), ("  holds" * (o["label"] in held), "accent"), right=(f"  {o['weight']:g}", "dim"), cut=True), box(markdown(o["said"], 0, "dim"), edge="none", left=2)) for o in ways(b)]
+  rows = [column(text((o["label"], "bold" if o["label"] in held else ""), ("  holds" * (o["label"] in held), "accent"), right=(f"  {o['weight']:g}", "dim"), cut=True), box(markdown(closed(o["said"]), 0, "dim"), edge="none", left=2)) for o in ways(b)]
   own = [text((v, "bold"), ("  holds, in his own words", "accent")) for v in held if b.value is not None and v not in [o["label"] for o in ways(b)]]
   return column(markdown(str(b.words[2])), "", *rows, *own)
 @draws("stop")

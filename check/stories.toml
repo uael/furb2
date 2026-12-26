@@ -1249,7 +1249,7 @@ send Go
 see Which color?
 size 70x28
 see Which color?
-press blue
+press 2  blue
 see so blue
 type /pa
 see /pause

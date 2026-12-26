@@ -184,7 +184,7 @@ class Sessions(Sheet):
     who = called(stands[s["by"]]) if s["by"] in stands else "you" if s["by"] == me.who else s["by"]
     said, seen = s.get("said") or {}, [self.words(s), *[s.get("first", "")] * (not s.get("name"))]
     more_ = [w for w in dict.fromkeys(" ".join(w.split()) for w in (s.get("first", ""), said.get("text", ""))) if w and w not in map(lambda w: " ".join(w.split()), seen)]
-    return [*[text((f"“{unmarked(w)}”", "dim"), cut=True) for w in more_], text((f"{who} began it {clock(s['born'])}   {homed(s['folder'])}   {s['model']}" + f"   ${s['cost']:,.2f}" * bool(s.get("cost")), "faint"), cut=True)]
+    return [*[text((f"“{unmarked(w)}”", "dim"), cut=True) for w in more_], text((f"{who} began it {clock(s['born'])}" + f"   {homed(s['folder'])}" * (s["folder"] != s.get("top")) + f"   {s['model']}" + f"   ${s['cost']:,.2f}" * bool(s.get("cost")), "faint"), cut=True)]
   def chooses(self, id):
     """One more of those for which the next key counts, or one less."""
     self.chosen = [k for k in self.chosen if k != id] + [id] * (id not in self.chosen)
@@ -282,16 +282,16 @@ class Model(Sheet):
     those = [*those, *({**a, "efforts": [], "window": 0} for a in me.accounts if a.get("why") and a["name"] not in {m.get("by") for m in those})]  # an account with which nobody can sign in yet names no model
     if those and now_ and now_ not in [m["name"] for m in those]: those.append({"name": now_, "kit": "", "efforts": [], "window": 0})  # one that he wrote by hand
     wide = me.width >= 100  # else the efforts stand below the one row where he is
-    first = min(max((len(m["name"]) for m in those), default=0), 36 if wide else 28)
+    levels = lambda m: [] if m.get("why") else [(f" {one_} ", "" if one_ == self.level(m, now) else "faint", f"model {m['name']} {one_}") for one_ in m["efforts"]]
+    most = max((measured(levels(m)) for m in those), default=0) if wide else 0  # all begin at one column
     for m in sorted(those, key=lambda m: (m["name"] != now_, bool(m.get("why")), m["name"].count("/"))):  # his own, by the shortest name, stand before all that a market sells
       group = "In use" if m["name"] == now_ else "Not ready" if m.get("why") else "Ready"
-      if group != of: made.append(item("", (group, "bold"))); of = group
+      if group != of: made.append(item("", (group, "bold"), [("tokens   ", "faint"), (f"{'effort':<{most - 1}}", "faint")] if wide and most and group != "Not ready" else "")); of = group
       by_ = m.get("by") or m["kit"]
       of_ = m.get("version") or f"by {by_}" * bool(by_ and by_ not in m["name"].split("/"))
-      level = self.level(m, now)
-      efforts_ = [] if m.get("why") else [(f" {one_} ", "" if one_ == level else "faint", f"model {m['name']} {one_}") for one_ in m["efforts"]]
-      made.append(item(m["name"], [(f"{ended_(m['name'], first):<{first}}", "dim" if m.get("why") else "bold" if m["name"] == now_ else ""), (f"  {size(m['window'])} tokens" * bool(m.get("window")), "faint"), (f"  {m['why'].split('. ')[0] if m.get('why') else of_}", "faint")],
-        efforts_ if wide else [], self.does(m), [text(*efforts_)] if efforts_ and not wide else None, find=f"{of_} {by_}"))
+      efforts_ = levels(m)
+      made.append(item(m["name"], [(ended_(m["name"], me.width - most - 14), "dim" if m.get("why") else "bold" if m["name"] == now_ else ""), (f"  {m['why'].split('. ')[0] if m.get('why') else of_}", "faint")],
+        [] if m.get("why") else [(f"  {size(m['window'])}" * bool(m.get("window")), "faint"), *([("  ", ""), *efforts_, (" " * (most - measured(efforts_)), "")] if wide else [(" tokens" * bool(m.get("window")), "faint")])], self.does(m), [text(*efforts_)] if efforts_ and not wide else None, find=f"{of_} {by_}"))
     return made
   def does(self, m):
     if m.get("why"): return [("enter", "make it ready", lambda: self.readies(m))]
