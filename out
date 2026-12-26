@@ -1,0 +1,42 @@
+window-15: holds, and failed before on the same files: chance or a busy machine breaks it (125.0 s, 104 of processor)
+alone-4: fails (240.1 s, 151 of processor)
+  strangers: breaks midsave is red, and plays again (95.4 s):   midsave: TimeoutError: no a newer furb that is made ready in 90 s, with the daemon alive. It wrote: . Open:
+  none: window alters: FAULT:    Done   / commands   @ files   ⌃P palette
+  alters: FAULT 'Changed +61 files' did not come in 45 s:
+    furb  /tmp/furb-client-16_asc2d/room   Agents   ⌃B
+     main  idle   now
+    ▕ go   16:45
+     ▸ Changed net.txt +4 −1, furb-client-16_asc2d/room/src/part00.py +1, src/part01.py +1, 58 more files …
+     It is done
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     Done   / commands   @ files   ⌃P palette
+  strangers: breaks stands holds (1.9 s)
+  strangers: window order holds (2.7 s)
+  strangers: window idles holds (23.6 s)
+  strangers: window torn holds (4.5 s)
+  strangers: window few_keys holds (2.6 s)
+  strangers: window rewinds_on holds (6.1 s)
+  strangers: window closes holds (14.2 s)
+  strangers: breaks midsave: FAULT:   midsave: TimeoutError: no a newer furb that is made ready in 90 s, with the daemon alive. It wrote: . Open:
+  runner"]
+     4690 16:47:49         ["stop","none","@runner"]
+     4691 16:47:50         ["stop","none","@runner"]
+     4692 16:47:50         ["stop","none","@runner"]
+     4693 16:47:50         ["stop","none","@runner"]
+     4694 16:47:50         ["stop","none","@runner"]
+     4695 16:47:50         ["stop","none","@runner"]
+     4696 16:47:50         ["stop","none","@runner"]
+     4697 16:47:50         ["stop","none","@runner"]
+     4698 16:47:50         ["stop","none","@runner"]
+     4699 16:47:50         ["stop","none","@runner"]
+     4700 16:47:50         ["stop","none","@runner"]
+     4701 16:47:50         ["stop","none","@runner"]
+     4702 16:47:50         ["stop","none","@runner"]
+     4703 16:47:50         ["stop","none","@runner"]
+     4704 16:47:50         ["stop","none","@runner"]
+    == /home/runner/work/furb2/.tmp/furb-breaks/20227/midsave/h/sessions/110d4ddbcfdb runs the build 18f4db719ff14747-1acde48, which had it 0 s after it stood there
+    what it did: python3 xtask/check/log.py /home/runner/work/furb2/.tmp/furb-breaks/20227/midsave
+  1 cases, 1 break, and these took longest: midsave 94.4 s
+    midsave: TimeoutError: no a newer furb that is made ready in 90 s, with the daemon alive. It wrote: . Open:
+  2 worlds, 15 plays, 2 faults
