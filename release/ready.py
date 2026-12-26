@@ -46,12 +46,14 @@ def newer(at):
   source = not at.is_symlink() and (at / ".git").exists() and git(at, "config", "remote.origin.url", fails=True) or ""
   if source[:1] != "/": return False
   if not (head := git(source, "rev-parse", "HEAD", fails=True)): print(f"The kit {at.name} stays as it was: nothing is committed in {source}")
+  else: takes(source, READY / f"furb-{at.name}")  # each of them, since the check of one may need another beside it
   return head and head != git(at, "rev-parse", "HEAD")
 
 def holds(kit, source=""):
   """A kit as it is committed, where no session reads it, and why it cannot come."""
-  takes(source or git(KITS / kit, "config", "remote.origin.url"), new := READY / "kits" / kit)
-  if not source and all(one.endswith(".md") for one in (git(new, "diff", "--name-only", git(KITS / kit, "rev-parse", "HEAD"), "HEAD", fails=True) or "?").split()): return 0  # a page alone changes nothing that runs
+  new = READY / f"furb-{kit}"
+  if source: takes(source, new)
+  elif all(one.endswith(".md") for one in (git(new, "diff", "--name-only", git(KITS / kit, "rev-parse", "HEAD"), "HEAD", fails=True) or "?").split()): return 0  # a page alone changes nothing that runs
   got = subprocess.run(["uv", "run", "-q", "--no-project", "-p", "3.14", "--with", "pyte", "--with", "python-minifier", new / "check.py"], cwd=AT, env=os.environ | {"PYTHONPATH": str(AT / "check"), "FURB_ROOT": os.environ["STILL"]}, capture_output=True, text=True)
   return got.returncode and (got.stderr + got.stdout)[-2000:]
 
@@ -116,7 +118,7 @@ def main():
   if red: sys.exit("\n".join([*red, "So nothing changed for anybody"]))
   for at in those: stays_off(at)
   for kit, source in left.items():
-    git(TREE, "clone", "-q", READY / "kits" / kit, KITS / kit)  # what was checked, and no commit since then
+    git(TREE, "clone", "-q", READY / f"furb-{kit}", KITS / kit)  # what was checked, and no commit since then
     git(KITS / kit, "remote", "set-url", "origin", source)
   if core and subprocess.run(["sh", script]).returncode:
     for kit in left if (pathlib.Path.home() / ".local/bin/furb").resolve() == now else (): shutil.rmtree(KITS / kit)  # once the link leads to the new furb that one needs them
@@ -125,7 +127,7 @@ def main():
   for at in shipped: goes(at)
   for kit, why in its.items():
     if not (why := why.result()):
-      git(KITS / kit, "fetch", "-q", READY / "kits" / kit, "HEAD")
+      git(KITS / kit, "fetch", "-q", READY / f"furb-{kit}", "HEAD")
       if git(KITS / kit, "merge", "-q", "--ff-only", "FETCH_HEAD", fails=True) is None: why = f"somebody changed it in {KITS / kit}, and /upgrade {kit} brings both together"
     print(f"The kit {kit} stays as it was: {why}" if why else f"The kit {kit} is new:\n" + git(KITS / kit, "log", "--format=- %s", "ORIG_HEAD..HEAD"))
   if kits and (size := subprocess.run(["uv", "run", "-q", "check/bounds.py", "--kits", *(KITS / kit for kit in kits)], cwd=AT, capture_output=True, text=True)).returncode: print(size.stderr.strip())
