@@ -62,7 +62,7 @@ class Service(http.server.BaseHTTPRequestHandler):
     self.wfile.write(json.dumps(value).encode())
   def do_GET(self):
     if self.path[:6] == "/late/": time.sleep(1)
-    known = {"/v1/models": {"data": [{"id": "m", "context_length": 32000}]}, "/backend-api/wham/rate-limit-reset-credits": {"credits": []},
+    known = {"/v1/models": {"data": [{"id": "m", "context_length": 32000, "architecture": {"input_modalities": ["image"]}}]}, "/backend-api/wham/rate-limit-reset-credits": {"credits": []},
       "/backend-api/codex/models": {"models": [{"slug": one, "visibility": "list", "context_window": 1000} for one in ("gpt-6-sol", "gpt-6-luna", "gpt-6-terra")]}}.get(self.path.partition("?")[0].replace("/late", ""))
     if "wrong" in (self.headers["Authorization"] or ""): return self.gives(401, {"error": {"message": "no such key"}})
     self.gives(200 if known else 404, known)
@@ -519,6 +519,8 @@ def without(world):
   w = world(a="status 400 reasoning_effort is not supported\nstatus 400 tool use is not supported\nwords y = 2\\n")
   one = w.ask(model="desk/m/high").done()
   holds(one.text == "y = 2\n" and not one.waits and len(w.asked()) == 3, one.rows)
+  w.settings["accounts"][0]["url"] += "/x"
+  holds("/v1/x answers: " in w.ask().until(lambda one: one.last("waits")).waits, "no address")
 
 
 @play("quill", "desk")
@@ -550,6 +552,7 @@ def models(world):
   holds(w.of != "codex" or said["first"] == "codex/gpt-6-luna/low", "the model that he had set in Codex is not the first:", said["first"])
   rows = {one["name"]: one for one in said["accounts"]}
   small = SMALL[w.of][0] if w.of != "desk" else None
+  holds(said["models"][small or "desk/m"]["takes"] == ["image"], "what it takes:", said)
   holds(rows["a"]["until"] and "limit" in rows["a"]["why"] and not rows["b"]["why"] and said["models"][small or "desk/m"]["by"] == "b" and said["names"].get("cheap") == small, said)
 
 
@@ -607,12 +610,14 @@ FAULTS = [
   ("models", "ask.py", "for name in sorted(told, key=lambda name: services.index(named(name)[0]))}", "for name in told}"),
   ("models", "ask.py", "if named(full)[0] != service: continue", "pass"),
   ("models", "chatgpt.py", "return min((name", "return max((name"),
+  ("models", "ask.py", 'one.get("takes")', "None"),
   ("login", "common.py", "if said[0] != \"/\": say(", "if False: say("),
   ("first", "look.py", '"full": {}, ', ""),
   ("first", "common.py", "self.known().get(\"resets\") or 0, *self.free()", "self.known().get(\"resets\") or 0"),
   ("first", "common.py", " if end > time.time()]", "]"),
   ("renews", "chatgpt.py", "with locked(os.path.splitext(path)[0]):", "if True:"),
   ("without", "openai.py", "return t.way.without.add(what)", "break"),
+  ("without", "openai.py", "status == 404", "False"),
   ("at_once", "common.py", "fcntl.LOCK_EX | fcntl.LOCK_NB", "fcntl.LOCK_SH | fcntl.LOCK_NB")]
 
 

@@ -56,7 +56,7 @@ def refuses(t, status, body, headers): return classed(body, status)
 def models(account, settings):
   name = who(account)
   with account.changes() as known: known["who"] = "ada@example.com" if name == "login" else ""
-  return {name: dict({"efforts": ["low", "medium", "high"]}, **listed("quill").get(name) or {}) for name in dict.fromkeys(("quill-small", "quill-large", *listed("quill")))}
+  return {name: dict({"efforts": ["low", "medium", "high"], "takes": ["image"]}, **listed("quill").get(name) or {}) for name in dict.fromkeys(("quill-small", "quill-large", *listed("quill")))}
 
 
 def tends(t): lists("quill", dict(listed("quill"), **{t.name: dict(listed("quill").get(t.name) or {}, model=t.used["model"])}))

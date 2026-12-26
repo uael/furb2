@@ -163,7 +163,8 @@ def refuses(t, status, body, headers):
   for what, words in ("effort", "reasoning_effort|reasoning value|support thinking") if t.effort else ("", "$^"), ("thought", "reasoning|thinking|signature|thought"), ("image", "image"), ("tool", "tool"):
     if status in (400, 404, 422) and what not in t.way.without and re.search(words, body): return t.way.without.add(what)
   no = refusal(status, body, headers)
-  return Fault("person", "%s. /login %s" % (no, t.way.service)) if no.kind == "person" and status in (400, 401) else no
+  if no.kind != "person" or status not in (400, 401, 404): return no
+  return Fault("person", "%s answers: %s" % (where(t.account, t.settings, t.name)[0], no) if status == 404 else "%s. /login %s" % (no, t.way.service))
 
 
 def provider(service, url=""):
@@ -194,7 +195,7 @@ def looks(account, settings):
   for one in said if isinstance(said, list) else said.get("data") or []:
     name = re.sub("^models/", "", one["id"])
     more, thinks = known.get(name) or {}, one.get("supported_parameters")
-    found[name] = {"reads": most(one) or (more.get("limit") or {}).get("context"), "efforts": ["low", "medium", "high"] * ("reasoning" in thinks) if thinks else [], "price": priced(more)}
+    found[name] = {"reads": most(one) or (more.get("limit") or {}).get("context"), "efforts": ["low", "medium", "high"] * ("reasoning" in thinks) if thinks else [], "price": priced(more), "takes": (one.get("architecture") or {}).get("input_modalities") or (more.get("modalities") or {}).get("input")}
   lists(account.of, found)
   with account.changes() as known: known.update(looked=time.time(), who="billed by use" if key else "")
 

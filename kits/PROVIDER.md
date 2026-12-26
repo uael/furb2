@@ -55,11 +55,11 @@ Between two rows `turn` all rows `program ..` are the words of the model, joined
 
 ```json
 {"first": "codex/gpt-6.3-astra/high", "names": {"cheap": "codex/gpt-6-luna"},
- "models": {"codex/gpt-6.3-astra": {"efforts": ["low", "high"], "reads": 1000000, "by": "second", "why": null}},
+ "models": {"codex/gpt-6.3-astra": {"efforts": ["low", "high"], "takes": ["image"], "reads": 1000000, "by": "second", "why": null}},
  "accounts": [{"name": "second", "of": "codex", "who": "ada@example.com", "why": "at its weekly limit", "until": 1766700000, "limits": {"week": [1, 1766700000]}}]}
 ```
 
-`by` is the account that would answer now, else null and `why`. The accounts of a service stand in the order in which they serve. `first` is the model of a person who chose none, and `names` says which one a word means while no setting does.
+`takes` says what it reads, as `image`, or null when nobody knows. `by` is the account that would answer now, else null and `why`. The accounts of a service stand in the order in which they serve. `first` is the model of a person who chose none, and `names` says which one a word means while no setting does.
 
 ## Sign in
 
