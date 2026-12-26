@@ -8,9 +8,9 @@ def git(*words, fails=False, **more):
   if got.returncode and not fails: sys.exit((got.stderr or got.stdout).decode(errors="replace"))
   return got if fails else got.stdout.decode().strip()
 
-def mine(head, path, first, last):
-  """The file as the last commit has it, with the open changes that touch these lines."""
-  old = subprocess.run(["git", "show", f"{head}:{path}"], capture_output=True, check=True).stdout.decode().splitlines(True)
+def mine(path, first, last, env):
+  """The file as the last commit has it and the lines of it that were named before, with the open changes that touch these lines."""
+  old = subprocess.run(["git", "show", f":{path}"], capture_output=True, check=True, env=env).stdout.decode().splitlines(True)
   new, out, took = pathlib.Path(path).read_text().splitlines(True), [], 0
   for what, a, b, c, d in difflib.SequenceMatcher(None, old, new, False).get_opcodes():
     is_mine = what != "equal" and (c < last and d >= first if d > c else first - 1 <= c <= last)
@@ -30,7 +30,7 @@ def main():
       git("read-tree", head, env=env)
       for path, first, last in those:
         if first is None: git("add", "-A", "--", path, env=env); continue
-        mode, blob = git("ls-tree", head, "--", path).split()[0], git("hash-object", "-w", "--stdin", input=mine(head, path, int(first), int(last)))
+        mode, blob = git("ls-tree", head, "--", path).split()[0], git("hash-object", "-w", "--stdin", input=mine(path, int(first), int(last), env))
         git("update-index", "--cacheinfo", f"{mode},{blob},{path}", env=env)
       if (tree := git("write-tree", env=env)) == git("rev-parse", head + "^{tree}"): sys.exit("nothing of this is open")
       if hook.exists() and (got := subprocess.run([hook], env=env)).returncode: sys.exit(got.returncode)
