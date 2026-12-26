@@ -412,7 +412,11 @@ impl Site {
   pub(crate) fn env(&self, info: &Info) -> Vec<(String, String)> {
     let mut all = vec![("FURB_HOME", self.home.0.display().to_string()), ("FURB_ROOT", self.root().display().to_string()), ("FURB", self.program().unwrap_or_else(|_| self.program.clone()).display().to_string()), ("PATH", self.path().to_owned())];
     if !info.id.is_empty() {
-      all.extend([("FURB_SESSION", info.id.clone()), ("FURB_NAME", info.name.clone()), ("FURB_PROJECT", self.private(&info.project).display().to_string()), ("TMPDIR", self.folder(&info.id).join("tmp").display().to_string())]);
+      // A kit can bring programs, which stand before those of the machine.
+      let counts = self.counts(info);
+      let own = counts.kits.iter().filter(|(name, _)| counts.on(name)).map(|(_, (folder, _))| folder.join("bin")).filter(|bin| bin.is_dir());
+      let path = own.map(|bin| bin.display().to_string()).chain([self.path().to_owned()]).collect::<Vec<_>>().join(":");
+      all.extend([("PATH", path), ("FURB_TOP", top(&info.folder).display().to_string()), ("FURB_SESSION", info.id.clone()), ("FURB_NAME", info.name.clone()), ("FURB_PROJECT", self.private(&info.project).display().to_string()), ("TMPDIR", self.folder(&info.id).join("tmp").display().to_string())]);
     }
     // Many commit in one folder, and two that pack its objects at once took commits away. So no command packs by itself, unless the person set these.
     if env::var_os("GIT_CONFIG_COUNT").is_none() {

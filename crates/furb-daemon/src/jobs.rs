@@ -91,8 +91,9 @@ impl Job {
 
   fn bash(&self, call: &Entry) -> Result<Vec<Value>> {
     let folder = place(&self.site, &self.info.id, &call.name());
-    let program = shell(call.text(1));
-    let spec = Spec { program, cwd: self.site.places(&self.info).real(".", call.text(4)), env: self.site.env(&self.info), timeout: call.said.get(3).and_then(Value::as_f64), memory: self.site.memory(&self.info), apart: false, tells: vec!["say".to_owned(), self.info.id.clone()] };
+    let (program, mut env) = (shell(call.text(1)), self.site.env(&self.info));
+    env.push(("FURB_CALL".to_owned(), call.name()));
+    let spec = Spec { program, cwd: self.site.places(&self.info).real(".", call.text(4)), env, timeout: call.said.get(3).and_then(Value::as_f64), memory: self.site.memory(&self.info), apart: false, tells: vec!["say".to_owned(), self.info.id.clone()] };
     job::make(&folder, &spec, &[("stdin", call.text(2).as_bytes())]).map_err(Fault::at(&folder))?;
     let mut tail = None;
     let mut from = None;
