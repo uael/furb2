@@ -243,6 +243,7 @@ class World:
     for n, name in [*enumerate(self.names, 1), ("P", str(self.folder)), ("R", os.environ.get("STILL", str(root)))]: line = re.sub(rf"\${n}(?!\w)", lambda _: name, line)
     verb, _, rest = line.partition(" ")
     verb, _, seconds = verb.partition("/")
+    if verb in ("see", "gone", "state"): rest = " ".join(rest.split())  # as the text in which it is sought
     seconds, shows = float(seconds or 5), lambda: " ".join(self.face.text().split())
     match verb:
       case "model":
