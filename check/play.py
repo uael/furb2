@@ -185,7 +185,7 @@ class World:
     self.told, self.names, self.windows, self.face, self.link_, self.programs, self.daemon = [], [], [], None, None, 0, None
     self.lock = threading.Lock()
     if way == "model": (self.home / "furb.toml").write_text(pathlib.Path(os.environ["FURB_ACCOUNTS"]).expanduser().read_text())
-    if way == "count": self.folder, self.env = root, {**os.environ}
+    if way == "count": self.folder, self.env = root, {**os.environ, "FURB_HOME": str(self.home)}  # else a kill in it begins a daemon in the home of who runs this
   @property
   def link(self):
     if not self.link_: self.link_ = Link(self)
