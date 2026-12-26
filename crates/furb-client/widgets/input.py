@@ -507,7 +507,7 @@ def _(at_, how):
   elif how == "word": draft.start, draft.caret = jump(draft.text, min(to + 1, len(draft.text)), -1), jump(draft.text, to, 1)
   elif how == "line": draft.start, draft.caret = REACHES["home"](draft.text, to), REACHES["end"](draft.text, to)
   else:
-    draft.caret, draft.start, keys.on = to, None, ""
+    draft.caret, draft.start, keys.on = to, None, keys.on if holder().writes else ""
     if (t := thing_at(draft.text[to:to + 1] or " ")) and t[0] == "paste": change(to, to + 1, t[1])  # a press turns it back into its text
 @on("marked")
 def _(rows):

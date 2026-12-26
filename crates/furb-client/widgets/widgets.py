@@ -57,7 +57,9 @@ def screen(below):
   whole_ = next((v for v in reversed(those) if v.room), None) or next((under for v in those if v.floats and (under := one(v.was)) and under.room), None)
   middle_ = guarded(whole_.kit, whole_.name, whole_.draw) if whole_ else None
   if middle_ is FAILED: middle_ = None
-  if middle_ and not getattr(whole_, "over", False): return column(paged(show("top")), paged(show("asks in a row", questions()[0])) if questions() else "", middle_, paged(column(*told_, *floats)) if told_ or floats else "", paged(show("foot")))
+  if middle_ and not getattr(whole_, "over", False):
+    under_ = [paged(show("list"), lift=True), paged(show("input")), *[""] * (me.height >= 24)] if whole_.writes else []
+    return column(paged(show("top")), paged(show("asks in a row", questions()[0])) if questions() else "", middle_, paged(column(*told_, *floats)) if told_ or floats else "", *under_, paged(show("foot")))
   over_ = [node for v in those if not v.room and not v.floats for node in [guarded(v.kit, v.name, v.draw)] if node and node is not FAILED]
   if not middle_ and is_first(): return opening(over_, told_, floats)
   far, told_ = behind if middle_ else lambda node: node, paged(column(*told_), lift=True) if told_ else None  # a list over the talk leaves it in its place, half as bright

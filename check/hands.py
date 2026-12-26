@@ -695,7 +695,7 @@ def turns(hand):
 def one_file(hand):
   """A file that was read three times is one row, a press opens each reading of it below one name, tab goes to the next one, and esc back to where he was."""
   h = filled(hand); h.press("Files"); h.rests(); assert h.page.count("src/cart.py  3 times") == 1 and "total2" not in h.page, h.page
-  assert [said for row in drawn(h.tree) for said, *_ in row if said[:4] == "src/"] == ["src/cart.py"] * 2 + ["src/tax.py"] * 2, h.page
+  assert [said for row in drawn(h.tree) for said, *_ in row if said[:4] == "src/"] == ["src/tax.py", "src/cart.py", "src/cart.py", "src/tax.py"], h.page
   h.press("src/cart.py  3 times"); h.rests(); assert all(f"total{n}" in h.page for n in (2, 3, 4)) and "def tax" not in h.page and "Next  src/tax.py" in h.page, h.page
   h.key("tab"); h.rests(); assert "def tax" in h.page and "total2" not in h.page, h.page
   h.key("esc"); h.rests(); assert "3 times" in h.page and "def tax" not in h.page and "Output of a program" not in h.page, h.page
@@ -733,11 +733,21 @@ def earlier_ones(hand):
   h.press("Cache"); assert all(re.search(said, h.page) for said in ("From the cache *20k", "Added to it *6k", "Not cached *4k", "The cache holds until")), h.page
   h.rests(700); assert "The cache ended at" in h.page, h.page
 
-@law((CONTEXT, 'if not breadth() and not alone_: made_.append', 'if 0: made_.append'), (CONTEXT, 'elif self.sought: self.sought, self.at, self.hid = "", 0, 0', 'elif 0: pass'))
+@law((CONTEXT, "writes, finds = True, False", "writes, finds = False, False"), (CONTEXT, "if not self.finds: return False", "if 0: return False"), (WINDOW, 'if v.writes: return struck(one("Input"), name, said)', "if 0: return"), (WINDOW, 'if not v.writes: keys.on = ""', 'keys.on = ""'), (INPUT, 'keys.on if holder().writes else ""', '""'), (CONTEXT, 'def sends(self): keys.on = ""; sends()', "def sends(self): sends()"))
+def writes_on(hand):
+  """With the context open he goes on writing below it, and what he sends brings the talk back. ctrl+f seeks in the page, and his words stand there after it."""
+  h = filled(hand); h.says("It holds"); h.press("Files"); h.rests(); h.types("then tax"); h.key("left", "left", "left"); h.types("the "); h.rests(); assert "3 times" in h.page and "then the tax" in h.page, h.page
+  h.step(["caret", 4, ""]); h.rests(); assert "3 times" in h.page, h.page
+  h.key("ctrl+f"); h.types("tax"); h.rests(); assert "src/tax.py" in h.page and "3 times" not in h.page and "then the tax" in h.page, h.page
+  h.key("esc"); h.rests(); assert "3 times" in h.page and "then the tax" in h.page, h.page
+  h.key("enter"); h.rests(); assert [one["text"] for one in h.of("say")] == ["then the tax"] and "3 times" not in h.page and "It holds" in h.page, h.page
+  h = filled(hand); h.press("Files"); h.types("/mod"); h.rests(); h.key("tab"); assert h.own["draft"].text[:6] == "/model", h.page
+
+@law((CONTEXT, 'if not breadth() and not alone_: made_.append', 'if 0: made_.append'), (CONTEXT, 'elif self.finds: self.finds, self.sought, self.at, self.hid = False, "", 0, 0', 'elif 0: pass'))
 def narrow(hand):
   """In a narrow window the page begins with the same rows as the side of a wide one, letters find a part by what it says, and esc takes one step back at a time."""
   h = filled(hand, 70); assert "Kind" in h.page and "Files  2" in h.page and "Work in small steps." in h.page, h.page
-  h.types("tax"); h.rests(); assert "def tax" in h.page and "Repair the total" not in h.page, h.page
+  h.key("ctrl+f"); h.types("tax"); h.rests(); assert "def tax" in h.page and "Repair the total" not in h.page, h.page
   h.key("esc"); h.rests(); assert "Repair the total" in h.page, h.page
   h.key("esc"); h.rests(); assert "Kind" not in h.page, h.page
 

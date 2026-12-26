@@ -644,7 +644,7 @@ folds = state("folds")  # each thing of the page that he opened or closed, by it
 
 class View:
   """What can have the keys. It is never opened or closed: stands() says from the facts whether it is there. Its rows stand over the input."""
-  name, kit, room, floats, was = "", "furb", False, False, ""  # room: it takes the place of the talk. floats: it stands over all where it says, and was is the view under it
+  name, kit, room, floats, was, writes = "", "furb", False, False, "", False  # room: it takes the place of the talk. writes: his input stays below it, and has what this view does not take. floats: it stands over all where it says, and was is the view under it
   def __init_subclass__(cls):
     cls.name, cls.kit = cls.__name__, loading
     if odd := [name for name, made in vars(cls).items() if isinstance(made, types.FunctionType) and not callable(getattr(super(cls, cls), name, made)) and getattr(super(cls, cls), name) is not None]: raise TypeError(f"{cls.name}.{odd[0]} is a method, and for furb it is a value: give it another name")
@@ -811,8 +811,9 @@ def struck(v, name, said):
   if does := next((does for key_, _, does in v.keys() if key_ == letter and does), None): return guarded(v.kit, letter, does)
   if name == "type" or name == "paste" and said or name != "paste" and edits("", 0, name):
     if v.type(name, said) is not False or v.name == "Input": return
-    keys.on = ""
+    if not v.writes: keys.on = ""
     return one("Input").type(name, said)
+  if v.writes: return struck(one("Input"), name, said)
   for kit, f, _ in reversed(doors.get(("key", name), [])):
     if guarded(kit, name, f) is not False: return
 

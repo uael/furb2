@@ -1202,6 +1202,7 @@ send Hello
 see heard: Hello
 send /context
 press Everything
+key ctrl+f
 type two-words
 see The kit two-words'''
 hand = '''client window 3 | /context names a program that he ran himself as his, and not as one of the agent
@@ -2268,6 +2269,39 @@ gone How to work in furb
 see heard: Hello
 key f4
 gone Everything'''
+steers = '''client window 3 | While the context stands in the place of the talk he goes on writing below it and finds in it by ctrl+f, and what he sends brings the talk back
+model say("It holds")
+model say("The tax too")
+model say("Once more it does")
+open 120x40
+send Look at the total
+see It holds
+key f4
+see Everything
+press Instructions
+see Instructions 1 part
+type and the tax?
+see and the tax?
+see Instructions 1 part
+key ctrl+f
+type bounds
+see “bounds▏”
+key esc
+gone “bounds▏”
+see and the tax?
+see Instructions 1 part
+key enter
+gone Instructions 1 part
+see The tax too
+size 70x28
+send /context
+see Everything
+type and now?
+see and now?
+see Everything
+key enter
+gone Everything
+see Once more it does'''
 in-turn = '''client window 9 | What fills the context opens at its place at the side, each kind with its tokens and its share. A press on one shows all of it as it was read, a file that was read twice is one row, and a press on that shows it alone
 file prices.py def tax(price):\n  return price * 0.2\n
 model await read("prices.py", span())\nawait read("prices.py", span())\nsay("It takes a fifth")
@@ -2476,8 +2510,7 @@ send First here
 see heard: First here
 begin blue moon
 in blue moon: say The red door
-$ sleep 1; furb log "blue moon"
-see heard: The red door
+$ until furb log "blue moon" | grep "heard: The red door"; do sleep 0.2; done
 window 1
 see blue moon
 menu blue moon

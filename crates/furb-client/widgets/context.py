@@ -16,7 +16,7 @@ CACHE = {  # each way in which the last reply was paid
 }
 reads = state("reads", open=False, by="Kind")  # the panel, which stands open or folded at the side
 texts = {}  # what each part says, by its session, the past of which it is, its place and its size
-known = types.SimpleNamespace(got=None, of=None, parts=[], at=None)
+known = types.SimpleNamespace(got=None, of=None, parts=[], at=None, rate=1 / 3)  # rate: how many tokens a letter takes, by the last reply
 
 def past_of():
   """The row at which the past ended that he has open, or 0 for that of now."""
@@ -81,11 +81,12 @@ def parts_read():
     made_.append(part_of(kind, title, how, look_, None, size_, [(n, size_)], name, first=head.partition("\\n")[0].partition("\n")[0]))
   if cut_: made_ = [p for p in made_ if p.kind in ("Instructions", "Engine") or p.look == "person"] + [part_of("Talk", "Summary of the earlier past", "", "prose", cut_.more)]
   used, whole_ = 0 if cut_ else s.get("used", 0), sum(p.size for p in made_)
+  if used and whole_: known.rate = used / whole_
   for x in view.talk.log if not past_ else ():
     if x.row <= (cut_.row if cut_ else s.get("read", 0)): continue
     if isinstance(x, Act): made_ += [part_of("Talk", "Program", f"  {clock(x.at)}", "program", x.code, late=True)] + [part_of("Results", "Output of a program", f"  {clock(x.at)}", "plain", x.printed.rstrip(), late=True)] * bool(x.printed)
     elif x.sort == "talk" and not x.own: made_.append(part_of("Talk", x.who, "", "person", x.text, late=True))
-  for n, p in enumerate(made_): p.at, p.tokens = n, p.size * (used / whole_ if used and whole_ else 1 / 3)  # all of them together are what the panel says
+  for n, p in enumerate(made_): p.at, p.tokens = n, p.size * (used / whole_ if used and whole_ and not past_ else known.rate)  # all of them together are what the panel says
   known.got, known.of, known.parts = got, of, made_
   return made_
 worked = types.SimpleNamespace(of=None, wide=0, got={})
@@ -155,7 +156,7 @@ def panel(wide):
     rows += [text(("Largest" + f" in {v.kind}" * bool(v.kind), "dim")), *[text((tailed(p.title, wide - 10) if "/" in p.title else p.first if p.kind == "Results" and p.first else p.title, "bold" if p.at == v.part else ""), lead="  ", right=(size(max(1, p.tokens)), "" if p.at == v.part else "dim"), cut=True, fill="mark" if p.at == v.part else "", on=f"reading {p.at}") for p in largest], ""]
   if cuts_:
     first = max(0, min([len(cuts_) - 5, *[n for n, (row_, _) in enumerate(cuts_) if row_ == past_]]))  # the one that is open is always among them
-    rows += [text(("Earlier contexts", "dim"), right=(str(len(cuts_)), "faint")), *[text((f"until {clock(at)}" if not n else f"{clock(cuts_[n - 1][1])} to {clock(at)}", "bold" if row_ == past_ else "dim"), lead="  ", cut=True, fill="mark" if row_ == past_ else "", on=f"past {row_}") for n, (row_, at) in [*enumerate(cuts_)][first:first + 5]], ""]
+    rows += [text(("Earlier contexts", "dim"), right=(str(len(cuts_)), "faint")), *[text((f"until {clock(at)}" if not n else f"{clock(cuts_[n - 1][1])} to {clock(at)}", "bold" if row_ == past_ else "dim"), lead="  ", right=(size(n_), "" if row_ == past_ else "faint") if (n_ := sum(one_["size"] for one_ in given("context", 1 << 30, upto=row_) or []) * known.rate) else "", cut=True, fill="mark" if row_ == past_ else "", on=f"past {row_}") for n, (row_, at) in [*enumerate(cuts_)][first:first + 5]], ""]
   way = lambda name: (f"  {name}  ", "bold tab" if past_ or reads.by == name else "dim", f"by {name}")
   rows += [text(way("Kind"), *[way("Cache")] * (not past_)), ""]
   if past_ or reads.by == "Kind":
@@ -198,7 +199,8 @@ ROWS, MOST = 60, 40  # a long part that is open alone is cut into pieces of so m
 def lined(said, name): return by_line(code(said, name))
 lined = functools.lru_cache(60)(lined)
 class Context(Page):
-  """What the model reads, all of it, one kind or one part. Only the parts near the screen are asked for and drawn."""
+  """What the model reads, all of it, one kind or one part. Only the parts near the screen are asked for and drawn. He goes on writing below it, and what he sends brings the talk back."""
+  writes, finds = True, False  # finds: what he types is what he seeks here
   kind, sought, part, at, hid, low, came, past = "", "", None, 0, 0, False, (), 0  # past: the row at which the past ended that he reads, or 0 for that of now. at: the item at the top of the screen, and hid how many of its rows are above it. low: he went to the end. came: where he stood before he opened one part
   def those(self):
     all_ = parts_read()
@@ -206,7 +208,7 @@ class Context(Page):
     some = [p for p in all_ if self.kind in ("", p.kind)]
     holds = lambda said: all(word_ in said.lower() for word_ in self.sought.lower().split())
     if self.sought: some = [p for p in some if holds(f"{p.title} {p.name}")] or [p for p in some if holds(p.said or "")]  # those that are named so, or else those that say it
-    return once(("files", self.sought), lambda: by_file(some)) if self.kind == "Files" else some
+    return once(("files", self.sought), lambda: sorted(by_file(some), key=lambda p: -p.tokens)) if self.kind == "Files" else some  # a list of names, so the largest is the first
   def items(self):
     """What the page is made of, each as its key and what draws it."""
     those, alone_, made_ = self.those(), self.part is not None, []
@@ -257,7 +259,7 @@ class Context(Page):
   def head(self):
     those = self.those()
     name = those[0].title if self.part is not None and those else self.kind or "Everything"
-    return text((name, "bold"), (f" of {view.talk.name}" * bool(view.talk.name) * (me.width >= 100), "dim"), (f"  {hours_of(self.past)}" if self.past else "", "warn"), (f"  {many(len(those), 'part')}  {size(sum(p.tokens for p in those))} tokens", "dim"), (f"  “{self.sought}”" if self.sought else "   type to find" * (self.part is None and me.width >= 80), "accent" if self.sought else "faint"), right=way_out(), left=2, cut=True)
+    return text((name, "bold"), (f" of {view.talk.name}" * bool(view.talk.name) * (me.width >= 100), "dim"), (f"  {hours_of(self.past)}" if self.past else "", "warn"), (f"  {many(len(those), 'part')}  {size(sum(p.tokens for p in those))} tokens", "dim"), (f"  “{self.sought}▏”" * self.finds, "accent"), right=way_out(), left=2, cut=True)
   def tall(self, n): return me.laid.get(self.shown[n][0])
   def draw(self):
     self.shown = those = self.items()
@@ -292,7 +294,7 @@ class Context(Page):
     """Another part of it, from its first row on."""
     if part is not None and self.part is None: self.came = self.kind, self.sought, self.at, self.hid
     self.kind, self.part, self.at, self.hid, self.low = self.kind if kind is None else kind, part, 0, 0, False
-    if part is None: self.sought = ""
+    if part is None: self.sought, self.finds = "", False
   def turns(self, by_):
     """To the past before or after the one that he reads. The last one is that of now."""
     ways = [*(row_ for row_, _ in view.talk.state.get("cuts") or []), 0]
@@ -303,14 +305,21 @@ class Context(Page):
     those = ["", *filling()[1]]
     self.opens(those[(those.index(self.kind) + 1) % len(those)] if self.kind in those else "")
   def keys(self):
-    then = self.next()
+    then, esc_, find_ = self.next(), ("esc", "all" if self.finds else "back", self.ends), [("ctrl+f", "find", self.seeks)] * (not self.finds)
+    if not self.finds and found(): return []  # the list over his input has them
+    if draft.text and not self.finds: return [*[one_ for one_ in super().keys() if one_[0][:4] == "page"], ("enter", "send", self.sends), *find_, esc_]
     turns_ = [("left", "earlier context", lambda: self.turns(-1)), ("right", "later one" * bool(self.past), lambda: self.turns(1))] if self.part is None and not self.sought and view.talk.state.get("cuts") else []
-    return [*super().keys()[:-2], *turns_, ("tab", "next part" if then else "one kind", (lambda: self.opens(part=then.at)) if then else self.steps), ("esc", "back" if not self.sought else "all", self.ends), ("ctrl+c", "", self.ends)]
+    return [*super().keys()[:-2], *turns_, ("enter", "", lambda: None), *find_, ("tab", "next part" if then else "one kind", (lambda: self.opens(part=then.at)) if then else self.steps), esc_, ("ctrl+c", "", self.ends)]
+  def seeks(self):
+    if self.part is not None: self.ends()
+    self.finds = True
+  def sends(self): keys.on = ""; sends()
   def type(self, name, said):
-    if self.part is None: self.sought, self.at, self.hid, self.low = edit_by(self.sought, len(self.sought), name, said)[0], 0, 0, False
+    if not self.finds: return False
+    self.sought, self.at, self.hid, self.low = edit_by(self.sought, len(self.sought), name, said)[0], 0, 0, False
   def ends(self):
     if self.part is not None and self.came: self.part = None; self.kind, self.sought, self.at, self.hid = self.came; self.came = ()
-    elif self.sought: self.sought, self.at, self.hid = "", 0, 0
+    elif self.finds: self.finds, self.sought, self.at, self.hid = False, "", 0, 0
     else: keys.on = ""
 def shows_context(kind="", part=None):
   """Open the page, or turn it to another kind or part. The same one pressed again leads back: from a part to its kind, from a kind to all, and from all to the talk."""
