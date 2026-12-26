@@ -1,0 +1,82 @@
+window-4: fails (145.5 s, 61 of processor)
+  draft: holds (2.8 s)
+  copies: holds (4.7 s)
+  bars: holds (3.1 s)
+  finds: holds (8.1 s)
+  keeps_row: holds (6.7 s)
+  own_time: holds (10.3 s)
+  slashes: holds (1.2 s)
+  unqueues: holds (7.7 s)
+  overtaken: holds (6.4 s)
+  signs_in: holds (23.6 s)
+  says_why: holds (36.4 s)
+  asides: holds (16.7 s)
+  rewinds_unkept: FAULT 'esc again to rewind' did not come in 90 s:
+    furb  /tmp/furb-client-_jraou0t/room   master  +1   1.0k  no price known
+    ▕ Write two   16:44
+     ▸ Changed a +1 −1, read a   revert a
+     wrote it
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     / commands   @ files   ⌃P palette
+    came and went: ● Press a line of the work to see what it did                                               hide
+    came and went: Done in 2s   / commands   @ files   ⌃P palette
+  looked: holds (3.1 s)
+  made_kit: holds (3.9 s)
+  versions: sees what was planted: 'script is now script-2-0. It was script-1-0' did not come in 15 s:
+      hovers: 51 frames, 0 rows jump, 216 cells flash, 20 inputs show after 0.4 ms at the median and 0.5 ms at most
+  hovers: sees what was planted: flash: cells changed and came back, as (seconds, how many, their row): [(2.77, 49, 'Done         / commands   @ files   
+  elsewhere: sees what was planted: 'Saw the long wood is done +go there' did not come in 15 s:
+  holds_row: sees what was planted:   furb  /tmp/furb-client-tb9jyufq/room                                        1.0k  no price known
+  nests: sees what was planted: 'nested too deep to show' did not come in 15 s:
+  rolls: sees what was planted: 5 lines stand beside the one that runs in
+  twofold: sees what was planted: []
+  asks_whole: sees what was planted: at (58, 52) rows are cut:
+  reads_low: sees what was planted: '2  Leave it' did not come in 15 s:
+  says_why: sees what was planted: 'Standing still while memory is short' did not come in 15 s:
+  trashes: sees what was planted: 'Sew a coat is in the trash' did not come in 15 s:
+  unstarts: sees what was planted:   furb  /tmp/furb-client-98b1mp25/room                                        1.0k  no price known
+  alike: sees what was planted: 'recipes-qa-images +in greenhouse .*\\$4\\.00' did not come in 15 s:
+  still: sees what was planted: 84 pictures in 3 s, and the setting says still
+  29 scenarios, 1 faults
+window-1: fails (152.8 s, 69 of processor)
+  wishes: FAULT 'wish3 was dropped' did not come in 90 s:
+    ▕ /search_messages paint  it|no such words   16:43
+     2026-12-26 16:43 UTC, @runner to main ───
+     Make a.txt. Always write short texts. And paint it blue.
+    ▕ /drop_wish wish3 not blue   16:43
+     paint it blue was dropped: paint it blue (not blue)
+     Dropped: paint it blue   @runner  16:43
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     / commands   @ files   ⌃P palette
+    came and went: ┃   Prompt    Python   ⌃Y      to main   script   here   ▪ room   22 kits
+    came and went: / commands   @ files   ⌃P palette                                                     1 wish
+  answers: holds (4.8 s)
+  failed: holds (10.3 s)
+  idles: holds (22.8 s)
+  outage: holds (3.6 s)
+  settles: holds (8.8 s)
+  unknowns: holds (3.1 s)
+  pauses: holds (8.1 s)
+  picks: holds (3.9 s)
+  reads_changes: holds (4.0 s)
+  starts: holds (6.3 s)
+  rewinds: holds (4.1 s)
+  goes_along: holds (6.0 s)
+  takes_newer: holds (7.5 s)
+  paused: sees what was planted: '‖ paused  go on  by .*: the tests are red' did not come in 15 s:
+      streams: 204 frames, 12 rows jump, 79 cells flash, 40 inputs show after 6.2 ms at the median and 15.6 ms at most
+  streams: sees what was planted: jump: 12 rows moved where none may, as (seconds, rows down, how many, one of them): [(2.27, 1, 12, 'Part 2 of the start 
+  dries: sees what was planted: '(?m)kid .*no news' did not come in 15 s:
+  heads: sees what was planted: '(?m)^ +Running 1 command, read a\\.txt' did not come in 15 s:
+  names_it: sees what was planted: '(?s)Find “theme”.*\\n +Files\\n.*src/theme\\.rs' did not come in 15 s:
+  rescues: sees what was planted: 'ended with a fault' did not come in 15 s:
+  touches: sees what was planted: a bar does not touch its box: [('334455', '334455'), ('default', '29292e'), ('default', '29292e'), ('default', '29292e')
+  tells_heard: sees what was planted: 'Red +(main read it and goes on|read)' did not come in 15 s:
+  keeps: sees what was planted: '1 Where shall.* 2 Which col' did not come in 15 s:
+  shows_branch: sees what was planted: '\\A[^\\n]*\\S {3}side\\b' did not come in 15 s:
+  holds_all: sees what was planted: '(?m)Paint the door( ▴)? +asks you$' did not come in 15 s:
+  rewinds_slow: sees what was planted: 'esc again to rewind' did not come in 15 s:
+  looked: sees what was planted: '(?m)^ +photo[.]png *$' did not come in 15 s:
+  tasks: sees what was planted:   furb  /tmp/furb-client-z9l57x4u/room                                        1.0k  no price known
