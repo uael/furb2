@@ -1913,6 +1913,29 @@ press gave this window /sessions
 see type to find'''
 
 [finds-words]
+twins = '''client window 2 | A session of another project that bears the same name is offered with its project, and his message goes to that one
+begin loop
+$ mkdir -p ../Recipes ../Third && cd ../Recipes && git init -q . && furb begin loop && cd ../Third && git init -q . && furb begin only && for n in 1 2 3 4 5 6 7 8 9; do furb begin many$n; done
+say First
+state heard: First
+open 120x40
+see heard: First
+type @
+see a.py
+see many
+key backspace
+type @loop
+see session of Recipes
+see session of p
+press session of Recipes
+see @loop of Recipes
+type is it done?
+key enter
+see heard: @loop (session
+type @loo
+press session of Recipes
+key enter
+see Say what you want done here'''
 slash = '''client window 2 | / opens the commands by kit, $ the skills and @ files, folders and agents, the best first with the letters lit, hidden files and other folders too
 file sub/other-file.txt a\n
 file .agents/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it softly.\n

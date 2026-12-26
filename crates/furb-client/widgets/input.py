@@ -7,7 +7,7 @@ WIDTH = 6, 800  # so many lines, or letters, of a paste are one thing
 DROPS = re.compile(r"(~|/).*/?[^/]+\.\w{1,8}$|(~|/(Users|home|root|tmp|private|Volumes|mnt|media|opt|var|etc|srv|usr))/.*[^/]|(?i:[^\s:]+/[^/]+\.(png|jpe?g|gif|webp|bmp|tiff?|heic)$)")  # so /api/v1/users stays the words that it is
 # The draft and the things in it.
 def thing_at(sign): return draft.things[n] if 0 <= (n := ord(sign) - SIGN) < len(draft.things) else None
-def words_in(kind, what, name): return {"picture": label("picture", what, name), "paste": label("paste", what)}.get(kind, f"≡{what}".replace(" ", "\u00a0") if kind == "file" else f"${what}")
+def words_in(kind, what, name): return {"session": f"@{what}".replace(" ", "\u00a0"), "picture": label("picture", what, name), "paste": label("paste", what)}.get(kind, f"≡{what}".replace(" ", "\u00a0") if kind == "file" else f"${what}")
 def puts_in(kind, what, name=""):
   """Keep a thing, for the sign that stands for it in the draft."""
   if kind == "picture" and not name: name = f"image-{1 + sum(t[0] == 'picture' and chr(SIGN + n) in draft.text for n, t in enumerate(draft.things))}.{IMAGE.search(what)[1].lower().replace('jpeg', 'jpg')}"
@@ -17,6 +17,7 @@ def whole():
   """The draft as it is sent, with what is behind each thing."""
   def said(sign):
     if not (t := thing_at(sign)): return sign
+    if t[0] == "session": return "@{0} (session {2} of {1})".format(*t[1].rsplit(" of ", 1), t[2])
     return f'<pasted lines="{t[1].count(chr(10)) + 1}">\n{t[1]}\n</pasted>' if t[0] == "paste" else f"![{t[2]}]({t[1]})" if t[0] == "picture" else f"${t[1]}" if t[0] == "skill" else f'@"{t[1]}"' if " " in t[1] or not NAMED.fullmatch(f"@{t[1]}") else f"@{t[1]}"
   return "".join(said(sign) if ord(sign) >= SIGN else sign for sign in draft.text)
 def fills(said):
@@ -30,7 +31,7 @@ def laid_out():
   for sign in draft.text:
     at.append(len(shown_))
     if t := thing_at(sign) if ord(sign) >= SIGN else None:
-      inks_.append([len(shown_), len(shown_) + len(words_in(*t)), f"chip-{t[0]}"]); shown_ += words_in(*t)
+      inks_.append([len(shown_), len(shown_) + len(words_in(*t)), f"chip-{t[0].replace('session', 'file')}"]); shown_ += words_in(*t)
     else: shown_ += sign
   return shown_, inks_, [*at, len(shown_)]
 @on("joins")
@@ -142,6 +143,17 @@ def efforts():
   name, _ = model_now()
   return next((m["efforts"] for m in given("models", 60) or [] if m["name"] == name), [])
 
+def sessions_named(name=None):
+  """The sessions that he can name, or those of one name: that of this project first, as an agent takes the name too, and then the newest."""
+  own = stands.get(view.id, {}).get("project")
+  return sorted((s for s in stands.values() if s["name"] and name in (None, s["name"])), key=lambda s: (s.get("project") != own, s["does"] == "ended", -s.get("born", 0)))
+def callable_():
+  """Each session behind @, as [its name, what it is, its id]. One whose name another project has too says of which project it is."""
+  those = sessions_named()
+  names_ = collections.Counter(s["name"] for s in those)
+  return [[s["name"], f"session of {top_of(s).rpartition('/')[2]}" if names_[s["name"]] > 1 else "session", s["id"]] for s in those if s["id"] != view.id]
+def rows_(): return max(3, min(20, me.height // 2 - 4))  # of the list over the input
+
 def word():
   """What he writes now that can be completed: a sign or a word of a command, its letters so far, and where they begin."""
   if draft.python: return None
@@ -157,11 +169,15 @@ def found(whole_=False):
   sign, low, _ = at
   low = low.lower()
   if sign == "/": those = [[c["name"], c["about"]] for c in sorted(all_commands(), key=lambda c: (c.get("kit", "furb") != "furb", c["name"]))]
-  elif sign == "@": those = [[s["name"], "session"] for s in stands.values() if s["id"] != view.id and s["name"]] + [[path, "folder" if path[-1:] == "/" else "file"] for path in given("paths", word=at[1], folders=False) or []]
+  elif sign == "@":
+    those, paths = callable_(), [[path, "folder" if path[-1:] == "/" else "file"] for path in given("paths", word=at[1], folders=False) or []]
+    few = len(those) if low else rows_() // 3  # of a bare @ the files are seen too
+    those = [*those[:few], *paths, *those[few:]]
   elif sign == "$": those = show("skills") or []
   else: those = values(sign, at[1])
-  if whole_: return any(w[0].lower() == low for w in those)
-  got = [w for w in {w[0]: w for w in those}.values() if low in w[0].lower() and w[0].lower() != low]
+  same = lambda w: w[0].lower() == low and w[1][:11] != "session of "  # of a name that two have he says which
+  if whole_: return any(map(same, those))
+  got = [w for w in {(w[0], w[1]): w for w in those}.values() if low in w[0].lower() and not same(w)]
   got.sort(key=lambda w: (not w[0].lower().startswith(low), not w[0].rpartition("/")[2].lower().startswith(low), not re.search(rf"\b{re.escape(low)}", w[0].lower())))
   if sign == "/" and low: got += [[OLDER[w], f"/{w} is this one here"] for w in OLDER if w.startswith(low) and command_of(OLDER[w]) and OLDER[w] not in [g[0] for g in got] and OLDER[w] != low][:2]
   return got
@@ -169,7 +185,8 @@ def takes(to=None):
   """Put the name that he chose in the place of the letters."""
   got, at = found(), word()
   if not got: return
-  name, sort = next((w for w in got if w[0] == to), got[hand.pick % len(got)])
+  name, sort, *id_ = next((w for w in got if to in (w[0], f"{w[0]} {w[1]}")), got[hand.pick % len(got)])
+  if id_ and sessions_named(name)[0]["id"] != id_[0]: return change(at[2] - 1, draft.caret, puts_in("session", f"{name} of {sort[11:]}", id_[0]) + " ")
   if at[0] == "@" and sort == "file" and name[-1:] != "/": change(at[2] - 1, draft.caret, puts_in("file", name) + " ")
   else: change(at[2], draft.caret, name + " " * (name[-1:] != "/"))
 press("take", tip="click to take this one")(takes)
@@ -193,7 +210,7 @@ def _(*_):
 @draws("list")
 def listed(below):
   """The names that fit, over the input, with the letters lit that he wrote."""
-  got, fit = found(), max(3, min(20, me.height // 2 - 4))
+  got, fit = found(), rows_()
   if not got and unsure() and word()[1]: return plate(text(*shine("looking for", "dim"), (f" {word()[1]}", ""), lead="  ", cut=True), "float", soft=False, edge="level")
   if not got: return plate(text((f"nothing is named {nobody()}", "warn"), lead="  ", cut=True), "float", soft=False, edge="level") if nobody() else None
   at, low = hand.pick % len(got), word()[1].lower()
@@ -203,7 +220,7 @@ def listed(below):
     return [(name[:k], ink), (name[k:k + len(low)], "accent"), (name[k + len(low):], ink)] if k >= 0 else [(name, ink)]
   sign, runs_ = "/" if word()[0] == "/" else "", isinstance(word()[0], dict) and word()[0].get("type", "").strip("'\"") == "run"
   said = lambda name, about, ink: [(about, ink), (f"  {name}", "faint")] if runs_ else [sign, *lit(name, ink), (f"  {short(about, 100)}", "dim")]  # what runs is known by what it does
-  return plate(column(*[text(*said(name, about, "bold" if n == at else ""), lead="  ", cut=True, fill="mark" if n == at else "", on=f"take {name}") for n, (name, about) in enumerate(got[lo:lo + fit], lo)], *[text((f"{lo + 1} to {lo + fit} of {len(got)}", "dim"), lead="  ")] * (len(got) > fit)), "float", soft=False, edge="level")
+  return plate(column(*[text(*said(name, about, "bold" if n == at else ""), lead="  ", cut=True, fill="mark" if n == at else "", on=f"take {name}" + f" {about}" * (about[:11] == "session of ")) for n, (name, about, *_) in enumerate(got[lo:lo + fit], lo)], *[text((f"{lo + 1} to {lo + fit} of {len(got)}", "dim"), lead="  ")] * (len(got) > fit)), "float", soft=False, edge="level")
 
 # What the agent asks him.
 
@@ -286,7 +303,7 @@ def sends():
     return sends() if at[0] == "/" and not any(w["must"] for w in command_of(draft.text[1:].strip())["words"]) else None
   if not said: return chosen(q) if q and picks(q) else None
   if draft.text[:draft.caret].endswith("\\"): return change(draft.caret - 1, draft.caret, "\n")
-  if said[0] == "@" and (to := next((s["id"] for s in stands.values() if s["name"] == said[1:]), None)): fills(""); return goes_to(to)
+  if said[0] == "@" and (to := next((s["id"] for s in sessions_named(said[1:])), None) or (m := re.fullmatch(r"@[^()]+ \(session (\w+) of [^()]+\)", said)) and m[1]): fills(""); return goes_to(to)
   if emit("says", said): keeps(said); return empties()  # a kit had a use for it, as one message for several questions
   slash = re.match(r"/([\w:-]+)(\s|$)", said)
   if slash and commands() and not command_of(slash[1]): return None if nobody() else notice(f"no command is named {slash[0].strip()}", "warn")  # and his words stay
