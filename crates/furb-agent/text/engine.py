@@ -296,8 +296,9 @@ def ask_model():
   me.idle += last[:3] != "cut" or 0.2
   if mute or me.idle >= 4:
     me.idle = 0
-    ask(str, f"No model answers: {last}. Try again?" if mute else f'My last replies brought nothing new for "{me.about}". Say how to go on, or what else to do', "@people").program = "reply"
-    return
+    program.set("reply")  # which is who asks
+    ask(str, f"No model answers: {last}. Try again?" if mute else f'My last replies brought nothing new for "{me.about}". Say how to go on, or what else to do', "@people")
+    return program.set("")
   loop.create_task(run(a := call("reply", f"{time.strftime('%c %z', time.localtime(loop.time()))}, in {me.cwd}. You owe: {', '.join([*asks, *['a person a word'] * owes]) or 'nothing'}. What runs: {', '.join(k + f' (goes on from line {calls[k].line})' * (k in running) for k in running | outside if k not in thinks) or 'nothing'}")))
   if owes: news.add("@" + a.id)
   me.sent = len(transcript)

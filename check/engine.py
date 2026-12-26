@@ -670,9 +670,11 @@ def _():
   w.say("What stays?", "ask0", "bool")
   for _ in range(9): w.replies() and w.reply("print('same')\n")
   assert w.open[w.last("ask")][3] == 'My last replies brought nothing new for "Do it". Say how to go on, or what else to do' and not w.replies(), w.open
+  assert '["ask", "reply", "@people"' in str(w.log), "who asks"
   w.end(w.last("ask"), "Try b")
   assert w.replies()
 
+law("What furb itself asks says that furb asks it, so a script with nobody there ends", 'program.set("reply")', "0")(LAWS[-1][1])
 law("That question names what was asked of the agent last, and no question of its own", 'if who[:3] != "ask": ', "")(LAWS[-1][1])
 
 @law("A reply that reached no model is not asked for again: the people read its error, and each word of theirs is one more try", "if mute or ", "if ")
