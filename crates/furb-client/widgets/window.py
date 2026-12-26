@@ -132,7 +132,18 @@ def table(rows, ends=()):
   head, *rest = [row(*[text(*before(cell, w, end), *([p[0], p[1] + " bold" * (n == 0), *p[2:]] for p in cell), w=w, inset=2) for cell, w, end in zip(cells, wide, [*ends, *[""] * len(wide)])]) for n, cells in enumerate(rows)]
   return column(head, *([y for x in rest for y in (rule, x)] if sum(wide) > 66 else [rule, *rest]))  # long cells wrap
 def numbered(n, on_): return (f"{'›' if on_ else ' '} {n + 1}  ", "bold warn" if on_ else "dim")  # the key of a choice
-def own_words(q, n): return text(("Type your own answer", "faint"), lead=numbered(n, False)) if q.form.get("free") else None
+def hasty(q):
+  """Whether a press or a key of now was meant for what stood there before this question came."""
+  said = bool(state("draft").text)
+  at, _ = had = came.setdefault(q.key, [me.now, said])
+  had[1] = had[1] and said
+  return me.now - at < 0.7
+def gives(q):
+  """What enter does while this question waits, which the card, the row under the input and the foot all say: "answer" gives the one on which he stands, "words" gives what he wrote, and "message" sends what he had begun before it came, so it stays open. Who lights an answer after his last letter means that one, and his draft stays."""
+  said, now_ = state("draft").text, state("choice")
+  if not said or (now_.of, now_.by) == (q.key, said): return "answer"
+  return "message" if hasty(q) or came[q.key][1] else "words"
+def own_words(q, n, on_=False): return text(("Your own answer" if on_ else "Type your own answer", "bold" if on_ else "faint"), lead=numbered(n, on_), fill="mark" if on_ else "", on=f"ownwords {q.key}") if q.form.get("free") else None
 def middle(x="", **o): return column(middle(), row(middle(), x, middle()), middle(), grow=True, **o) if x else column(grow=True)
 def feed(items, skip=0, **o):
   """Named widgets, one under the other, of which the end is seen. Only this hides rows of a list, and skip says how many of the end."""
@@ -514,6 +525,7 @@ def state(name, **first):
   one_ = kept.setdefault(name, State())
   for k, v in first.items(): one_.setdefault(k, v)
   return one_
+came = state("came")  # by the key of a question that he looks at: since when, and whether what he writes is older than it
 def keeps_state():
   """Say what the view keeps to the daemon. While the link is cut the newest word on it waits alone."""
   me.dirty, me.saved = False, me.now
@@ -764,7 +776,8 @@ class Sheet(Page):
     one_ = self.here(those)
     for i in those: lines += [None] * (not i.name and bool(lines)) + [i]
     room_ = me.width - 2 * edge() - 6
-    said_ = one_.said if one_ and isinstance(one_.said, list) else text((short(one_.said, self.tells * room_ - 8) if one_ else "", "dim"), left=2)
+    seen_whole = one_ and measured(one_.left) + measured(one_.right) + 4 <= room_ and one_.left and one_.left[-1][0] == one_.said
+    said_ = one_.said if one_ and isinstance(one_.said, list) else text((short(one_.said, self.tells * room_ - 8) if one_ and not seen_whole else "", "dim"), left=2)
     field = self.drawn_field() if self.field else edit(self.sought, len(self.sought), hint=self.hint, lead=pieces(("› ", "accent")))
     under = (one_.below() if callable(one_.below) else one_.below) or [] if one_ else []
     foot = [*[box(column(*under, most=max(4, me.height // 3)), edge="none", left=2)] * bool(under), parted(), field, said_, *[""] * (1 + self.tells - tall(field, room_) - tall(said_, room_))]  # it keeps its height, so no row moves

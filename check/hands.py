@@ -54,7 +54,7 @@ class Hand:
     self.links({"kits": [{"name": pathlib.Path(kit).name.removeprefix("furb-"), "title": "", "about": "A kit", "on": True, "window": self.text(f"{kit if '/' in str(kit) else f'kits/{kit}'}/window.py"), "settings": {name: one["default"] for name, one in tomllib.loads(self.text(f"{kit if '/' in str(kit) else f'kits/{kit}'}/kit.toml")).get("settings", {}).items() if "default" in one}, "folder": ""} for kit in kits]})
     self.rests()
   def links(self, *told):
-    """The link stands, for the first time or again."""
+    """The link stands, for the first time or again. A kit of a law comes by it, as {"kits": [{.., "window": its code}]}: a door that a law opens by own["draws"] is heard by nobody."""
     self.deaf = False
     self.step(["linked"], *(["told", one] for one in ({"hello": {"you": "@ada", "owner": True, "build": "b", "root": "/furb", "home": "/home/ada", "now": self.now, "zone": 0}}, {"notes": self.notes}, {"people": [{"name": "@ada", "may": "command", "here": True, "faces": 1, "gone": 0}]}, *told)))
   def text(self, path):
@@ -272,7 +272,56 @@ def came_out(hand):
   h.step(["told", {"grows": {"in": "main", "name": two, "from": 0, "text": "row one\nrow two\nrow three\nrow four\n"}}]); h.rests()
   assert "row one" not in h.page and all(f"row {n}" in h.page for n in ("two", "three", "four")), h.page
 
-@law((INPUT, "return me.now - at < 0.7", "return False"), (INPUT, "def not_for(q): return hasty(q) or came[q.key][1]", "def not_for(q): return False"))
+@law((WINDOW, 'if not said or (now_.of, now_.by) == (q.key, said): return "answer"', 'if not said: return "answer"'), (WINDOW, 'return "message" if hasty(q) or came[q.key][1] else "words"', 'return "words"'), (INPUT, 'own_words(q, len(those), gives(q) == "words")', "own_words(q, len(those))"), (INPUT, '"answer" if q and gives(q) != "message" else "send"', '"answer" if q else "send"'), (INPUT, '("  the question stays open" if', '("" if'))
+def enter_gives(hand):
+  """What enter does while a question waits is one thing in the card, under the input and in the foot. What he began before it came is a message. An answer that he lights then is his answer, and his draft stays. What he writes after it came are his own words."""
+  h = hand(); two = [{"value": one, "label": one, "said": f"It is {one}"} for one in ("red", "blue")]
+  h.types("half"); one = h.asks("Which one?", *two, free=True); h.rests()
+  assert "the question stays open" in h.page and "send" in h.page.split("\n")[-1] and "Submit" not in h.page and not h.lit(), h.page
+  h.press("blue"); assert h.lit() == f"answer main {one} 2" and "with blue, your message stays here" in h.page and "answer" in h.page.split("\n")[-1] and "Submit" in h.page, h.page
+  h.types("x"); assert "the question stays open" in h.page and not h.lit(), h.page
+  h.key("backspace", "enter"); assert h.of("answer")[-1]["value"] == "blue" and h.draft == "half" and not h.of("say"), h.said
+  h.key("ctrl+c"); one = h.asks("And now?", *two, free=True); h.rests(); assert h.lit() == f"answer main {one} 1", h.page
+  h.types("neither"); assert h.lit() == f"ownwords main {one}" and "Your own answer" in h.page and "Submit" in h.page, h.page
+  h.key("enter"); assert h.of("answer")[-1]["value"] == "neither", h.said
+
+@law((INPUT, "short(name, max(8, left_))", "name"), (INPUT, "pays() * (measured(pieces(goes_)) + measured(pieces(pays())) <= beside_ways())", "pays()"))
+def names_the_model(hand):
+  """The row under the input names the model and how much it thinks before all else. In a narrow window the account goes first, and then the name of the session is cut."""
+  for wide, name, held in (70, "How furb works in all of its parts", ("to How furb", "…", "opus", "high")), (100, "Doors", ("to Doors", "opus", "high", "account ada")):
+    h = hand(wide=wide); h.step(["told", {"accounts": [{"name": "ada", "of": "claude", "who": "", "why": "", "until": None, "limits": []}]}]); h.sessions["main"]["name"] = name; h.says("Hi", "@ada"); h.state(); h.rests()
+    row = next(row for row in h.page.split("\n") if "Prompt" in row); assert all(one in row for one in held) and len(row) <= wide - 4 and ("account" in row) == (wide > 70), row
+
+@law((INPUT, "[*first * (not q), *own_", "[*first, *own_"), (INPUT, "column(hints(shown_, stands_), hints(", 'column(hints(shown_, [("  ", "")]), hints('))
+def keys_in_order(hand):
+  """Below a question the key that stops the work is the last one, before he writes and after, and both rows of keys begin at one column."""
+  h = hand(wide=70, high=55); h.begins("reply"); h.asks("Which one?", "Postgres", "SQLite", free=True); h.rests()
+  for said in ("", "neither of them"):
+    h.types(said); rows = h.page.split("\n")[-2:]; keys_ = " ".join(rows)
+    assert keys_.find("answer") < keys_.find("stop"), rows
+    if said: assert all(len(row) - len(row.lstrip()) == 2 for row in rows), rows
+
+@law((INPUT, "if not callable_(): return notice(", "if 0: return notice("), (INPUT, "if low or hand.whom else 0", "if low else 0"))
+def for_whom(hand):
+  """A press on whom his words go to lists the others first, and keeps what he wrote. With nobody else it says so, and writes nothing."""
+  h = hand(); h.gives["paths"] = ["src/", "a.py"]; h.step(["click", "others", 1, 1]); assert "Nobody else is here yet" in h.page and not h.draft, h.page
+  h.stands("judge"); h.knows(); h.types("look at it"); h.step(["click", "others", 1, 1]); h.rests(); assert 0 < h.page.find("◇ judge") < h.page.find("src/"), h.page
+  h.key("enter"); assert h.draft == "@judge look at it", h.draft
+
+@law((WORK, "if for_loop(command): return", "if 0: return"), (WORK, "not for_loop(plain(first)) else", "1 else"), (WORK, r"(?!\d[\d,.]* total\Z)", ""), (WORK, 'if TOTAL.match(last) and', "if 0 and"))
+def names_all_work(hand):
+  """A loop that only prints and waits is named beside the test that ran with it, since the time of the row is that of both, and the sum of a wc is no result of what the row names."""
+  loop = 'for i in $(seq 1 70); do echo "line $i"; sleep 1; done'
+  h = hand(); one = h.begins("reply"); h.writes(one, "await asyncio.gather(bash(loop), bash('python3 test_shop.py'))"); a, b = [h.begins("bash", said, by=one, line=1) for said in (loop, "python3 test_shop.py")]
+  h.ends(b, "OK"); h.state(does="waits"); h.rests(9); assert "a loop with echo" in h.page, h.page
+  h.ends(a, "line 70"); h.ends(one); h.rests(); assert "Ran a loop with echo, test_shop.py" in h.page, h.page
+  h.says("So"); one = h.begins("reply"); h.writes(one, "await bash('ls -la . docs; wc -c docs/*')"); a = h.begins("bash", "ls -la . docs; wc -c docs/*", by=one, line=1); h.ends(a, " 4000 docs/a.md\n 128533 total"); h.ends(one); h.rests()
+  assert "Ran ls" in h.page and "128533" not in h.page, h.page
+  h.says("So"); one = h.begins("reply"); h.writes(one, "await bash('make')\nawait bash('wc -c docs/*')")
+  for n, said in enumerate(("make", "wc -c docs/*"), 1): h.ends(h.begins("bash", said, by=one, line=n), "128533 total")
+  h.ends(one); h.rests(); assert "Ran make" in h.page and "128533" not in h.page, h.page
+
+@law((WINDOW, "return me.now - at < 0.7", "return False"))
 def too_soon(hand):
   """A press in the moment in which a question comes was meant for what stood there before, and so was what he had begun to write."""
   h = hand(); h.asks("Which one?", "Postgres", "SQLite", free=True); h.press("SQLite"); assert not h.said and "press again" in h.page, (h.said, h.page)
@@ -413,7 +462,7 @@ def in_words(hand):
     h.ends(h.begins(kind, *words, by=one, line=1), **ended); h.ends(one); h.rests(); return h.page
   runs = lambda said, **ended: did("bash", "r = await bash(..)", said, "", 600, ".", None, **ended)
   page = runs("yes | head -3", value="y", code=141); assert "Ran yes | head -3" in page and "141" not in page and "✗" not in page, page
-  page = runs("for f in a b; do echo $f; done", value="a"); assert "Ran echo $f" in page and "done" not in page, page
+  page = runs("for f in a b; do echo $f; done", value="a"); assert "Ran a loop with echo" in page and "done" not in page, page
   page = runs("cat notes; for f in a b; do echo $f; done; git ls-files | head; grep -q zzz notes && false", value="# Shop\nRun the tests: python3 -m x", code=1); assert "exit 1" in page and "for" not in page and "Run the tests" not in page, page
   page = runs("git init -q . && git add -A && git -c user.name=a commit -qm one", value=""); assert "Ran git init, git add, git commit" in page, page
   h = hand(); one = h.begins("reply"); h.writes(one, 't = """one\n  # and more"""\nawait bash("make")\n')
@@ -570,7 +619,7 @@ def seen_still(hand):
   h = hand(); h.gives["paths"] = ["src/notes.md"]; h.types("@not"); h.rests(); h.gives["paths"] = []; h.rests(24); h.rests()
   assert "notes.md" in h.page, h.page
   h.key("enter"); assert h.draft.strip() == "@src/notes.md" and not h.said, (h.draft, h.said)
-@law((INPUT, "(short(model, max(8, room_ - measured(who_)))", "(model"), (INPUT, 'model = model.rpartition("/")[2]', "pass"), (INPUT, "fresh() and not elsewhere_: who_ = []", "0: who_ = []"))
+@law((INPUT, "(short(model, max(8, room_ - measured(who_)))", "(model"), (INPUT, 'model = model.rpartition("/")[2]', "pass"), (INPUT, "if elsewhere_ or left_ >= min(8, len(name)) else []", "if 1 else []"))
 def all_six(hand):
   """The row in which he chooses where a new session works and with what shows each of them, however long the name of its model is."""
   for wide in (150, 100, 70):

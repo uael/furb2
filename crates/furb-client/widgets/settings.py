@@ -190,7 +190,8 @@ class Kits(Values):
     title_of = lambda name: (me.kits.get(name) or {}).get("title") or name
     stands_ = {name: "off" if not (those[name]["value"] if name in those else me.kits[name]["on"]) else "failed" if name in failed else "on" for name in sorted({*those, *me.kits}, key=lambda name: title_of(name).lower())}
     self.stood = {**stands_, **(self.stood or {})}
-    wide = min(max(map(len, map(title_of, stands_)), default=0) + 3, (me.width - 2 * edge() - 4) // 2)
+    long_ = sorted(map(len, map(title_of, stands_))) or [0]
+    wide = min(long_[-1 if me.width >= 90 else len(long_) * 3 // 4] + 3, (me.width - 2 * edge() - 4) // 2)  # on a phone the few longest are cut, so that what each is for has its room
     made = [item("", ("From others", "dim")), *[item(f"/{name}", [(f"{name:<{wide}}", ""), (about, "dim")], does=[("enter", "open", f)], said=about) for name, about, f in some]] if (some := show("kits of others")) else []
     for group, head_ in (("failed", "Off, since they could not be loaded"), ("on", "On here"), ("off", "Off")):
       if group in self.stood.values(): made.append(item("", (head_, "warn" if group == "failed" else "dim")))

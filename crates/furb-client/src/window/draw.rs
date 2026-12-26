@@ -45,7 +45,7 @@ const NEWLINE: u32 = 10;
 const BAR: u32 = 0x2590;
 /// Lines, blocks and squares: their color says what they stand for, so the pointer leaves it as it is.
 const SIGNS: RangeInclusive<u32> = 0x2500..=0x25a1;
-/// The least rows of the widget that takes the rest.
+/// The least rows of the widget that takes the rest, unless it yields them too.
 const LEAST: usize = 3;
 
 /// As [`measure`](crate::face::Face::measure) of the face does it.
@@ -872,7 +872,7 @@ impl<'a> Frame<'_, 'a> {
     for (at, (_, lines)) in nodes.iter().zip(&mut made).enumerate().filter(|(_, (node, _))| node.at(1).get("lift").yes()) {
       lifted.push((at, mem::replace(lines, self.list())));
     }
-    let least = if nodes.iter().any(grows) { LEAST } else { 0 };
+    let least = if nodes.iter().any(|node| grows(node) && !node.at(1).get("yields").yes()) { LEAST } else { 0 };
     let above = |made: &[Rows<'a>], at: usize| made.iter().take(at).map(List::len).sum::<usize>();
     while let over @ 1.. = (above(&made, nodes.len()) + least).saturating_sub(high) {
       let free = made.iter_mut().filter(|lines| lines.len() > 1 && !lines.iter().flatten().any(|cell| cell.style.marks & CARET != 0));
@@ -884,6 +884,9 @@ impl<'a> Frame<'_, 'a> {
     let part = high.saturating_sub(above(&made, nodes.len())) / nodes.iter().filter(|node| grows(node)).count().max(1);
     for (node, lines) in nodes.iter().zip(&mut made).filter(|(node, _)| grows(node)) {
       *lines = self.block(*node, wide, Some(part));
+      if part < LEAST && node.at(1).get("yields").yes() {
+        lines.clear(); // a strip of one or two rows says nothing
+      }
       lines.resize(part, self.list());
     }
     if let Some(at) = nodes.iter().position(|node| node.at(0).text() == "f") {
@@ -1395,6 +1398,8 @@ mod tests {
     let ten = json!(["t", {}, [["1\n2\n3\n4\n5\n6\n7\n8\n9\n10", ""]]]);
     let (_, rows) = drawn(&json!(["c", {}, [["f", {}, [["a", ["t", {}, [["said", ""]]]]]], ten, ["e", {"most": 3}, "me", 2]]]), 20, 8);
     assert_eq!(rows, ["said", "", "", "1", "2", "3", "… 7 more rows", "me"]);
+    let (_, rows) = drawn(&json!(["c", {}, [["f", {"yields": true}, [["a", ["t", {}, [["said", ""]]]]]], ten, ["e", {"most": 3}, "me", 2]]]), 20, 8);
+    assert_eq!(rows, ["1", "2", "3", "4", "5", "6", "… 4 more rows", "me"]);
   }
 
   #[test]

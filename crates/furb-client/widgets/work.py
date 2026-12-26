@@ -37,6 +37,7 @@ def excused(b):
   return ok is None or b.exit in (ok if isinstance(ok, list) else [ok]) or found_none(b)
 def failing(b): return bool(b.exit) and not found_none(b) and (b.words[4:5] == [None] or not excused(b)) and not by_command(b)  # also one that its program reads and goes on from
 
+TOTAL = re.compile(r"\s*[\d.,\s]+ total\Z")
 def gave(b, wide):
   """What came of a call, for the right end of its row: (text, look), or some of them."""
   if made_ := show(f"gave {b.kind}", b): return made_
@@ -47,6 +48,7 @@ def gave(b, wide):
   match b.kind:
     case "bash":
       last = next((r for r in reversed(plain(str(b.value or "")[-2000:]).split("\n")) if re.search(r"\w", r)), "")
+      if TOTAL.match(last) and program_of((parts_of(plain(str(b.words[0]))) or ["wc"])[0]) != "wc": last = ""  # the sum of a wc says nothing of the command that the row names
       says = short(because_of(b) if b.exit else last, wide)
       end_ = len(says.partition(":")[0]) if failing(b) else 0
       return [(says[:end_], "warn"), (says[end_:], "faint" if b.exit and not end_ else "dim")]
@@ -184,6 +186,9 @@ def parts_of(command):
   return [said for said, quiet in made_ if not (loud and quiet)]
 TELLS = re.compile(r"(?:wc|cat|ls|head|tail|grep|sed|awk|sort|echo|printf|date|uptime|rm)\b")  # what only looks at what came
 BEFORE = re.compile(r"""\A(\S+)(?:\s+(?:-[cCR]|--(?:repo|prefix|git-dir|work-tree|context|namespace|cwd))[ =](?:"[^"]*"|'[^']*'|[^\s"'])+|\s+-\S+)+(?=\s)""")  # options that stand before the word that says what it does
+def for_loop(command):
+  """Whether a command is a loop around what only prints or waits. What it does each time says nothing of the whole."""
+  return bool(re.match(r"\s*(?:cd [^;&\n]+(?:&&|;|\n)\s*)?for\b", command)) and all(re.match(r"\w+", said)[0] in PREPARES for said in parts_of(command) if re.match(r"\w", said))
 def program_of(said):
   """A part of a command in one or two words: its program, and what that does."""
   if SCRIPTED.match(said): return "a script"
@@ -195,7 +200,9 @@ def program_of(said):
   return f"{first} {words_[1]}" if TWO_WORDS.match(first) and words_[1:] and re.fullmatch(r"[a-z][\w:-]*", words_[1]) else first
 def programs_of(command):
   """The programs that a command runs, each once, as git init, cargo test."""
-  return [*dict.fromkeys(map(program_of, parts_of(command)))]
+  those = [*dict.fromkeys(map(program_of, parts_of(command)))]
+  if for_loop(command): return [f"a loop with {those[0]}"] if those else ["a loop"]
+  return those
 def by_command(b):
   """The command of a kit by which a program made a call, as /recap: what that runs for itself is nothing that a person knows."""
   a = b.talk.acts.get(b.by)
@@ -212,7 +219,7 @@ def worded(b, most=90):
     those = parts_of(plain(first))
     if (b.exit or b.error) and not stopped(b): those = [next((p for p in reversed(those) if not TELLS.match(p)), those[0])] if those else []  # what failed is the last one that is no look at what came
     elif those and program_of(those[0]) in PREPARES: those = those[:1]
-    one_ = re.sub(r"^\S*python3?(?: -\w+)* ['\"]?\S*/kits/([\w-]+)/\w+\.py['\"]?", r"\1", those[0]) if len(those) == 1 else ""
+    one_ = re.sub(r"^\S*python3?(?: -\w+)* ['\"]?\S*/kits/([\w-]+)/\w+\.py['\"]?", r"\1", those[0]) if len(those) == 1 and not for_loop(plain(first)) else ""
     first = "a script" if one_ and SCRIPTED.match(one_) else one_ or ", ".join(programs_of(plain(first))) or bared(plain(first))
   if b.kind == "look": return f"{verb} {b.words[0]}: {short(untemp(next((w for w in (b.words[2:3] or [[]])[0] or [] if isinstance(w, str) and w), str(b.words[1]))), most)}"
   if b.kind == "ask": return f"{verb} {short(unmarked(str(b.words[2])), most)}" if first[:1] == "@" else f"{verb} {first}  {short(unmarked(str(b.words[2])), most)}"
@@ -288,7 +295,7 @@ def purposed(words_, those, room):
     if made_ and whole_ > room and said[:2] == ", " and at + 10 > room: return [*made_, (" …", "faint")]
     made_.append((said, "faint" if for_ and k and look_ == "dim" else look_, *on_)); at += len(said)
   return made_
-OUTCOME = re.compile(r"(?i)(?=[a-z0-9])(?![\w.~-]*/)(?=[^{}<>=]*$).*(?:\b\d[\d,.]* [a-z]{3,}|\b(?:ok|done|pass(?:ed|es)?|holds?|failed|clean|up to date|nothing|none|success\w*|finished|landed|no [a-z]{3,})\b)")
+OUTCOME = re.compile(r"(?i)(?!\d[\d,.]* total\Z)(?=[a-z0-9])(?![\w.~-]*/)(?=[^{}<>=]*$).*(?:\b\d[\d,.]* [a-z]{3,}|\b(?:ok|done|pass(?:ed|es)?|holds?|failed|clean|up to date|nothing|none|success\w*|finished|landed|no [a-z]{3,})\b)")
 FAILS = re.compile(r"(?i)(?<!\b0 )(?<!\bno )\b(?:failed|failures?|errors?)\b")
 def outcome(those):
   """What the last command of some work wrote last, for the end of its row, when that is short and says how it went."""

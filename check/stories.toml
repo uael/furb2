@@ -987,7 +987,7 @@ key ctrl+c
 see was refused'''
 touch = '''choose window 9 | On a phone he reads all of a question by touch alone: a tap on what is cut opens it whole and sends nothing
 model d = "```py" + chr(10) + chr(10).join(f"row = {n}" for n in range(12)) + chr(10) + "```"\nv = await choose("How should it be repaired?", {n: [w, "This is the smallest repair of all: it makes ten percent of a hundred give ninety and keeps the test. It still accepts nonsense such as 150 or -10, and the result stays a float that nobody rounds. " + n.upper() + " HAS ITS END.", d] for n, w in (("by hundred", 65), ("with a check", 60), ("as decimals", 40), ("as a fraction", 20))})\nsay("so " + v)
-open 70x28
+open 70x24
 send Go
 see 4 as a fraction
 wait 1
@@ -1028,20 +1028,19 @@ key enter
 see I take that back: as decimals, and not with a check'''
 low = '''choose window 9 | A long question with many answers leaves these in sight on a phone, and a tap leads to each of them and to all that is asked
 model q = "Which way shall the discount go?" + chr(10) + chr(10).join(f"The fact {n} says that somebody pays for each of these ways, and that it is not the same one." for n in range(1, 8)) + " THE END OF IT."\nv = await choose(q, {f"way {n}, which bears a name that is longer than one row of a phone can ever be, NAME {n}": [80 - n, f"It is one of several that are good. It costs a little, and nobody has tried it yet on a whole shop with real people in it. GOOD {n}."] for n in range(9)})\nsay("so " + v[:5])
-open 70x28
+open 70x24
 send Go
 see 1 way 0
 see Submit
-see 4 more answers
+see 3 more answers
 wait 1
 press more rows
 see THE END OF IT.
 press back
 see Submit
-press 4 more answers
-see 6 way 5
-press 4 more answers
+press 3 more answers
 see 9 way 8
+press 9  way 8
 see Submit
 press more  72
 see NAME 8
@@ -1056,6 +1055,7 @@ send Go
 see 1 red
 see 2 blue
 see 3 green
+see Type your own answer
 see Submit
 wait 1
 press 2  blue
@@ -2218,7 +2218,12 @@ size 70x28
 see tokens
 key esc
 send Hello
-see heard: Hello'''
+see heard: Hello
+press to main
+see Nobody else is here yet
+type /kits
+key enter
+see Several agents work at once, and each'''
 phone = '''client window 6 | At 70 columns by 55 rows and by 28 he reads, types and answers as on a wide screen
 model v = await ask(typing.Literal["red", "blue"], "Which color?", "@people")\nsay("so " + v)
 open 70x55
