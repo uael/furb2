@@ -928,8 +928,12 @@ run stop()
 wait 4
 holds test ! -e ran'''
 script = '''core real 7 | A script that asks again after a cut gets the answer of its first try, and the work is done once
-$ furb begin one && furb ask one "What is it?"
-see heard: What is it?'''
+model await bash("sleep 3")\nanswer("it is " + "done", [*asks][0])
+$ furb begin one; (while test -e ../h && ! furb log one 2>/dev/null | grep -q 'began.*sleep 3'; do sleep 0.1; done; kill -9 $(lsof -t "$FURB_HOME/socket")) & furb ask one "What is it?"
+see it is done
+$ (while test -e ../h && ! furb log one 2>/dev/null | grep -q 'began.*sleep 4'; do sleep 0.1; done; kill -9 $(lsof -t "$FURB_HOME/socket")) & furb run one "print('fir' + 'st'); await bash('sleep 4'); print('la' + 'st')"
+see first
+see last'''
 
 [gets-it-back]
 damaged = '''core real 7 | A log that is lost, damaged or written over comes back from its spare and says so, and with no spare the session begins anew and its agent reads what is missing
