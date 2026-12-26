@@ -234,12 +234,13 @@ def _(rows):
 
 # What changed, what the accounts have left, and the whole column.
 
+KEPT = re.compile(r"/projects/[0-9a-f]{12}/")  # what furb keeps for a project in its own home, as the page of an owner, is no work of his
 @draws("altered")
 def _(below):
   """The files that this session wrote, by their whole paths, the last one first, as {path: (lines that came, lines that went)}. A kit that knows git gives all that no commit has yet, and so also what a command changed."""
   files_ = {}
   for a in view.talk.acts.values():
-    if a.kind != "write" or not a.end or a.error or not a.words: continue
+    if a.kind != "write" or not a.end or a.error or not a.words or KEPT.search(file_of(a)): continue
     more, less, _ = files_.get(file_of(a), (0, 0, 0))
     files_[file_of(a)] = more + (a.lines or 0), less + (a.gone or 0), a.row
   return {path: files_[path][:2] for path in sorted(files_, key=lambda path: -files_[path][2])}

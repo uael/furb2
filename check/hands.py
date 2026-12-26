@@ -1109,19 +1109,19 @@ def not_signed_in(hand):
 # What he opened, and how the work came out.
 
 @law((INPUT, "elif shut_ := to_shut(at_work(), breadth()): shut_()", "elif 0: pass"), (WINDOW, "shuts[:] = [(name, shut)] * bool(shut) + [one_ for one_ in shuts if one_[0] != name]", "shuts[:] = [one_ for one_ in shuts if one_[0] != name] + [(name, shut)] * bool(shut)"), (WINDOW, 'if (not works if name[:4] == "row " else beside)', "if 1"),
-  (CONTEXT, 'opens("side context", context_ if reads.open else None)', "None"), (SIDE, 'opens("side changed", (lambda: presses("changed")) if aside.files else None)', "None"), (PARTS, 'opens(f"row {name}", (lambda: holds(key_, name)) if folds[name] else None)', "None"), (SIDE, 'opens("row side", shows_side if shown else None)', "None"), (INPUT, 'opens("row python", switch if draft.python else None)', "None"))
+  (CONTEXT, 'opens("side context", context_ if reads.open else None)', "None"), (SIDE, 'opens("side changed", (lambda: presses("changed")) if aside.files else None)', "None"), (PARTS, 'opens(f"row {name}", (lambda: holds(key_, name)) if folds[name] else None)', "None"), (SIDE, 'opens("row side", shows_side if shown else None)', "None"), (INPUT, 'opens("row python", switch if draft.python else None)', "None"), (SIDE, " or KEPT.search(file_of(a))", ""))
 def esc_closes(hand):
   """esc closes what he opened last by a key, a command or a press, and that alone: the session, his draft and the page stay. While work runs it closes only what stands beside the talk."""
   h = hand(wide=150, high=60); h.stands("kid"); h.knows(); h.own["goes_to"]("kid"); h.own["goes_to"]("main"); h.says("Change them", "@ada")
   one = h.begins("reply"); h.writes(one, "await asyncio.gather(..)")
-  for n in range(6): h.ends(h.begins("write", f"{n}.py", "x", "/home/ada/room", "", by=one, line=1), lines=1)
+  for path in (*(f"{n}.py" for n in range(6)), "/h/projects/0123456789ab/a.md"): h.ends(h.begins("write", path, "x", "/home/ada/room", "", by=one, line=1), lines=1)
   h.ends(one); h.says("They are changed"); h.rests(20); stood = lambda: (re.sub(r" *(\d+[smh]|\bnow\b)( ago)?", "", h.page.rpartition("\n")[0]), h.own["view"].id, h.draft)
   h.types("half"); h.rests(); start = stood()
   for name in ("f1", "f2", "f3", "f4", "f6", "ctrl+f", "ctrl+p", "ctrl+r", "ctrl+y"):
     h.key(name); h.rests(); assert stood() != start, name
     h.key("esc"); h.rests(9); assert stood() == start, (name, [x for x in zip(stood()[0].split(chr(10)), start[0].split(chr(10))) if x[0] != x[1]], stood()[1:], start[1:])
   h.key("ctrl+b"); h.rests(); closed = stood(); h.key("ctrl+b"); h.rests(); assert stood() == start; h.key("esc"); h.rests(9); assert stood() == closed, h.page
-  h.key("ctrl+b"); h.key(*["backspace"] * 4); h.sends("/context"); h.types("half"); h.rests(); h.press("Changed  6 files"); h.press("Changed 6 files"); h.rests()
+  h.key("ctrl+b"); h.key(*["backspace"] * 4); h.sends("/context"); h.types("half"); h.rests(); h.press("Changed  6 files"); h.press("Changed 7 files"); h.rests()
   opened = lambda: (h.own["reads"].open, h.own["aside"].files, any(h.own["folds"].values()), h.own["view"].id, h.draft); assert opened() == (True, True, True, "main", "half"), (opened(), h.page)
   one = h.begins("reply"); h.rests(); h.key("esc"); assert opened()[:3] == (True, False, True), opened()
   h.ends(one); h.rests(9); h.key("esc"); assert opened()[:3] == (True, False, False), opened()
