@@ -34,7 +34,7 @@ How to write a test stands in `testing`, how a change goes in beside others in `
 - **What a check may not trust.** The names that git gives a hook, such as `GIT_DIR`, 95: a `git init` of a check wrote `core.bare = true` into the repository in which all work, and nobody could commit for 42 minutes. Drop them before the first `git` of a check that a hook can begin.
 - **At which priority a long one runs.** `nice -n 10`, 90. At 15 and more macOS keeps a program on its four slow cores: 600 walks took 11 s and 50 s of processor there, and 4 s and 27 s at 10. A person who types still goes first.
 - **How long the folder of a play stays that broke.** An hour was right, 85. For ever 0: in five hours 240 held 13 GB.
-- **What runs on Linux.** All but what needs macOS or a login. Only a Mac builds the interpreter, so a release with the digest in its name holds it, and after a new `interpreter.lock` that run fails until the release stands.
+- **What runs on Linux.** All but what needs macOS or a login. Only a Mac builds the interpreter: the job `first` of `prove.yml` does it when no cache there holds the one that `interpreter.lock` names. `release.yml` still takes it from a release with the digest in its name.
 - **A debt that is accepted for now** stands as a number that may only fall, 88. As a red check, 0, no whole run ends green, so its verdict says nothing.
 - **A power that is new in the core**, or in a kit that is on for all, goes into a play that `check/wall.py --kills` plays, not beside it: what was proven before it came says nothing of a kill in the middle of it.
 

@@ -16,8 +16,9 @@ def reds(log, where):
 def main():
   if sys.argv[1:]: log, where = open(sys.argv[1]).read(), sys.argv[1]
   else:
-    runs = json.loads(gh("run", "list", "--workflow", "prove.yml", "--branch", "main", "--status", "completed", "--limit", 1, "--json", "databaseId,conclusion,headSha,url"))
-    if not runs or runs[0]["conclusion"] in ("success", "cancelled", "skipped"): return
+    runs = json.loads(gh("run", "list", "--workflow", "prove.yml", "--branch", "main", "--status", "completed", "--limit", 20, "--json", "databaseId,conclusion,headSha,url"))
+    runs = [run for run in runs if run["conclusion"] not in ("cancelled", "skipped")]  # a push that waited gives its place to the next
+    if not runs or runs[0]["conclusion"] == "success": return
     log, where = gh("run", "view", runs[0]["databaseId"], "--log-failed"), f"{runs[0]['headSha'][:9]} {runs[0]['url']}"
   print(json.dumps(reds(log, where), indent=1))
 

@@ -4,7 +4,7 @@ uv run -q --no-project -p 3.14 --with pyte python -B check/wall.py [OWNER or STO
 
 It builds furb, plays all and the check.py of each kit outside, and prints for each owner how many are green, red and without a play, then the first reds in the order in which he meets them. A play that was not red like that at the last wall
 goes once more with less beside it, so a loaded machine makes no red. target/wall.jsonl keeps each count with its hour, and target/wall.json why each red is red. --red plays what was red there. --kills ends the daemon at moments of chance while each play goes on.
---deaf plays them on a furb with nobody in it, where each play that is green is blind."""
+--deaf plays them on a furb with nobody in it, where each play that is green is blind. --owners names the parts of prove.yml."""
 import atexit, concurrent.futures, collections, contextlib, fcntl, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, tomllib
 if "--deaf" in sys.argv: os.environ["FURB_PLAYED"] = str(pathlib.Path(__file__).resolve().parent / "deaf/furb")
 import play
@@ -63,6 +63,7 @@ def laws():
   return f"{len(held)} laws, {sum(not by for by in held.values())} that nothing holds yet" + f", and gone: {gone}" * bool(gone)
 
 def main():
+  if "--owners" in sys.argv: sys.exit(print(json.dumps(["crates", *sorted({owner(one) for one in play.stories() if one.steps})])))
   with contextlib.suppress(PermissionError): os.nice(10)  # a command of an agent stands at the lowest place already
   begun, asked, kills = time.time(), [one for one in sys.argv[1:] if one[0] != "-"], 5 * ("--kills" in sys.argv)
   last = json.loads(kept.read_text()) if (kept := play.root / "target/wall.json").exists() else {}

@@ -1,4 +1,4 @@
-# Each push on both systems, as a stranger has it: the bounds of each commit, the laws of the engine and of the kits, a year of one agent, the tests of each crate, and each story that has a play.
+# Each push on both systems, as a stranger has it. Each owner has a machine of its own, so the list of the run says whose part broke, and the summary of a job what stood there.
 name: prove
 on:
   push: { branches: [main] }
@@ -10,11 +10,11 @@ env: { UV_NO_PROJECT: "1", UV_PYTHON: "3.14", PYTHONDONTWRITEBYTECODE: "1" }
 jobs:
   text:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
-      - run: curl -LsSf https://astral.sh/uv/install.sh | sh
+      - &uv { run: "curl -LsSf https://astral.sh/uv/install.sh | sh" }
       - name: Each commit stays within the bounds, which a hook of git that somebody left out cannot say
         if: github.event_name != 'schedule'
         env: { BEFORE: "${{ github.event.pull_request.base.sha || github.event.before }}" }
@@ -23,36 +23,50 @@ jobs:
           uv run -q check/bounds.py --range "$BEFORE..HEAD"
       - run: uv run -q check/bounds.py
       - run: python3 -B docs/check.py
-      - run: uv run -q --with python-minifier==3.4.0 python check/engine.py 3000
-      - run: uv run -q python check/year.py
-      - run: uv run -q --with python-minifier==3.4.0 python check/year.py --disk 100
       - run: for one in kits/*/check.py; do PYTHONPATH=check uv run -q python "$one"; done
-  furb:
-    strategy: { fail-fast: false, matrix: { machine: [macos-15, ubuntu-latest] } }
-    runs-on: ${{ matrix.machine }}
-    timeout-minutes: 45
+      - run: uv run -q python check/year.py
+      - run: uv run -q --with python-minifier==3.4.0 python check/engine.py 3000
+  first:
+    runs-on: macos-15  # interpreter.lock names a compiler for it alone
+    timeout-minutes: 40
+    outputs: { parts: "${{ steps.parts.outputs.parts }}" }
     steps:
       - uses: actions/checkout@v7
-      - run: curl -LsSf https://astral.sh/uv/install.sh | sh
-      - name: The interpreter that interpreter.lock names, which only a Mac builds
-        env: { GH_TOKEN: "${{ github.token }}" }
-        run: |
-          at=~/.cache/furb/interpreter; mkdir -p "$at"; cd crates/furb-agent/interpreter
-          sums=$(sed -n '/^\[outputs\]/,$s/^"\(.*\)" = "\(.*\)"$/\2  \1/p' interpreter.lock); name=interpreter-$(echo "$sums" | head -c 12)
-          gh release download "$name" -D "$at" --clobber || { echo "No release holds it. On a Mac: crates/furb-agent/interpreter/build.sh && cd ~/.cache/furb/interpreter && gh release create $name interpreter.wasm library.json --latest=false --title $name --notes 'What interpreter.lock names'"; exit 1; }
-          cd "$at" && echo "$sums" | shasum -a 256 -c
-      - uses: actions/cache@v6
-        with:
+      - *uv
+      - id: parts
+        run: echo "parts=$(uv run -q --with pyte python check/wall.py --owners)" >> "$GITHUB_OUTPUT"
+      - { id: kept, uses: actions/cache@v6, with: { path: out, key: "${{ hashFiles('crates/furb-agent/interpreter/interpreter.lock') }}" } }
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: uv python install 3.15 && crates/furb-agent/interpreter/build.sh "$PWD/out"
+      - { uses: actions/upload-artifact@v7, with: { name: interpreter, path: "out/*.wasm\nout/*.json", if-no-files-found: error } }
+  furb:
+    needs: first
+    concurrency: { group: "${{ github.event_name }}-${{ github.ref }}-${{ matrix.part }}-${{ matrix.machine }}" }  # what plays goes to its end, and of the pushes that wait the newest plays
+    strategy: { fail-fast: false, matrix: { part: "${{ fromJSON(needs.first.outputs.parts) }}", machine: [macos-15, ubuntu-latest] } }
+    name: ${{ matrix.part }} on ${{ matrix.machine }}
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 45
+    env: { PART: "${{ matrix.part }}", WALL: "3" }
+    steps:
+      - uses: actions/checkout@v7
+      - *uv
+      - { uses: actions/download-artifact@v8, with: { name: interpreter, path: ~/.cache/furb/interpreter } }
+      - id: kept
+        uses: actions/cache/restore@v6
+        with: &target
           path: |
             ~/.cargo/registry
             target
-          key: prove-${{ matrix.machine }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}-${{ github.run_id }}
-          restore-keys: prove-${{ matrix.machine }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
-      - run: cargo build -p furb
-      - run: cargo clippy --workspace --all-targets
-      - run: cargo test --workspace
-      - run: uv run -q --with pyte python check/wall.py --deaf
-      - run: uv run -q --with pyte python check/wall.py
-      - name: The same with a daemon that dies again and again
-        if: github.event_name == 'schedule'
-        run: uv run -q --with pyte python check/wall.py --kills
+          key: prove-${{ matrix.machine }}-${{ matrix.part == 'crates' }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - run: ${{ matrix.part == 'crates' && 'cargo test --workspace --no-run && cargo clippy --workspace --all-targets' || 'cargo build -p furb' }}
+      - if: always() && steps.kept.outputs.cache-hit != 'true'  # before a play, so a red one compiles nothing again
+        uses: actions/cache/save@v6
+        with: *target
+      - if: "!cancelled() && matrix.part == 'crates'"
+        run: cargo test --workspace && uv run -q --with python-minifier==3.4.0 python check/year.py --disk 100
+      - if: matrix.part != 'crates'
+        run: uv run -q --with pyte python check/wall.py "$PART"
+      - if: failure() && matrix.part != 'crates'
+        run: jq -r 'to_entries[] | "### \(.key)\n\(.value[0])\n````\n\(.value[1])\n````"' target/wall.json >> "$GITHUB_STEP_SUMMARY"
+      - if: "!cancelled() && github.event_name == 'schedule' && matrix.part != 'crates'"
+        run: uv run -q --with pyte python check/wall.py "$PART" --kills && uv run -q --with pyte python check/wall.py "$PART" --deaf

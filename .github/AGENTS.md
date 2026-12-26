@@ -2,7 +2,7 @@
 
 A name behind `old:` is a file of the furb before this one, kept for its worked example: `git show 852188e4a:PATH` prints it.
 
-`prove.yml` plays all at each push, on Linux and on macOS, and `release.yml` builds a release and tries it. Load the skill `testing` before you repair what is red there.
+`prove.yml` plays all at each push, on Linux and on macOS, each owner on a machine of his own, and `release.yml` builds a release and tries it. Load the skill `testing` before you repair what is red there.
 
 - **A workflow** plays only as `main` has it, so play it at once after its push, by `gh workflow run prove`. A step of a job finds only what that job installed before it, and `actions/cache` saves nothing when its job fails: restore and save apart, with `if: always()`. All programs of a person share 5,000 calls an hour of the API, so what asks often asks by one `git fetch`. Strangers read all that it writes.
 - **A machine at GitHub** has 4 cores on Linux and 3 slow ones on macOS, and on Linux no `say`, `sips`, ImageMagick, `cp -c`, login or count of instructions. macOS there keeps Go in `~/hostedtoolcache/go/*/*/bin` and none in the `PATH`: `go()` of `old:kits/tailnet/try.py` finds the newest. It has no `timeout`: bound a command there by `perl -e 'alarm 300; exec @ARGV' COMMAND`. Name the Python there, by `uv run -q --no-project --managed-python -p 3.14 python -B`: its own ones are of Homebrew, whose file begins another program than the one that a check copied. What needs Quartz plays there alone.
