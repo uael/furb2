@@ -43,7 +43,8 @@ fn mark(folder: &Path) -> Option<Value> {
 }
 
 /// The nearest folder at or above one that holds a repository or a `.furb`, or else that one itself. What a project brings with it stands there.
-pub(crate) fn top(folder: &Path) -> &Path { folder.ancestors().find(|one| one.join(".git").exists() || one.join(".furb").is_dir()).unwrap_or(folder) }
+/// The `.furb` in which furb keeps its own files makes no project, or all that lies in the home of a person would be one.
+pub(crate) fn top(folder: &Path) -> &Path { folder.ancestors().find(|one| one.join(".git").exists() || one.join(".furb").is_dir() && !one.join(".furb/home").is_dir()).unwrap_or(folder) }
 
 /// The folder that names the project of a folder: its top, and for a worktree of git that of its repository, so all of them are one project.
 pub(crate) fn shared(folder: &Path) -> PathBuf {
