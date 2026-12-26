@@ -14,7 +14,7 @@ class Kit(engine.World):
     self.kits = {pathlib.Path(one).name.removeprefix("furb-"): pathlib.Path(shutil.copytree(one, self.folder / "home/kits" / pathlib.Path(one).name.removeprefix("furb-"))).resolve() for one in folders}
     for path, text in files.items(): self.put(path, text)
     self.env = os.environ | {"FURB_HOME": str(self.folder / "home"), "FURB_PROJECT": str(self.folder / "home/project")}
-    (self.folder / "home/project").mkdir(parents=True, exist_ok=True)
+    (self.folder / "home").mkdir(parents=True, exist_ok=True)  # and no folder of the project, since furb makes none before a kit runs
     if plant:
       there = [file for one in self.kits.values() for file in one.glob("*.py") if file.name != "check.py" and plant[0] in file.read_text()]
       if len(there) != 1: raise SystemExit(f"No fault is planted: {plant[0]!r} stands in {len(there)} files of the kit")  # check.py names it too, and no law of any kit ever met its fault
