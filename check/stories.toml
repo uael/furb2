@@ -1611,6 +1611,7 @@ bang = '''shortcuts real 9 | ! before a command runs it at once, and the agent k
 [finds-words]
 slash = '''tui window 2 | / opens the commands by kit, $ the skills and @ files, folders and agents, the best first with the letters lit, hidden files and other folders too
 file sub/other-file.txt a\n
+file .agents/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it softly.\n
 open
 type /
 see /pause
@@ -1620,8 +1621,15 @@ key ctrl+u
 type @other
 see other-file.txt
 key ctrl+u
-type hello
-see hello'''
+type $to
+see tone How to sound
+key tab
+see $tone
+key ctrl+u
+type /tone Hello
+wait 1
+key enter
+see/9 heard: /tone Hello'''
 values = '''tui window 2 | Behind a command stand the values that fit there now, those at work first
 model await bash("sleep 66.4")
 open
@@ -1976,7 +1984,15 @@ open
 see planted
 see again and again
 type my draft
-see/0.5 my draft'''
+see/0.5 my draft
+key ctrl+u
+file tried/window.py class Bad(Sheet):\n  def rows(self): return planted\n@command\ndef bad(): show_view("Bad")
+wait 1
+type /bad
+key enter
+see Bad of tried failed
+type Hello
+see enter send'''
 pi = '''tui window 9 | A kit can do with the window what an extension of Pi can
 model bash("echo one")\nsay("""```hi\nred\n```""")
 file ../h/kits/hi/kit.toml title = "Hi"\nabout = "Greets"\ndefault = true\n
@@ -2111,8 +2127,12 @@ file .agents/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n--
 open
 type /skills
 key enter
-see tone
-see How to sound'''
+see tone How to sound off
+key enter
+see/9 enter turn off
+gone How to sound off
+key enter
+see/9 How to sound off'''
 first = '''daemon real 9 | At the first start his model and effort are those that he set in Claude Code or Codex
 $ python3 -B $R/kits/models/try.py home login= && grep -v '^model' ../h/furb.toml > new && mv new ../h/furb.toml
 file ../u/.claude/settings.json {"model": "fable", "effortLevel": "medium"}\n

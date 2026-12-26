@@ -125,6 +125,7 @@ def seconds(s):
   s = round(s)  # before it is parted, or a minute ends with 60 seconds
   if s < 60: return f"{s:.0f}s"
   return f"{s // 60:.0f}m {s % 60:02.0f}s" if s < 3600 else f"{s // 3600:.0f}h {s % 3600 // 60:02.0f}m"
+def size(n): return f"{n:,.0f}" if n < 1000 else f"{n / 1000:.1f}k" if n < 9950 else f"{n / 1000:.0f}k" if n < 999_500 else f"{n / 1e6:.1f}M"
 def many(n, one): return f"{n} {one}" + "s" * (n != 1)
 def short(value, most=200):
   whole = str(value)
@@ -686,7 +687,12 @@ def strikes(name, said=""):
   """A key: the view that has the keys takes it, else the input what is typed, else the page."""
   if me.late is not None and me.now - me.late[0] < 1.5: me.late.append((name, said)); return  # one of them waits for what the session finds
   if not view.id and (early or name in ("enter", "tab")): early.append((name, said)); return
+  if emit("strikes", name, said): return  # a kit takes it before any view
   v = holder()
+  if guarded(v.kit, said or name, struck, v, name, said) is not FAILED or not keys.on: return
+  keys.on = ""  # a view that fails closes, so the window stays, and what he types is not lost
+  if name in ("type", "paste"): one("Input").type(name, said)
+def struck(v, name, said):
   letter = said if name == "type" else name
   if does := next((does for key_, _, does in v.keys() if key_ == letter and does), None): return guarded(v.kit, letter, does)
   if name == "type" or name == "paste" and said or name != "paste" and edits("", 0, name):
@@ -843,7 +849,7 @@ def given(do_, every=10, **words_):
   return had["got"]
 def look(kit, name, *words_, every=10):
   """What a function in look.py of a kit gives, as given() does it."""
-  return given("look", every, kit=kit, name=name, words=[*words_])
+  return given("look", every, kit=kit, name=name, words=[*words_]) if view.id else None
 
 def follows(id, most=200):
   """Hear all that comes of a session from here on."""

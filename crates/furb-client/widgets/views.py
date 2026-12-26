@@ -21,7 +21,6 @@ def bar(parts, wide, of=1.0):
     n = max(min(round(end * wide), wide) - at, int(share > 0 and at < wide))
     made.append(("━" * n, look_)); at += n
   return [*made, ("━" * (wide - at), "line")]
-def size(n): return f"{n:,.0f}" if n < 1000 else f"{n / 1000:.1f}k" if n < 9950 else f"{n / 1000:.0f}k" if n < 999_500 else f"{n / 1e6:.1f}M"
 def called(s): return s.get("name") or short(s.get("first", ""), 40) or "a new session"
 def near():
   """The sessions of this project that are open, each below the one that began it, the newest first."""
