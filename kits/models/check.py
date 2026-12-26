@@ -221,10 +221,11 @@ def limit(world):
 
 @play()
 def middle(world):
-  """A limit that comes while a reply is written lets that one end, and the next goes to the next account at once."""
-  w = world(a="text x = 1\\n | limit 3600", b="")
-  w.ask().until(lambda one: one.last("done") is not None)
-  holds(w.ask().done().text == 'say("b")\n' and len(w.asked("a")) == 1, "a was asked at its limit")
+  """A limit or the end of a sign-in that comes while a reply is written lets that one end, and the next goes to the next account at once."""
+  for no in ("limit 3600", "status 401 invalid bearer token"):
+    w = world(a="text x = 1\\n | " + no, b="")
+    w.ask().until(lambda one: one.last("done") is not None)
+    holds(w.ask().done().text == 'say("b")\n' and len(w.asked("a")) == 1, "a was asked again:", no, w.replies[0].rows, w.replies[-1].rows)
 
 
 @play("quill", "codex", "desk")
@@ -665,6 +666,7 @@ FAULTS = [
   ("in_prose", "ask.py", "line = line[said.end():]", 'line = ""'),
   *[("missed", "ask.py", old, new) for old, new in (("lost < 10000 or", "True or"), ("if lost < 10000 or [kept[word]", "if lost < 10000 or False and [kept[word]"), ("and self.stays(self.places[n - 1]) else {}", "else {}"))],
   ("cache", "ask.py", " and line[1] not in self.shown", ""),
+  ("middle", "ask.py", "or way.account.fails(no, way.name)", "or True"),
   ("images", "ask.py", "while total > most:", "while False:"),
   ("images", "ask.py", '.get(data[:4], "png"), data', '.get("", "png"), data'),
   ("keeps", "ask.py", "      t.shown = set()", "      pass"),
