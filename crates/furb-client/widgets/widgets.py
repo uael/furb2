@@ -483,7 +483,7 @@ def program(below, a):
   runs_ = [b for b in those if b.end is None]
   if not those and not bad and said_lines(a.code)[1]: return None
   open_ = folds.get(f"{a.key}|", bool(runs_))
-  took = max([a.end or me.now, *[b.end or me.now for b in those]]) - min([a.wrote or a.at, *[b.at for b in those]])
+  took = max([a.end or me.now, *[b.end or me.now for b in those]]) - min([a.wrote or a.at, *[b.at for b in those]]) - max([b.stood for b in those], default=0)
   odd = [b for b in those if b.exit and not excused(b)]
   failed = bad or odd and not runs_
   if runs_:

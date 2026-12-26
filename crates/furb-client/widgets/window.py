@@ -735,7 +735,15 @@ class Act:
   def __init__(self, talk, name, kind, by, line, words, at, row):
     self.talk, self.name, self.kind, self.by, self.line, self.words, self.at, self.row, self.key, self.acts, self.parts, self.runs = talk, name, kind, by, line or 0, words, at, row, name, [], [], {}
   @property
-  def lasted(self): return (self.end or me.now) - self.at
+  def stood(self):
+    """How long it stood still, since somebody paused it."""
+    all_, since, end = 0, None, self.end or me.now
+    for _, (at, held_) in sorted(self.talk.holds.get(self.name, {}).items()):
+      if held_: since = since or at
+      elif since: all_, since = all_ + at - since, None
+    return all_ + (max(0, end - since) if since else 0)
+  @property
+  def lasted(self): return (self.end or me.now) - self.at - self.stood
   @property
   def place(self): return (1 << 60) + self.row if self.end is None or any(b.end is None and b.by for b in self.acts) else max(self.last, self.row, *[b.last for b in self.acts], 0)
 class Said:
@@ -752,7 +760,7 @@ class Talk:
     self.id, self.state, self.log, self.acts, self.loose, self.here, self.away, self.open = id, stands.get(id, {}), [], {}, collections.defaultdict(list), set(), [], set()
     self.first = self.last = 0
     self.whole = self.asking = self.come = False
-    self.orders = []  # commands from before it knew any
+    self.orders, self.holds = [], {}  # commands from before it knew any, and by its name each pause and resume of what runs
   @property
   def name(self): return self.state.get("name") or stands.get(self.id, {}).get("name", "")
   def itself(self, ask_):
@@ -785,6 +793,7 @@ class Talk:
       return guarded("furb", w[2].split(" ")[0], order, w[2]) if self.come and row == self.last and self.id == view.id else None
     if kind == "say": return self.log.append(Said(self, row, at, self.name, w[2], own=True, to=w[0], about=w[1], by=by, left=r.get("left", 0)))
     if kind == "answer": return self.log.append(Said(self, row, at, self.name, f"It cannot be done: {w[2]}" if w[2:] else told(w[1]), own=True, to=self.itself(w[0]) or w[0].rpartition(".")[0].removeprefix("@") and w[0].rpartition(".")[0], by=by))
+    if kind in ("pause", "resume") and w: self.holds.setdefault(w[0], {})[row] = at, kind == "pause"
     if kind in CONTROLS and (had := next((s for s in self.log[-50:] if isinstance(s, Said) and s.sort == kind and s.cause == r["cause"]), None)): had.text = ""; had.names += w[:1]; return  # one act of his is one row, whatever it ends
     if kind in CONTROLS: return self.log.append(Said(self, row, at, "", w[0] if w else "", sort=kind, cause=r["cause"], by=by, names=w[:1]))
     a = self.acts[r["name"]] = Act(self, r["name"], kind, by, r.get("line"), w, at, row)

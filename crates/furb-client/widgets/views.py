@@ -372,7 +372,7 @@ def _(below):
 def part_named(name, head):
   """What a part of the past is, and its first words. What came before the first reply has one name, and its text says whose it is."""
   if name != "first": return {"furb": "furb itself", "turn": "what holds now", "program first": "ran at the start"}.get(name, "the " * (name[:4] == "kit ") + name), head.strip("'\"").partition("\\n")[0]
-  if of_ := re.match(r'"""(\w+): ?(.*)', head): return f"the kit {of_[1]}", of_[2].rstrip('"')
+  if of_ := re.match(r'"""([\w-]+): ?(.*)', head): return f"the kit {of_[1]}", of_[2].rstrip('"')
   return (head, "") if re.fullmatch(r"\S*/\S+", head) else ("at the start", head)
 class Context(Sheet):
   kind, empty, opens = "", "Nothing yet: the model reads this at its first reply", -1
