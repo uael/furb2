@@ -302,7 +302,7 @@ model x = 1\nraise ValueError("bad")\nsay("never")
 open
 send Go
 see ValueError: bad
-press Computed
+press Failed at line 2
 see say("never")
 raw say\("never"\)'''
 
@@ -1608,6 +1608,7 @@ send Go
 see Which color?
 size 70x28
 see Which color?
+wait 1
 press 2  blue
 see so blue
 type /pa
@@ -1622,6 +1623,7 @@ model v = await ask(int, "How many?", "@people")\nsay(f"so {v}")
 open
 send Go
 see How many?
+wait 1
 send lots of
 see lots of
 key ctrl+u
