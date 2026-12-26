@@ -63,7 +63,7 @@ class Service(http.server.BaseHTTPRequestHandler):
   def do_GET(self):
     if self.path[:6] == "/late/": time.sleep(1)
     known = {"/v1/models": {"data": [{"id": "m", "context_length": 32000, "architecture": {"input_modalities": ["image"]}}]}, "/backend-api/wham/rate-limit-reset-credits": {"credits": []},
-      "/backend-api/codex/models": {"models": [{"slug": one, "visibility": "list", "context_window": 1000} for one in ("gpt-6-sol", "gpt-6-luna", "gpt-6-terra")]}}.get(self.path.partition("?")[0].replace("/late", ""))
+      "/backend-api/codex/models": {"models": [{"slug": one, "visibility": "list", "context_window": 1000, "input_modalities": ["text"] if "terra" in one else None} for one in ("gpt-6-sol", "gpt-6-luna", "gpt-6-terra")]}}.get(self.path.partition("?")[0].replace("/late", ""))
     if "wrong" in (self.headers["Authorization"] or ""): return self.gives(401, {"error": {"message": "no such key"}})
     self.gives(200 if known else 404, known)
   def do_POST(self):
@@ -164,6 +164,8 @@ class World:
     except subprocess.TimeoutExpired as no: raise AssertionError(no)
     return [json.loads(line) for line in got.stdout.splitlines()]
   def look(self, *words): return json.loads(subprocess.run([sys.executable, "-B", "-c", "import json, sys; sys.path.insert(0, %r); import look; print(json.dumps(look.account(*json.load(sys.stdin))))" % self.kit], input=json.dumps([self.settings, *words]), env=self.env, stdout=subprocess.PIPE, encoding="utf-8", timeout=60, check=True).stdout)
+  def puts(self, name, text=b""):
+    with open(os.path.join(self.at, name), "wb") as file: file.write(text if isinstance(text, bytes) else text.encode())
   def end(self):
     for one in self.replies:
       with contextlib.suppress(OSError): os.killpg(one.process.pid, signal.SIGKILL)  # its stand-in too, which else sleeps on
@@ -323,7 +325,7 @@ def signed_out(world):
   w = world(a="status 401 invalid bearer token\n" * 9)
   both = [w.ask(name, code="import common; common.min = max; import ask; ask.main()").until(lambda one: one.last("waits")) for name in "ab"]  # so it looks again in 600 seconds
   holds(all(re.match("/login %s a[.] a: ." % w.of, one.waits) for one in both), both[0].rows)
-  with open(w.at + "/a", "w"): pass
+  w.puts("a")
   w.runs("login", w.of, "a", said="good\n" if w.of == "quill" else "sk-a\n") if w.of in ("quill", "desk") else save(w.known, {"signed": time.time()})  # the others sign in by a page
   for one in both: one.done()
 
@@ -338,7 +340,7 @@ def one_out(world):
   save(w.known, dict(load(w.known), lacks={name: at - 1800 for name, at in load(w.known)["lacks"].items()}))
   later = w.ask("c").done()
   holds(not later.waits and len(w.asked("a")) == 2 * once and later.text == 'say("b")\n', later.rows)
-  with open(w.at + "/a", "w"): pass
+  w.puts("a")
   save(w.known, dict(load(w.known), signed=time.time()))
   holds(w.ask("d").done().text == 'say("a")\n', "he signed in, and it is not asked")
 
@@ -350,7 +352,7 @@ def all_out(world):
   one = w.ask().until(lambda _: len(w.asked()) > 3)
   time.sleep(0.5)
   holds(one.last("waits").startswith("/login %s a. a: " % w.of) and "b: " in one.last("waits") and one.waits.count("goes on") == 1, one.rows)
-  with open(w.at + "/b", "w"): pass
+  w.puts("b")
   save(w.known.replace("_a.json", "_b.json"), {"signed": time.time()})
   holds(one.done().text == 'say("b")\n', one.rows)
 
@@ -381,7 +383,7 @@ def apart(world):
   w = world(a="")
   w.settings["makers"][-1]["path"] = w.at + "/quill.py"
   for text, why in ("import time\ntime.sleep(99)\n", ""), ("def", "the kit maker does not begin (SyntaxError"):
-    with open(w.at + "/quill.py", "w") as file: file.write(text)
+    w.puts("quill.py", text)
     said = w.runs("models")[-1]
     holds(said["models"]["desk/m"]["by"] == "a" and why in json.dumps(said["accounts"]), said)
 
@@ -428,7 +430,7 @@ def cache(world):
   """Each reply reads all that stood before from the cache, with its thoughts and with an image."""
   w = world(a="\n".join("thinks one%d | thinks two%d | text x = \"é%d\"\\n" % (n, n, n) for n in range(6)))
   before, whole = 0, lambda used: used["read"] + used["written"] + used["new"]
-  with open(w.at + "/one.png", "wb") as file: file.write(b"\x89PNG" + b"x" * 99)
+  w.puts("one.png", b"\x89PNG" + b"x" * 99)
   for n in range(6):
     one = w.ask().done()
     used = one.last("used")
@@ -439,6 +441,9 @@ def cache(world):
     w.goes_on(one, ["read7", "[image one.png]"] if n == 2 else ["reply1", "129"], ["@ada", "On" if n < 2 else "Again\n[image one.png]\n[image one.png]"])
   asked = json.dumps(w.asked()[-1]["body"])
   holds(all(0 < asked.find("one%d" % n) < asked.find("two%d" % n) for n in range(5)) and asked.count(base64.b64encode(b"\x89PNG" + b"x" * 99).decode()) == 1, "a thought is missing, or the image does not go once")
+  os.remove(w.at + "/one.png")
+  w.ask().done()
+  holds([n for n in range(6) if "one%d" % n in json.dumps(w.asked()[-1]["body"])] == [0, 1, 2], "a thought goes without the image that it stood behind")
 
 
 @play()
@@ -446,7 +451,7 @@ def newer(world):
   """While its past is in the cache a model stays the one that answered, also once a newer one has its short name. A new past takes that one."""
   w = world(a="")
   w.goes_on(w.ask().done(), ["@ada", "On"])
-  with open(w.at + "/newer", "w"): pass
+  w.puts("newer")
   used = w.ask().done().last("used")
   holds(used["model"].endswith("-5") and used["read"] >= 0.95 * (used["read"] + used["written"] + used["new"]), used)
   w.history = [["@ada", "Another"], ["turn", "0"]]
@@ -478,7 +483,7 @@ def images(world):
   """Of more images than a request holds the oldest go as words, and the others stay where they stood."""
   w = world(a="")
   for name in "abcd":
-    with open("%s/%s.png" % (w.at, name), "wb") as file: file.write((b"\xff\xd8\xff" if name == "c" else b"\x89PNG") + name.encode() * (6 << 20))
+    w.puts(name + ".png", (b"\xff\xd8\xff" if name == "c" else b"\x89PNG") + name.encode() * (6 << 20))
   for rows, goes in ((["[image a.png]\n[image b.png]", "[image a.png]\n[image c.png]"], "c"), (["[image c.png]\n[image d.png]"], "cd")):
     w.goes_on(w.ask().done(), *[["look%d" % n, row] for n, row in enumerate(rows)])
     w.ask().done()
@@ -498,7 +503,7 @@ def unseen(world):
     w.goes_on(one, ["@ada", "On"])
     return one.waits, len(w.asked()), body.count("which you cannot see")
   for name in "ab":
-    with open("%s/%s.png" % (w.at, name), "wb") as file: file.write(b"\x89PNG" + name.encode() * 2000)
+    w.puts(name + ".png", b"\x89PNG" + name.encode() * 2000)
   w.history[0][1] = "[image a.png]"
   goes("a")
   w.history[-2][1] = "[image b.png]"
@@ -521,7 +526,7 @@ def together(world):
   for shared in w.history[:-1], begins:
     ends()
     before = len(w.asked())
-    with open(w.at + "/a", "w") as file: file.write("pause 1 | text x\\n")
+    w.puts("a", "pause 1 | text x\\n")
     for name in "bcd":
       w.history = [*shared, ["ask2", name], ["turn", "9"]]
       w.ask(name, model)
@@ -537,7 +542,7 @@ def keeps(world):
   """The past of an agent at rest, and that of a long reply, is read once more before its maker lets go, and never beside the next reply."""
   w = world(a="")
   short = "sys.path.append(%r); import %s as maker; maker.KEEPS = 52; import ask; ask.main()" % (os.path.dirname(w.settings["makers"][-1]["path"]), w.of)
-  with open(w.at + "/one.png", "wb") as file: file.write(b"\x89PNG")
+  w.puts("one.png", b"\x89PNG")
   w.history.insert(0, ["@ada", "[image one.png]"])
   w.ask(code=short, keep=2).done()
   time.sleep(8)
@@ -551,7 +556,7 @@ def keeps(world):
   w.ask().done()
   time.sleep(3)
   holds(len(w.asked()) == 7, "a keeper went on beside the next reply")
-  with open(w.at + "/a", "w") as file: file.write("text x = 1\\n | pause 9 | text y = 2\\n")
+  w.puts("a", "text x = 1\\n | pause 9 | text y = 2\\n")
   one = w.ask(code=short, keep=1).done()
   holds(one.text == "x = 1\ny = 2\n" and len(w.asked()) > 10 and one.last("used")["kept"], "a reply that is longer than the cache lives lets go of its past:", len(w.asked()), one.rows)
   w.ask(code="import os, time; wall = time.time; time.time = lambda: wall() + 99 * os.path.exists(%r); " % (w.at + "/slept") + short, keep=1).done()
@@ -608,7 +613,7 @@ def local(world):
 def renews(world):
   """A sign-in that ended is renewed by one process alone."""
   w = world(a="")
-  with open(w.at + "/a.json", "w") as file: json.dump({"access": token("a", 1), "refresh": "r", "expires": 1000, "account": "a"}, file)
+  w.puts("a.json", json.dumps({"access": token("a", 1), "refresh": "r", "expires": 1000, "account": "a"}))
   go = "import os, time, ask\nwhile not os.path.exists(%r): time.sleep(0.01)\nask.main()" % (w.at + "/go")  # all at one moment, however full the machine is
   three = [w.ask(name, code=go) for name in "abc"]
   time.sleep(1)
@@ -644,7 +649,7 @@ def models(world):
   if w.of == "codex": save(w.at + "/home/models/lists/codex.json", {"gpt-6-sol": {"price": [5, 30, 0.5, 5]}, "gpt-6-luna": {"price": [1, 6, 0.1, 1]}, "gpt-6-terra": {"price": [2, 12, 0.2, 2]}})
   w.ask().done()
   os.makedirs(w.at + "/codex")
-  with open(w.at + "/codex/config.toml", "w") as file: file.write('model = "gpt-6-luna"\nmodel_reasoning_effort = "low"\n[profiles.x]\nmodel = "another"\n')
+  w.puts("codex/config.toml", 'model = "gpt-6-luna"\nmodel_reasoning_effort = "low"\n[profiles.x]\nmodel = "another"\n')
   w.env["CODEX_HOME"] = w.at + "/codex"
   if w.of in BROUGHT:
     path = "%s/home/models/lists/%s.json" % (w.at, w.of)
@@ -658,7 +663,7 @@ def models(world):
   holds(w.of != "codex" or said["first"] == "codex/gpt-6-luna/low", "the model that he had set in Codex is not the first:", said["first"])
   rows = {one["name"]: one for one in said["accounts"]}
   small = SMALL[w.of][0] if w.of != "desk" else None
-  holds(said["models"][small or "desk/m"]["takes"] == ["image"], "what it takes:", said)
+  holds(said["models"][small or "desk/m"]["takes"] == ["image"] and (w.of != "codex" or said["models"]["codex/gpt-6-terra"]["takes"] == ["text"]), "what it takes:", said)
   holds(rows["a"]["until"] and "limit" in rows["a"]["why"] and not rows["b"]["why"] and said["models"][small or "desk/m"]["by"] == "b" and said["names"].get("cheap") == small, said)
 
 
@@ -717,6 +722,8 @@ FAULTS = [
   ("in_prose", "ask.py", "line = line[said.end():]", 'line = ""'),
   *[("missed", "ask.py", old, new) for old, new in (("lost < 10000 or", "True or"), ("if lost < 10000 or [kept[word]", "if lost < 10000 or False and [kept[word]"), ("and self.stays(self.places[n - 1]) else {}", "else {}"))],
   ("cache", "ask.py", " and line[1] not in self.shown", ""),
+  ("cache", "ask.py", "return digest([*names], *more)", "return digest(*more)"),
+  ("models", "chatgpt.py", 'one.get("input_modalities") or ["image"]', '["image"]'),
   ("middle", "ask.py", "or way.account.fails(no, way.name)", "or True"),
   ("images", "ask.py", "while total > most:", "while False:"),
   ("images", "ask.py", '.get(data[:4], "png"), data', '.get("", "png"), data'),
