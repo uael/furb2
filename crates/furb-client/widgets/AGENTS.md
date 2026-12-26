@@ -12,7 +12,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 | `context.py` | what the model reads: its panel at the side, and the page with each part of it |
 | `views.py` | the side, `/sessions`, `/model`, `/config`, `/kits`, `/help`, what ctrl+p finds, and the menu of the right button |
 
-- All files here but `kernel.py` run in one space, so a new name takes the place of an old one for all who call it: `check/hands.py` refuses a name that two files define.
+- All files here but `kernel.py` run in one space, so a new name takes the place of an old one for all who call it: `check/hands.py` refuses a name that two files define, and a constant that stands twice in one.
 - Widgets see a copy of the names of `window.py`, without those that begin with `_`: change its lists in place, `notices[:] = ...`. A kit sees the names of `window.py` alone.
 - No kit has a name here: give a door. `show("gave search", b)` of a widget that nothing defines gives `None`, and `@draws("gave search")` in a kit fills it.
 - The first word of a press, as `part` in `on="part 3"`, is one for all files.
@@ -77,7 +77,7 @@ Decided before, and not here yet. Bring one back by its reason:
 - `FURB_ROOT=<your tree> target/debug/furb` shows the widgets of your tree with no build. An open window begins anew with each saved file within 3 s, and goes on where you were. Leave none open so on the session of a person: it would start the next daemon with that `FURB_ROOT`.
 - Play while nobody saves a widget, a kit or a text: each one begins every open window anew and turns a play red. `FURB_PLAYED` and `STILL` name a program and its texts that stand still. Copy a program after an `rm`, as macOS kills one written over.
 - `uv run -q --no-project -p 3.14 python -B check/hands.py` plays keys, presses and drafts on these widgets alone, in 2 s: after each save, and for a fault that needs an odd moment, as a key right as a question comes. A law there holds with its planted fault, so one whose line you changed says so by `LookupError`.
-- Before a commit play your story and those beside it, then `check/wall.py client tui`, and `check/bounds.py`. For each kit that you changed run `check/look.py` with its folder, a program that runs and a `look`, and read the notices: a widget that raises tells it there.
+- Before a commit play your story and those beside it, then `check/wall.py client tui`, and `check/bounds.py`. A model whose program only said something is not asked again: each `model` behind it needs a `send` of its own. For each kit that you changed run `check/look.py` with its folder, a program that runs and a `look`, and read the notices: a widget that raises tells it there.
 - A window that computes all the time: count first its steps by their events. What depends on nothing but what came is `@still`. When the fuel still ends it and nothing is named, it is one pattern of `re` in which two repeats can take the same signs.
 
 ## How the draft of one window comes to stand in the next one
