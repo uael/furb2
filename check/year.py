@@ -123,7 +123,7 @@ class Disk(Year):
     self.gone = tempfile.TemporaryDirectory(prefix="fy")
     self.home, self.child, self.row, self.again, self.size, self.looks = pathlib.Path(self.gone.name), None, 0, 0, 0, {}
     self.root = engine.HOME.parent.parent
-    subprocess.run(["cargo", "build", "-q", "--example", "year", "-p", "furb-daemon"], cwd=self.root, check=True)
+    subprocess.run(["cargo", "build", "-q", "--example", "year", "--workspace"], cwd=self.root, check=True)  # as `cargo test --workspace` built it: with `-p furb-daemon` wasmtime bears other features, and 23 crates compile again for 80 s
     (kit := self.home / "kits/watch").mkdir(parents=True)
     (kit / "agent.py").write_text(engine.KITS["watch"])
     (kit / "kit.toml").write_text('title = "Watch"\nabout = "It looks again by the clock."\n')
