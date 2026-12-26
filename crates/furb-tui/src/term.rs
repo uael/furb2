@@ -316,7 +316,7 @@ impl Face for Term {
       Act::Waits(said) => {
         let Room { wide, high, .. } = self.room();
         self.shown = Shown::default();
-        let rows: String = said.lines().enumerate().map(|(at, row)| format!("\x1b[{};{}H{row}", (high / 2 + at).max(1), (wide.saturating_sub(row.len()) / 2).max(1))).collect();
+        let rows = said.lines().enumerate().map(|(at, row)| format!("\x1b[{};{}H{row}", (high / 2 + at).max(1), (wide.saturating_sub(row.len()) / 2).max(1))).collect::<Vec<_>>().concat();
         self.write(&format!("\x1b[?2026h\x1b[?25l\x1b[0;2m\x1b[2J{rows}\x1b[0m\x1b[?2026l"))
       }
       Act::Copy(said) => self.write(&format!("\x1b]52;c;{}\x07", plain(&said))),
@@ -531,6 +531,7 @@ fn told<'a>(bytes: &'a [u8], arena: &'a Bump) -> Option<(Input<'a>, usize)> {
 }
 
 #[cfg(test)]
+#[expect(clippy::indexing_slicing, reason = "a test ends at the first thing that is not so")]
 mod tests {
   use super::*;
   use furb_client::face::{Row, Signs};
@@ -591,7 +592,6 @@ mod tests {
     assert!(!written(&[&[("|", Style { paper: OPEN, ..Style::default() })]])[0].contains("48;2"));
   }
 
-  #[expect(clippy::disallowed_methods, reason = "each input that a test compares borrows from the arena, and the test ends soon")]
   fn all(mut bytes: &'static [u8]) -> (Vec<Input<'static>>, usize) {
     let (mut got, arena) = (Vec::new(), Box::leak(Box::new(Bump::new())));
     while let Some((input, size)) = next(bytes, arena) {

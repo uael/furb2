@@ -946,7 +946,7 @@ impl<'a> Frame<'_, 'a> {
     let high = high.min(lines.len().max(if high < usize::MAX / 4 { high } else { 0 }));
     let (last, held) = (node.at(2).list().last().map_or(0, |one| item(one.at(0).text())), Some(opts.get("hold").text()).filter(|key| !key.is_empty()).map(item));
     // What he reads from its beginning, where that is above the screen of the end.
-    let begins = first.and_then(|key| (0..lines.len()).find(|row| self.painter.ids.get(*row).is_some_and(|id| id.0 == item(key)) && !lines.get(*row).is_none_or(|line| line.is_empty()))).map(usize::cast_signed);
+    let begins = first.and_then(|key| (0..lines.len()).find(|row| self.painter.ids.get(*row).is_some_and(|id| id.0 == item(key)) && lines.get(*row).is_some_and(|line| !line.is_empty()))).map(usize::cast_signed);
     let sought = self.sought(&mut lines, hit).filter(|_| to).map(usize::cast_signed);
     let Painter { ids, before, rest, .. } = &mut *self.painter;
     // All that follows counts the rows that stand below the screen. Under zero it is how many are empty, and `most` shows the first row at the top.
@@ -1098,6 +1098,7 @@ impl<'a> Frame<'_, 'a> {
 }
 
 #[cfg(test)]
+#[expect(clippy::unwrap_used, clippy::indexing_slicing, reason = "a test ends at the first thing that is not so")]
 mod tests {
   use super::*;
   use serde_json::{Value, json};
