@@ -96,6 +96,8 @@ struct Rest {
   tall: Vec<(u64, usize)>,
   /// How many empty rows stood under the end of a list that is taller than the screen.
   free: isize,
+  /// How many of them are there because he closed something.
+  own: isize,
 }
 
 /// What a drag of the mouse went over. It holds each row that it met, so a text can be longer than the screen.
@@ -831,6 +833,7 @@ impl<'a> Frame<'_, 'a> {
   ///
   /// One row of the frame before stays where it stood, whatever grows or shrinks around it. Only what a person does moves it: a turn of the wheel by so
   /// many rows, or what he seeks. Who reads the end sees rows go up alone: what gets shorter there leaves empty rows under it, and what comes next fills them.
+  /// Once it is `calm` nothing comes to fill them, so two are left at most, or those that he made himself when he closed something there.
   ///
   /// With `top` it is a page that is read from its first row on, and hides so many above.
   fn feed(&mut self, node: Tree<'a>, wide: usize, high: Option<usize>) -> Rows<'a> {
@@ -880,7 +883,7 @@ impl<'a> Frame<'_, 'a> {
       let whole = ids.iter().rposition(place).map_or(0, |end| ids.len() - end - 1).cast_signed().max(most - ids.iter().position(place).unwrap_or(0).cast_signed());
       stays(&place).map_or(hidden, |below| below.min(whole))
     } else if skip == 0 && !opts.get("stay").yes() {
-      any.unwrap_or(0).clamp(-free.max(rows / 3), 0)
+      any.unwrap_or(0).clamp(-if opts.get("calm").yes() { rest.own.max(2) } else { free.max(rows / 3) }, 0)
     } else if opts.get("stay").yes() && rest.stood == (last, skip) {
       // An item that is as tall as it was, since one that grows can grow above the row that he reads.
       stays(&|id| was.iter().any(|one| one.0 == id.0 && rest.tall.contains(one))).or(any).unwrap_or(hidden).max(-free)
@@ -890,6 +893,7 @@ impl<'a> Frame<'_, 'a> {
     let [over, under] = [below.max(0), (-below).max(0)].map(isize::unsigned_abs);
     self.skip = over;
     (rest.stood, rest.free) = ((last, over), if most < 0 { 0 } else { under.cast_signed() });
+    rest.own = if held.is_some() { rest.free } else { rest.own.min(rest.free) };
     self.bar = if most > 0 || skip > 0 { opts.get("bar").list() } else { &[] };
     lines.truncate(lines.len() - over);
     let above = lines.len().saturating_sub(high - under.min(high));
@@ -1208,6 +1212,19 @@ mod tests {
     let stands = |empty, room| (empty, json!(room));
     let ways = [free(false, 9), free(false, 7), free(false, 1), free(false, 1), free(true, 1)];
     assert_eq!(ways, [stands(0, 9), stands(2, 7), stands(3, 6), stands(3, 6), stands(0, 9)], "the room for the list is told without its empty rows");
+  }
+
+  #[test]
+  fn a_calm_end_leaves_two_rows_empty_at_most_or_those_that_he_made() {
+    let mut painter = Painter::default();
+    let mut free = |opts: Value, many: usize| {
+      let items = json!([["a", ["t", {}, [["a1\na2\na3\na4\na5\na6\na7\na8\na9", ""]]]], ["b", ["t", {}, [[vec!["b"; many].join("\n"), ""]]]]]);
+      framed(&mut painter, &json!(["f", opts, items]), 9, 9);
+      shown(&painter).iter().rev().take_while(|row| row.is_empty()).count()
+    };
+    let calm = || json!({"calm": true});
+    let ways = [free(json!({}), 9), free(json!({}), 3), free(calm(), 3), free(calm(), 9), free(json!({"calm": true, "hold": "b"}), 3), free(calm(), 3)];
+    assert_eq!(ways, [0, 3, 2, 0, 6, 6]);
   }
 
   /// The first frame after a tall block shrank has too few items, since their number was chosen by the heights of the frame before.
