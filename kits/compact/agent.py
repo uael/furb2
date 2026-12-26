@@ -11,7 +11,7 @@ def compact(keep=""):
   if len(_must) == 1: start(_shrink)
 
 def clear():
-  rerun([t for t in transcript if t[0] in asks])
+  transcript[:] = [t for t in transcript if t[0] in asks]
   forget((), "A person began anew here by /clear. What was said before stands no more in your past, and await past('words') finds it: look there before you say that something is not here.")
 
 def past(words, most=5):
@@ -56,7 +56,7 @@ def _parts(names, mine="none"):
     else: continue
     t[1] = _IMAGE.sub(lambda m: m[0] if next(six) < 6 else f"({m[1]})", t[1])
   there = {*map(tuple, transcript)}
-  rerun([t if tuple(t) in there else [t[0], line(*t)] for t in rows])
+  transcript[:] = [t if tuple(t) in there else [t[0], line(*t)] for t in rows]
   return stay
 
 async def _shrink():
