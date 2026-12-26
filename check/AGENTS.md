@@ -47,6 +47,7 @@ To change a tool here, take first what costs most over a day: the seconds of a r
 - A killed process stands in the list for seconds: wait for its end with a bound.
 - A crowd in a play waits a moment between two tries, as people do: eight loops with no wait took a machine of three cores whole, and what they stood beside was red for that alone.
 - A race that lasts under 0.3 s shows in no play at a load above 100. Prove what follows from it, or hold it open by `kill -STOP`.
+- A play looks every 0.05 s, by the clock. So `see/0.1` is red on a slow machine for what takes 40 ms at rest: judge a cost by its processor, as `check/smooth.py` does.
 - A stand-in looks for its mark where a play puts it, sets what it does not play to nothing, answers in the form of `crates/furb-protocol/src/lib.rs`, and prints what it had no answer for. A short state is written down by the stand-in that makes it, or lasts until it was looked at. What must go on while a play looks goes on until the play ends, and not for a count of seconds.
 - A stand-in that must be found as a program is a copy of `sys.executable` with `PYTHONHOME`, and on Linux with `LD_LIBRARY_PATH`, or it ends at once: look that it lives after the step.
 - A stand-in that knows a late request of before knows it by what it names, and never by a count.
