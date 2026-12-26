@@ -41,7 +41,7 @@
 "Three builds take over in turn while programs, commands and replies run, and nothing is cut" = "story: never-lost.newest"
 "A furb that does not serve gives way to the one before, with no session lost" = "story: gets-it-back.starter"
 "What crosses into a new memory is there, and what cannot is named" = "engine: What is bound and what is unread crosses into the next heap"
-"No furb is taken away that still runs, nor its texts" = ""
+"No furb is taken away that still runs, nor its texts" = "story: never-lost.newer"
 "What was compiled from one interpreter never runs for another one" = "shape: its file bears the name of its bytes and of the settings of the compiler"
 
 [twice]
@@ -62,10 +62,10 @@
 "The past after a compact, what crosses into a new memory and the log that a start plays stay within a bound for a year" = "year"
 "A step has a bound of work" = "rust: a_program_with_no_end_is_cut_by_its_count"
 "A program without end is stopped alone, and costs the session no furb" = "story: gets-going.endless"
-"A command cannot take the memory of the machine, nor fill its disk, also with what it left running" = ""
-"What a command leaves running keeps its bounds, and is told" = ""
-"A client that does not read cannot fill the memory of the daemon" = ""
-"No agent of many holds a memory while it rests" = ""
+"A command cannot take the memory of the machine, nor fill its disk, also with what it left running" = "story: light.bound"
+"What a command leaves running keeps its bounds, and is told" = "story: light.left"
+"A client that does not read cannot fill the memory of the daemon" = "story: light.stuck"
+"No agent of many holds a memory while it rests" = "story: light.rest"
 "What is old goes by its age, and never what a person said" = "rust: what_nobody_used_goes_a_day_after_its_agent_heard_so"
 "A window that opens reads what it shows, and no other past" = "story: never-lags.opens"
 

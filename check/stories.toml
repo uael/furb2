@@ -1174,6 +1174,21 @@ see heard: Before
 see has less than 1 GiB left
 see furb takes nothing new until there is room
 see heard: Afterwards'''
+stuck = '''dx real 9 | A program that never reads what furb tells it is cut off, and nobody else waits for it
+say Hello
+see/60 heard: Hello
+file deaf.py import json, os, socket, sys, time\nlink = socket.socket(socket.AF_UNIX)\nlink.connect(os.environ["FURB_HOME"] + "/socket")\ntry:\n  for n in range(30000): link.sendall((json.dumps({"key": str(n), "in": sys.argv[1], "do": "open", "after": 0, "most": 1000}) + chr(10)).encode()), time.sleep(0.002)\nexcept OSError: print("cut off at", n)
+$ python3 deaf.py $(basename ../h/sessions/*)
+see cut off
+say Again
+see/9 heard: Again'''
+left = '''core real 9 | What a command leaves running is told, keeps the bound of memory, and its end for that is told too
+do {"do": "set", "name": "memory", "value": 1, "place": "person"}
+run print(await bash("(sleep 3; python3 -c 'import time; open(\"began\", \"w\"); x = bytearray(1200 << 20); x[::4096] = b\"1\" * len(x[::4096]); time.sleep(77.4)') > /dev/null 2>&1 & echo begun"))
+see/9 A part of it still runs after its end
+holds/20 test -e began
+holds/20 ! pgrep -f "[s]leep.77.4"
+see/20 for the memory'''
 
 [feels-finished]
 look = '''client eye 1 | He accepts how it looks, on images of a real session'''
