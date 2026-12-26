@@ -656,6 +656,7 @@ see 1 red
 see 2 blue
 see 3 green
 see Send
+wait 1
 press 2  blue
 see blue is bold
 press preview
@@ -684,6 +685,7 @@ open 120x40
 send Go
 see recommended
 see 2 +a red door
+wait 1
 key down
 see line 3
 gone line 40
@@ -697,8 +699,10 @@ model v = await choose("It fades. Which color?", {"red": [60, "It is bold"], "bl
 open 120x40
 send Go
 see Which color?
+wait 1
 send Does it fade?
 see It fades. Which color?
+wait 1
 send blue
 see so blue'''
 read = '''choose window 1 | After his answer the row says that its agent has read it, and opens to all that was asked
@@ -706,6 +710,7 @@ model v = await choose("Which color?", {"red": [60, "It is bold"], "blue": [55, 
 open 120x40
 send Go
 see recommended
+wait 1
 key down enter
 see so blue
 see blue read
