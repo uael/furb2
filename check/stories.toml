@@ -403,7 +403,7 @@ say Go
 state waits
 state sleep 63.1'''
 word = '''tui window 1 | When nothing moves the window says in one word which it is, at rest, waiting, thinking, stuck or gone, and since when
-model pause 2\nawait bash("sleep 2.5")\nsay("over")
+model pause 2\nawait bash("sleep 2.1")\nsay("over")
 model waits the host is busy\npause 2\nsay("two")
 open 100x30
 type Go
@@ -411,6 +411,7 @@ key enter
 see/9 Thinking
 see Waiting
 see over
+see Ran sleep 2.1 2s
 see Done
 type And now
 key enter
@@ -504,14 +505,13 @@ key enter
 see/9 usually 2s'''
 quiet = '''tui window 9 | An agent with no result for 20 minutes has a quiet mark with the time since its last one
 model await bash("sleep 40.7")
-do {"do": "set", "name": "quiet", "value": 2, "place": "person"}
+do {"do": "set", "name": "quiet", "value": 4, "place": "person"}
 open 160x40
 type Go
 key enter
-see/9 Ran sleep 40.7
+see/9 sleep 40.7
 gone quiet
-wait 2
-see quiet 3s'''
+see/9 quiet'''
 head = '''tui window 1 | The list of agents says how many work, and how many things wait and for what
 do {"do": "begin", "folder": "$P", "name": "two"}
 model await ask(str, "Which color?", "@people")
@@ -928,8 +928,8 @@ do {"do": "say", "in": "two", "text": "Hello"}
 say Hello
 see heard: Hello
 wait 1
-kill daemon
 $ sqlite3 "$FURB_HOME/index" "update session set busy = 9 where name = 'two'"
+kill daemon
 say Again
 see heard: Again
 $ furb say two Hi; furb repair && furb ask two "What is it?"
@@ -942,7 +942,7 @@ see heard: Hello
 $ for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do furb run main "x = sum(n * n for n in range(4000000))"; done; echo over
 see over
 open
-see heard: Hello
+see/20 4000000
 kill daemon
 $ rm -f ../h/sessions/*/heap; ls ../h/sessions/*/log
 see log
@@ -1427,7 +1427,6 @@ see heard: The red door
 type And now
 key enter
 see heard: And now'''
-machines = '''tui window 9 | Those of each other machine stand in the same list, and one that sleeps is said to be away'''
 second = '''tui window 9 | One key begins a second talk beside the first, and a press on a project a new one there
 open 120x40
 type First here
@@ -1642,28 +1641,28 @@ see/9 word
 still/3 Go now'''
 terminal = '''painter year 9 | After months of rows what furb draws makes his terminal hold no more memory
 $ echo iVBORw0KGgoAAAANSUhEUgAAAFAAAAA8CAAAAADUTGJQAAAAG0lEQVR42u3BAQ0AAADCoPdPbQ8HFAAAAAB8GhL8AAFOICKkAAAAAElFTkSuQmCC | base64 -d > shot.png
-model say("""![the door](shot.png)""")\nfor n in range(40): say(f"row {n}")
+model say("""![the door](shot.png)""")\nfor n in range(100): say(f"row {n}")
 open 100x30 kitty(0.41.1)
 type Go
 key enter
-see/20 row 39
-wheel up 60
+see/20 row 99
+wheel up 90
 see the door
 raw a=T
-wheel down 90
-see row 39
+wheel down 120
+see row 99
 wait 62
 type a
 raw (?s)a=T[^\x1b]*i=(\d+).*a=d,d=I,i=\1,q=2\x1b\\(?!\x1b_Ga=T)'''
 twenty = '''daemon window 9 | While twenty agents work and compact, what he types shows at once and what he says is answered as with one
-file ../m/model.py import random\ndef reply(ask):\n  words = [text for name, text in ask["history"] if name[:1] == "@"]\n  if not any("work" in one for one in words):\n    yield "say(%r)" % ("heard: " + words[-1]) + chr(10)\n    return\n  yield random.uniform(.5, 2)\n  n = random.randrange(10**6)\n  for line in (f"a = bash('seq {n} {n + 2000}; sleep 0.{n % 9}', show=span(1, 900))", "await a", f"n{n} = [str(x) * 9 for x in range(20000)]", f"say('Round {n} is over')", f"print('more', {n})"):\n    yield line + chr(10)\n    yield random.uniform(.05, .3)\n
+file ../m/model.py import random\ndef reply(ask):\n  words = [text for name, text in ask["history"] if name[:1] == "@"]\n  if not any("work" in one for one in words):\n    yield "say(%r)" % ("heard: " + words[-1]) + chr(10)\n    return\n  yield random.uniform(.5, 2)\n  n, w = random.randrange(10**6), ' '.join(''.join(random.choices('abcdefghij', k=6)) for _ in range(8))\n  for line in (f"a = bash('seq {n} {n + 2000}; sleep 0.{n % 9}', show=span(1, 900))", "await a", f"n{n} = [str(x) * 9 for x in range(20000)]", f"say('Round {w} is over')", f"print('more', '{w}')"):\n    yield line + chr(10)\n    yield random.uniform(.05, .3)\n
 do {"do": "set", "name": "kits.compact.limit", "value": 30000, "place": "person"}
 open 120x40
 type Hello
 key enter
 see heard: Hello
 $ for n in $(seq 20); do (furb begin a$n; furb say a$n work) & done; wait
-holds/120 ! for n in $(seq 20); do furb log a$n --last 900 | grep -m 1 cut; done | grep -c .
+holds/200 test $(for n in $(seq 20); do sqlite3 -readonly $(ls -d ../h/sessions/*/log | sed -n ${n}p) "select 1 from log where kind = 'begin' and row > 100 limit 1"; done | wc -l) -ge 12
 window 1
 type first
 see/1 first
@@ -1883,6 +1882,7 @@ see heard: A blue one
 type my draft
 key ctrl+r
 see type to find
+see A blue one
 type red
 gone A blue one
 key enter

@@ -125,7 +125,7 @@ def seconds(s):
   s = round(s)  # before it is parted, or a minute ends with 60 seconds
   if s < 60: return f"{s:.0f}s"
   return f"{s // 60:.0f}m {s % 60:02.0f}s" if s < 3600 else f"{s // 3600:.0f}h {s % 3600 // 60:02.0f}m"
-def size(n): return f"{n:,.0f}" if n < 1000 else f"{n / 1000:.1f}k" if n < 9950 else f"{n / 1000:.0f}k" if n < 999_500 else f"{n / 1e6:.1f}M"
+def size(n): return f"{n:,.0f}" if n < 1000 else (f"{n / 1000:.1f}" if n < 9950 else f"{n / 1000:.0f}").removesuffix(".0") + "k" if n < 999_500 else f"{n / 1e6:.1f}".removesuffix(".0") + "M"
 def many(n, one): return f"{n} {one}" + "s" * (n != 1)
 def short(value, most=200):
   whole = str(value)
@@ -818,7 +818,7 @@ class Talk:
       if r.get("stuck") and went and not runs.get(r["name"], {}).get("stuck"): self.log.append(Said(self, self.last + 0.5, me.now, "", f"It goes on after {seconds(me.now - r['since'])}. What held it: {r['stuck']['why']}", sort="note", sign="done"))
     for name, r in runs.items():
       if name not in self.acts and self.come: a = self.acts[name] = Act(self, name, re.match(r"[a-z_]*", name)[0], r["by"], r.get("line"), [r.get("to"), "", r["text"]] if r.get("to") else [r["text"]], r["since"], int(re.search(r"\d+$", name)[0])); self.open.add(name)
-      if name in self.acts: self.acts[name].runs, self.acts[name].end = r, None
+      if name in self.acts and self.acts[name].last <= self.state.get("row", 0): self.acts[name].runs, self.acts[name].end = r, None  # a row can have come since that says its end
     for a in [self.acts[name] for name in self.open if name not in runs]:
       if a.end is None and a.row <= self.state.get("row", 0): a.end = max([a.wrote or a.at, *[b.end or a.at for b in a.acts]])
       if a.end is not None: self.open.discard(a.name)
