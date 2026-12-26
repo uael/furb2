@@ -70,7 +70,7 @@ class World:
     for who, line in rows:
       ast.parse(line)
       if not who.startswith(("program ", "by the hand ")): exec(line, self.twin, {} if who == "names" else None)
-    assert (had := self.twin["history"]) == self.heap.furb.history[:len(had)]
+    assert self.heap.furb.me.anew or (had := self.twin["history"]) == self.heap.furb.history[:len(had)]  # between a cut and the new start it is longer
   def rows(self, those=None):
     """Each row of the past with its words, or with what ran."""
     return [(who, ast.literal_eval(line[15:-1])[1] if line[:15] == "history.append(" else line) for who, line in those or self.heap.furb.transcript]

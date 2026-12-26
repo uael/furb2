@@ -72,11 +72,12 @@ def stop(name=''):
 	send('stop',name)
 def pause(name=''):'Hold a program, call, ask or yourself until resume(name).';held.add(str(name));send('pause',str(name))
 def resume(name=''):held.remove(str(name));send('resume',str(name))
-def forget(keep=(),text=''):'Cut your past: text stands for what goes. Words of people, what you owe or have not read, what runs and the parts that keep names stay. Once no program runs you begin anew with your calls, defs, plain values and Texts.';stay={'first','names',*keep,*asks,*news,*running}-{program.get()};rerun([t for t in transcript if t[0][0]=='@'or t[0].split()[-1]in stay]);tell('past',text);me.sent,me.anew=0,loop.row
+def forget(keep=(),text=''):'Cut your past: text stands for what goes. Words of people, what you owe or have not read, what runs and the parts that keep names stay. Once no program runs you begin anew with your calls, defs, plain values and Texts.';stay={'first','names',*keep,*asks,*news,*running}-{program.get()};transcript[:]=[t for t in transcript if t[0][0]=='@'or t[0].split()[-1]in stay];tell('past',text);me.sent,me.anew=0,loop.row
 async def begin(own):
 	me.sent=me.anew=0;program.set('first');running['first']=asyncio.current_task();alike=await asyncio.gather(*map(starts,kits));del running['first'];share();rows=[['first',one]for one in(ran(f"me.cwd, me.zone = {me.cwd!r}, {me.zone}"),*itertools.chain(*alike))]+[['names','\n'.join([ran(f"me.name, me.model = {me.name!r}, {me.model!r}"),*own])]]
 	for row in rows:send('told',*row)
-	rerun(rows+transcript)
+	transcript[:]=rows+transcript;history.clear()
+	for(_,one)in transcript:one[:15]=='history.append('and ran(one)
 async def starts(name):
 	told=['\n\n'.join(face(name).values())]
 	try:
@@ -87,9 +88,6 @@ async def starts(name):
 def line(who,text):return f"history.append([{who!r}, {literal(text)}])"
 def ran(line):exec(line,globals());return line
 def note(who,text):transcript.append([who,ran(line(who,text))])
-def rerun(rows):
-	transcript[:]=sorted(rows,key=lambda t:t[0]!='first');history.clear()
-	for(_,one)in transcript:one[:15]=='history.append('and ran(one)
 def shorten(text,most=40000):half=most//2;return text if len(text)<=most else f"[The first and last {half} of {len(text)} characters]\n{text[:half]}\n[..]\n{text[-half:]}"
 def tell(who,what,by=''):
 	if getattr(what,'shown',0):what.shown=False;return

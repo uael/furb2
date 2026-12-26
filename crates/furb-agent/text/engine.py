@@ -156,7 +156,7 @@ def resume(name=""):
 def forget(keep=(), text=""):
   """Cut your past: text stands for what goes. Words of people, what you owe or have not read, what runs and the parts that keep names stay. Once no program runs you begin anew with your calls, defs, plain values and Texts."""
   stay = {"first", "names", *keep, *asks, *news, *running} - {program.get()}
-  rerun([t for t in transcript if t[0][0] == "@" or t[0].split()[-1] in stay])
+  transcript[:] = [t for t in transcript if t[0][0] == "@" or t[0].split()[-1] in stay]
   tell("past", text)
   me.sent, me.anew = 0, loop.row  # a reply from here on reads the new past
 
@@ -169,7 +169,9 @@ async def begin(own):  # what all agents of a folder read alike, then your own n
   share()
   rows = [["first", one] for one in (ran(f"me.cwd, me.zone = {me.cwd!r}, {me.zone}"), *itertools.chain(*alike))] + [["names", "\n".join([ran(f"me.name, me.model = {me.name!r}, {me.model!r}"), *own])]]
   for row in rows: send("told", *row)
-  rerun(rows + transcript)
+  transcript[:] = rows + transcript  # your past is these lines, the start in front
+  history.clear()
+  for _, one in transcript: one[:15] == "history.append(" and ran(one)
 
 async def starts(name):  # a kit as you read it, and each value that its FIRST gives
   told = ["\n\n".join(face(name).values())]
@@ -186,11 +188,6 @@ def ran(line):
   return line
 
 def note(who, text): transcript.append([who, ran(line(who, text))])
-
-def rerun(rows):  # your past is these lines, the start in front
-  transcript[:] = sorted(rows, key=lambda t: t[0] != "first")
-  history.clear()
-  for _, one in transcript: one[:15] == "history.append(" and ran(one)
 
 def shorten(text, most=40000):
   half = most // 2
