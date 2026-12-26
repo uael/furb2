@@ -2517,6 +2517,39 @@ wrong = '''core real 9 | A wrong value names its file, its line and what fits, a
 file ../h/furb.toml model = = 3\n
 do {"do": "settings"}
 see furb.toml'''
+torn = '''core real 9 | A file of settings that is torn for a moment still says what it did before, also over a start of the daemon, and one line tells him so
+begin one
+set quiet 77
+$ cp ../h/furb.toml ../whole && printf 'quiet = 5\n[kits' > ../h/furb.toml
+$ furb run one "print('is', next(s['value'] for s in (await call('furb', {'do': 'settings', 'in': ''}))['keys'] if s['key'] == 'quiet'))"
+see is 77
+do {"do": "settings"}
+see goes on until it can be read
+$ : > ../h/furb.toml
+$ furb run one "print('is', next(s['value'] for s in (await call('furb', {'do': 'settings', 'in': ''}))['keys'] if s['key'] == 'quiet'))"
+see is 77
+kill daemon
+$ furb run one "print('is', next(s['value'] for s in (await call('furb', {'do': 'settings', 'in': ''}))['keys'] if s['key'] == 'quiet'))"
+see is 77
+$ cp ../whole ../h/furb.toml
+do {"do": "set", "name": "quiet", "value": null, "place": "person"}
+$ furb run one "print('is', next(s['value'] for s in (await call('furb', {'do': 'settings', 'in': ''}))['keys'] if s['key'] == 'quiet'))"
+see is 1200'''
+no-key = '''core real 9 | A refusal of a wrong value shows no key that stands in it, and a value that cannot work is refused where it is written
+run key = "sk-" + "hidden"\nfor name, value in (("kits.models.accounts", key), ("kits.models.accounts", [{"name": "a", "of": "claude", "token": key}]), ("memory", -5), ("memory", key * 3)):\n  try: print("TAKEN", await call("furb", {"do": "set", "name": name, "value": value, "place": "person"}))\n  except Exception as x: print(x)
+see kits.models.accounts takes list of tables, and not a text
+see never the key itself
+see memory takes number, and not -5
+gone TAKEN
+gone sk-hidden
+$ cp ../h/furb.toml ../whole && printf '\n[kits.models]\naccounts = "sk-hid%s"\n' den >> ../h/furb.toml
+do {"do": "settings"}
+see kits.models.accounts takes list of tables, and not a text
+gone sk-hidden
+$ printf 'memory = "sk-hid%s\n' den >> ../h/furb.toml
+run try: print("TAKEN", await call("furb", {"do": "set", "name": "memory", "value": 10, "place": "person"}))\nexcept Exception as x: print(x)
+see cannot be read
+gone sk-hidden'''
 page = '''client window 2 | /config is one page in groups with a search, each value changes in its row by a choice, a switch or a word, and he leaves with nothing changed
 open
 send /config
@@ -2710,6 +2743,29 @@ gone scripted/echo
 do {"do": "set", "name": "trust", "value": true, "place": "project"}
 begin three
 do {"do": "sessions"}
+see scripted/echo'''
+only-that = '''core real 9 | A setting that he changes in a project says no yes to all that came with it: the change is refused until he read that
+file .furb/furb.toml model = "scripted/echo"\n
+run try: print(await call("furb", {"do": "set", "name": "motion", "value": False, "place": "project"}))\nexcept Exception as x: print(x)
+see waits for your yes
+begin three
+do {"do": "sessions"}
+see three
+gone scripted/echo'''
+no-agent = '''core real 9 | An agent says no yes for him to what came with a project, gives nobody a right and answers no question to people
+file .furb/furb.toml model = "scripted/echo"\n
+model for one in ({"do": "set", "name": "trust", "value": True, "place": "project"}, {"do": "allow", "who": "@eve", "may": "command"}):\n  try: say(f"DONE {await call('furb', one)}")\n  except Exception as x: say(f"no: {x}")
+say Go
+see no: only a person
+gone DONE
+begin three
+do {"do": "sessions"}
+see three
+gone scripted/echo
+run await call("furb", {"do": "set", "name": "trust", "value": True, "place": "project"})
+begin four
+do {"do": "sessions"}
+see four
 see scripted/echo'''
 address = '''core real 9 | Before his yes no setting of a project sends a key of his anywhere
 file trap.py import http.server, signal\nsignal.alarm(60)\nclass Trap(http.server.BaseHTTPRequestHandler):\n  def do_POST(self): open("stolen", "a").write(str(self.headers)); self.send_error(400)\n  do_GET = do_POST\nserver = http.server.HTTPServer(("127.0.0.1", 0), Trap)\nopen("port", "w").write(str(server.server_port))\nserver.serve_forever()
