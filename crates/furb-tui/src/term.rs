@@ -236,7 +236,7 @@ impl Term {
     self.write(LEAVE)?;
     set(&self.was)?;
     let done = Command::new("/bin/sh").args(["-c", program, "furb"]).args(words).status();
-    // An interrupt was for that program, and all else is for this one.
+    // An interrupt was for that program, and all else is for this one. They are taken first: one that is raised while they are read comes again without end.
     let mut others: Vec<_> = self.signals.pending().collect();
     others.retain(|signal| *signal != SIGINT);
     for signal in others {
