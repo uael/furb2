@@ -574,16 +574,21 @@ class Words(Sheet):
     else: keys.on = self.was
 key("ctrl+p")(lambda: show_view("Palette"))
 
+ENDING = "stop", "remove", "retire", "drop", "end", "delete", "archive"  # the first word of what ends something
 class Menu(View):
   """What the right button offers on a thing. It stands over the page, where he pressed."""
   floats, those, pick, was = True, [], 0, ""
   def stands(self): return bool(self.those) and keys.on == "Menu"
   def draw(self):
-    wide = max(len(what) for what, _ in self.those) + 6
+    """What has no act is the name of the thing. What stops or removes is red."""
+    wide = max(measured(what) for what, _ in self.those) + 8
     x, y = self.at
-    return above(max(0, min(x, me.wide - wide)), max(0, min(y + 1, me.height - len(self.those) - 2)), plate(column(*[text((what, ""), lead="    ", fill="mark" if n == self.pick else "", on=f"picks {n}") for n, (what, _) in enumerate(self.those)]), "float", soft=False, pad=0), wide)
+    rows = [text((what[:1].upper() + what[1:] if f else what, "dim" if not f else "bad" if what.split(" ")[0].lower() in ENDING else ""), right=[(" esc", "faint")] if not f else None, lead="  ", cut=True, fill="mark" if n == self.pick else "", on=f"picks {n}" if f else "") for n, (what, f) in enumerate(self.those)]
+    return above(max(0, min(x, me.wide - wide)), max(0, min(y + 1, me.height - len(self.those) - 2)), plate(column(*rows), "float", soft=False, pad=0), wide)
   def keys(self): return [("enter", "do it", lambda: self.picks(self.pick)), ("up", "", lambda: self.moves(-1)), ("down", "", lambda: self.moves(1)), ("esc", "close", self.ends), ("ctrl+c", "", self.ends)]
-  def moves(self, by): self.pick = (self.pick + by) % len(self.those)
+  def moves(self, by):
+    self.pick = (self.pick + by) % len(self.those)
+    if not self.those[self.pick][1]: self.moves(by)
   def type(self, name, said): self.ends(); return False
   def picks(self, n):
     f = self.those[n][1]
@@ -597,7 +602,9 @@ def _(name, x, y):
   v = holder()
   those = [pair for kit_, f, _ in doors.get(("menu", sort), []) for got in [guarded(kit_, f"the menu of {sort}", f, rest_)] if got and got is not FAILED for pair in got]
   if sort == "sheet" and isinstance(v, Sheet) and (i := next((i for i in v.rows() if i.name == rest_), None)): v.at = rest_; those += [(what, f) for _, what, f in i.does if what]
-  if not those: those = [("copy the last answer", copy_), ("find in this session", seeks), ("what fills the context", context_), ("all that you can do", lambda: show_view("Palette"))]
+  titled_ = next((s["name"] for s in stands.values() if sort == "goes" and rest_ in (s["id"], s["name"])), "") or (short(rest_, 40) if sort == "sheet" else "")
+  if any(f for _, f in those): those = [(titled_, None)] * bool(titled_ and those[0][1]) + those
+  else: those = [(view.talk.name or "This session", None), ("copy the last answer", copy_), ("find in this session", seeks), ("what fills the context", context_), ("all that you can do", lambda: show_view("Palette"))]
   m = one("Menu")
-  m.was, m.those, m.pick, m.at = "" if keys.on == "Menu" else keys.on, those, 0, (x, y)
+  m.was, m.those, m.pick, m.at = "" if keys.on == "Menu" else keys.on, those, next(n for n, (_, f) in enumerate(those) if f), (x, y)
   keys.on = "Menu"

@@ -564,3 +564,44 @@ def commanded(below, a):
   if bad: out_ = text((bad[1], "bad"), lead=icon("failed"), left=2, inset=2)
   else: out_ = box(column(markdown(said) if a.end is not None else text(said, role="code"), more_), edge="none", left=2, inset=2) if said else None
   return column("", plate(column(head, *body), "fill", edge="bar", style="you" if mine else "dim"), *[row_of(a, b, me.width - 2 * edge() - 12) for b in busy], *[""] * bool(out_), out_)
+
+# What the second button offers on a thing: its name first, then each act.
+
+def adds(said): one("Input").type("type", said)
+def copies(said, what="it"): return (f"copy {what}", lambda: copy(said() if callable(said) else said))
+def of_file(path): return [("open it", lambda: do("open", path)), copies(path, "its path"), ("add it to my message", lambda: adds(f'@"{path}" ' if " " in path else f"@{path} "))]
+@menu("file")
+def _(path): return [(tailed(inside(path), 40), None), *of_file(inside(path))]
+@menu("link")
+def _(url): return [(short(re.sub(r"\Ahttps?://", "", url), 40), None), ("open it", lambda: do("open", url)), copies(url, "its address"), ("add it to my message", lambda: adds(f"{url} "))]
+@menu("clip")
+def _(said): return [(short(said, 40), None), copies(said)]
+@menu("pasted")
+def _(rest):
+  n, _, key_ = rest.partition(" ")
+  s = next((s for s in view.talk.log if s.key == key_ and isinstance(s, Said)), None)
+  if not s: return []
+  said = parted_in(whole_of(s.row, s.left, s.text, lambda r: r["text"]))[1][int(n)][1]
+  return [(f"Pasted text, {many(said.count(chr(10)) + 1, 'line')}", None), ("fold it" if folds.get(f"pasted {rest}") else "open it", lambda: holds(key_, f"pasted {rest}")), copies(said), ("add it to my message", lambda: one("Input").type("paste", said))]
+def of_running(name, runs_):
+  way = "resume" if is_held(name) else "pause"
+  return [(f"{way} it", lambda: doors["press", way][0][1](" ".join([name, *[b.name for b in runs_ if b.kind == "bash"]]))), ("stop it", lambda: run(f"stop({name})", name=name))] if me.may == "command" and runs_ else []
+@menu("open")
+def _(name):
+  """On some work, a program, one of its lines or a call: open it, take what it holds, and hold or stop what runs."""
+  own, _, in_ = name.removeprefix("run ").partition("|")
+  a = view.talk.acts.get(own)
+  if not a: return []
+  those = [b for b in a.acts if shown(b) and in_ in (str(b.line), b.name)] if in_ else [b for b in a.acts if shown(b)]
+  b = those[0] if len(those) == 1 else None
+  fold_ = ("fold it" if folds.get(name) else "open it", lambda: opens_it(name))
+  runs_ = [c for c in those if c.end is None]
+  if name[:4] == "run " or not b: return [(short(purpose([a], 40) or f"Program of {clock(a.at)}", 40), None), fold_, copies(lambda: whole_code(a), "its code"), *[copies(plain(a.printed).strip(), "what it printed")] * bool(a.printed.strip()), *of_running(a.name, runs_)]
+  title = (short(worded(b, 40), 40), None)
+  if b.kind in ("read", "write"): return [title, fold_, *[(f"{what} the file" if what == "open" else what, f) for what, f in [("open", of_file(inside(str(b.words[0])))[0][1]), *of_file(inside(str(b.words[0])))[1:]]], *of_running(b.name if in_ else a.name, runs_)]
+  if b.kind == "bash": return [title, fold_, copies(str(b.words[0]), "the command"), *[copies(lambda: plain(told(whole_of(b.last, b.left, b.value, lambda r: r["value"]) if b.end else "") or b.out), "what it wrote")] * bool(b.value or b.out), *of_running(b.name if in_ else a.name, runs_)]
+  return [title, fold_, *[(f"go to {helper(b)}", lambda: doors["press", "goes"][0][1](helper(b)))] * (b.kind == "ask" and any(helper(b) in (s["id"], s["name"]) for s in stands.values())), *[copies(told(b.value), "the answer")] * (b.kind == "ask" and b.end is not None), *of_running(b.name if in_ else a.name, runs_)]
+@menu("stop")
+def _(name):
+  a = view.talk.acts.get(name)
+  return [(short(worded(a, 40) if a.kind not in ("reply", "run") else "What runs now", 40), None), *of_running(name, [a])] if a else []

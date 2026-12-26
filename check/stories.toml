@@ -300,7 +300,7 @@ send Go
 see second
 see Ran echo here
 press Ran echo here
-see asked for what the last one printed
+see began after the one before it printed
 see still open: Ran sleep 20.3'''
 past = '''client window 3 | In /context he reads in order all that an agent was given and all that ran, also what furb and its kits did
 model print("inner note")\nsay("said")
@@ -330,7 +330,7 @@ see It is two
 see Read the skills tone and look
 gone You rest
 press Ran echo here
-see asked for what the kit agents told it
+see began after the kit agents told it something
 model say("It is three")
 run tell("pay", "The bill is " + "open", "reply")
 window 1
@@ -1800,6 +1800,22 @@ window 1
 raw \x1b\[\?1049l[\s\S]*my words and more'''
 
 [by-key-or-press]
+second-button = '''client window 3 | The second button on a command that ran, a file and a session names it and offers what fits: open it, copy it, add it to the message
+$ echo a > plan.md
+model await bash("echo built")
+model say("It is built")
+open 100x40
+send Look at @plan.md
+see It is built
+menu Ran echo
+see Copy the command
+see Copy what it wrote
+key esc
+gone Copy the command
+menu @plan.md
+see Open it
+press Add it to my message
+see/2 @plan.md'''
 forward = '''client window 3 | After the way back the way forward stands beside it, until he says something
 say Hello
 state heard: Hello

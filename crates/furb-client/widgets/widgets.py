@@ -39,7 +39,7 @@ def looks_on(paper, inks_):
 def theme(below):
   looks_ = looks_on(me.paper, tuple(show("inks", luma(me.paper) < 0.18).items()))
   still_ = {} if setting("motion", True) else dict.fromkeys(("glow", "turns"), "")  # with no look of its own such a word stands still
-  return looks_ | still_ | {f"chip-{kind}": f"{seen_on(looks_[hue], looks_['float'][3:], 4.5)} {looks_['float']}" for kind, hue in dict(picture="keyword", paste="number", file="call", skill="rose").items()}
+  return looks_ | still_ | {f"chip-{kind}": f"{seen_on(looks_[hue], looks_['float'][3:], 4.5)} {looks_['float']}" for kind, hue in dict(picture="keyword", paste="number", file="call", skill="rose", agent="keyword").items()}
 @draws("screen")
 def screen(below):
   """The page. What stands over the input are the views that stand by the facts, such as the card of a question."""
@@ -230,6 +230,9 @@ def dressed(node, things, key_):
     for m in STANDS.finditer(said) if not on_ else ():
       n = ord(m[0][0]) - SIGN
       if 0 <= n < len(things): word_ = [label(*things[n]), f"chip-{things[n][0]}", f"pasted {n} {key_}" if things[n][0] == "paste" else f"file {things[n][1]}"]
+      elif m[0][0] == "@" and (to := next((s for s in stands.values() if s["name"] == m[0][1:]), None)):  # a session, as the draft wrote it or by its name alone
+        word_ = [f"{icon('agent')[0]}{to['name']}", "chip-agent", f"goes {to['id']}"]
+        made_ += [[said[at:m.start()], look_], word_]; at = m.end() + len((re.match(r" \(session \S+ of [^)\n]*\)", said[m.end():]) or [""])[0]); continue
       elif "/" in m[0] or "." in m[0] or m[0][0] == "$": word_ = [m[0], "chip-file" if m[0][0] == "@" else "chip-skill", f"file {m[0][1:].strip(chr(34))}"]
       else: continue
       made_ += [[said[at:m.start()], look_], word_]; at = m.end()
@@ -298,11 +301,12 @@ def talk(below, s):
 cuts = state("cuts", sizes={})  # by the row of each cut, from how many tokens the past came to how many
 @draws("cut")
 def shrunk(below, s):
-  """From how much to how much a past came, on the row that opens to what the agent kept."""
+  """A line across the page where a past was cut: from how much to how much it came, and a press opens what the agent kept."""
   if fresh_cut() is s and (all_ := filling()[1]).get("Engine") and (new := [s.talk.state.get("used", 0), round(sum(all_.values()))]) != cuts.sizes.get(s.key): cuts.sizes = {**cuts.sizes, s.key: new}
   was, now_ = cuts.sizes.get(s.key) or (0, 0)
   s.text = f"The past went from {size(was)} to {size(now_)} tokens" if was > now_ else s.text
-  return noted(below, s)
+  open_ = folds.get(f"more {s.key}")
+  return column("", text((f"{s.text} ", "dim"), lead=("── ", "line"), rest=("─", "line"), right=(f" {clock(s.at)}", "faint"), left=2, inset=2, cut=True, on=f"more {s.key}"), box(markdown(whole_of(s.row, s.left, s.more, lambda r: r["text"])), edge="none", left=4, inset=2) if open_ else None)
 @draws("note")
 def noted(below, s):
   """One line of what furb did, and what stands behind it."""

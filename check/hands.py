@@ -414,6 +414,24 @@ def in_color(hand):
   rows = [("".join(p[0] for p in r), r) for r in drawn(h.own["column"](*h.own["drawn_change"]("a = 1\ntotal = price\n", "a = 1\ntotal = price * tax\n", "py")))]
   assert any("2 − total = price" in said for said, _ in rows) and any("2 + total = price * tax" in said for said, _ in rows) and any("plusword" in piece[2] for _, r in rows for piece in r), rows
 
+@law((VIEWS, 'in ENDING else ""', 'in () else ""'), (WORK, '"its path"), ("add it to my message", lambda: adds(f', '"its path"), ("add it to my message", lambda: str(f'), (WORK, 'copies(str(b.words[0]), "the command")', 'copies("", "the command")'))
+def offers(hand):
+  """The second button names the thing that it is about, offers what fits it, and what ends something is red."""
+  h = hand(); one = h.begins("reply"); h.writes(one, "r = await bash('make')"); two = h.begins("bash", "make", "", 600, ".", None, by=one, line=1); h.rests()
+  at = lambda said: h.step(["menu", h.finds(said), 5, 5])
+  at("await bash"); assert h.page.count("Ran make") == 1 and h.finds("Stop it", look=True) == "bad" and h.finds("Pause it", look=True) == "", h.page
+  h.key("esc"); h.ends(two, value="3 built"); h.ends(one); h.says("See @src/a.py", who="@ada"); h.rests()
+  at("Ran make"); h.press("Copy the command"); assert any("bWFrZQ" in json.dumps(did) for did in h.did), h.did
+  at("@src/a.py"); h.press("Add it to my message"); assert h.draft == "@src/a.py ", h.draft
+
+@law((PARTS, 'word_ = [f"{icon(', 'word_ = [f"{str('), (PARTS, 'lead=("── ", "line")', 'lead="   "'))
+def signed(hand):
+  """The name of a session in a message has the sign of one, and a press goes there. Where a past was cut a line goes across the page, and opens to what the agent kept."""
+  h = hand(); h.stands("judge"); h.state("judge"); h.says("Ask @judge (session judge of room) about it", who="@ada"); h.rests()
+  assert h.finds("◇ judge") == "goes judge" and "(session" not in h.page, h.page
+  h.makes("cut", text="It keeps the plan"); h.tells(); h.rests(); assert "past was cut" in h.page and "It keeps the plan" not in h.page and "── " in h.page, h.page
+  h.press("past was cut"); h.rests(); assert "It keeps the plan" in h.page, h.page
+
 @law((WORK, "def passed(a): return ", "def passed(a): return 0 and "))
 def passed(hand):
   """A fault is red until its agent went on."""

@@ -31,7 +31,7 @@ def laid_out():
   for sign in draft.text:
     at.append(len(shown_))
     if t := thing_at(sign) if ord(sign) >= SIGN else None:
-      inks_.append([len(shown_), len(shown_) + len(words_in(*t)), f"chip-{t[0].replace('session', 'file')}"]); shown_ += words_in(*t)
+      inks_.append([len(shown_), len(shown_) + len(words_in(*t)), f"chip-{t[0].replace('session', 'agent')}"]); shown_ += words_in(*t)
     else: shown_ += sign
   return shown_, inks_, [*at, len(shown_)]
 @on("joins")
