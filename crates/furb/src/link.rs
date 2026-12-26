@@ -1,0 +1,232 @@
+//! The link of a command to the daemon, and what a person and a command say to each other while it waits.
+
+use furb_machine::{Fault, Result, end_holder};
+use furb_protocol::{Asked, Does, Line, Mouth, Place, State, Stuck, Told, What, at, join, key};
+use serde_json::{Value, json};
+use std::{collections::BTreeSet, env, fmt::Display, io::{self, IsTerminal as _}, mem, process::{self, Stdio}, sync::mpsc::{self, Receiver, Sender}, thread, time::{Duration, Instant, UNIX_EPOCH}};
+
+/// After so long with no word a command looks at what it waits for.
+const TICK: Duration = Duration::from_secs(5);
+
+/// After so long with no model that answers an ask ends.
+const VAIN: Duration = Duration::from_mins(5);
+
+const NOBODY: &str = "Nobody looks at furb now, and a script waits for you. Decide by yourself, or tell it what only a person can decide";
+
+/// What comes while a command waits.
+enum Comes {
+  Told(Told),
+  Typed(String),
+  /// The daemon ended.
+  Gone,
+}
+
+/// The link to the daemon, which outlives the daemon.
+pub(crate) struct Link {
+  place: Place,
+  mouth: Mouth,
+  comes: (Sender<Comes>, Receiver<Comes>),
+  /// Whether it hears what a person types.
+  types: bool,
+}
+
+fn joined(place: &Place, says: &Sender<Comes>) -> Result<Mouth> {
+  let ((mouth, mut ears), says) = (join(&place.home, &place.program)?, says.clone());
+  thread::spawn(move || {
+    while let Ok(Some(told)) = ears.hear() && says.send(Comes::Told(told)).is_ok() {}
+    says.send(Comes::Gone)
+  });
+  Ok(mouth)
+}
+
+/// Tells who gave a command something beside its result, which stands in stdout alone.
+#[expect(clippy::print_stderr, reason = "a script reads stdout as the answer")]
+pub(crate) fn tells(text: impl Display) { eprintln!("furb: {text}"); }
+
+impl Link {
+  pub(crate) fn new() -> Result<Self> {
+    let (place, comes) = (Place::found()?, mpsc::channel());
+    Ok(Self { mouth: joined(&place, &comes.0)?, place, comes, types: false })
+  }
+
+  /// Hears from now on what a person types. The end of stdin is one empty line.
+  fn types(&mut self) {
+    if !mem::replace(&mut self.types, true) {
+      let says = self.comes.0.clone();
+      thread::spawn(move || io::stdin().lines().map_while(io::Result::ok).chain([String::new()]).all(|text| says.send(Comes::Typed(text)).is_ok()));
+    }
+  }
+
+  /// Says a line, and waits for what it asks for. When the daemon ends meanwhile it says the same line to the next one, which counts it once.
+  pub(crate) fn asks(&mut self, session: &str, what: What) -> Result<Value> {
+    let (asks, runs, restarts, signs) = (matches!(what, What::Ask { .. }), matches!(what, What::Run { .. }), matches!(what, What::Restart), matches!(what, What::Login { .. }));
+    let (mut by, mut from) = (env::var("FURB_SESSION").unwrap_or_default(), env::current_dir().and_then(|here| here.canonicalize()).ok());
+    if at().is_some() {
+      // Another machine knows no session and no folder of this one, so an agent speaks there by its name and that of its machine.
+      from = None;
+      if !by.is_empty() {
+        let machine = process::Command::new("uname").arg("-n").output().map_or_default(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned());
+        by = format!("{}@{machine}", env::var("FURB_NAME").unwrap_or(by));
+      }
+    }
+    let line = Line { key: key(), session: session.to_owned(), by, from, what };
+    let (person, mut waits) = (line.by.is_empty(), Waits { asks, ..Waits::default() });
+    loop {
+      // When nobody hears it the link ends too.
+      drop(self.mouth.say(&line));
+      let mut heard = false;
+      loop {
+        let come = self.comes.1.recv_timeout(TICK);
+        heard |= matches!(come, Ok(Comes::Told(_)));
+        let next = match come {
+          Ok(Comes::Gone) => break,
+          Ok(Comes::Typed(text)) if signs => vec![What::Types { of: line.key.clone(), text }],
+          Ok(Comes::Typed(text)) => waits.typed(text.trim()).into_iter().collect(),
+          Ok(Comes::Told(told)) => match told {
+            Told::Given { key, value } if key == line.key => return Ok(value),
+            Told::Refused { key, why } if key == line.key => return Err(Fault(why)),
+            Told::Kept { key, row } if key == line.key && !signs => {
+              if !(asks || runs) {
+                return Ok(json!(row));
+              }
+              waits.row = row;
+              vec![What::Open { after: Some(row), most: 0 }]
+            }
+            Told::Signs { key, open, says, asks } if key == line.key => {
+              if !open.is_empty() {
+                tells(format!("{says}:\n\n  {open}\n"));
+                // With no desktop here he opens it where he has one.
+                drop(process::Command::new(if cfg!(target_os = "macos") { "open" } else { "xdg-open" }).arg(&open).stdout(Stdio::null()).stderr(Stdio::null()).status());
+              }
+              if !asks.is_empty() {
+                tells(format!("{asks}:"));
+                self.types();
+              }
+              Vec::new()
+            }
+            Told::People(all) => {
+              waits.here = all.iter().any(|one| one.here);
+              Vec::new()
+            }
+            Told::State(state) => {
+              waits.stands(*state);
+              if !waits.open.is_empty() && person && io::stdin().is_terminal() {
+                self.types();
+              }
+              Vec::new()
+            }
+            Told::Refused { why: text, .. } | Told::Notice(text) => {
+              tells(text);
+              Vec::new()
+            }
+            _ => Vec::new(),
+          },
+          Err(_) if restarts && at().is_none() => {
+            end_holder(&self.place.home.lock())?;
+            self.mouth = joined(&self.place, &self.comes.0)?;
+            return Ok(Value::Null);
+          }
+          Err(_) if !heard => {
+            tells("the daemon has not answered for 5 seconds. `furb restart` ends it and begins another, and nothing is lost");
+            heard = true;
+            Vec::new()
+          }
+          Err(_) if self.types || waits.here => Vec::new(),
+          Err(_) => waits.nobody(person)?,
+        };
+        waits.over()?;
+        for what in next {
+          drop(self.mouth.say(&Line { key: key(), what, ..line.clone() }));
+        }
+      }
+      self.mouth = joined(&self.place, &self.comes.0)?;
+      (waits.open, waits.seen) = Default::default();
+    }
+  }
+}
+
+/// What an ask or a program waits for: people, or a model.
+#[derive(Default)]
+struct Waits {
+  asks: bool,
+  /// The row of its line. What began before has nothing to do with it.
+  row: i64,
+  /// Whether a person looks at furb.
+  here: bool,
+  /// The questions to people, and whether furb itself asks since the agent cannot go on.
+  open: Vec<(bool, Asked)>,
+  seen: BTreeSet<String>,
+  /// Why no model answers, and since when.
+  stuck: Option<(Instant, Stuck)>,
+}
+
+impl Waits {
+  /// Takes how its session stands, and tells what is new of it.
+  fn stands(&mut self, state: State) {
+    let row = |name: &str| name.trim_start_matches(char::is_alphabetic).parse().unwrap_or(i64::MAX);
+    self.open.retain(|(_, one)| state.asks.iter().any(|open| open.name == one.name));
+    for one in state.asks {
+      let by = state.runs.iter().find(|run| run.name == one.name).map_or("", |run| run.by.as_str());
+      let own = by == "reply";
+      if row(by).min(row(&one.name)) >= self.row && (self.asks || !own) && self.seen.insert(one.name.clone()) {
+        let labels: Vec<String> = (1..).zip(options(&one.form)).map(|(at, (label, _))| format!("\n  {at} {label}")).collect();
+        tells(format!("{} asks: {}{}", state.stands.name, one.text, labels.concat()));
+        self.open.push((own, one));
+      }
+    }
+    let halted = (state.stands.does == Does::Halted).then_some(Stuck { why: state.stands.why, until: None, turn: false });
+    let stuck = state.runs.into_iter().find_map(|run| run.stuck).or(halted).filter(|_| self.asks);
+    let was = self.stuck.take();
+    if let Some(stuck) = stuck {
+      if was.as_ref().is_none_or(|(_, was)| was.why != stuck.why) {
+        tells(&stuck.why);
+      }
+      self.stuck = Some((was.map_or_else(Instant::now, |(since, _)| since), stuck));
+    }
+  }
+
+  /// Fails once no model answers for long.
+  fn over(&self) -> Result<()> {
+    let Some((since, Stuck { why, until, turn: false })) = &self.stuck else { return Ok(()) };
+    let later = UNIX_EPOCH.elapsed().unwrap_or_default() + VAIN;
+    if since.elapsed() > VAIN || until.is_some_and(|until| until > later.as_secs_f64()) { Err(stays(&format!("no model answers: {why}"))) } else { Ok(()) }
+  }
+
+  /// What the agent reads when no person can answer it. With nothing left that it could do by itself the ask fails.
+  fn nobody(&mut self, person: bool) -> Result<Vec<What>> {
+    mem::take(&mut self.open).into_iter().map(|(own, one)| if own || !person { Err(stays(&format!("nobody is there to answer: {}", one.text))) } else { Ok(What::Answer { name: one.name, value: Value::Null, refused: NOBODY.to_owned() }) }).collect()
+  }
+
+  /// The answer that a person typed to the oldest question. An empty line leaves it to the agent.
+  fn typed(&mut self, text: &str) -> Option<What> {
+    let value = answers(&self.open.first()?.1.form, text);
+    if value.is_none() && !text.is_empty() {
+      tells("that is no answer to it");
+      return None;
+    }
+    let refused = if value.is_none() { "He leaves it to you".to_owned() } else { String::new() };
+    Some(What::Answer { name: self.open.remove(0).1.name, value: value.unwrap_or_default(), refused })
+  }
+}
+
+fn stays(why: &str) -> Fault { Fault(format!("{why}\nWhat you asked stays with the session, and `furb log` tells what comes of it")) }
+
+fn options(form: &Value) -> impl Iterator<Item = (&str, &Value)> {
+  form.get("options").and_then(Value::as_array).into_iter().flatten().filter_map(|one| Some((one.get("label")?.as_str()?, one.get("value")?)))
+}
+
+/// What somebody typed as the value that a question wants. An option goes by its number or by its words.
+fn answers(form: &Value, text: &str) -> Option<Value> {
+  let one = |text: &str| {
+    let found = (1..).zip(options(form)).find(|(at, (label, _))| *label == text || text == at.to_string());
+    found.map(|(_, (_, value))| value.clone()).or_else(|| form.get("free").is_some().then(|| json!(text)))
+  };
+  match form.get("kind").and_then(Value::as_str)? {
+    _ if text.is_empty() => None,
+    "text" => Some(json!(text)),
+    "yes" => ["no", "n", "yes", "y"].iter().position(|word| *word == text).map(|at| json!(at > 1)),
+    "one" => one(text),
+    "many" => text.split(',').map(|text| one(text.trim())).collect(),
+    _ => serde_json::from_str(text).ok(),
+  }
+}

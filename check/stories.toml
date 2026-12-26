@@ -581,6 +581,16 @@ say Hi
 see heard: Hi
 see/9 crossed
 holds test $(wc -l < ran) = 1'''
+hangs = '''core real 9 | A furb that hangs is told after five seconds, and furb restart ends it, with nothing lost and nothing done twice
+model await bash("sleep 2; echo x >> ran")\nsay("crossed")
+say Go
+state/20 sleep 2
+$ kill -STOP $(lsof -t "$FURB_HOME/socket"); furb say main Hi & sleep 7; furb restart; wait; echo it is back
+see/20 the daemon has not answered for 5 seconds
+see/20 it is back
+holds/20 furb log main | grep "say.*heard: Hi"
+holds test $(furb log main | grep -cE "began say.*crossed|owner: Hi$") = 2
+holds test $(wc -l < ran) = 1'''
 wakes = '''core real 7 | A program or a kit that wakes itself again and again with nothing new is stopped alone within a second, by name
 model while True: await asyncio.sleep(0)
 say Go
@@ -1498,6 +1508,25 @@ see it is done
 $ (while test -e ../h && ! furb log one 2>/dev/null | grep -q 'began.*sleep 4'; do sleep 0.1; done; kill -9 $(lsof -t "$FURB_HOME/socket")) & furb run one "print('fir' + 'st'); await bash('sleep 4'); print('la' + 'st')"
 see first
 see last'''
+nobody = '''core real 9 | A script whose agent asks a person while nobody is there goes on: the agent reads so, also behind a cut, and decides by itself
+model await bash("sleep 3")\nawait ask(typing.Literal["red", "blue"], "Which door?", "@people")\nanswer("never", [*asks][0])
+model answer("blue, by myself", [*asks][0])
+$ furb begin one; (while test -e ../h && ! furb log one 2>/dev/null | grep -q 'began.*sleep 3'; do sleep 0.1; done; kill -9 $(lsof -t "$FURB_HOME/socket")) & furb ask one "What is it?" < /dev/null
+see one asks: Which door?
+see 1 red
+see/20 blue, by myself
+holds furb log one | grep "Nobody looks at furb now"'''
+terminal = '''core real 9 | Who sits at the terminal of a script answers its agent there, by the number of an option or by its words
+model door = await ask(typing.Literal["red", "blue"], "Which door?", "@people")\nanswer("through " + door, [*asks][0])
+$ furb begin one; (echo green; echo 2) | python3 -c 'import pty, sys; pty.spawn(sys.argv[1:])' furb ask one "Which way?"
+see 2 blue
+see that is no answer to it
+see through blue'''
+vain = '''core real 9 | A script reads why no model answers, and ends with that as its fault when it would take long
+try home 'a=limit 3600' 'b=limit 7200'
+$ furb begin one; furb ask one "What is it?" < /dev/null
+see/20 no model answers: 
+see exit 1'''
 
 [gets-it-back]
 damaged = '''core real 7 | A log that is lost, damaged or written over comes back from its spare and says so, and with no spare the session begins anew and its agent reads what is missing

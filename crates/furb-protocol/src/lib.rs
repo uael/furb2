@@ -553,8 +553,9 @@ pub struct Stuck {
   pub why: String,
   /// When it tries again.
   pub until: Option<f64>,
-  /// How often it tried.
-  pub tries: u32,
+  /// Whether nothing is wrong, and it only waits until other agents are done.
+  #[serde(default)]
+  pub turn: bool,
 }
 
 /// Some rows of a session, the oldest first.

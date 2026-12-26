@@ -4,9 +4,10 @@
 use clap::{Args, Parser, Subcommand};
 use compio::runtime::Runtime;
 use furb_machine::{Fault, Result, job};
-use furb_protocol::{Did, Does, Ears, Line, Mouth, Page, Place, Stands, Told, What, at, join, key};
+use furb_protocol::{Did, Does, Page, Place, Stands, What, at, join};
 use serde_json::{Value, json};
-mod login;
+mod link;
+use link::{Link, tells};
 use std::{env, fmt::Display, fs, io::{self, IsTerminal as _, Read as _, Write as _}, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process, thread};
 
 /// furb: an agent whose every reply is a program that runs at once.
@@ -136,49 +137,7 @@ enum Command {
   },
 }
 
-/// The link to the daemon, which outlives the daemon.
-struct Link {
-  place: Place,
-  ways: (Mouth, Ears),
-}
-
 impl Link {
-  fn new() -> Result<Self> {
-    let place = Place::found()?;
-    let ways = join(&place.home, &place.program)?;
-    Ok(Self { place, ways })
-  }
-
-  /// Says a line, and waits for what it asks for. When the daemon ends meanwhile it says the same line to the next one, which counts it once.
-  fn asks(&mut self, session: &str, what: What) -> Result<Value> {
-    let more = matches!(what, What::Ask { .. } | What::Run { .. });
-    let (mut by, mut from) = (env::var("FURB_SESSION").unwrap_or_default(), env::current_dir().and_then(|here| here.canonicalize()).ok());
-    if at().is_some() {
-      // Another machine knows no session and no folder of this one, so an agent speaks there by its name and that of its machine.
-      from = None;
-      if !by.is_empty() {
-        let machine = process::Command::new("uname").arg("-n").output().map_or_default(|out| String::from_utf8_lossy(&out.stdout).trim().to_owned());
-        by = format!("{}@{machine}", env::var("FURB_NAME").unwrap_or(by));
-      }
-    }
-    let line = Line { key: key(), session: session.to_owned(), by, from, what };
-    loop {
-      if self.ways.0.say(&line).is_ok() {
-        while let Ok(Some(told)) = self.ways.1.hear() {
-          match told {
-            Told::Given { key, value } if key == line.key => return Ok(value),
-            Told::Refused { key, why } if key == line.key => return Err(Fault(why)),
-            Told::Kept { key, row } if key == line.key && !more => return Ok(json!(row)),
-            #[expect(clippy::print_stderr, reason = "what a command gives stands in stdout alone")]
-            Told::Notice(text) => eprintln!("furb: {text}"),
-            _ => {}
-          }
-        }
-      }
-      self.ways = join(&self.place.home, &self.place.program)?;
-    }
-  }
-
   /// The names that a command means.
   fn those(&mut self, those: Those) -> Result<Vec<String>> {
     let Those { mut names, project } = those;
@@ -231,10 +190,7 @@ fn words(words: &[String]) -> Result<String> {
 fn main() {
   // A word that nobody reads any more, as behind `| head`, is no fault.
   if let Err(why) = does(Furb::parse()) {
-    #[expect(clippy::print_stderr, reason = "why a command failed is for who gave it")]
-    {
-      eprintln!("furb: {why}");
-    }
+    tells(why);
     // A script reads by this code that it failed.
     process::exit(1);
   }
@@ -315,7 +271,7 @@ fn does(furb: Furb) -> Result<()> {
         says(if json { serde_json::to_string(&row)? } else { format!("{:>6} {}", row.row, told(&row.did)) });
       }
     }
-    Command::Login { service, name } => login::login(link.ways, service, name)?,
+    Command::Login { service, name } => says(link.asks("", What::Login { service, name })?.as_str().unwrap_or_default()),
     Command::Restart => drop(link.asks("", What::Restart)?),
     Command::Repair => {
       let all: Vec<Stands> = serde_json::from_value(link.asks("", What::Sessions { folder: None, ended: false })?)?;

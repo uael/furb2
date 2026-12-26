@@ -474,7 +474,7 @@ impl Core {
       Happened::Unanswered { id, name, why } => {
         if let Some(one) = self.sessions.get_mut(&id) {
           one.started.remove(&name);
-          one.stuck.insert(name.clone(), Stuck { why, until: None, tries: 0 });
+          one.stuck.insert(name.clone(), Stuck { why, until: None, turn: false });
           one.unanswered.insert(name);
         }
         self.show(&id);
@@ -975,7 +975,7 @@ impl Core {
       let model = one.stand.model.clone();
       if open.kind == "reply" && !open.first && self.full(&model) {
         if let Some(one) = self.sessions.get_mut(id) {
-          one.stuck.insert(name, Stuck { why: "as many agents work as the settings allow".to_owned(), until: None, tries: 0 });
+          one.stuck.insert(name, Stuck { why: "as many agents work as the settings allow".to_owned(), until: None, turn: true });
         }
         continue;
       }
