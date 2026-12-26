@@ -4166,6 +4166,21 @@ say Hello
 see heard: Hello
 $ furb run main 'say("packs " + " ".join((await bash("git config gc.auto; git config maintenance.auto")).split()))'; sleep 1; furb log main
 see packs 0 false'''
+comes-back = '''tui window 9 | Once his terminal itself began anew, as after a restart of the machine, it opens each window of furb again with the session that stood there. What he closed himself stays closed
+$ at=$(command -v furb); printf '#!/bin/sh\n[ $# = 0 ] && echo $$ > ../pid\nexport OSC7577_TOKEN=a-secret\nexec %s "$@"\n' "$at" > ../furb; chmod +x ../furb
+open
+see to main
+raw \x1b\]7577;pid=\d+:time=\d+:argv=[\w+/=]+,LS1ob21l,[\w+/=]+,[\w+/]{22}==:mac=[0-9a-f]{64}\x1b\\
+$ furb run main 'print(await bash("echo it has token:$OSC7577_TOKEN:"))'
+see it has token::
+$ kill -TERM $(cat ../pid)
+window 1
+raw (?s)\A(?!.*7577;pid=\d+:time=\d+:clear).*argv=.*\x1b\[\?1049l
+open
+see to main
+type /quit
+key enter
+raw 7577;pid=\d+:time=\d+:clear=1:mac=[0-9a-f]{64}\x1b\\'''
 machine = '''core real 9 | After a restart of the machine all his windows come back in one second to one furb, and each session goes on by itself, also one that no window shows
 file ../m/model.py import pathlib\ndef reply(ask):\n  said, end = [text for name, text in ask["history"] if name[:1] == "@" or name[:4] == "bash"], chr(10)\n  if "think" in said[0]:\n    been = pathlib.Path(__file__).parents[1] / "thought"\n    if not been.exists():\n      been.write_text("once")\n      yield 60.0\n    yield "say('thought it through')" + end\n  elif "wait" in said[0]: yield "try: await bash('echo ran >> ../ran; sleep 45.1')" + end + "except Refused as x: say(f'it came back: {x}')" + end\n  elif "leave" in said[0]: yield ("left = bash('sleep 45.2')" if len(said) == 1 else "say('told of its end')") + end\n  else: yield "say('heard: ' + 'Hello')" + end\n
 begin two

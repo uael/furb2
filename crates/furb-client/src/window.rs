@@ -4,7 +4,7 @@ mod draw;
 mod hand;
 mod link;
 
-use crate::{Fault, Here, Result, face::{Act, Face, HANDED, Room}, tree::Tree};
+use crate::{Fault, Here, Result, face::{Act, Face, HANDED, Room, SECRET}, tree::Tree};
 use bumpalo::Bump;
 use draw::Painter;
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
@@ -432,7 +432,7 @@ impl Window<'_> {
       return self.next.add(&("note", format!("there is no {what}")));
     }
     let by = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
-    let mut child = Command::new("/bin/sh").args(["-c", OPENS, by, what]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0).spawn().map_err(Fault::at("/bin/sh"))?;
+    let mut child = Command::new("/bin/sh").args(["-c", OPENS, by, what]).env_remove(SECRET).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).process_group(0).spawn().map_err(Fault::at("/bin/sh"))?;
     // Somebody has to take its end, however long it lives.
     thread::spawn(move || child.wait());
     Ok(())

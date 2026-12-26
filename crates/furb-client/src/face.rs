@@ -27,6 +27,8 @@ pub const REVERSE: u16 = 32;
 pub const CARET: u16 = 64;
 /// Set in a process that takes a face over from the window before it, which left it as it stands.
 pub const HANDED: &str = "FURB_LEFT";
+/// Where a terminal that opens its windows again after its own end gives the secret by which it knows their word. Who has it says what begins there, so nothing that a window begins gets it.
+pub const SECRET: &str = "OSC7577_TOKEN";
 /// No ground at all, also inside of a box that has one: what the face has there shows, which can be a picture or a color that nobody told.
 pub const OPEN: u32 = 1 << 25;
 /// The glyph of an empty cell.
@@ -136,6 +138,8 @@ pub enum Act {
   Copy(String),
   /// The name of the window.
   Title(String),
+  /// The session that stands in the window, by its id: what comes back where a face can open the window again.
+  Opens(String),
   /// Call a person who looks elsewhere.
   Notify(String),
   /// What he wrote and nobody could keep. Once the window is gone it stands where he looks.

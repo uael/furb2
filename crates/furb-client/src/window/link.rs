@@ -1,7 +1,7 @@
 //! link: how a window stands in touch with the daemon, and with the programs that its widgets begin beside it. One thread joins the daemon, reads each line, and
 //! joins again once it is gone. Another one writes. So neither a daemon that hangs nor a full socket ever holds a key. A program has such threads of its own.
 use super::Events;
-use crate::{Fault, Result};
+use crate::{Fault, Result, face::SECRET};
 use furb_protocol::{Mouth, Place, join};
 use serde_json::value::RawValue;
 use std::{collections::HashMap, io::{BufRead as _, BufReader, Read as _, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, process::{Command, Stdio}, sync::{Arc, mpsc::{Receiver, SyncSender, channel, sync_channel}}, thread, time::{Duration, Instant}};
@@ -108,7 +108,7 @@ impl Link {
   /// Begins a program beside the window, in the environment and the folder of the window. A key of the terminal ends the window alone, and never this one.
   pub(super) fn starts(&mut self, name: &str, words: &[String]) -> Result<()> {
     let [program, words @ ..] = words else { return Err(Fault("the command is empty".to_owned())) };
-    let mut child = Command::new(program).args(words).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).process_group(0).spawn().map_err(Fault::at(program))?;
+    let mut child = Command::new(program).args(words).env_remove(SECRET).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).process_group(0).spawn().map_err(Fault::at(program))?;
     let ((gives, takes), pipes) = (sync_channel::<String>(MOST), (child.stdin.take(), child.stdout.take(), child.stderr.take()));
     let (Some(mut stdin), Some(stdout), Some(stderr)) = pipes else { return Ok(()) };
     thread::spawn(move || while takes.recv().is_ok_and(|line| writeln!(stdin, "{line}").is_ok()) {});

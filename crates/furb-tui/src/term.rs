@@ -1,6 +1,8 @@
 //! term: the terminal of the person. It is raw while the window is open and as it was afterwards, and its bytes become keys with names.
-use furb_client::{Fault, List, Result, face::{Act, BOLD, CARET, CLUSTERS, Cell, DIMMED, Face, GAP, HANDED, ITALIC, Input, OPEN, Page, REVERSE, Room, SPACE, STRIKE, Style, UNDER, put}, text};
+use furb_client::{Fault, List, Result, face::{Act, BOLD, CARET, CLUSTERS, Cell, DIMMED, Face, GAP, HANDED, ITALIC, Input, OPEN, Page, REVERSE, Room, SECRET, SPACE, STRIKE, Style, UNDER, put}, text};
 use furb_machine::now;
+use furb_protocol::Place;
+use crate::back::Back;
 use bumpalo::Bump;
 use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::{self as calls, Errno}, termios::{self, InputModes, LocalModes, OptionalActions, OutputModes, Termios}};
 use signal_hook::{consts::{SIGHUP, SIGINT, SIGTERM, SIGWINCH}, iterator::{backend::SignalDelivery, exfiltrator::SignalOnly}, low_level::raise};
@@ -58,6 +60,10 @@ pub(crate) struct Term {
   shown: Shown,
   /// The words that stay in the terminal behind the window.
   leaves: String,
+  /// How this window comes back, where the terminal can open it again.
+  back: Option<Back>,
+  /// Whether a signal ended it or its terminal is gone, and not the person: then it does come back.
+  cut: bool,
 }
 
 /// What stands on the terminal, and the bytes that bring it from there to the next page. It keeps its memory from one page to the next.
@@ -182,7 +188,7 @@ impl Shown {
 }
 
 impl Term {
-  pub(crate) fn enter() -> Result<Self> {
+  pub(crate) fn enter(place: &Place) -> Result<Self> {
     let stdin = io::stdin();
     let (hears, tells) = UnixStream::pair().map_err(Fault::at("the signals"))?;
     let signals = SignalDelivery::with_pipe(hears, tells, SignalOnly, [SIGHUP, SIGINT, SIGTERM, SIGWINCH]).map_err(Fault::at("the signals"))?;
@@ -197,7 +203,7 @@ impl Term {
     }
     let mut raw = was.clone();
     raw.make_raw();
-    let mut term = Self { stdin, stdout: io::stdout(), signals, was, rest: Rest::default(), reports: false, images: None, shown: Shown::default(), leaves: String::new() };
+    let mut term = Self { stdin, stdout: io::stdout(), signals, was, rest: Rest::default(), reports: false, images: None, shown: Shown::default(), leaves: String::new(), back: Back::found(place), cut: false };
     termios::tcsetattr(&term.stdin, OptionalActions::Now, &raw).map_err(Fault::at("the terminal"))?;
     // What he typed before counts too. Until now the terminal made another sign of each enter.
     let (mut typed, waits) = ([0; 1 << 10], PollFd::new(&term.stdin, PollFlags::IN));
@@ -235,7 +241,7 @@ impl Term {
     let raw = termios::tcgetattr(&self.stdin).map_err(Fault::at("the terminal"))?;
     self.write(LEAVE)?;
     set(&self.was)?;
-    let done = Command::new("/bin/sh").args(["-c", program, "furb"]).args(words).status();
+    let done = Command::new("/bin/sh").args(["-c", program, "furb"]).args(words).env_remove(SECRET).status();
     // An interrupt was for that program, and all else is for this one. They are taken first: one that is raised while they are read comes again without end.
     let mut others: Vec<_> = self.signals.pending().collect();
     others.retain(|signal| *signal != SIGINT);
@@ -245,6 +251,7 @@ impl Term {
     set(&raw)?;
     self.write(SCREEN)?;
     self.write(ENTER)?;
+    self.write(&self.back.as_ref().map_or_default(Back::tells))?;
     self.shown = Shown { rolls: self.shown.rolls, ..Shown::default() };
     match done {
       Ok(end) if end.success() => Ok(()),
@@ -291,6 +298,7 @@ impl Face for Term {
     let mut sized = false;
     for signal in self.signals.pending() {
       if signal != SIGWINCH {
+        self.cut = true;
         return None;
       }
       sized = true;
@@ -299,7 +307,7 @@ impl Face for Term {
     let size = match came.then(|| calls::read(&self.stdin, &mut bytes)) {
       Some(Ok(size)) if size > 0 => size,
       None | Some(Err(Errno::INTR | Errno::AGAIN)) => 0,
-      Some(_) => return None,
+      Some(_) => { self.cut = true; return None }
     };
     let mut got = self.rest.read(bytes.get(..size).unwrap_or_default(), now(), arena);
     self.images = self.images.take().or_else(|| got.iter().any(|input| input.what == "draws").then(BTreeSet::new));
@@ -321,6 +329,7 @@ impl Face for Term {
       }
       Act::Copy(said) => self.write(&format!("\x1b]52;c;{}\x07", plain(&said))),
       Act::Title(said) => self.write(&format!("\x1b]2;{}\x07", plain(&said))),
+      Act::Opens(session) => { let said = self.back.as_mut().map_or_default(|back| back.opens(session)); self.write(&said) }
       // A terminal that reports has his question by the status of the window already. The second bell reaches him where the terminal knows no notice.
       Act::Notify(said) => if self.reports { Ok(()) } else { self.write(&format!("\x1b]9;{}\x07\x07", plain(&said))) },
       Act::Status(state, said) => self.write(&format!("\x1b]7501;app=furb:state={}{}:msg={}\x07", plain(&state), if state == "blocked" { ":kind=question" } else { "" }, plain(&said))),
@@ -389,6 +398,9 @@ impl Drop for Term {
       drop(self.write(&format!("\x1b_Ga=d,d=I,i={number},q=2\x1b\\")));
     }
     let over = !self.was.output_modes.contains(OutputModes::OPOST);
+    if !over && !self.cut && let Some(back) = &self.back {
+      drop(self.write(&back.ends()));
+    }
     // The next window counts the way in which it hears keys from one again.
     drop(self.write(if over { "\x1b[<u" } else { LEAVE }));
     let _back = termios::tcsetattr(&self.stdin, if over { OptionalActions::Now } else { OptionalActions::Flush }, &self.was);

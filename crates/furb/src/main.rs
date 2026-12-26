@@ -8,7 +8,7 @@ use furb_protocol::{Did, Does, Page, Place, Stands, What, at, join};
 use serde_json::{Value, json};
 mod link;
 use link::{Link, tells};
-use std::{env, fmt::Display, fs, io::{self, IsTerminal as _, Read as _, Write as _}, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process, thread};
+use std::{env, ffi::OsString, fmt::Display, fs, io::{self, IsTerminal as _, Read as _, Write as _}, os::unix::process::CommandExt as _, path::{self, Path, PathBuf}, process, thread};
 
 /// furb: an agent whose every reply is a program that runs at once.
 #[derive(Parser)]
@@ -19,6 +19,9 @@ struct Furb {
   /// Do it on another machine, as `ssh` names it. furb has to stand there too. A folder is one of that machine, from the home of the person there.
   #[arg(long, value_name = "MACHINE", global = true)]
   at: Option<String>,
+  /// The folder in which furb keeps all of you, in the place of `FURB_HOME`.
+  #[arg(long, value_name = "FOLDER", global = true)]
+  home: Option<PathBuf>,
   #[command(subcommand)]
   command: Option<Command>,
 }
@@ -197,10 +200,13 @@ fn main() {
 }
 
 fn does(furb: Furb) -> Result<()> {
-  // From here on it stands in the environment, so a window that begins anew keeps it.
-  if let Some(named) = furb.at.filter(|named| at().as_ref() != Some(named)) {
+  // From here on both stand in the environment, so a window that begins anew keeps them.
+  let home = furb.home.map(|folder| path::absolute(&folder).map_err(Fault::at(&folder))).transpose()?;
+  let mut named = vec![("FURB_HOME", home.map(PathBuf::into_os_string)), ("FURB_AT", furb.at.map(OsString::from))];
+  named.retain(|(name, value)| value.is_some() && env::var_os(name) != *value);
+  if !named.is_empty() {
     let program = Place::program()?;
-    return Err(Fault::at(&program)(process::Command::new(&program).args(env::args_os().skip(1)).env("FURB_AT", named).exec()));
+    return Err(Fault::at(&program)(process::Command::new(&program).args(env::args_os().skip(1)).envs(named.into_iter().filter_map(|(name, value)| Some((name, value?)))).exec()));
   }
   if let (Some(name), Some(_)) = (&furb.name, &furb.command) {
     return Err(Fault(format!("{name} is no command. The session stands behind it, as in `furb say {name} Hello`")));

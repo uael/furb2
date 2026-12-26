@@ -983,6 +983,12 @@ def inks_what_it_binds(hand):
   assert looks["docs/a.md"] not in ("", "string") and [title for title in looks if looks[title] == "string"] == ["Machine", "Known models", "Known skills", "Crew pages", "Whose turn it is", "memory"], looks
   assert [title for title in looks if looks[title] == looks["docs/a.md"]] == ["~/room/AGENTS.md", "The skill tone", "@ada", "main.ask7", "core@~/shop", "Summary of the earlier past", "docs/a.md", "@bob", "@cyd"], looks
 
+@law((WINDOW, 'me.back = view.id; do("act"', 'me.back = view.id; 0 and do("act"'), (WINDOW, "if view.id != me.back:", "if view.id and not me.back:"))
+def says_what_comes_back(hand):
+  """His terminal hears which session stands in the window, and anew once he goes to another one."""
+  h = hand(); h.stands("kid"); h.state("kid"); h.rests(); h.own["goes_to"]("kid"); h.rests(); h.rests()
+  assert [one["opens"] for kind, one, _ in h.did if kind == "act" and "opens" in one] == ["main", "kid"], h.did
+
 def looks_of(h, on): return [look for row in drawn(h.tree) for _, word, look in row if word == on]
 
 @law((CONTEXT, "*(panel(wide) if open_ else [])", "*[]"), (CONTEXT, "rows += paid + [", "rows += paid or ["))
