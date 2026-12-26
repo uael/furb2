@@ -19,7 +19,7 @@ use trash::{TrashContext, macos::{DeleteMethod, TrashContextExtMacos as _}};
 const TRUST: &str = "trust";
 /// Who keeps in the notes by which mark the disk knows the folder of each project.
 const PLACE: &str = "place";
-/// A session at whose opening the daemon ended more often than this in a row stands aside, so that all others go on.
+/// A session at whose opening the daemon ended more often than this in a row stands aside, until `furb repair`.
 pub(crate) const OPENS: u32 = 8;
 /// The end of the name of a folder that goes into the trash.
 const GONE: &str = ".gone";

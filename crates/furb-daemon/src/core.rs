@@ -12,6 +12,8 @@ use std::{collections::{BTreeMap, BTreeSet}, mem, path::{Path, PathBuf}};
 const STAYS: f64 = 10.0;
 /// After so many seconds what found no place in a log is tried again.
 const AGAIN: f64 = 15.0;
+/// So often in a row the daemon can end while a session opens, and the next one still opens it at once.
+const TWICE: u32 = 2;
 /// So many sessions keep their Python at once, though they have nothing to do.
 const MOST: usize = 24;
 /// So many seconds pass between two looks at the settings and the kits, while somebody uses them.
@@ -129,6 +131,8 @@ enum Phase {
   Ready { since: f64, body: Option<Box<Body>> },
   /// It could not go on, at this moment.
   Halted { why: String, at: f64 },
+  /// The daemon ended several times in a row as it opened. So it opens again at this moment and not before, whatever comes for it, and all others go on.
+  Apart { why: String, until: f64 },
 }
 
 struct Session {
@@ -157,8 +161,6 @@ struct Session {
   leaves: Option<(Whom, String)>,
   /// The lines that came before anybody read its log, when only its first step can do so, as for a copy: until then nobody knows how it stands.
   later: Option<Vec<(Whom, Line)>>,
-  /// Whether it stands aside, since the daemon ended again and again as it opened.
-  aside: bool,
   /// When its second copy was made last, and up to which row.
   spared: (f64, i64),
   shown: String,
@@ -227,13 +229,13 @@ pub(crate) struct Core {
 
 impl Session {
   fn new(info: Info, stand: Stand, top: PathBuf) -> Self {
-    Self { info, top, stand, phase: Phase::Away, inbox: Vec::new(), started: BTreeSet::new(), heard: BTreeSet::new(), faces: BTreeMap::new(), stuck: BTreeMap::new(), unanswered: BTreeSet::new(), commands: Vec::new(), prints: BTreeMap::new(), asks: 0, leaves: None, later: None, aside: false, spared: (0.0, 0), shown: String::new() }
+    Self { info, top, stand, phase: Phase::Away, inbox: Vec::new(), started: BTreeSet::new(), heard: BTreeSet::new(), faces: BTreeMap::new(), stuck: BTreeMap::new(), unanswered: BTreeSet::new(), commands: Vec::new(), prints: BTreeMap::new(), asks: 0, leaves: None, later: None, spared: (0.0, 0), shown: String::new() }
   }
 
   fn stands(&self) -> Stands {
     let stand = &self.stand;
     let (mut does, mut why) = (stand.does(), String::new());
-    if let Phase::Halted { why: halted, .. } = &self.phase {
+    if let Phase::Halted { why: halted, .. } | Phase::Apart { why: halted, .. } = &self.phase {
       (does, why) = (Does::Halted, halted.clone());
     } else if self.later.is_some() {
       // It was at work, and its log is being read.
@@ -275,7 +277,8 @@ impl Session {
       Phase::Busy => None,
       Phase::Away => clock,
       Phase::Ready { since, .. } => Some(clock.map_or(since + STAYS, |clock| clock.min(since + STAYS))),
-      Phase::Halted { at, .. } => (!self.inbox.is_empty() && !self.aside).then_some(at + AGAIN),
+      Phase::Halted { at, .. } => (!self.inbox.is_empty()).then_some(at + AGAIN),
+      Phase::Apart { until, .. } => until.is_finite().then_some(*until),
     }
   }
 }
@@ -308,12 +311,20 @@ fn word(text: &str) -> Word {
 impl Core {
   /// The sessions as the index holds them. Those that were at work go on at once.
   pub(crate) fn new(hello: Hello, sessions: Vec<(Info, Stand, u32)>, projects: BTreeMap<String, PathBuf>, people: Vec<(String, String, May)>, seen: Option<Watched>) -> Self {
-    let (now, busy): (f64, Vec<String>) = (hello.now, sessions.iter().filter(|(.., opens)| (1..=OPENS).contains(opens)).map(|(info, ..)| info.id.clone()).collect());
+    let (now, busy): (f64, Vec<String>) = (hello.now, sessions.iter().filter(|(.., opens)| (1..=TWICE).contains(opens)).map(|(info, ..)| info.id.clone()).collect());
     let sessions = sessions.into_iter().map(|(info, stand, opens)| {
-      let aside = opens > OPENS;
-      let phase = if aside { Phase::Halted { why: "furb ended again and again as it opened, so it stands aside and all others go on".to_owned(), at: now } } else { Phase::Away };
+      let why = format!("furb ended {opens} times in a row as it opened");
+      let phase = match opens {
+        0..=TWICE => Phase::Away,
+        // Somebody else ended furb perhaps, so each try waits twice as long as the one before.
+        3..=OPENS => {
+          let waits = f64::from(1_u32 << (opens - TWICE - 1));
+          Phase::Apart { why: format!("{why}, so it opens again in {waits:.0} s"), until: now + waits }
+        }
+        _ => Phase::Apart { why: format!("{why}, so it stands aside and all others go on"), until: f64::INFINITY },
+      };
       let top = projects.get(&info.project).cloned().unwrap_or_default();
-      (info.id.clone(), Session { later: (!aside && opens > 0 && stand.row == 0).then(Vec::new), aside, phase, ..Session::new(info, stand, top) })
+      (info.id.clone(), Session { later: ((1..=OPENS).contains(&opens) && stand.row == 0).then(Vec::new), phase, ..Session::new(info, stand, top) })
     }).collect();
     let mut core = Self { hello, sessions, projects, people, faces: BTreeMap::new(), waits: BTreeMap::new(), looked: now, offered: 0.0, tidied: now - HOUR + 10.0, kits: Vec::new(), accounts: Vec::new(), limits: Limits::default(), wrong: Vec::new(), gone: BTreeMap::new(), took: BTreeSet::new(), newer: None, shown: String::new(), acts: Vec::new() };
     if let Some(seen) = seen {
@@ -619,7 +630,10 @@ impl Core {
     let due: Vec<String> = self.sessions.iter().filter(|(_, one)| one.next().is_some_and(|at| at <= now)).map(|(id, _)| id.clone()).collect();
     for id in due {
       let Some(one) = self.sessions.get_mut(&id) else { continue };
-      if one.stand.clock.is_some_and(|clock| clock <= now) && !one.info.ended {
+      if matches!(one.phase, Phase::Apart { .. }) {
+        one.phase = Phase::Away;
+        self.steps(&id, true);
+      } else if one.stand.clock.is_some_and(|clock| clock <= now) && !one.info.ended {
         self.comes(&id, Came::new(json!(["clock"])));
       } else if matches!(one.phase, Phase::Halted { .. }) {
         self.steps(&id, true);
@@ -663,7 +677,7 @@ impl Core {
     if first && matches!(one.phase, Phase::Busy) {
       self.acts.push(Act::First(id.to_owned()));
     }
-    if one.aside || matches!(one.phase, Phase::Busy) || one.inbox.is_empty() && !opens {
+    if matches!(one.phase, Phase::Busy | Phase::Apart { .. }) || one.inbox.is_empty() && !opens {
       return;
     }
     let body = if let Phase::Ready { body, .. } = mem::replace(&mut one.phase, Phase::Busy) { body } else { None };
@@ -1278,7 +1292,7 @@ impl Core {
   /// Brings the words of a line to a session, and remembers who waits for what comes of them.
   #[expect(clippy::too_many_arguments, reason = "each is a part of one line")]
   fn speaks(&mut self, id: &str, whom: &Whom, key: String, full: String, said: Value, ask: bool, run: bool) {
-    if let Some(one) = self.sessions.get(id).filter(|one| one.aside) {
+    if let Some(one) = self.sessions.get(id).filter(|one| matches!(one.phase, Phase::Apart { until, .. } if until.is_infinite())) {
       let why = format!("{} stands aside, since furb ended again and again as it opened. `furb repair` lets it open again", one.info.name);
       return self.tell(whom, Told::Refused { key, why });
     }
