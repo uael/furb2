@@ -1250,6 +1250,13 @@ def once_each(hand):
   for path, at in (("shop/cart.py", "/home/ada/room"), ("cart.py", "/home/ada/room/shop"), ("/home/ada/room/shop/cart.py", "/home/ada")): h.ends(h.begins("write", path, "x", at, "", by=one, line=1), lines=2, gone=1)
   h.ends(one); h.rests(); assert "Changed  1 file" in h.page and h.page.count("cart.py") == 2 and h.page.count("+6 −3") == 3, h.page
 
+@law((INPUT, '(" " * (len("Preparing") - len(word_)), "")', '("", "")'), (INPUT, 'me.now - at >= 1 else " ", "faint")', 'me.now - at >= 1 else "", "faint")'))
+def foot_still(hand):
+  """What the foot offers keeps its place while the word before it goes from Thinking to Working and gets its seconds."""
+  h = hand(); keys_ = lambda: (row := h.page.rstrip().rpartition("\n")[2], row.index("esc esc"))
+  one = h.begins("reply"); h.rests(0.1); thinks = keys_(); h.writes(one, "await bash('make')"); h.rests(0.1); works = keys_(); h.rests(3); counts = keys_()
+  assert "Thinking" in thinks[0] and "Working" in works[0] and re.search(r"\d+s", counts[0]) and len({thinks[1], works[1], counts[1]}) == 1, (thinks, works, counts)
+
 @law((INPUT, 'how = "Stopped" if halted_(last_) else', "how ="), (INPUT, '"Failed" if wrong(those[0]) or fault_in(those[0]) else "Done"', '"Done"'), (INPUT, "return begun + waited_,", "return begun,"), (INPUT, "if (held_ := [", "if 0 and (held_ := ["))
 def how_ended(hand):
   """The foot says how the work ended: done, stopped or failed, and that he paused it, also while its model still writes. The time in which it waited for him is none of its own."""

@@ -665,11 +665,12 @@ def standing(below):
   """In one word how the agent stands, and since when."""
   s, (begun, end, how) = view.talk.state, stretch()
   does, why = s.get("does", "rests"), waits_on(s) or short(bared(s.get("why", "")), max(24, me.width // 3))
-  ago = lambda at: (f" {seconds(int(me.now - at))}" if at and me.now - at >= 1 else "", "faint")
+  ago = lambda at: (f" {seconds(int(me.now - at))}" if at and me.now - at >= 1 else " ", "faint")
+  works = lambda word_, at: [*shine(word_), ago(at), (" " * (len("Preparing") - len(word_)), "")]  # one follows the other within a moment, and no key moves
   if view.id and not me.linked: again(1 - me.now % 1); return [("Gone", "warn"), ago(me.since)]
   if does == "opens": return [*shine("Opening"), ("  its past plays again" + f": {why}" * bool(why), "dim")]  # which share of it, so no time stands beside it
   mine_ = [*unsent(), *filter(None, [waits_still()])]
-  if does in ("rests", "waits") and mine_ and not any(a.kind == "reply" for a in running()): return [*shine("Preparing"), ago(mine_[0].at)]
+  if does in ("rests", "waits") and mine_ and not any(a.kind == "reply" for a in running()): return works("Preparing", mine_[0].at)
   if does == "paused": return [icon("paused"), ("Paused", "warn"), ago(s.get("since")), (f"  {why}", "dim")]
   if does == "halted": return [icon("stuck"), ("Stuck", "warn"), ago(s.get("since")), (f"  {why}", "dim")]
   if does == "ended": return [("Ended", "dim"), ago(s.get("since"))]
@@ -686,9 +687,9 @@ def standing(below):
   if (held_ := [a for a in running() if a.kind == "reply"]) and all(is_held(a.name) for a in held_): return [icon("paused"), ("Paused", "warn"), ago(me.now - held_[-1].stood)]
   writes_ = [a for a in running() if a.kind == "reply" and a.wrote is None]
   if dry := next((a for a in writes_ if a.runs.get("stuck")), None): return [("Waiting" if dry.runs["stuck"].get("until") else "Stuck", "warn"), ago(dry_since(dry)), "  ", *held_up(dry.runs["stuck"], False)]
-  return [*shine("Thinking" if writes_ and not any(a.code for a in writes_) and len(running()) == len(writes_) else "Working"), ago(begun)]
+  return works("Thinking" if writes_ and not any(a.code for a in writes_) and len(running()) == len(writes_) else "Working", begun)
 
-TIME = re.compile(r" \d[\w ]*")
+TIME = re.compile(r" (\d[\w ]*)?")
 def hints(those, stands_=(), all_=False):
   """The keys that do something now, as many as fit, each a button too. The last one is the way out, and always stands. all_ gives those that do not fit a second row."""
   size = lambda k: len(keyed(k[0])) + len(k[1]) + 4
