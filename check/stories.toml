@@ -876,11 +876,20 @@ see heard: What is it?
 see heard: Hello
 see You go on from its second copy'''
 files-gone = '''daemon real 7 | When the files of furb go away under an open session each kit goes on, and one line says what is gone
-$ mkdir ../h2 && cp ../h/furb.toml ../h2 && export FURB_HOME=$(cd ../h2 && pwd) && export FURB_ROOT=$(cd .. && pwd)/furb && mkdir -p ../furb/crates/furb-agent/interpreter ../furb/crates/furb-client && cp -R $R/kits ../furb && cp -R $R/crates/furb-agent/text ../furb/crates/furb-agent && cp $R/crates/furb-agent/interpreter/kernel.py ../furb/crates/furb-agent/interpreter && cp -R $R/crates/furb-client/widgets ../furb/crates/furb-client && ln -s $(cd $R/interpreter && pwd -P) ../furb/interpreter && furb begin one && furb ask one Hello && while ! test -e ../h2/before/mark; do sleep 0.5; done; rm -rf ../furb; sleep 3; (furb begin two; furb ask one "What is it?"; furb ask two "And now?"; furb run one "print('skills' in kits)"; sleep 1; furb log one) 2>/dev/null; furb sessions
+$ mkdir ../h2 && cp ../h/furb.toml ../h2 && export FURB_HOME=$(cd ../h2 && pwd) && export FURB_ROOT=$(cd .. && pwd)/furb && mkdir ../furb && cp -R $R/kits $R/crates $R/interpreter ../furb && furb begin one && furb ask one Hello && while ! test -e ../h2/before/mark; do sleep 0.5; done; rm -rf ../furb; sleep 3; (furb begin two; furb ask one "What is it?"; furb ask two "And now?"; furb run one "print('skills' in kits)"; sleep 1; furb log one) 2>/dev/null; furb sessions
 see heard: What is it?
 see heard: And now?
 see True
 once the files of furb are gone from there'''
+own-root = '''daemon real 6 | An agent reads what furb is made of where nobody named the place of that, and a newer furb that it begins takes its own
+file look.py print(await read("$FURB_ROOT/kits/README.md", span(1, 1)))\nprint(await bash("head -1 $FURB_ROOT/kits/README.md; echo the root is $FURB_ROOT; cd ../; export FURB_HOME=$PWD/hnewer; newer/furb begin two; echo 'print(await bash(\"echo its own is $FURB_ROOT\"))' | newer/furb run two -"))\n
+$ for one in older newer; do mkdir ../$one ../h$one; cp -R $R/kits $R/crates $R/interpreter "$(command -v furb)" ../$one; cp ../h/furb.toml ../h$one; done; unset FURB_ROOT && export FURB_HOME=$(cd ../holder && pwd) && ../older/furb begin one && ../older/furb run one - < look.py
+see/60 Write a kit
+see the root is
+see /older
+see its own is
+see /newer
+'''
 
 [arrives-once]
 pipe = '''daemon real 7 | A long text by a pipe arrives whole, and who waits for an answer gets it however often the daemon begins anew
@@ -999,16 +1008,21 @@ see heard: Hello'''
 progress = '''painter window 9 | While a long session is read the window says within a second that it opens, and takes what he types
 say Hello
 state heard: Hello
+open
+type a draft
+see a draft
+wait 1
+kill window
 $ kill -STOP $(lsof -t "$FURB_HOME/socket" | head -1) && echo held
 see held
 open
 see/3 Loading
-type early
+type s
 $ kill -CONT $(lsof -t "$FURB_HOME/socket" | head -1) && echo goes
 see goes
 window 1
 see heard: Hello
-see early'''
+see a drafts'''
 shell = '''painter window 7 | However the window ends, by a key, a fault or a signal, the shell has its keys, pointer and screen as before
 open
 type Hello
@@ -1024,7 +1038,9 @@ file tried/kit.toml title = "Tried"\nabout = "A part of the window"\n
 file tried/window.py @key("f9")\ndef loops():\n  """computes without end"""\n  while True: pass
 $ ln -s "$P/tried" "$FURB_HOME/kits/tried"; printf "[kits.tried]\non = true\n" >> "$FURB_HOME/furb.toml"
 open
+see/20 kits ▾
 type my draft
+see my draft
 wait 1
 key f9
 see began again
@@ -1369,6 +1385,21 @@ see blue moon
 kill daemon
 $ furb sessions
 see blue moon'''
+older-name = '''daemon real 5 | An older name still finds its session, after a start too, until another one bears it
+$ furb begin one; furb ask one Hello
+see heard: Hello
+do {"do": "name", "in": "one", "name": "red door"}
+$ furb sessions
+see red door
+kill daemon
+$ furb ask one "What is it?"; furb log "red door"
+see heard: Hello
+see heard: What is it?
+$ furb begin one; furb log one
+gone heard: Hello
+$ furb log "red door"
+see heard: Hello
+'''
 groups = '''tui window 5 | They stand by project, those that work first, with pins, groups, worktrees under one name, and many chosen for one act
 $ git init -q && git -c user.name=a -c user.email=a@b.c commit -q --allow-empty -m a && git worktree add -q ../side
 open 120x40
