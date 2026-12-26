@@ -1,0 +1,6 @@
+#!/bin/sh
+# What strangers may not read never leaves this machine: check/public.py says what it looks for.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+while read -r _ new _ _; do
+  case "$new" in *[!0]*) python3 -B check/public.py "$new" || exit 1 ;; esac
+done
