@@ -27,7 +27,7 @@ def behind(at, *command, lends=()):
 (deny network-outbound (subpath "/"))(allow network-outbound {own} (literal "/private/var/run/mDNSResponder"))
 (deny signal)(allow signal (target same-sandbox))
 (deny appleevent-send)(deny process-exec (literal "/usr/bin/open") (literal "/bin/launchctl"))(allow process-exec (literal "/bin/ps") (literal "/usr/bin/sandbox-exec") (with no-sandbox))
-(deny mach-lookup (global-name "{os.path.basename(at)}"))""", *command
+(deny mach-lookup (global-name "{os.path.basename(at)}") (global-name-regex #"^com[.]apple[.]audio[.](audiohald|coreaudiod)$"))""", *command
 
 def those(at):
   """All that still runs behind this door: a Mac says which process may not ask for its name, and Linux what a process was given."""
