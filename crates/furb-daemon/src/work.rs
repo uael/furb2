@@ -506,7 +506,7 @@ fn opens(on: On<'_>, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<
       queue.push_front(Came::new(json!(["done", format!("{}{row}", open.kind), null, format!("it runs in {} alone, of which you are a copy", stand.name)])));
     }
     let quiet = "asks.clear(); __import__('random').seed(); [setattr(a, 'heard', True) for a in calls.values()]; [t.cancel() for t in running.values()]";
-    queue.push_front(Came::set(format!("me.name, me.model = {}, {}; {quiet}", json!(info.name), json!(if info.model.is_empty() { &stand.model } else { &info.model }))));
+    queue.push_front(Came::set(format!("me.name, me.model, me.of = {}, {}, {}; {quiet}", json!(info.name), json!(if info.model.is_empty() { &stand.model } else { &info.model }), json!(stand.name))));
     gives.stand = Stand { name: info.name.clone(), was: Vec::new(), first: String::new(), said: None, spoke: Default::default(), ..stand };
     return Ok(body);
   }

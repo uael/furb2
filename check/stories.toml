@@ -3813,7 +3813,9 @@ wait 3
 holds test $(furb log twin | grep -c "began reply") = 1
 in twin: say Hi
 holds/9 furb log twin | grep "began say.*heard: Hi"
-holds test $(furb log twin | grep -c '"""skills: ') = 1'''
+holds test $(furb log twin | grep -c '"""skills: ') = 1
+$ furb run twin 'print("of", me.of)'
+see of main'''
 
 [any-model]
 changes = '''client window 2 | He changes model and effort of any agent by a press or /model, and its next reply takes it
