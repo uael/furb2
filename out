@@ -1,0 +1,41 @@
+window-2: fails (217.1 s, 69 of processor)
+  rewinds_on: FAULT 'esc again to rewind' did not come in 90 s:
+  publishes: FAULT 'Try it in a minute' did not come in 90 s:
+     All 32 lines of it: `/tmp/furb-client-i6miz4e6/home/repos/.drafts/tally.md`   ▐
+    ▕ main asks   waits 1m 29s
+    ▕ Publish Tally for everyone, as ada/furb-tally?
+    ▕ Public at  ada/furb-tally
+    ▕ Your copy  /tmp/furb-client-i6miz4e6/home/repos/ada-furb-tally
+    ▕ Yours   agent.py, kit.toml
+    ▕ New   LICENSE (MIT), README.md, check.py, a test at each push
+    ▕ No key, private path or name of yours was found in these 69 lines. That look
+    ▕ knows the usual forms alone.
+    ▕   1  # Tally   markdown
+    ▕   2
+    ▕   3  Counts the files of a folder.
+    ▕ 1 to 16 of 26 lines
+    ▕ ● What was public once nobody takes back.
+    ▕   1  Publish it
+    ▕   2  Not now
+    ▕   Submit   choose an answer first
+    ▕ Choose above, or write your own words
+    ▕ answers main
+    ▕   Context ▸   ≈ 7.5k
+     pgdn read on   ↑ ↓ move   ⌃C refuse   ⌃L later   esc write your own words   limit unknown
+    came and went: Waiting for your answer   / commands   @ files   ⌃P palette                                          limit unknown
+    came and went: ┃ main asks                                                             waits 9s
+    came and went: ┃ main asks                                                            waits 59s
+  lands: sees what was planted: 'half a word more' did not come in 15 s:
+      resizes: 27 frames, 40 rows jump, 0 cells flash, 10 inputs show after 157.9 ms at the median and 186.2 ms at most
+  resizes: sees what was planted: jump: 40 rows moved where none may, as (seconds, rows down, how many, one of them): [(0.15, -1, 4, '▕ thing 2 of many'),
+  early_orders: sees what was planted: 'it2came' did not come in 15 s:
+  heals: sees what was planted: 'to main +script' did not come in 90 s:
+  nears: sees what was planted: the text of the change stands twice:   furb  /tmp/furb-client-tcdhwd8u/room                      1.0k
+  resumes: sees what was planted: 'No agent is paused or stopped' did not come in 15 s:
+  trails: sees what was planted: 'Your reply is one' did not come in 15 s:
+  one_row: sees what was planted: 'main asks you +Which color.* click to answer' did not come in 15 s:
+  puts_off: sees what was planted: 'for later  Which store' did not come in 15 s:
+  names_own: SKIPPED, only macOS has the wall that keeps a file
+  lists_all: sees what was planted: '(?s)Working\\b.*\\n +Saw the wood +shop +running a command +(now|\\dm).*\\n +Idle\\b.*(Paint the door +shop|Feed the ca
+  rewinds_anew: sees what was planted: 'esc again to rewind' did not come in 15 s:
+  drops: sees what was planted: 'it came as 1 image between name it and for me, 720 wide' did not come in 15 s:
