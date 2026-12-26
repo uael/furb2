@@ -132,8 +132,10 @@ class Window:
     self.sized()
   def hear(self):
     while True:
-      try: data = self.rest + os.read(self.fd, 65536)
+      try: got = os.read(self.fd, 65536)
       except OSError: return
+      if not got: return  # so a Mac says that the window has ended: 20 plays in one process left 20 loops with no wait
+      data = self.rest + got
       self.wrote += data[len(self.rest):]
       cut = re.search(rb"\x1b(\[[0-?]*[ -/]*|[\]P_][^\x07\x1b]*\x1b?)?$", data)
       data, self.rest = (data[:cut.start()], data[cut.start():]) if cut else (data, b"")
