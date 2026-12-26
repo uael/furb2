@@ -331,6 +331,7 @@ def cache(world):
     one = w.ask().done()
     used = one.last("used")
     holds(one.text == 'x = "é%d"\n' % n, one.text)
+    holds(w.of != "claude" or 280 < used["lasts"] <= 300, "nobody is told when the cache ends:", used)
     holds(not n or used["read"] >= 0.95 * (used["read"] + used["written"] + used["new"]), n, used)
     w.goes_on(one, ["read7", "[image one.png]"] if n == 2 else ["reply1", "129"], ["@ada", "On"])
   asked = json.dumps(w.asked()[-1]["body"])

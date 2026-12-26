@@ -132,7 +132,8 @@ class Try:
     usd = used.pop("usd", None)
     if usd is None and price and None not in price: usd = (sum(map(lambda a, b: a * b, price, tokens)) + self.kept * price[0]) / 1e6
     who = known.get("who")
-    return dict(used, kept=round(self.kept), usd=usd, plan="key" not in self.account.given and self.way.service in ("claude", "codex", "local") and not known.get("billed"),
+    keeps = self.maker.KEEPS
+    return dict(used, kept=round(self.kept), lasts=round(self.read + keeps + (keeps - 50) * self.settings["keep"] - time.time()) if keeps else None, usd=usd, plan="key" not in self.account.given and self.way.service in ("claude", "codex", "local") and not known.get("billed"),
       by=self.account.name + (" (%s)" % who if who else ""), model=used.get("model") or self.name, was=was if was != used.get("model") else None, reads=used.get("reads") or one.get("reads"), limits=known.get("limits") or {})
 
 
