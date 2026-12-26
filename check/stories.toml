@@ -1432,8 +1432,7 @@ open
 send /rename blue moon
 see blue moon
 kill daemon
-$ furb sessions
-see blue moon'''
+holds/9 furb sessions | grep "blue moon"'''
 older-name = '''core real 5 | An older name still finds its session, after a start too, until another one bears it
 $ furb begin one; furb ask one Hello
 see heard: Hello
