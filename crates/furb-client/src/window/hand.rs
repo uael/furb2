@@ -21,6 +21,8 @@ pub(super) struct Hand {
   by_key: bool,
   /// The shape that the pointer has.
   shape: &'static str,
+  /// It moved with no button down. A tap, a wheel and a page that slides begin no rest: a phone sends no more than a press, and there a tip would stand for ever.
+  moves: bool,
   /// The number of the thing on which it rests, as the widgets heard it, or 0. They hear too when it leaves, whatever a press or a drag did meanwhile.
   rests: u32,
   /// It stood still since the feed moved under it, and stands on nothing until this moment.
@@ -55,7 +57,7 @@ impl Hand {
           if found.is_none() {
             return events.add(&("pull", if down { -3 } else { 3 }));
           }
-          self.at = found;
+          (self.at, self.moves) = (found, true);
           return Ok(());
         }
         ("key", "enter" | "tab") if by && let Some((x, y)) = at => {
@@ -80,7 +82,7 @@ impl Hand {
     if what != "wheelup" && what != "wheeldown" {
       self.still = None;
     }
-    self.at = Some((x, y));
+    (self.at, self.moves) = (Some((x, y)), what == "move");
     let name = painter.named(painter.at(x, y)).to_owned();
     let caret = name.strip_prefix("caret ").and_then(|at| at.parse::<usize>().ok());
     let held = if what == "up" { self.held.take() } else { self.held.clone() };
@@ -144,9 +146,10 @@ impl Hand {
       face.does(Act::Pointer(shape.to_owned()))?;
     }
     if new {
-      self.redraw = true;
-      let (x, y) = self.at.unwrap_or_default();
-      self.later = (!name.is_empty() && !caret).then(|| (json!(["rest", name, x / room.column, y]), now() + REST));
+      (self.redraw, self.later) = (true, None);
+    }
+    if mem::take(&mut self.moves) && self.later.is_none() && self.rests != over && !name.is_empty() && !caret && let Some((x, y)) = self.at {
+      self.later = Some((json!(["rest", name, x / room.column, y]), now() + REST));
     }
     if self.rests != 0 && self.rests != over {
       self.rests = 0;
@@ -159,10 +162,11 @@ impl Hand {
   pub(super) fn passed(&mut self, painter: &Painter, events: &mut Events) -> Result<()> {
     let now = now();
     let Some((said, at)) = self.later.take_if(|(_, at)| *at <= now) else { return Ok(()) };
-    events.add(&said)?;
     if said.get(0) == Some(&json!("pull")) {
+      events.add(&said)?;
       self.later = Some((said, at.max(now - PULL) + PULL));
-    } else {
+    } else if painter.over != 0 {
+      events.add(&said)?;
       self.rests = painter.over;
     }
     Ok(())

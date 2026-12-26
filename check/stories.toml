@@ -1159,6 +1159,22 @@ key ctrl+y
 see Message main
 send /help
 see Write Python in place of words'''
+tap = '''tui window 2 | A tap on a phone leaves the keys at the foot, which are his buttons there, and no tip outlives what it was for
+model c = await choose("Which one", {"red": [80, "it is warm", "a red wall"], "blue": [75, "it is cold", "a blue wall"], "green": [70, "it is calm", "a green wall"]})\nsay("you took " + c)
+open 70x28
+send Go
+see Which one
+wait 1
+press 3  green
+wait 1
+see enter answer
+point Send
+see click to answer
+press Send
+see you took green
+wait 1
+gone click to answer
+see / commands'''
 reads = '''tui window 2 | Each word can be read on dark and on light paper
 model say("""# A title\n\nHello `code` and a [link](https://a.b).\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```python\nx = 1  # why\ny = x + 2\n```""")
 open 120x40 light
