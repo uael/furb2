@@ -269,7 +269,7 @@ impl Session {
       one.stuck = self.stuck.get(&one.name).cloned();
     }
     let cwd = self.info.folder.join(if self.stand.cwd.is_empty() { "." } else { &self.stand.cwd });
-    State { stands: self.stands(), cwd, runs, asks: self.stand.asks(), owes: self.stand.owes.clone(), held: self.stand.held.clone(), clock: self.stand.clock, commands: self.commands.clone(), row: self.stand.row, read: self.stand.read, unread, cuts: self.stand.cuts.clone() }
+    State { stands: self.stands(), cwd, runs, asks: self.stand.asks(), owes: self.stand.owes.iter().filter_map(|name| self.stand.asked.get(name).cloned()).collect(), held: self.stand.held.clone(), clock: self.stand.clock, commands: self.commands.clone(), row: self.stand.row, read: self.stand.read, unread, cuts: self.stand.cuts.clone() }
   }
 
   /// Whether a person waits for what it does next: he looks at it, or his word is the last that came.
@@ -290,8 +290,8 @@ impl Session {
   /// The folder of its project by its last name.
   fn place(&self) -> String { self.top.file_name().map_or_default(|top| top.to_string_lossy().into_owned()) }
 
-  /// Whether a name means it: its own, one that it bore before, or its own with the folder of its project behind an @.
-  fn bears(&self, name: &str) -> bool { self.info.name == name || self.stand.was.iter().any(|was| was == name) || name.rsplit_once('@').is_some_and(|(own, top)| own == self.info.name && top == self.place()) }
+  /// Whether a name means it: its own, one that it bore before or that its agent has until it hears the new one, or its own with the folder of its project behind an @.
+  fn bears(&self, name: &str) -> bool { self.info.name == name || self.stand.name == name || self.stand.was.iter().any(|was| was == name) || name.rsplit_once('@').is_some_and(|(own, top)| own == self.info.name && top == self.place()) }
 
   /// When something comes due for it by itself.
   fn next(&self) -> Option<f64> {

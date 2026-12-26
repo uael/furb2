@@ -443,7 +443,7 @@ pub struct State {
   pub runs: Vec<Runs>,
   /// Each question that it asks of people and that is open, whole, the oldest first.
   pub asks: Vec<Asked>,
-  /// The names of the asks that it owes.
+  /// The asks of others that it owes, each by the session that asked and its call there, as `b030ed545fa6 ask31`: a name can change meanwhile.
   pub owes: Vec<String>,
   /// The names of what is paused, with an empty one for the agent.
   pub held: Vec<String>,

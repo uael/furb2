@@ -182,10 +182,9 @@ impl Waits {
       for run in state.runs.iter().filter(|run| run.name.starts_with("ask") && !run.to.is_empty() && !run.to.starts_with('@') && ours(&run.name, run.since)) {
         let key = format!("{id} {}", run.name);
         if self.seen.insert(key.clone()) {
-          next.push((id.clone(), key, run.to.clone()));
+          next.push((id.clone(), key.clone(), run.to.clone()));
         }
-        let owes = |one: &State| one.owes.iter().any(|name| name.rsplit_once('.').is_some_and(|(who, _)| who == state.stands.name));
-        let new: Vec<_> = self.all.iter().filter(|(id, one)| owes(one) && behind.iter().all(|(known, _)| known != *id)).map(|(id, _)| (id.clone(), run.since)).collect();
+        let new: Vec<_> = self.all.iter().filter(|(id, one)| one.owes.contains(&key) && behind.iter().all(|(known, _)| known != *id)).map(|(id, _)| (id.clone(), run.since)).collect();
         behind.extend(new);
       }
     }
