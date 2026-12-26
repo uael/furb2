@@ -64,7 +64,7 @@ def pack():
     except BaseException: rows[k] = "raise", ""
   return dump({k: vars(furb)[k] for k in ("asks", "news", "held", "calls")}), rows
 
-def unpack(state, rows):
+def unpack(state="", rows={}):
   """Take it in, for the names that are lost."""
   if state: vars(furb).update(loaded(state))
   share()
@@ -78,9 +78,11 @@ def face(space, pad=""):
   """A module or a class, by the heads of what has a docstring."""
   text = f'{pad}"""{space["__doc__"]}"""\n' if space.get("__doc__") else ""
   for k, v in space.items():
-    if k[0] != "_" and isinstance(v, (type, types.FunctionType)) and v.__doc__ and v.__module__ == (space.get("__module__") or space["__name__"]):
+    if k[0] != "_" and isinstance(v, (type, types.FunctionType)) and v.__doc__ and v.__module__ == space.get("__module__", space.get("__name__")):
       kind = "class" if isinstance(v, type) else "async " * inspect.iscoroutinefunction(v) + "def"
-      text += f"{pad}{kind} {k}{inspect.signature(v)}:\n" + face(vars(v) if kind == "class" else {"__doc__": v.__doc__}, pad + "  ")
+      try: head = str(inspect.signature(v))
+      except Exception: head = ""  # a class on Exception or str has none
+      text += f"{pad}{kind} {k}{head}:\n" + face({**vars(v), "__doc__": v.__doc__}, pad + "  ")
   return text
 
 def share():
@@ -151,7 +153,6 @@ class Loop(asyncio.BaseEventLoop):
     row = ["fault", furb.fault(context["exception"]) if "exception" in context else context["message"]]
     row in furb.history or furb.tell(*row)
   def drain(self):
-    """Run all that can run now."""
     while True:
       ready = [*self.waits, *self._ready]
       self.waits = [h for h in ready if paused(h._context.get(furb.program) or None)]

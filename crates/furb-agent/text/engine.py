@@ -16,7 +16,7 @@ class Me(types.SimpleNamespace):
   def __setattr__(self, name, value):  # a folder starts from the one before, as cd does
     vars(self)[name] = normpath(join(getattr(self, name, ""), value)) if name == "cwd" and value[:1] not in "~$" else value
 
-me = Me(zone=0, sent=0, idle=0, anew=0, about="this")  # about: what was asked last. name, model and cwd come as it begins. zone: seconds ahead of UTC
+me = Me(sent=0, idle=0, anew=0, about="this")  # about: what was asked last. name, model, cwd and zone, his seconds ahead of UTC, come as it begins
 history, seen = [], set()  # your past as [name, text], of which the model has the first me.sent, and each text that ever came
 calls, asks, running, kits = {}, {}, {}, {}  # by name: what is open outside, the type of each answer that you owe, your programs
 news, held, hooks = set(), set(), collections.defaultdict(list)  # the names in history that wake you, as @reply12 when a person awaits its word, and of what is paused, with "" for you and "@" until a person speaks
@@ -162,7 +162,8 @@ async def begin(lost):
   me.sent = me.anew = 0
   history[:] = [t for t in history if t[0][-5:] != "first"]
   if lost: tell("past", f"These names could not cross: {lost}")
-  written(a := Call("first"), "for _ in await asyncio.gather(*map(starts, (*kits.values(), names))): _\n")
+  a = Call("first")
+  a.rest = "for _ in await asyncio.gather(*map(starts, (*kits.values(), names | {'FIRST': ()})), return_exceptions=True): _"
   written(a, "")
   await run(a)
   history.sort(key=lambda t: t[0][-5:] != "first")
@@ -225,7 +226,7 @@ def receive(kind, *words):
   match [kind, *words]:
     case ["begin", *state]:
       history.clear()
-      loop.create_task(begin(unpack(*state or ("", {}))))  # what it cannot take ends the step
+      loop.create_task(begin(unpack(*state)))  # what it cannot take ends the step
     case ["say", who, text, *wants]:
       me.idle = 0
       held.discard(who[0])  # a person spoke
@@ -295,7 +296,7 @@ async def run(a, his=""):
         if got: await got
   except asyncio.CancelledError as x:
     code and tell(a.id, f"stopped at line {a.line} {x}")
-    if asyncio.current_task().cancelling(): settled()  # who stopped it speaks next
+    if asyncio.current_task().cancelling(): settled()
   except BaseException as x:
     if row == loop.row:  # a statement that raised before it waited began nothing
       for one in [*calls.values()][before:]: one.cancel()

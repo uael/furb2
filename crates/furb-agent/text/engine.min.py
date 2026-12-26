@@ -2,7 +2,7 @@
 from kernel import*
 class Me(types.SimpleNamespace):
 	def __setattr__(self,name,value):vars(self)[name]=normpath(join(getattr(self,name,''),value))if name=='cwd'and value[:1]not in'~$'else value
-me=Me(zone=0,sent=0,idle=0,anew=0,about='this')
+me=Me(sent=0,idle=0,anew=0,about='this')
 history,seen=[],set()
 calls,asks,running,kits={},{},{},{}
 news,held,hooks=set(),set(),collections.defaultdict(list)
@@ -74,7 +74,7 @@ def forget(keep=(),text=''):'Cut your past: text stands for what goes. Words of 
 async def begin(lost):
 	me.sent=me.anew=0;history[:]=[t for t in history if t[0][-5:]!='first']
 	if lost:tell('past',f"These names could not cross: {lost}")
-	written((a:=Call('first')),'for _ in await asyncio.gather(*map(starts, (*kits.values(), names))): _\n');written(a,'');await run(a);history.sort(key=lambda t:t[0][-5:]!='first')
+	a=Call('first');a.rest="for _ in await asyncio.gather(*map(starts, (*kits.values(), names | {'FIRST': ()})), return_exceptions=True): _";written(a,'');await run(a);history.sort(key=lambda t:t[0][-5:]!='first')
 async def starts(kit):
 	told=[shorten(face(kit),8000)]
 	for code in kit.get('FIRST',()):
@@ -105,7 +105,7 @@ def load(name,code='',**given):
 	share()
 def receive(kind,*words):
 	match[kind,*words]:
-		case'begin',*state:history.clear();loop.create_task(begin(unpack(*(state or('',{})))))
+		case'begin',*state:history.clear();loop.create_task(begin(unpack(*state)))
 		case'say',who,text,*wants:
 			me.idle=0;held.discard(who[0])
 			if who[:3]!='ask':me.about=re.match('.{,80}',text)[0]

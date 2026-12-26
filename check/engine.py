@@ -120,12 +120,10 @@ def _():
   assert not w.replies()  # its name alone is nothing to read
   w.done()
   assert w.replies() and "two ran" in w.past()
-
-@law("A failure that nobody awaits wakes the agent too", "(got := a.exception() or a.result())", "(got := None if a.exception() else a.result())")
-def _():
-  w, _ = start("bash('one')\n")
+  w.reply("bash('four')\n")
   w.end(w.last("bash"), None, "exit 1: no such door")
   assert w.replies() and "no such door" in w.read, w.read
+law("A failure that nobody awaits wakes the agent too", "(got := a.exception() or a.result())", "(got := None if a.exception() else a.result())")(LAWS[-1][1])
 
 @law("What is owed is asked for while a kit looks at something and while a program holds itself", "if a.program and not a.done()", "if not a.done()")
 def _():
@@ -134,14 +132,6 @@ def _():
   w.say("Which?", "judge.ask7", "str")
   w.reply("pause(program.get())\nlater = 1\n")
   assert w.replies() and w.all("look") and w.state["held"] and "You owe: judge.ask7." in w.past("turn").splitlines()[-1], w.past("turn")
-
-@law("After a cut each kit stands there once, and its verbs work at the first call", '[t for t in history if t[0][-5:] != "first"]', "history")
-def _():
-  w, _ = start("forget((), 'short')\nsay('so')\n")
-  w.done()
-  w.say("Go on")
-  w.reply("page('there')\nprint(await bash('ls'))\n")
-  assert w.log.count(None) == 2 and [w.past("first").count(f'"""{name}: ') for name in ("web", "rules", "watch")] == [1, 1, 1] and w.all("page") == ["there"] and "Refused" not in w.past(), w.past()
 
 @law("The turn says what is owed", "[*asks, *['a person a word']", "[*['a person a word']")
 def _():
@@ -243,7 +233,7 @@ def _():
   w.reply(f"print({w.read.split(' holds it whole')[0].split()[-1]}[29990:30020])\n")
   assert "aaathe middlebbb" in w.past("reply")
 
-@law("A state that this engine cannot take ends the step, so the one before goes on", "begin(unpack(*state or (\"\", {})))", "begin([])")
+@law("A state that this engine cannot take ends the step, so the one before goes on", "begin(unpack(*state))", "begin([])")
 def _():
   w, _ = start()
   try: w.born("no state", {})
@@ -391,14 +381,16 @@ def _():
   w.done()
   assert "rules ran" in w.past("first") and "ZeroDivisionError" in w.past("first") and w.replies() and w.sent[0][0] == "program first"
 
-@law("What each kit tells at the start is asked for side by side, and stands in the order of the kits", "await asyncio.gather(*map(starts, (*kits.values(), names)))", "[await starts(_) for _ in (*kits.values(), names)]")
+@law("What each kit tells at the start is asked for side by side, and stands in the order of the kits", "await asyncio.gather(*map(starts, (*kits.values(), names | {'FIRST': ()})), return_exceptions=True)", "[await starts(_) for _ in (*kits.values(), names)]")
 def _():
-  KITS["slow"] = "FIRST = ['await bash(\"slow\")']"
+  KITS.update(slow="FIRST = ['await bash(\"slow\")']", odd="FIRST = 3\nclass Lost(Exception): 'Gone.'")
   try: w = World()
-  finally: del KITS["slow"]
+  finally: del KITS["slow"], KITS["odd"]
   assert w.all("bash") == ["rules", "slow"]
   for _ in "ab": w.done()
   assert w.past("first").index("rules ran") < w.past("first").index("slow ran") and w.sent == []
+law("A kit with a wrong FIRST costs no other one its own", ", return_exceptions=True", "")(LAWS[-1][1])
+law("A kit loads with a class that has no signature", 'except Exception: head = ""', 'except KeyError: head = ""')(LAWS[-1][1])
 
 @law("A fault shows its lines, and its statement began nothing", "if row == loop.row:", "if 0:")
 def _():
@@ -469,15 +461,18 @@ def _():
 
 @law("What a person or furb runs finds the verbs, whatever names a program bound", "k in self or k not in verbs", "k in names")
 def _():
-  w, _ = start("stop = came = loaded = names = kits = me = history = True\nkept = 5\nbash('long')\n")
+  w, _ = start("FIRST = stop = came = loaded = names = kits = me = history = True\nkept = 5\nbash('long')\n")
   w.step("run", "# @ada\nstop('" + w.last("bash") + "')\nkept += 1\nnames = 7\nprint('his', names, kept)\ndel stop")
   assert not w.all("bash") and "his 7 6" in w.past(), w.past("run")
   w.step("run", "# @ada\nforget()")
   w.done()
-  assert "rules ran" in w.past("first") and "could not cross" not in w.past(), w.past("past")
+  told = w.past("first")
+  assert "rules ran" in told and "iterable" not in told and "could not cross" not in w.past() and all(told.count(f'"""{name}: ') == 1 for name in KITS), w.past()
   w.say("Go on")
-  w.reply("print('now', kept, names, loaded)\n")
-  assert "now 6 7 True" in w.past()
+  w.reply("page('there')\nprint('now', kept, names, loaded)\n")
+  assert "now 6 7 True" in w.past() and w.all("page") == ["there"]
+law("After a cut each kit stands there once, and its verbs work at the first call", '[t for t in history if t[0][-5:] != "first"]', "history")(LAWS[-1][1])
+law("Only what a kit says runs first", "names | {'FIRST': ()}", "names")(LAWS[-1][1])
 
 @law("After a person stopped it no reply is asked before one speaks, also while it owes an answer, but for what is asked of it by his hand", 'held.add("@")', "pass")
 def _():
