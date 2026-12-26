@@ -647,6 +647,11 @@ def altered(hand):
   for n in range(8): one = h.begins("write", f"/home/ada/room/part-{n}.md"); h.ends(one, lines=n, gone=1)
   h.rests(); assert "8 files" in h.page and "+28 −8" in h.page and "part-7.md" in h.page and "part-0.md" not in h.page, h.page
   h.press("Changed"); assert "part-0.md" in h.page, h.page
+@law((PARTS, ' or len(near()) > 1', ""))
+def which(hand):
+  """The head says in which session he is as soon as the project has two, also where no side tells it, and the folder gives way first."""
+  h = hand(wide=70); h.rests(); assert "main" not in h.page.split("\n")[0], h.page
+  h.stands("kid", since=h.now - 900); h.knows(); h.rests(); assert "main" in h.page.split("\n")[0], h.page
 
 @law((SIDE, 'if p.line["do"] == "say": aside.said', "if 0: aside.said"), (SIDE, "else wrote + 2", "else began"))
 def at_once(hand):
