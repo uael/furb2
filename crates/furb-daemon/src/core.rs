@@ -48,6 +48,8 @@ pub(crate) enum Happened {
   /// A session heard what came, and gives its Python back.
   Stepped { id: String, body: Option<Box<Body>>, stepped: Box<Stepped> },
   Rested { id: String },
+  /// Its past is played again, and has come so many hundredths far.
+  Opens { id: String, part: usize },
   Came { id: String, came: Came },
   Grows { id: String, name: String, thinks: bool, from: u64, text: String },
   Stuck { id: String, name: String, stuck: Option<Stuck> },
@@ -161,6 +163,8 @@ struct Session {
   leaves: Option<(Whom, String)>,
   /// The lines that came before anybody read its log, when only its first step can do so, as for a copy: until then nobody knows how it stands.
   later: Option<Vec<(Whom, Line)>>,
+  /// How many hundredths of its past have played, while a thread opens it.
+  plays: Option<usize>,
   /// When its second copy was made last, and up to which row.
   spared: (f64, i64),
   shown: String,
@@ -229,7 +233,7 @@ pub(crate) struct Core {
 
 impl Session {
   fn new(info: Info, stand: Stand, top: PathBuf) -> Self {
-    Self { info, top, stand, phase: Phase::Away, inbox: Vec::new(), started: BTreeSet::new(), heard: BTreeSet::new(), faces: BTreeMap::new(), stuck: BTreeMap::new(), unanswered: BTreeSet::new(), commands: Vec::new(), prints: BTreeMap::new(), asks: 0, leaves: None, later: None, spared: (0.0, 0), shown: String::new() }
+    Self { info, top, stand, phase: Phase::Away, inbox: Vec::new(), started: BTreeSet::new(), heard: BTreeSet::new(), faces: BTreeMap::new(), stuck: BTreeMap::new(), unanswered: BTreeSet::new(), commands: Vec::new(), prints: BTreeMap::new(), asks: 0, leaves: None, later: None, plays: None, spared: (0.0, 0), shown: String::new() }
   }
 
   fn stands(&self) -> Stands {
@@ -237,6 +241,8 @@ impl Session {
     let (mut does, mut why) = (stand.does(), String::new());
     if let Phase::Halted { why: halted, .. } | Phase::Apart { why: halted, .. } = &self.phase {
       (does, why) = (Does::Halted, halted.clone());
+    } else if let Some(part) = self.plays {
+      (does, why) = (Does::Opens, format!("{part} %"));
     } else if self.later.is_some() {
       // It was at work, and its log is being read.
       does = Does::Works;
@@ -276,7 +282,10 @@ impl Session {
     match &self.phase {
       Phase::Busy => None,
       Phase::Away => clock,
-      Phase::Ready { since, .. } => Some(clock.map_or(since + STAYS, |clock| clock.min(since + STAYS))),
+      Phase::Ready { since, body } => {
+        let rests = since + if body.as_ref().is_some_and(|body| body.dear()) { 0.0 } else { STAYS };
+        Some(clock.map_or(rests, |clock| clock.min(rests)))
+      }
       Phase::Halted { at, .. } => (!self.inbox.is_empty()).then_some(at + AGAIN),
       Phase::Apart { until, .. } => until.is_finite().then_some(*until),
     }
@@ -390,6 +399,12 @@ impl Core {
       }
       Happened::Line { whom, line } => self.line(&whom, line, now),
       Happened::Stepped { id, body, stepped } => self.stepped(&id, body, *stepped, now),
+      Happened::Opens { id, part } => {
+        if let Some(one) = self.sessions.get_mut(&id) {
+          one.plays = Some(part);
+        }
+        self.show(&id);
+      }
       Happened::Rested { id } => {
         if let Some(one) = self.sessions.get_mut(&id) {
           one.phase = Phase::Away;
@@ -400,13 +415,14 @@ impl Core {
       Happened::Came { id, came } => self.comes(&id, came),
       Happened::Grows { id, name, thinks, from, text } => self.follow(&id, &Told::Grows { session: id.clone(), name, thinks, from, text }),
       Happened::Stuck { id, name, stuck } => {
-        if stuck.is_some() {
-          self.offers(now, OFFERS);
-        }
         if let Some(one) = self.sessions.get_mut(&id) {
-          match stuck {
-            Some(stuck) => drop(one.stuck.insert(name, stuck)),
-            None => drop(one.stuck.remove(&name)),
+          let (is, was) = (stuck.is_some(), match stuck {
+            Some(stuck) => one.stuck.insert(name, stuck),
+            None => one.stuck.remove(&name),
+          });
+          if is != was.is_some() {
+            // A limit was met or is over, so what the accounts said before is old. The next look at the settings asks them.
+            self.offered = 0.0;
           }
         }
         self.show(&id);
@@ -696,6 +712,7 @@ impl Core {
     }
     let Some(one) = self.sessions.get_mut(id) else { return };
     let later = one.later.take();
+    one.plays = None;
     if !stand.kits.is_subset(&one.stand.kits) {
       self.looked = 0.0;
     }

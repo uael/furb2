@@ -1,6 +1,6 @@
 //! One session with no daemon, no socket and a clock that its caller gives, for a proof that plays a year in minutes. It goes through the same steps.
 
-use crate::{site::{Info, Site}, stand::Stand, work::{Body, Came, step}};
+use crate::{site::{Info, Site}, stand::Stand, work::{Body, Came, On, step}};
 use furb_machine::Result;
 use furb_protocol::Place;
 use serde_json::{Value, json};
@@ -24,7 +24,7 @@ impl Solo {
 
   /// Lets it hear one event at a time, and tells the rows that came of it, how it stands and why it could not.
   pub fn hears(&mut self, now: f64, event: Value) -> Value {
-    let (body, stepped) = step(&self.site, &self.info, self.body.take(), self.stand.clone(), vec![Came::new(event)], now);
+    let (body, stepped) = step(On { site: &self.site, info: &self.info, now, again: &|_| {} }, self.body.take(), self.stand.clone(), vec![Came::new(event)]);
     (self.body, self.stand) = (body, stepped.stand);
     json!({"rows": stepped.rows, "stand": self.stand, "why": stepped.halted})
   }

@@ -348,7 +348,7 @@ fn told(did: &Did) -> String {
 fn table(all: &[Stands]) {
   let rows: Vec<[String; 4]> = all.iter().map(|one| {
     let does = match one.does {
-      Does::Halted | Does::Waits => format!("{}: {}", json!(one.does).as_str().unwrap_or_default(), one.why),
+      Does::Halted | Does::Waits | Does::Opens => format!("{}: {}", json!(one.does).as_str().unwrap_or_default(), one.why),
       does => json!(does).as_str().unwrap_or_default().to_owned(),
     };
     [one.name.clone(), does, one.model.clone(), one.folder.display().to_string()]

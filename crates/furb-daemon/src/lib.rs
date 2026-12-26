@@ -206,7 +206,10 @@ impl Shell {
         self.steps.does(&info.id.clone(), first, move || {
           let before = stand.clone();
           // One session whose step breaks furb itself is set aside, and all others go on.
-          let done = catch_unwind(AssertUnwindSafe(|| work::step(&site, &info, body.map(|body| *body), stand, came, now())));
+          let done = catch_unwind(AssertUnwindSafe(|| {
+            let again = |part| say(Happened::Opens { id: info.id.clone(), part });
+            work::step(work::On { site: &site, info: &info, now: now(), again: &again }, body.map(|body| *body), stand, came)
+          }));
           let (body, stepped) = done.unwrap_or_else(|_| (None, Stepped { stand: before, halted: Some("furb itself failed at it".to_owned()), ..Stepped::default() }));
           say(Happened::Stepped { id, body: body.map(Box::new), stepped: Box::new(stepped) });
         });

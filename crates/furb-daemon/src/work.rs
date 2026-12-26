@@ -10,12 +10,14 @@ use furb_machine::{files::{Kind, digest, keep, kept, replace, there}, job, now, 
 use furb_protocol::Row;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::VecDeque, fs, mem, path::{Path, PathBuf}};
+use std::{collections::VecDeque, fs, mem, path::{Path, PathBuf}, time::{Duration, Instant}};
 
 /// The saved memory of a session, beside its log. It is a cache: without it the past is played from its begin.
 const HEAP: Kind = Kind { name: "heap", version: 1 };
 /// So many instructions a play takes about a second. What is worth less is not saved.
 const WORTH: u64 = 1_500_000_000;
+/// A past that plays for longer than this tells how far it is.
+const MOMENT: Duration = Duration::from_millis(300);
 
 /// What came for a session.
 #[derive(Clone, Debug, PartialEq)]
@@ -42,10 +44,27 @@ pub(crate) struct Body {
   born: i64,
   /// The instructions since the memory was saved.
   spent: u64,
+  /// Those of them that were played as it opened.
+  opened: u64,
   /// The time of its last event, which never goes back.
   now: f64,
   /// The version of the settings and the kits that it has.
   version: u64,
+}
+
+impl Body {
+  /// Whether a kill would cost so much that its memory is saved at the next moment in which nothing came, and not only when it rests.
+  pub(crate) fn dear(&self) -> bool { self.spent > self.opened + 4 * WORTH }
+}
+
+/// What a step stands on.
+#[derive(Clone, Copy)]
+pub(crate) struct On<'a> {
+  pub(crate) site: &'a Site,
+  pub(crate) info: &'a Info,
+  pub(crate) now: f64,
+  /// Hears how many hundredths of its past have played, when that takes long.
+  pub(crate) again: &'a dyn Fn(usize),
 }
 
 /// What a step gives.
@@ -71,10 +90,10 @@ pub(crate) struct Stepped {
 }
 
 /// Lets a session hear what came. Without a body it is opened first, and one that has no log is born.
-pub(crate) fn step(site: &Site, info: &Info, body: Option<Body>, stand: Stand, came: Vec<Came>, now: f64) -> (Option<Body>, Stepped) {
+pub(crate) fn step(on: On<'_>, body: Option<Body>, stand: Stand, came: Vec<Came>) -> (Option<Body>, Stepped) {
   let mut gives = Stepped { stand, ..Stepped::default() };
   let mut queue = VecDeque::from(came);
-  match hears((site, info, now), body, &mut gives, &mut queue) {
+  match hears(on, body, &mut gives, &mut queue) {
     Ok(body) => (Some(body), gives),
     Err(why) => {
       gives.halted = Some(why.0);
@@ -84,11 +103,11 @@ pub(crate) fn step(site: &Site, info: &Info, body: Option<Body>, stand: Stand, c
   }
 }
 
-fn hears((site, info, now): (&Site, &Info, f64), body: Option<Body>, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<Body> {
-  let anew = body.is_none();
+fn hears(on: On<'_>, body: Option<Body>, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<Body> {
+  let (On { site, info, now, .. }, anew) = (on, body.is_none());
   let mut body = match body {
     Some(body) => body,
-    None => open((site, info, now), gives, queue)?,
+    None => open(on, gives, queue)?,
   };
   let (mut steps, mut stand, mut taken) = (Vec::<Step>::new(), gives.stand.clone(), Vec::new());
   let mut told = String::new();
@@ -108,7 +127,7 @@ fn hears((site, info, now): (&Site, &Info, f64), body: Option<Body>, gives: &mut
     }
     if came.kind() == "back" {
       commit(&mut body, gives, &mut steps, &stand, &mut taken)?;
-      body = goes_back(site, body, gives, came, now, queue)?;
+      body = goes_back(on, body, gives, came, queue)?;
       stand = gives.stand.clone();
       continue;
     }
@@ -124,7 +143,7 @@ fn hears((site, info, now): (&Site, &Info, f64), body: Option<Body>, gives: &mut
     body.now = now.max(body.now);
     if came.kind() == "born" {
       body.sandbox = fresh(site, &body.log, &came.said)?;
-      (body.born, body.spent) = (row, 0);
+      (body.born, body.spent, body.opened) = (row, 0, 0);
     }
     let heard = if came.kind() == "born" { Ok(Said { me: Value::Null, ..Said::default() }) } else { body.sandbox.step(body.now, row, &heard(&came.said)) };
     let said = match heard {
@@ -137,7 +156,7 @@ fn hears((site, info, now): (&Site, &Info, f64), body: Option<Body>, gives: &mut
         if came.key.as_deref() == Some("blamed") {
           return Err(Fault(format!("it cannot hear {}: {why}", came.kind())));
         }
-        body = opened(site, info, body.log)?;
+        body = opened(on, body.log)?;
         blame(&came, &stand, &why, queue);
         continue;
       }
@@ -162,17 +181,17 @@ fn hears((site, info, now): (&Site, &Info, f64), body: Option<Body>, gives: &mut
 }
 
 /// Takes the session back to before the step of a row. One that cannot be played stays where it is, and says why.
-fn goes_back(site: &Site, body: Body, gives: &mut Stepped, came: Came, now: f64, queue: &mut VecDeque<Came>) -> Result<Body> {
+fn goes_back(on: On<'_>, body: Body, gives: &mut Stepped, came: Came, queue: &mut VecDeque<Came>) -> Result<Body> {
   let (path, row) = (body.log.path().to_owned(), gives.stand.row + 1);
   let to = body.log.entry(came.said.get(1).and_then(Value::as_i64).unwrap_or(0))?.map_or(0, |one| one.cause);
-  match as_it_was(site, Log::open(&path)?, to - 1) {
+  match as_it_was(on, Log::open(&path)?, to - 1) {
     Err(why) => {
       gives.refused.extend(came.key.map(|key| (key, format!("it cannot go back there: {why}"))));
       Ok(body)
     }
     Ok((mut body, mut stand, ends)) => {
-      (stand.row, stand.at) = (row, now);
-      let event = Entry { row, at: now, cause: row, key: came.key, by: None, line: None, said: vec!["back".into(), to.into()] };
+      (stand.row, stand.at) = (row, on.now);
+      let event = Entry { row, at: on.now, cause: row, key: came.key, by: None, line: None, said: vec!["back".into(), to.into()] };
       gives.back = true;
       commit(&mut body, gives, &mut vec![Step { event, calls: Vec::new() }], &stand, &mut Vec::new())?;
       ends.into_iter().rev().for_each(|came| queue.push_front(came));
@@ -313,7 +332,8 @@ fn blame(came: &Came, stand: &Stand, why: &str, queue: &mut VecDeque<Came>) {
 }
 
 /// Opens a session. A log that is gone or damaged comes back from its spare first, and the agent hears so.
-fn open((site, info, now): (&Site, &Info, f64), gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<Body> {
+fn open(on: On<'_>, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<Body> {
+  let On { site, info, .. } = on;
   let folder = site.folder(&info.id);
   fs::create_dir_all(folder.join("tmp")).map_err(Fault::at(&folder))?;
   site.index()?.opens(&info.id)?;
@@ -325,10 +345,10 @@ fn open((site, info, now): (&Site, &Info, f64), gives: &mut Stepped, queue: &mut
   if !folder.join("log").exists() && (known > 0 || site.spare(&info.id).exists()) {
     loses(gives, "it is gone")?;
   }
-  let body = opens((site, info, now), gives, queue).or_else(|why| {
+  let body = opens(on, gives, queue).or_else(|why| {
     let Some(damage) = damage(&folder.join("log")) else { return Err(why) };
     loses(gives, &damage)?;
-    opens((site, info, now), gives, queue)
+    opens(on, gives, queue)
   })?;
   if let Some(Lost { key, row, text }) = Lost::of(&folder) && body.log.holds(&key)?.is_none() {
     for reply in gives.stand.open.iter().filter(|(_, open)| open.kind == "reply").map(|(row, _)| format!("reply{row}")) {
@@ -400,7 +420,8 @@ pub(crate) fn lost(site: &Site, id: &str, known: i64, why: &str) -> Result<()> {
 }
 
 /// Opens the log of a session, or lets it be born.
-fn opens((site, info, now): (&Site, &Info, f64), gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<Body> {
+fn opens(on: On<'_>, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<Body> {
+  let On { site, info, now, .. } = on;
   let log = Log::open(&site.folder(&info.id).join("log"))?;
   let stands = log.stands()?;
   if let Some(stand) = stands.as_deref().and_then(|stands| serde_json::from_str(stands).ok()) {
@@ -409,11 +430,11 @@ fn opens((site, info, now): (&Site, &Info, f64), gives: &mut Stepped, queue: &mu
       gives.todo.extend(log.entry(*row)?);
     }
     gives.commands = log.entry(gives.stand.commands)?.and_then(|one| one.said.get(1).cloned());
-    return opened(site, info, log);
+    return opened(on, log);
   }
   if log.last()? > 0 {
     let last = log.last()?;
-    let (body, stand, _) = as_it_was(site, log, last)?;
+    let (body, stand, _) = as_it_was(on, log, last)?;
     if stands.is_some() {
       // Another build wrote how it stood, in words that this one does not know.
       gives.stand = stand;
@@ -431,7 +452,7 @@ fn opens((site, info, now): (&Site, &Info, f64), gives: &mut Stepped, queue: &mu
   let first = beginning((site, info, now), &log, &mut gives.stand, &[])?;
   let sandbox = fresh(site, &log, &first.first().map_or_default(|born| born.said.clone()))?;
   first.into_iter().rev().for_each(|came| queue.push_front(came));
-  Ok(Body { sandbox, log, born: 1, spent: 0, now: 0.0, version: site.version() })
+  Ok(Body { sandbox, log, born: 1, spent: 0, opened: 0, now: 0.0, version: site.version() })
 }
 
 /// A memory that has heard nothing, of the texts that a row `born` names.
@@ -443,7 +464,8 @@ fn fresh(site: &Site, log: &Log, born: &[Value]) -> Result<Sandbox> {
 }
 
 /// The Python of a log at its last row: its saved memory, then each event since, played again.
-fn opened(site: &Site, info: &Info, log: Log) -> Result<Body> {
+fn opened(on: On<'_>, log: Log) -> Result<Body> {
+  let On { site, info, .. } = on;
   let last = log.last()?;
   let (Some(born), events) = log.past(last)? else { return Err(Fault(format!("{} has no begin", log.path().display()))) };
   let heap = site.folder(&info.id).join("heap");
@@ -458,11 +480,25 @@ fn opened(site: &Site, info: &Info, log: Log) -> Result<Body> {
   let mut body = Body { sandbox: match &saved {
     Some((_, memory)) => site.interpreter.open(&Start { memory: Some(memory), snapshot: &heap, kernel: "", engine: "", chance: born.said.get(4).and_then(Value::as_i64).unwrap_or(0) })?,
     None => fresh(site, &log, &born.said)?,
-  }, log, born: born.row, spent: 0, now: born.at, version: 0 };
-  for event in events.into_iter().filter(|one| one.row > from) {
-    plays(&mut body, event)?;
-  }
+  }, log, born: born.row, spent: 0, opened: 0, now: born.at, version: 0 };
+  again(on, &mut body, events.into_iter().filter(|one| one.row > from).collect(), |_, _| {})?;
   Ok(body)
+}
+
+/// Lets a memory hear a part of its past once more.
+fn again(on: On<'_>, body: &mut Body, events: Vec<Entry>, mut heard: impl FnMut(&Step, &Said)) -> Result<()> {
+  let (begun, many, mut told) = (Instant::now(), events.len(), None);
+  for (n, event) in events.into_iter().enumerate() {
+    let part = n * 100 / many;
+    if told != Some(part) && begun.elapsed() > MOMENT {
+      told = Some(part);
+      (on.again)(part);
+    }
+    let (step, said) = plays(body, event)?;
+    heard(&step, &said);
+  }
+  body.opened = body.spent;
+  Ok(())
 }
 
 /// Lets a memory hear an event of its past once more. It has to say the same.
@@ -478,7 +514,7 @@ fn plays(body: &mut Body, event: Entry) -> Result<(Step, Said)> {
 }
 
 /// The session as it was after a row, worked out from its log alone, and what its open calls came to since.
-fn as_it_was(site: &Site, log: Log, top: i64) -> Result<(Body, Stand, Vec<Came>)> {
+fn as_it_was(on: On<'_>, log: Log, top: i64) -> Result<(Body, Stand, Vec<Came>)> {
   let (Some(born), events) = log.past(top)? else { return Err(Fault("it had not begun by then".to_owned())) };
   let mut stand = Stand::default();
   for span in log.line(top)? {
@@ -489,11 +525,8 @@ fn as_it_was(site: &Site, log: Log, top: i64) -> Result<(Body, Stand, Vec<Came>)
       stand.hears(&Step { event, calls }, &Said::default());
     }
   }
-  let mut body = Body { sandbox: fresh(site, &log, &born.said)?, born: born.row, spent: 0, now: born.at, version: 0, log };
-  for event in events {
-    let (step, said) = plays(&mut body, event)?;
-    stand.hears(&step, &said);
-  }
+  let mut body = Body { sandbox: fresh(on.site, &log, &born.said)?, born: born.row, spent: 0, opened: 0, now: born.at, version: 0, log };
+  again(on, &mut body, events, |step, said| stand.hears(step, said))?;
   // Whoever had to hear something did so then.
   stand.outbox.clear();
   stand.row = body.log.last()?;

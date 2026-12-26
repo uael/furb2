@@ -354,6 +354,8 @@ pub enum Does {
   Works,
   /// What runs outside has to end, or a time has to come, before it goes on.
   Waits,
+  /// Its saved memory is gone, so its past plays again, and [`Stands::why`] says how far it is, as `40 %`. Then it goes on as before.
+  Opens,
   /// A person has to answer it.
   Asks,
   /// Somebody paused it.
