@@ -142,8 +142,8 @@ def said_lines(code):
   return frozenset(n for node in says for n in range(node.lineno, node.end_lineno + 1)), quiet
 @draws("empty")
 def empty(below, a):
-  """Whether what ended did nothing that a person can see: a program that only said words, or only waited, or a control of his whose own row tells it."""
-  if a.kind == "run": return bool(re.fullmatch(r"(if '' in held: )?(stop|pause|resume)\(.*\)", a.code.strip())) and not a.fault
+  """Whether what ended did nothing that a person can see: a program that only said words, or only waited, a control of his whose own row tells it, or a word of a kit to the agent."""
+  if a.kind == "run": return bool(re.fullmatch(r"(if '' in held: )?(stop|pause|resume|tell)\(.*\)", a.code.strip())) and not a.fault
   return not any(map(shown, a.acts)) and not a.fault and (not a.code or said_lines(a.code)[1] or stopped(a)) and not wrong(a)
 
 @draws("programs")

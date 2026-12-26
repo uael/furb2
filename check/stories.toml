@@ -296,7 +296,12 @@ see It is two
 see Read the skills tone and look
 gone You rest
 press Ran echo here
-see asked for what the kit agents told it'''
+see asked for what the kit agents told it
+model say("It is three")
+run tell("pay", "The bill is " + "open", "reply")
+window 1
+see It is three
+gone tell("pay"'''
 grey = '''client window 9 | After a program failed or was stopped, its lines that never ran are grey
 model x = 1\nraise ValueError("bad")\nsay("never")
 open
