@@ -380,8 +380,8 @@ mod system {
     Some(text.lines().filter_map(|line| line.split_once(':')).filter(|(name, _)| names.contains(name)).filter_map(|(_, rest)| rest.trim().strip_suffix(" kB")?.parse::<u64>().ok()).sum::<u64>() << 10)
   }
 
-  /// Whether a process has this variable from its beginning.
-  pub(super) fn bears(id: Pid, mark: &[u8]) -> Option<bool> { Some(fs::read(format!("/proc/{}/environ", id.as_raw_pid())).is_ok_and(|all| all.split(|sign| *sign == 0).any(|word| word == mark))) }
+  /// Whether a process has this variable from its beginning. One of another user gives nothing.
+  pub(super) fn bears(id: Pid, mark: &[u8]) -> Option<bool> { Some(fs::read(format!("/proc/{}/environ", id.as_raw_pid())).ok()?.split(|sign| *sign == 0).any(|word| word == mark)) }
 
   /// Whether it has this variable, which no process hides here.
   pub(super) fn may_bear(id: Pid, mark: &[u8]) -> bool { bears(id, mark) == Some(true) }
