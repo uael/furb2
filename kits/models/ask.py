@@ -335,7 +335,8 @@ def models():
   for one in work: one.join(max(0, until - time.time()))
   able = [name for name in sorted(told, key=lambda name: services.index(named(name)[0])) if told[name]["by"]]
   first = claude.first() if any(named(name)[0] == "claude" for name in able) else next((name for name in able if named(name)[0] in ("codex", "local")), None)
-  say(first=first, models=told, accounts=sorted(rows, key=lambda row: services.index(row["of"])), services={"claude": "claude.ai", "codex": "chatgpt.com", **{name: page for name, (_, _, page) in openai.SERVICES.items()}})
+  cheap = "haiku" if "haiku" in able else min((name for name in able if name.startswith("codex/")), key=lambda name: (listed("codex").get(name[6:]) or {}).get("price") or [9e9], default=first)
+  say(first=first, names={"cheap": cheap} if cheap else {}, models=told, accounts=sorted(rows, key=lambda row: services.index(row["of"])))
 
 
 def login(service, name=""):

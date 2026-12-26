@@ -1,6 +1,6 @@
 # A program that asks a model
 
-A kit whose `kit.toml` has a `[provider]` asks models for every agent. `kits/models` is the one that furb brings: Claude, ChatGPT, and each service that speaks as OpenAI does. `kits/scripted` is the smallest one and costs nothing, so a proof uses it.
+A kit whose `kit.toml` has a `[provider]` asks models for every agent. `kits/models` is the one that furb brings, and `kits/scripted` the smallest one: it costs nothing, so a proof uses it.
 
 ```toml
 [provider]
@@ -41,7 +41,7 @@ The classes: `cut` (the maker left in the middle: what ran, ran, and the agent i
 What the host holds:
 
 1. **`done` ends the reply, and not the end of the process.** It can live on for some minutes to keep the cache warm. Leave it and its folder alone: it ends by itself, and at once when the next reply of the agent begins. When the agent is paused or its session ends, stop it as in 4: nobody pays for a past that rests.
-2. **A process that is gone with no `done`** (a kill, a new start of the machine): with no `text` in `out` begin it again in the same folder, else take it as `cut: the program stopped`.
+2. **A process that is gone with no `done`:** with no `text` in `out` begin it again in the same folder, else take it as `cut: the program stopped`.
 3. **When the model or a setting of the kit changes before the first `text`,** stop it and begin another one in a new folder. So a person who takes another model or signs in ends each wait.
 4. **A stop** is SIGTERM to its group, and SIGKILL two seconds later.
 
@@ -54,12 +54,12 @@ Between two rows `turn` all rows `program ..` are the words of the model, joined
 `ask.py models` reads `{"settings": {..}}` from stdin and prints one object, within seconds, also with no network:
 
 ```json
-{"first": "opus/high",
+{"first": "opus/high", "names": {"cheap": "haiku"},
  "models": {"opus": {"efforts": ["low", "high"], "reads": 1000000, "by": "second", "why": null}},
  "accounts": [{"name": "second", "of": "claude", "who": "ada@example.com", "why": "at its weekly limit", "until": 1766700000, "limits": {"week": [1, 1766700000]}}]}
 ```
 
-`by` is the account that would answer now, else null and `why`. The accounts of a service stand in the order in which they serve. `first` is the model of a person who chose none. `services` maps each service that he can sign in to by a key to the page where he makes one.
+`by` is the account that would answer now, else null and `why`. The accounts of a service stand in the order in which they serve. `first` is the model of a person who chose none, and `names` says which one a word means while no setting does.
 
 ## Sign in
 
