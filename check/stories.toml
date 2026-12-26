@@ -1677,7 +1677,7 @@ wait 62
 type a
 raw (?s)a=T[^\x1b]*i=(\d+).*a=d,d=I,i=\1,q=2\x1b\\(?!\x1b_Ga=T)'''
 twenty = '''daemon window 9 | While twenty agents work and compact, what he types shows at once and what he says is answered as with one
-file ../m/model.py import random\ndef reply(ask):\n  words = [text for name, text in ask["history"] if name[:1] == "@"]\n  if not any("work" in one for one in words):\n    yield "say(%r)" % ("heard: " + words[-1]) + chr(10)\n    return\n  yield random.uniform(.5, 2)\n  for name, text in ask["history"]:\n    if name[:3] == "ask" and "is cut now" in text:\n      yield 'answer({"keep": [], "text": "The work goes on"}, %r)' % name + chr(10)\n      return\n  n, w = random.randrange(10**6), ' '.join(''.join(random.choices('abcdefghij', k=6)) for _ in range(8))\n  for line in (f"a = bash('seq {n} {n + 2000}; sleep 0.{n % 9}', show=span(1, 900))", "await a", f"n{n} = [str(x) * 9 for x in range(20000)]", f"say('Round {w} is over')", f"print('more', '{w}')"):\n    yield line + chr(10)\n    yield random.uniform(.05, .3)\n
+file ../m/model.py import random\ndef reply(ask):\n  words = [text for name, text in ask["history"] if name[:1] == "@"]\n  if not any("work" in one for one in words):\n    yield "say(%r)" % ("heard: " + words[-1]) + chr(10)\n    return\n  yield random.uniform(.5, 2)\n  for name, text in ask["history"]:\n    if name[:3] == "ask" and "is cut now" in text:\n      yield 'answer({"keep": [], "text": "The work goes on"}, %r)' % name + chr(10) + "print(1)" + chr(10)\n      return\n  n, w = random.randrange(10**6), ' '.join(''.join(random.choices('abcdefghij', k=6)) for _ in range(8))\n  for line in (f"a = bash('seq {n} {n + 2000}; sleep 0.{n % 9}', show=span(1, 900))", "await a", f"n{n} = [str(x) * 9 for x in range(20000)]", f"say('Round {w} is over')", f"print('more', '{w}')"):\n    yield line + chr(10)\n    yield random.uniform(.05, .3)\n
 do {"do": "set", "name": "kits.compact.limit", "value": 30000, "place": "person"}
 open 120x40
 type Hello
@@ -1700,7 +1700,7 @@ type third
 see/1 third
 key enter
 see/3 heard: third
-$ for n in $(seq 20); do furb log a$n --last 5 | cut -c 1-150; done'''
+holds/2 test $(furb sessions | grep -c works) -ge 15'''
 at-once = '''daemon year 9 | What he says goes to his agent at once, also while a slow disk reads the past of others'''
 opens = '''daemon real 9 | A session of usual size answers within a second after he opens it
 say Hello
