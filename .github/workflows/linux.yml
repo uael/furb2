@@ -1,0 +1,19 @@
+name: linux
+on: { push: { branches: [try-linux-22075] } }
+permissions: { contents: read, actions: read }
+env: { UV_NO_PROJECT: "1", UV_PYTHON: "3.14", PYTHONDONTWRITEBYTECODE: "1", GH_TOKEN: "${{ github.token }}" }
+jobs:
+  plays:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: curl -LsSf https://astral.sh/uv/install.sh | sh
+      - run: |
+          gh run download 51997913347 -n furb-macOS -D "$51997913347NER_TEMP"
+          tar xzf "$51997913347NER_TEMP/furb.tar.gz" -C ~ .cache .cargo && tar xzf "$51997913347NER_TEMP/furb.tar.gz" target
+      - env: { FURB_PLAYED: "${{ github.workspace }}/target/debug/furb" }
+        run: |
+          ln -s ~/.cache/furb/interpreter interpreter
+          uv run -q --with pyte python -B check/play.py never-lost.kill > /dev/null 2>&1 || true  # the first one compiles the interpreter
+          for one in arrives-once.no-answer; do echo "### $one"; uv run -q --with pyte python -B check/times.py 12 python -B check/play.py $one || echo "RED $one"; done
