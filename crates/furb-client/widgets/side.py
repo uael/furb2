@@ -230,10 +230,10 @@ def _(below, wide):
   return column("", head, *rows, text(icon("more") if under else ("↑ ", "faint aside"), (f"{under or aside.file} more", "faint"), on="changed") if under or aside.file else None)
 @press("changed", tip=lambda path: f"{homed(opened(path))}   click to open it" if path else "click to fold them" if aside.files else "click to show each file")
 def _(path):
-  if path: do("open", path)
+  if path: presses(f"file {path}")
   else: aside.files, aside.file = not aside.files, 0
 @menu("changed")
-def _(path): return [("open it", lambda: do("open", path)), ("name it in the message", lambda: one("Input").type("type", f"@{inside(path)} ")), ("copy its path", lambda: copy(path))] if path else []
+def _(path): return [("open it", lambda: presses(f"file {path}")), ("name it in the message", lambda: one("Input").type("type", f"@{inside(path)} ")), ("copy its path", lambda: copy(path))] if path else []
 @draws("accounts")
 def _(below, wide):
   """What each account has left, by the limit that comes first."""

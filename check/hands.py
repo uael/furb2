@@ -616,6 +616,20 @@ def edited(hand):
   h.types("silent"); h.rests(); assert "all of these four words" in h.page, h.page
   h.key("esc"); h.types("recap"); h.key("tab"); h.types("noon"); h.key("enter"); h.rests(); assert "['recap']('noon')" in json.dumps(h.said), (h.said, h.page)
 
+def high(node):
+  """How many rows a tree of widgets takes, before a narrow window breaks them. What floats takes none."""
+  match node:
+    case "" | ["t", *_]: return 1
+    case ["c", _, those]: return sum(map(high, those))
+    case ["r", _, those]: return max(map(high, those), default=0)
+    case ["b", _, one]: return high(one)
+  return 0
+@law((PARTS, 'column(*(told_ or [""]), *floats)', 'column(*told_, *floats) if told_ or floats else ""'))
+def rests_under(hand):
+  """A menu over a whole page moves no row of it."""
+  h = hand(wide=70); h.says("It stands"); h.types("/context"); h.key("enter"); h.rests()
+  was = high(h.tree); h.step(["menu", "", 5, 5]); assert "Copy the last answer" in h.page and high(h.tree) == was > 2, (high(h.tree), was, h.page)
+
 @law((WINDOW, 'if v.type(name, said) is not False or v.name == "Input": return', 'v.type(name, said); return'))
 def menus(hand):
   """A letter that he types while a menu stands goes into his draft."""
