@@ -19,6 +19,7 @@ struct Line {
   came: Condvar,
 }
 
+#[derive(Clone)]
 pub(crate) struct Pool(Arc<Line>);
 
 impl Pool {

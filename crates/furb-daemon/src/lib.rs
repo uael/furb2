@@ -10,6 +10,7 @@ use crate::{core::{Act, Core, Happened, Whom}, faces::Mouth, pool::Pool, site::S
 use furb_machine::{Fault, Result, end_holder, files::there, held, job, now, opens_many, sign, zone};
 use furb_protocol::{Hello, Place, Told, What};
 use rustix::process::setsid;
+use serde_json::json;
 use std::{collections::BTreeMap, env, fs, os::unix::{fs::{MetadataExt as _, PermissionsExt as _}, net::UnixListener}, panic::{AssertUnwindSafe, catch_unwind}, sync::{Arc, mpsc::{self, RecvTimeoutError, Sender}}, thread, time::Duration};
 
 mod before;
@@ -92,7 +93,7 @@ pub fn serve(place: Place) -> Result<()> {
     }
   })?;
   let cores = thread::available_parallelism().map_or(4, usize::from);
-  let shell = Shell { site, says, steps: Pool::new("step", (cores / 2).max(2), 2)?, reads: Pool::new("look", 4, 0)?, asks: Pool::new("ask", 8, 2)?, spares: Pool::new("spare", 1, 0)?, logins: Arc::default() };
+  let shell = Shell { site, says, steps: Pool::new("step", (cores / 2).max(2), 2)?, reads: Pool::new("look", 4, 0)?, asks: Pool::new("ask", 8, 2)?, spares: Pool::new("spare", 1, 0)?, stops: Pool::new("stop", 1, 0)?, logins: Arc::default() };
   let (mut mouths, mut newer) = (BTreeMap::<u64, Mouth>::new(), None);
   loop {
     for act in core.acts() {
@@ -111,7 +112,10 @@ pub fn serve(place: Place) -> Result<()> {
           }
         }
         Act::End => return Ok(()),
-        act => shell.does(act)?,
+        // One that finds no room on the disk, or no thread, fails alone.
+        act => if let Err(why) = shell.does(act) {
+          shell.site.tells(format!("One thing failed that furb had to do, and all else goes on: {why}"));
+        },
       }
     }
     // Nobody can reach a daemon whose home was deleted. The supervisor of each command ends it by the same sign.
@@ -186,6 +190,8 @@ struct Shell {
   asks: Pool,
   /// Second copies, one after the other.
   spares: Pool,
+  /// Stops and pauses, in their order. They wait for the disk, and for a reply that begins anew.
+  stops: Pool,
   logins: Arc<login::Logins>,
 }
 
@@ -228,8 +234,17 @@ impl Shell {
           say(Happened::Rested { id: info.id });
         });
       }
-      Act::Start { info, row, model } => jobs::Job { site, info, row, model, says: self.says.clone() }.start()?,
-      Act::Stop { id, name, anew } => jobs::stop(&site, &id, &name, anew.as_deref())?,
+      Act::Start { info, name, model } => {
+        let (id, call) = (info.id.clone(), name.clone());
+        if let Err(why) = (jobs::Job { site, info, name, model, says: self.says.clone() }).start() {
+          say(Happened::Came { id, came: work::Came::new(json!(["done", call, null, format!("it could not begin: {why}")])) });
+        }
+      }
+      Act::Stop { id, name, anew } => self.stops.does(&id.clone(), true, move || {
+        if let Err(why) = jobs::stop(&site, &id, &name, anew.as_deref()) {
+          site.tells(format!("{name} could not be stopped: {why}"));
+        }
+      }),
       Act::Remove { info, whom, key } => drop(thread::Builder::new().name("remove".to_owned()).spawn(move || {
         say(Happened::Answered { whom, told: match site.remove(&info) {
           Ok(()) => Told::Kept { key, row: 0 },
@@ -237,9 +252,14 @@ impl Shell {
         } });
       })?),
       Act::Hold { id, name, on } => {
-        let folder = jobs::place(&site, &id, &name);
-        job::hold(&folder, on)?;
-        self.steps.does(&id, true, move || job::settle(&folder));
+        let steps = self.steps.clone();
+        self.stops.does(&id.clone(), true, move || {
+          let folder = jobs::place(&site, &id, &name);
+          match job::hold(&folder, on) {
+            Ok(()) => steps.does(&id, true, move || job::settle(&folder)),
+            Err(why) => site.tells(format!("{name} could not be paused or resumed: {why}")),
+          }
+        });
       }
       Act::Begin { whom, key, mut info, copy } => {
         self.steps.does(&info.id.clone(), true, move || {

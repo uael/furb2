@@ -2,7 +2,7 @@
 
 use crate::{core::Happened, site::{Info, Site}, work::Came};
 use compio::{runtime::Runtime, time::sleep};
-use furb_log::{Entry, Log, Result};
+use furb_log::{Entry, Log, Result, row_of};
 use furb_machine::{Fault, files::{self, there}, job::{self, End, How, Output, Spec, Supervisor, Tail}};
 use furb_protocol::{Stuck, Told};
 use futures_util::{FutureExt as _, pin_mut, select};
@@ -13,7 +13,7 @@ use std::{collections::BTreeSet, fs, io, mem, path::{Path, PathBuf}, sync::{Arc,
 pub(crate) struct Job {
   pub(crate) site: Arc<Site>,
   pub(crate) info: Info,
-  pub(crate) row: i64,
+  pub(crate) name: String,
   /// The model that a reply asks when its program has not begun.
   pub(crate) model: String,
   pub(crate) says: Sender<Happened>,
@@ -64,26 +64,26 @@ impl Job {
   fn tell(&self, happened: Happened) { drop(self.says.send(happened)); }
 
   fn run(&self) {
-    let entry = Log::reads(&self.site.folder(&self.info.id).join("log")).and_then(|log| Ok((log.entry(self.row)?.ok_or_else(|| Fault(format!("no row {}", self.row)))?, log)));
-    let (name, got) = match entry {
-      // The row that it is about names it, so that the call ends.
-      Err(why) => (String::new(), Err(why)),
-      Ok((entry, log)) => (entry.name(), match entry.kind() {
-        "bash" => self.bash(&entry),
-        "read" => self.read(&entry),
-        "write" => self.write(&entry),
-        "reply" => match self.reply(&entry, &log) {
-          Ok(None) => return,
-          got => got.map(|got| got.map_or(Value::Null, |(used, why)| json!([used, why]))),
-        },
-        kind => Err(Fault(format!("nothing here knows the call {kind}"))),
-      }),
-    };
-    self.say(match got {
-      Ok(Value::Array(both)) if name.starts_with("reply") => json!(["done", name, both.first(), both.get(1)]),
-      Ok(value) => json!(["done", name, value, null]),
+    let name = &self.name;
+    self.say(match self.does() {
+      Ok(None) => return,
+      Ok(Some(Value::Array(both))) if name.starts_with("reply") => json!(["done", name, both.first(), both.get(1)]),
+      Ok(Some(value)) => json!(["done", name, value, null]),
       Err(why) => json!(["done", name, null, why.0]),
     });
+  }
+
+  /// What it came to. A reply that nobody can answer yet gives nothing.
+  fn does(&self) -> Result<Option<Value>> {
+    let log = Log::reads(&self.site.folder(&self.info.id).join("log"))?;
+    let call = row_of(&self.name).map(|row| log.entry(row)).transpose()?.flatten().ok_or_else(|| Fault(format!("its log holds no {}", self.name)))?;
+    match call.kind() {
+      "bash" => self.bash(&call).map(Some),
+      "read" => self.read(&call).map(Some),
+      "write" => self.write(&call).map(Some),
+      "reply" => Ok(self.reply(&call, &log)?.map(|(used, why)| json!([used, why]))),
+      kind => Err(Fault(format!("nothing here knows the call {kind}"))),
+    }
   }
 
   fn bash(&self, call: &Entry) -> Result<Value> {
@@ -162,8 +162,11 @@ impl Job {
     job::make(folder, &spec, &[("ask.json", &serde_json::to_vec(&ask)?)]).map_err(Fault::at(folder))
   }
 
-  /// Whether a program of a kit answers for a model. When none does the reply waits, and says for what.
-  fn answered(&self, name: &str, model: &str) -> bool {
+  /// Whether a reply can go on: its program has begun, or a stop made its folder, or a program of a kit answers for the model. Else it waits, and says for what.
+  fn answered(&self, folder: &Path, name: &str, model: &str) -> bool {
+    if folder.exists() {
+      return true;
+    }
     let first = if model.is_empty() { self.site.offers().first } else { String::new() };
     let why = if model.is_empty() {
       "No model yet: /login signs in, and /kits turns on what asks one".to_owned()
@@ -176,7 +179,7 @@ impl Job {
     if !first.is_empty() {
       self.say(json!(["set", format!("me.model = {}", json!(first))]));
     }
-    false
+    folder.exists()
   }
 
   /// Asks a model by the program of a kit, which writes one JSON object to a line. `kits/PROVIDER.md` says what they hold. It gives what that used, and why
@@ -184,7 +187,7 @@ impl Job {
   fn reply(&self, call: &Entry, log: &Log) -> Result<Option<(Value, Value)>> {
     let (name, mut model, mut tries) = (call.name(), self.model.clone(), 0);
     let folder = place(&self.site, &self.info.id, &name);
-    if !folder.exists() && !self.answered(&name, &model) {
+    if !self.answered(&folder, &name, &model) {
       return Ok(None);
     }
     self.asks(call, log, &folder, &model)?;
@@ -211,11 +214,12 @@ impl Job {
       tries += usize::from(anew.is_none());
       model = anew.unwrap_or(model);
       job::clear(&folder).map_err(Fault::at(&folder))?;
-      if !self.answered(&name, &model) {
+      // Now a stop makes the folder itself. It waits for no provider, and one can take 20 s.
+      drop(alone);
+      if !self.answered(&folder, &name, &model) {
         return Ok(None);
       }
       self.asks(call, log, &folder, &model)?;
-      drop(alone);
       self.tell(Happened::Stuck { id: self.info.id.clone(), name: name.clone(), stuck: None });
     }
   }

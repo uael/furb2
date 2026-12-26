@@ -144,6 +144,9 @@ fn form(kind: &str) -> Value {
 }
 
 impl Stand {
+  /// The row of an open call by its name. Another text with that number in it is none: it would become a path.
+  pub(crate) fn named(&self, name: &str) -> Option<i64> { row_of(name).filter(|row| self.open.get(row).is_some_and(|open| name == format!("{}{row}", open.kind))) }
+
   /// Takes in one step.
   pub(crate) fn hears(&mut self, step: &Step, said: &Said) {
     let was = self.does();
@@ -164,12 +167,12 @@ impl Stand {
       }
       "say" if event.said.len() > 3 => self.asked.extend(event.key.clone().map(|key| (event.text(1).to_owned(), key))),
       "wrote" => {
-        if let Some(open) = row_of(event.text(1)).and_then(|row| self.open.get_mut(&row)) {
+        if let Some(open) = self.named(event.text(1)).and_then(|row| self.open.get_mut(&row)) {
           open.began = true;
         }
       }
       "done" => {
-        if let Some(open) = row_of(event.text(1)).and_then(|row| self.open.remove(&row)) {
+        if let Some(open) = self.named(event.text(1)).and_then(|row| self.open.remove(&row)) {
           match open.kind.as_str() {
             "reply" => self.costs(event.said.get(2)),
             "bash" if event.said.get(3).is_none_or(Value::is_null) => self.takes(open.text, event.at - open.since),

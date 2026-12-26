@@ -94,7 +94,7 @@ pub(crate) enum Act {
   First { id: String, opens: bool },
   Rest { info: Info, stand: Stand, body: Box<Body> },
   /// Begins the call of a row, or goes on with it.
-  Start { info: Info, row: i64, model: String },
+  Start { info: Info, name: String, model: String },
   /// Stops a call. A reply that names a model for `anew` begins again with that.
   Stop { id: String, name: String, anew: Option<String> },
   Hold { id: String, name: String, on: bool },
@@ -936,7 +936,7 @@ impl Core {
         }
       } else if open.kind != "ask" {
         one.stuck.remove(&name);
-        self.acts.push(Act::Start { info: one.info.clone(), row, model });
+        self.acts.push(Act::Start { info: one.info.clone(), name, model });
       } else if !open.asks_people() && open.to != one.info.name {
         let (from, kind) = (one.info.name.clone(), open.form.get("type").and_then(Value::as_str).unwrap_or("str").to_owned());
         match self.named(id, &open.to) {
@@ -1030,9 +1030,9 @@ impl Core {
       }
       return;
     }
-    let Some(open) = row_of(name).and_then(|row| one.stand.open.get(&row)).filter(|open| name.starts_with(&open.kind)).cloned() else { return };
+    let Some((row, open)) = one.stand.named(name).and_then(|row| Some((row, one.stand.open.get(&row)?.clone()))) else { return };
     if kind != "stop" && !one.started.contains(name) {
-      if let Some(open) = row_of(name).and_then(|row| one.stand.open.get_mut(&row)) {
+      if let Some(open) = one.stand.open.get_mut(&row) {
         open.waits = kind == "pause";
       }
       self.acts.push(Act::Hold { id: id.to_owned(), name: name.to_owned(), on: kind == "pause" });
@@ -1181,7 +1181,7 @@ impl Core {
       What::Run { code } => self.speaks(&own()?, whom, key, full, json!(["run", format!("# {who}\n{code}")]), false, true),
       What::Answer { name, value, refused } => {
         let id = own()?;
-        let open = self.sessions.get(&id).and_then(|one| one.stand.open.get(&row_of(&name)?));
+        let open = self.sessions.get(&id).and_then(|one| one.stand.open.get(&one.stand.named(&name)?));
         // One that is over goes on to the log, which knows whether this answer ended it.
         if !name.starts_with("ask") || !open.is_none_or(Open::asks_people) {
           return Err(format!("{name} is no question to people"));
