@@ -479,7 +479,7 @@ type Go
 key enter
 see/9 No reply from a since
 see asked again at
-gone/40 asked again at'''
+see/40 It goes on after'''
 
 [work-in-sight]
 parts = '''tasks window 4 | While long work goes on he sees which parts are done, in work and left, each subject in one row'''
@@ -1763,6 +1763,7 @@ run await start_agent("two")
 do {"do": "run", "in": "two", "code": "await bash('echo x > $TMPDIR/left')\nsay('kept words')"}
 holds ls ../h/sessions/*/tmp/left
 holds/60 ! furb sessions | grep two
+holds/40 ! lsof ../h/sessions/$(sqlite3 ../h/index "select id from session where name = 'two'")/log
 $ sqlite3 ../h/index "update session set stand = json_set(stand, '$.at', 1.0) where name = 'two'"
 kill daemon
 holds/40 ! ls ../h/sessions/*/tmp/left
@@ -2332,7 +2333,7 @@ $ PYTHONPATH=check uv run -q --no-project -p 3.14 python -B kits/compact/check.p
 see holds No key goes into what it keeps'''
 windows = '''daemon count 9 | On Windows furb says that it does not run there, and names the way that works
 $ cat README.md
-see on Windows in WSL'''
+see on Windows through WSL'''
 
 [looks-inside]
 names = '''reader window 9 | A name in a program tells under the pointer its type, what it holds and who bound it, never a key, and a press opens its parts'''
