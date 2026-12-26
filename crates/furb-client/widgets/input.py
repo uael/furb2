@@ -283,7 +283,7 @@ def listed(below):
     on_ = n == at
     o = {"fill": "mark" if on_ else "", "on": f"take {name}" + f" {about}" * (about[:11] == "session of ")}
     if kind := sort(about):
-      told_ = f"{about}, {HOW.get((stands.get(id_[0]) or {}).get('does'), 'idle')}" if kind == "agent" and id_ else ""
+      told_ = f"{about}, {HOW.get(does(stands[id_[0]]) if id_[0] in stands else '', 'idle')}" if kind == "agent" and id_ else ""
       return row(text("  ", icon(kind), w=4), text(*named(tailed(name, room_ - 4 - len(told_)), kind, low, on_, sign=False), grow=True, cut=True), text((told_, "" if on_ else "dim"), w=len(told_)), text(" ", w=2), **o)
     look_, key_ = "rose " * (sign == "$") + "bold" * on_, (key_for(name) or (command_of(name) or {}).get("kit", "furb") * bool(low)) if sign == "/" else ""
     return row(text(" ", w=2), text((sign, look_), *lettered(tailed(name, wide - 2 - len(sign)), low, look_, look_), w=wide - 2, cut=True), text(" ", w=2), text((says(about), "" if on_ else "dim"), grow=True, cut=True), *[text((f"  {key_}", "" if on_ else "faint"), w=len(key_) + 2)] * bool(key_), text(" ", w=2), **o)

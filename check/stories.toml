@@ -716,6 +716,23 @@ see b: at its
 size 70x42
 see furb asks again by itself at
 see b: at its'''
+held-together = '''client window 9 | What stops several agents stands once over his input, with whom, since when and why, and one press leads all of them to another model, with which they go on at once
+model waits the limit is reached\npause 60\nsay("too late")
+model waits the limit is reached\npause 60\nsay("too late")
+open 140x42
+send Go
+see/20 the limit is reached
+begin kid
+in kid: say Hello
+window 1
+see/20 kid, main cannot go on since
+press another model for all
+see Another model for 2 sessions
+press echo
+see/20 It went on after
+gone cannot go on
+press kid
+see/20 It went on after'''
 sign-in = '''providers window 9 | When a sign-in ends in the work he reads what to do as a word that he presses, and once it goes on only what had held it, above the answer
 try home "a=$(printf 'status 401 OAuth token has expired\nstatus 401 OAuth token has expired\nstatus 401 OAuth token has expired\ntext say("I am here")')"
 open 140x42

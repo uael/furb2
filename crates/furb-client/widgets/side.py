@@ -39,7 +39,7 @@ def places():
   return dict(sorted(got.items(), key=lambda one_: (one_[0] == one_[1][0]["project"], -max(s.get("born", 0) for s in one_[1]))))
 def ranked(s):
   """Where it stands in a list: what he pinned first, then what asks him, then what works, then the newest."""
-  return s["id"] not in (me.notes.get("pins") or []), {"asks": 0, "halted": 0, "works": 1, "opens": 1, "waits": 1}.get(s["does"], 2), -s.get("last", 0)
+  return s["id"] not in (me.notes.get("pins") or []), 0 if needs(s) else {"works": 1, "opens": 1, "waits": 1}.get(s["does"], 2), -s.get("last", 0)
 def unread(s):
   """Whether it said something that he has not seen, in a session that he began or where he looked before."""
   said = s.get("said") or {}
@@ -53,11 +53,19 @@ def does(s):
   """What it does, as he sees it: one to which he just wrote works from that key on, and one between two replies has not stopped."""
   for p in sent.values():
     if p.line["do"] == "say": aside.said[p.line.get("in") or view.id] = p.at
+  if cannot(s): return "halted"
   began, wrote = s.get("since") or 0, aside.said.get(s["id"], 0)
   at = began if began > wrote else wrote + 2
   if s["does"] != "rests" or me.now - at >= 1 or not s.get("first"): return s["does"]
   again(1 - me.now + at); return "works"
-def needs(s): return s["does"] in ("asks", "halted")
+TURN = "as many agents work as the settings allow"  # they wait for one another, and each goes on by itself
+def cannot(s):
+  """Whether it cannot go on: furb itself failed at it, or no reply comes for a reason that stood longer than a moment."""
+  if s["does"] != "works" or s.get("why") in (None, "", TURN): return s["does"] == "halted"
+  wait = 4 + s.get("last", 0) - me.now
+  if wait > 0: again(wait)
+  return wait <= 0
+def needs(s): return s["does"] == "asks" or cannot(s)
 def busy(s): return does(s) in ("works", "opens", "waits")
 def sign(s):
   """How a session stands, as one sign. That of the one in view turns, and any other holds still: ten that turn are nothing to read beside."""
@@ -70,7 +78,7 @@ def sign(s):
 def doing(s):
   """What a session does, in a few words."""
   if s["does"] == "opens": return f"opens {s.get('why', '')}"
-  return short(unmarked(s.get("question") or ""), 60) if s["does"] == "asks" else s["does"] if s["does"] in ("paused", "ended") else short(bared(s.get("why", "")), 60) if s["does"] in ("halted", "waits") else ""
+  return short(unmarked(s.get("question") or ""), 60) if s["does"] == "asks" else s["does"] if s["does"] in ("paused", "ended") else short(bared(s.get("why", "")), 60) if cannot(s) or s["does"] == "waits" else ""
 QUIET = 1200  # seconds with no row, from which on what works has a mark
 def since(s): return f"quiet {seconds(me.now - s['last'])}" if s["does"] in ("works", "waits") and me.now - s.get("last", me.now) > setting("quiet", QUIET) else "" if not s.get("since") or s["does"] == "opens" else seconds(int(me.now - s["since"])) if s["does"] in ("works", "waits", "asks") and me.now - s["since"] < 86400 else clock(s["since"])
 def aged(s):
@@ -82,8 +90,9 @@ def aged(s):
 def counted(those):
   """How many ask him, work and are held, for the head of a list. One that waits for its own command works, since he has nothing to do there."""
   some = lambda *of: sum(s["does"] in of for s in those)
-  asks_, new, work_, held_ = some("asks"), sum(map(unread, those)), some("works", "opens", "waits"), some("paused", "halted")
-  return [(f"  {asks_} ask{'s' * (asks_ == 1)} you" * bool(asks_), "warn"), (f"  {new} unread" * bool(new), "accent"), *([("  ", ""), *shine(f"{work_} working")] if work_ else []), (f"  {held_} paused" * bool(held_), "warn")]
+  asks_, new, stuck_, held_ = some("asks"), sum(map(unread, those)), sum(map(cannot, those)), some("paused")
+  work_ = some("works", "opens", "waits", "halted") - stuck_
+  return [(f"  {asks_} ask{'s' * (asks_ == 1)} you" * bool(asks_), "warn"), (f"  {stuck_} stuck" * bool(stuck_), "warn"), (f"  {new} unread" * bool(new), "accent"), *([("  ", ""), *shine(f"{work_} working")] if work_ else []), (f"  {held_} paused" * bool(held_), "warn")]
 draws("session", "elsewhere", "model")(lambda below, *x: [])  # kits put theirs into these lists
 
 # The list of them.

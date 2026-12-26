@@ -342,7 +342,7 @@ def empty(below, a):
 
 @draws("programs")
 def ran(below, those):
-  """A stretch of work with no words to him between its steps: one row, and a press opens it to each of them."""
+  """A stretch of work with no words to him between its steps: one row, and a press opens it to each of them. those holds each Act of it, and each Said that stands between them."""
   acts_ = [a for a in those if isinstance(a, Act)]
   if len(those) == 1 and not acts_: return show(those[0].sort, those[0])
   if len(those) == 1 or acts_ and unwritten(acts_[-1]): acts_[-1].times = len(acts_); return show("program", acts_[-1])
@@ -546,10 +546,13 @@ def unsaid(a, texts_):
   had = [s.text for s in a.talk.log if isinstance(s, Said) and s.by == a.name]
   begins_ = lambda said: re.split("…", said)[0].strip()[:60]
   return [t for n, t in enumerate(texts_) if t[3] != "waits" and not (any(begins_(t[2]) in s for s in had) if begins_(t[2]) else n < len(had))]
+def reasons(why):
+  """Why no reply comes, as pieces, in which each command that he can give is a press."""
+  return [(part_, "accent", f"orders {part_}") if n % 2 else (part_, "dim") for n, part_ in enumerate(re.split(r"(?<![^\s])(/[a-z_]+(?: [\w.-]*[\w-])*)(?=[.,;:]?(?:\s|$))", why)) if part_]
 def held_up(stuck, all_=True):
   """Why no reply comes: first whether it goes on by itself and when, or that he has to act, then what he can press for that, and at last the reason, which is long."""
   until, why = stuck.get("until"), short(stuck["why"], 600)
-  parts_ = [(part_, "accent", f"orders {part_}") if n % 2 else (part_, "dim") for n, part_ in enumerate(re.split(r"(?<![^\s])(/[a-z_]+(?: [\w.-]*[\w-])*)(?=[.,;:]?(?:\s|$))", why)) if part_]
+  parts_ = reasons(why)
   first = f"furb asks again by itself {f'at {clock(until)}' if until - me.now >= 60 else f'in {seconds(max(1, int(until - me.now)))}'}, and nothing is lost" if until else "It waits for you" if len(parts_) > 1 or parts_[0][2:] else ""
   if not all_: return [(first or short(why, 60), "dim")]
   return [(first + (". " if until else ": ") * bool(first), "warn"), *parts_] if first else [(why, "warn")]

@@ -9,7 +9,7 @@ import ast, builtins, dis, functools, itertools, json, os, pathlib, re, sys, tim
 
 ROOT = pathlib.Path(os.environ.get("STILL") or pathlib.Path(__file__).resolve().parents[1])
 WIDGETS = "crates/furb-client/widgets"
-INPUT, VIEWS, PARTS, WINDOW, WORK, SIDE, NEWS = (f"{WIDGETS}/{name}.py" for name in ("input", "views", "widgets", "window", "work", "side", "news"))
+INPUT, VIEWS, PARTS, WINDOW, WORK, SIDE, NEWS, STOPS = (f"{WIDGETS}/{name}.py" for name in ("input", "views", "widgets", "window", "work", "side", "news", "stops"))
 CHOOSE, CONTEXT, WAYS, TIPS = "kits/choose/window.py", f"{WIDGETS}/context.py", f"{WIDGETS}/ways.py", f"{WIDGETS}/tips.py"
 LAWS, compiles = [], builtins.compile
 kept = functools.lru_cache(None)(compiles)  # each hand reads the same texts, but for the one that a fault changed
@@ -723,6 +723,21 @@ def chips(hand):
   h.step(["menu", f"caret {at('image-1')}", 5, 5]); h.press("Take it out"); assert "door.png" not in h.draft and " and now, @kid" in h.draft, h.draft
   hits(h.own["laid_out"]()[0].index("$review")); assert h.draft.endswith("@kid and $ it"), h.draft
   hits(at("≡")); assert "<pasted" not in h.draft and "line 8 and now" in h.draft, h.draft
+
+@law((SIDE, 'in (None, "", TURN)', 'in (None, "")'), (SIDE, "return wait <= 0", "return True"), (SIDE, "sum(map(cannot, those))", "0"), (STOPS, 'if any(s["id"] != view.id for s in those)}', "}"), (STOPS, "if not seen_: rows", "if 1: rows"), (VIEWS, "for id in those or [view.id]: run", "for id in [view.id]: run"))
+def stops_all(hand):
+  """What stops several agents stands once over his input: whom, since when and why, and one press leads all of them to another model. What stops the one in view alone stands in its talk."""
+  h = hand(wide=100); why = "a: OAuth token has expired. /login claude a"; h.says("It stands"); names = [f"kid{n}" for n in range(4)]; begun = [h.begins("reply", to=name) for name in names if h.stands(name, by="main") or 1]
+  h.knows(); h.rests(); assert "cannot go on" not in h.page, h.page
+  for name in names: h.sessions[name]["why"] = why
+  h.stands("late", does="works", why="as many agents work as the settings allow"); h.knows(); h.rests(); assert "cannot go on" not in h.page and "5 working" in h.page, h.page
+  h.rests(6); assert "4 stuck  1 working" in h.page, h.page
+  assert h.page.count("OAuth token has expired") == 1 and "kid3, kid2, kid1 and 1 more cannot go on" in h.page and "late cannot" not in h.page and h.finds("/login claude a").startswith("orders"), h.page
+  h.sessions["main"] |= {"does": "works", "why": why}; h.knows(); h.rests(6); assert "OAuth token has expired" not in h.page and "2 more cannot go on" in h.page, h.page
+  for name in names[1:]: h.sessions[name]["why"] = ""
+  h.sessions["kid0"]["why"] = ""; h.knows(); h.rests(); assert "cannot go on" not in h.page, h.page
+  h.sessions["kid1"]["why"] = h.sessions["kid2"]["why"] = why; h.knows(); h.rests(6); h.press("another model for all"); h.rests(); assert "Another model for 3 sessions" in h.page, h.page
+  h.key("enter"); assert sorted(one["in"] for one in h.said if one["do"] == "run" and "me.model" in one["code"]) == ["kid1", "kid2", "main"], h.said
 
 @law((WINDOW, 'if v.type(name, said) is not False or v.name == "Input": return', 'v.type(name, said); return'))
 def menus(hand):

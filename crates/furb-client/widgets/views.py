@@ -178,10 +178,11 @@ def known_now():
   """All that is known of the model of the session. It is asked for at each key, and with the key of a service there are hundreds of models: so one way through the list, and no other place seeks in it."""
   name, _ = model_now()
   return next((m for m in given("models", 60) or [] if m["name"] == name), {})
-def takes_model(name, level=""):
-  """The next reply takes it. After one that failed the agent goes on with it at once."""
-  run("me.model = {name}", name=name + ("/" + level) * bool(level))
+def takes_model(name, level="", those=()):
+  """The next reply takes it, and one that has said nothing yet begins anew with it. After one that failed the agent goes on with it at once. those are other sessions that take it in place of this one."""
+  for id in those or [view.id]: run("me.model = {name}", id, name=name + ("/" + level) * bool(level))
   keys.on = ""
+  if those: return notice(f"{many(len(those), 'session')} now {'asks' if len(those) == 1 else 'ask'} {name}")
   last = next((a for a in reversed(view.talk.log) if isinstance(a, Act) and a.kind == "reply"), None)
   if not last or not last.error or last.code or stopped(last) or last.end is None: return
   if q := asked_here(): answers(q, "Go on")
@@ -189,6 +190,7 @@ def takes_model(name, level=""):
 class Model(Sheet):
   """The models by who serves them, the one in use first, with how much the lit one can think as buttons at the end of its row."""
   title, empty, over, hint, levels = "Change the model", "Looking which models there are", True, "Type to filter", {}
+  those = ()  # the sessions for which he chooses, or none for the one in view
   def level(self, m, now=None):
     now_, level = now or model_now()
     return self.levels.get(m["name"], level if m["name"] == now_ or level in m["efforts"] else "")
@@ -238,8 +240,8 @@ class Model(Sheet):
   def does(self, m):
     if m.get("why"): return [("enter", f"run {to[0]}" if (to := READY.search(m["why"])) else "say why", lambda: self.readies(m))]
     whole_ = "/".join(filter(None, (m["name"], self.level(m))))
-    return [("enter", f"use {short(whole_, 30)}", lambda: takes_model(m["name"], self.level(m))), *[("left right", "effort", lambda: self.steps(m, 1)), ("left", "", lambda: self.steps(m, -1)), ("right", "", lambda: self.steps(m, 1))] * bool(m["efforts"]),
-      ("ctrl+s", "and for new sessions", lambda: (send("set", name="model", value=whole_, place="person"), takes_model(m["name"], self.level(m))))]
+    return [("enter", f"use {short(whole_, 30)}", lambda: takes_model(m["name"], self.level(m), self.those)), *[("left right", "effort", lambda: self.steps(m, 1)), ("left", "", lambda: self.steps(m, -1)), ("right", "", lambda: self.steps(m, 1))] * bool(m["efforts"]),
+      ("ctrl+s", "and for new sessions", lambda: (send("set", name="model", value=whole_, place="person"), takes_model(m["name"], self.level(m), self.those)))]
   def readies(self, m):
     """What makes a model ready stands as a command in the reason why it is not."""
     if to := READY.search(m["why"]): keys.on = ""; order(to[0])
@@ -255,7 +257,7 @@ def about_model(m, now_=""):
   by_ = m.get("by") or m["kit"]
   return ", ".join(filter(None, (m.get("version") or f"by {by_}" * bool(by_ and by_ not in m["name"].split("/")), f"{size(m['window'])} context" if m.get("window") else "")))
 @press("model", tip="click to take this one")
-def _(rest_): takes_model(*rest_.split(" "))
+def _(rest_): takes_model(*rest_.split(" "), those=one("Model").those if keys.on == "Model" else ())
 @command
 def model_(name: "model" = ""):
   """Change the model, and how much it thinks."""
@@ -362,7 +364,7 @@ def deeds(below):
     if c["name"] == "cd": made.append(deed("Hide the sidebar" if breadth() else "Show the sidebar", lambda: doors["key", "ctrl+b"][-1][1](), about="Sessions, accounts and context", key="⌃B"))
   made.append(deed("Write in your own editor", lambda: do("editor", whole()), about="Opens your message in $EDITOR, and takes it back once you save and close", key="⌃G"))
   if place.key: made.insert(len(questions()), deed("Go to the latest message", lambda: doors["key", "ctrl+end"][-1][1](), about="The newest message and work", key=keyed("ctrl+end")))
-  others = [deed(called(s), lambda s=s: goes_to(s["id"]), about=f"Session in {homed(s['folder'])}   {doing(s)}", group="Sessions", now_=HOW.get(s["does"], ""), says="open", sign=sign(s)) for s in stands.values() if s["id"] != view.id and s["does"] != "ended"]
+  others = [deed(called(s), lambda s=s: goes_to(s["id"]), about=f"Session in {homed(s['folder'])}   {doing(s)}", group="Sessions", now_=HOW.get(does(s), ""), says="open", sign=sign(s)) for s in stands.values() if s["id"] != view.id and s["does"] != "ended"]
   at = next((n for n, one_ in enumerate(made) if one_.group == "More"), len(made))
   return [*made[:at], *others, *made[at:]]
 def deed(name, does, slash="", about="", key="", group="Here", now_="", says="run", sign=None, edits=None):
