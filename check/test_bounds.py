@@ -38,6 +38,7 @@ CASES = [  # what it is, the commits as files, and a word of the refusal of the 
   ("documentation is read too", [{RUST: "/// a\n" * 9001}], "daemon, lines"),
   ("a kit that says too much", [kit(words(1100))], "kit web"),
   ("a kit whose bodies are long", [kit("Read.", words(1100))], ""),
+  ("two kits that keep a thing under one name", [{"kits/web/agent.py": "'web'\nvars(me).update({'until': 0} | vars(me))\n", "kits/cup/agent.py": "'cup'\nvars(me).update({'until': {}} | vars(me))\n"}], "both keep me.until"),
   ("files of nobody", [{"more/a.md": words(160000)}], "reserve, tokens"),
   ("lines of kits", [{"kits/web/agent.py": "a = 1\n" * 8051}], "reserve, lines"),
   ("what main gave", [gives("daemon", lines=100) | MAIN, {RUST: rows(9100)}], ""),
@@ -73,7 +74,7 @@ def main():
     git("init", "-qb", "main")
     (at / "check").mkdir()
     (at / "check/builds.py").write_text("")  # what the hook asks of Rust is no matter of a bound
-    shutil.copy(here / "public.py", at / "check")
+    for name in "public.py", "kept.py", "play.py", "service.py": shutil.copy(here / name, at / "check")
     git("add", "-A")
     git("commit", "-qm", "0")
     git("config", "core.hooksPath", "check/hooks")
