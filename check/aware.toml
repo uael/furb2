@@ -162,7 +162,7 @@ choices = ["The command and its time limit stand still until resume('bash12'), a
 right = "A"
 at = "check/stories.toml"
 line = "A command that is paused stands still, and so does its time limit"
-text = "Hold a program, a call, an ask or yourself until resume(name)"
+text = "Hold a program, call, ask or yourself until resume(name)"
 
 [[question]]
 name = "a part of the window"

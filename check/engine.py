@@ -351,7 +351,7 @@ def _():
   w, _ = start("def two(x):\n  'Twice.'\n  return x * 2\nclass C: pass\nc, t, N = C(), [Text('p', 'q'), two], 4\nme.web, me.c = {'at': 2.5}, c\ndef eight(x=N): return t[1](x)\nprint('old')\nlong = bash('long')\n", who="@ada")
   w.reply("say('Hi')\nforget([], 'Ada came.')\n")
   w.done()
-  assert "print('old')" not in w.past() and "Hello\nAda came.\nThese names could not cross: C, c, me.c\n" in w.past() and "Twice." in w.past("first")
+  assert "print('old')" not in w.past() and "Hello\nAda came.\nThese names could not cross: ['C', 'c', 'me.c']\n" in w.past() and "Twice." in w.past("first")
   one = w.past("first")
   w.say("Go on")
   id = w.last()
@@ -532,11 +532,14 @@ def _():
 @law("Replies with nothing new end in a question", "me.idle >= 4", "0")
 def _():
   w, _ = start()
-  w.say("Do it", "ask0", "bool")
+  w.say("Do it\nNow", "judge.ask7", "bool")
+  w.say("What stays?", "ask0", "bool")
   for _ in range(9): w.replies() and w.reply("print('same')\n")
-  assert w.open[w.last("ask")][3] == "My last replies brought nothing new: same. What now?" and not w.replies()
+  assert w.open[w.last("ask")][3] == 'My last replies brought nothing new for "Do it". Say how to go on, or what else to do' and not w.replies(), w.open
   w.end(w.last("ask"), "Try b")
   assert w.replies()
+
+law("That question names what was asked of the agent last, and no question of its own", 'if who[:3] != "ask": ', "")(LAWS[-1][1])
 
 @law("A reply that reached no model is not asked for again: the people read its error, and each word of theirs is one more try", "if mute or ", "if ")
 def _():

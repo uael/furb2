@@ -16,7 +16,7 @@ class Me(types.SimpleNamespace):
   def __setattr__(self, name, value):  # a folder starts from the one before, as cd does
     vars(self)[name] = normpath(join(getattr(self, name, ""), value)) if name == "cwd" and value[:1] not in "~$" else value
 
-me = Me(zone=0, sent=0, idle=0, anew=0)  # name, model and cwd come as it begins. zone: seconds ahead of UTC
+me = Me(zone=0, sent=0, idle=0, anew=0, about="this")  # about: what was asked last. name, model and cwd come as it begins. zone: seconds ahead of UTC
 history, seen = [], set()  # your past as [name, text], of which the model has the first me.sent, and each text that ever came
 calls, asks, running, kits = {}, {}, {}, {}  # by name: what is open outside, the type of each answer that you owe, your programs
 news, held, hooks = set(), set(), collections.defaultdict(list)  # the names in history that wake you, as @reply12 when a person awaits its word, and of what is paused, with "" for you and "@" until a person speaks
@@ -25,7 +25,7 @@ program = contextvars.ContextVar("program", default="")
 class Refused(Exception): pass
 
 class Text(str):
-  """A str with its path. Each change gives a new Text for write()."""
+  """A str with its path"""
   shown = False  # whether you read just now what show picked of it
   def __new__(cls, path, text="", disk=None, *_):
     self = super().__new__(cls, text)
@@ -37,8 +37,7 @@ class Text(str):
   def replace(self, old, new, count=1):
     """old must stand there count times. count=0 takes each."""
     if not (n := self.count(old)) or count not in (0, n):
-      near = difflib.get_close_matches(min(old.split("\n"), key=self.count), self.lines, 3, 0.5)
-      raise Refused(f"{self.path}: this stands there {n} times: {old[:200]!r}. The nearest lines: {near}")
+      raise Refused(f"{self.path}: this stands there {n} times: {old[:200]!r}. The nearest lines: {difflib.get_close_matches(min(old.split('\n'), key=self.count), self.lines)}")
     return Text(self.path, super().replace(old, new), self.disk)
   def edit(self, lo, hi, text):
     rows = self.lines
@@ -49,7 +48,7 @@ class Text(str):
   def append(self, text): return self.insert(len(self.lines) + 1, text)
   def show(self, how):
     """The lines whose numbers how gives, as span, grep, defined or your own. @12 says that line 12 is next."""
-    rows, here = self.lines, {0, *how(self.lines)}
+    here = {0, *how(rows := self.lines)}
     lines = [f"@{n}\n" * (n - 1 not in here) + row for n, row in enumerate(rows, 1) if n in here]
     return "\n".join([f"{self.path}, {len(lines)} of {len(rows)} lines", *lines])
 
@@ -101,8 +100,7 @@ def bash(command, stdin="", timeout=600, ok=(0,), show=None):
 
 def read(path, show=None):
   """The Text of a file or a def, or the names in a folder. You read the lines that show picks, else none."""
-  code = callable(path) and inspect.getsource(path)
-  if code: path = f"furb://{path.__module__}/{path.__qualname__}"
+  if code := callable(path) and inspect.getsource(path): path = f"furb://{path.__module__}/{path.__qualname__}"
   return call("read", path, me.cwd, code, made=Text, show=show)
 
 def write(path, text=None):
@@ -113,7 +111,7 @@ def write(path, text=None):
   return call("write", text.path, text, me.cwd, text.disk, made=Text, show=lambda rows: [n for n, row in enumerate(rows, 1) if row not in old and row not in code])
 
 def ask(answer_type, message, to=""):
-  """Ask yourself, a person by to="@people" or an agent by to="judge", for a plain value of answer_type: str, typing.Literal["a", "b"], {"ok": bool, "why": str}."""
+  """Ask yourself, a person by to="@people" or an agent by to="judge", for a value of answer_type: str, typing.Literal["a", "b"], {"ok": bool, "why": str}."""
   return call("ask", to or me.name, typed(answer_type), message)
 
 def answer(value, id):
@@ -145,7 +143,7 @@ def stop(name=""):
   send("stop", name)
 
 def pause(name=""):
-  """Hold a program, a call, an ask or yourself until resume(name)."""
+  """Hold a program, call, ask or yourself until resume(name)."""
   held.add(str(name))
   send("pause", str(name))
 
@@ -163,7 +161,7 @@ def forget(keep=(), text=""):
 async def begin(lost):
   me.sent = me.anew = 0
   history[:] = [t for t in history if t[0][-5:] != "first"]
-  if lost: tell("past", f"These names could not cross: {', '.join(lost)}")
+  if lost: tell("past", f"These names could not cross: {lost}")
   written(a := Call("first"), "for _ in await asyncio.gather(*map(starts, (*kits.values(), names))): _\n")
   written(a, "")
   await run(a)
@@ -184,7 +182,7 @@ def tell(who, what, by=""):
   if getattr(what, "shown", 0):  # you read what its show picked
     what.shown = False
     return
-  text = repr(what) if isinstance(what, Text) else str(what)
+  text = (repr if isinstance(what, Text) else str)(what)
   there = [name for name, t in history if text[500:] and by != "reply" and who[:3] != "run" and text.strip() in t]
   shown = sum(len(t) for name, t in history[me.sent:] if name == who != "first" and by != "reply")
   text = f"It stands in {there[-1]} already" if there else shorten(text, max(1000, 40000 - shown // 3))
@@ -231,6 +229,7 @@ def receive(kind, *words):
     case ["say", who, text, *wants]:
       me.idle = 0
       held.discard(who[0])  # a person spoke
+      if who[:3] != "ask": me.about = re.match(".{,80}", text)[0]  # no question to itself
       if wants: asks[who] = wants[0]
       if text[40000:]:
         names[it := f"text{loop.row}"] = text
@@ -273,7 +272,7 @@ def ask_model():
   if mute or me.idle >= 4:
     me.idle = 0
     program.set("reply")  # which is who asks
-    ask(str, f"No model answers: {last}. Try again?" if mute else f"My last replies brought nothing new: {last[-300:]}. What now?", "@people")
+    ask(str, f"No model answers: {last}. Try again?" if mute else f'My last replies brought nothing new for "{me.about}". Say how to go on, or what else to do', "@people")
     program.set("")
     return
   history.append(["turn", f"{time.strftime('%c %z', time.localtime(loop.time()))}, in {me.cwd}. You owe: {', '.join([*asks, *['a person a word'] * owes]) or 'nothing'}. What runs: {', '.join(k + f' (goes on from line {calls[k].line})' * (k in running) for k in running | outside if k not in thinks) or 'nothing'}"])
@@ -284,7 +283,7 @@ def ask_model():
 async def run(a, his=""):
   program.set(a.id)
   running[a.id], a.program, code, five, own = asyncio.current_task(), a.id, source(a.id), [], None if a.id[:5] == "reply" else Sure()
-  if his: history.append([f"by the hand of {(*his.split(), 'furb')[1]}, not yours: {a.id}", his])
+  his and history.append([f"by the hand of {(*his.split(), 'furb')[1]}, not yours: {a.id}", his])
   try:
     while part := await a.parts.get():
       row, line, code = 0, code.count("\n"), source(a.id, code + part)
