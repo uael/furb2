@@ -1487,7 +1487,15 @@ impl Core {
       let why = format!("{} stands aside, since furb ended again and again as it opened. `furb repair` lets it open again", one.info.name);
       return self.tell(whom, Told::Refused { key, why });
     }
-    self.waits.insert(full.clone(), Waits { whom: whom.clone(), key, ask, run });
+    // The links of one person are read in any order, and a word that he said on the old one can come behind the same word on the new one, which alone still waits.
+    let newest = match (self.waits.get(&full).map(|one| &one.whom), whom) {
+      (Some(Whom::Face(now)), Whom::Face(old)) => now <= old,
+      (Some(Whom::Face(_)), Whom::Gone(_)) => false,
+      _ => true,
+    };
+    if newest {
+      self.waits.insert(full.clone(), Waits { whom: whom.clone(), key, ask, run });
+    }
     if let Some(one) = self.sessions.get_mut(id) && one.info.ended && said.get(0).and_then(Value::as_str) == Some("say") {
       one.info.ended = false;
       self.acts.push(Act::Put(one.info.clone()));
