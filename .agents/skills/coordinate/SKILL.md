@@ -11,14 +11,14 @@ The skill `team` says how owners work in one tree, the table of the root `AGENTS
 
 - All edit in the main folder, which stands on main. Never stash, reset, check out or format there: each takes open edits of others.
 - `git commit -m '<title>' -- <path>..` commits these paths alone as they stand at that moment, then push. A new file needs `git add` first. No build stands behind it, so see that yours holds before. Many commit at once: while another commit holds `.git/index.lock`, wait some seconds. Name each path that your change needs.
-- **When another has open edits in a file of yours**, a commit by its path takes them along. Commit your lines alone: with `GIT_INDEX_FILE=$TMPDIR/idx` do `git read-tree HEAD`, `git update-index --cacheinfo 100644,<blob of HEAD with your change>,<path>` and `git commit`, which runs the hook too, and then without it `git reset -q -- <path>`. An entry of a table gets a line of its own between two that nobody changed. When both changed the same lines, he commits first and leaves the file closed until he sees your commit.
+- **When another has open edits in a file of yours**, a commit by its path takes them along. Commit your lines alone: `python3 -B .agents/skills/draft/commit.py '<title>' <path>:<from>-<to>`. An entry of a table gets a line of its own between two that nobody changed. When both changed the same lines, he commits first and leaves the file closed until he sees your commit.
 - Make no clone, no branch and no worktree to work in. When the open edit of another does not build, look at the real program in a copy for that look alone: `cp -Rc` of the tree and of `target/debug` takes 2 s, `touch` each `.rs` there, or cargo takes the old crates for fresh, and give the program to `check/play.py` in `FURB_PLAYED`, with the copy in `STILL` for its texts.
 - **A program that all run from the main folder**, such as `check/play.py` or `check/bounds.py`, is changed and tried in a copy and written here whole, in one step: half edited there, it stops everybody.
 - Finished changes of yours that meet in one file go in together.
 - A story of `check/stories.toml` is committed by itself right after the Rust that it speaks of, since this file changes each few minutes.
 - What the work taught, as a line in an `AGENTS.md` or a skill, is no commit of its own: name its file in your next one, also when open lines there are of another.
 - A large move comes last and alone, since each open edit of another in its files stands in its way. Commit first what can stand without it.
-- Tell another agent that you changed something after the write, never before: a write can be refused.
+- Change what others write too by `write()`, right after a read, and never by `cat >` or a script that holds an older text: `write()` keeps their lines, and the others take them back with no word. Tell another agent of a change after the write, never before: a write can be refused.
 
 ## A fault on main
 
