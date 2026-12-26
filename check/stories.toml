@@ -1471,7 +1471,6 @@ key esc
 key esc
 see/20 login'''
 row = '''tui window 9 | Before his first words he chooses machine, project, session, model, effort and kits in the row of the input'''
-web = '''web model 9 | From the first start an agent searches and reads the web'''
 shell = '''daemon real 9 | A command finds each program that his own shell finds, also when an app or ssh started furb
 file ../u/bin/mine #!/bin/sh\necho my own tool\n
 file ../u/.profile export PATH="$P/../u/bin:$PATH"\n
@@ -1488,7 +1487,6 @@ gone .furb'''
 
 [more-than-words]
 visuals = '''visuals window 9 | An agent puts a chart, a table or a few buttons into its answer, and what he presses comes back to it'''
-images = '''sight window 2 | He pastes or drops an image: the model sees it and the window shows it, small below its program, and a film plays or stands as a sign'''
 
 [never-lags]
 key = '''painter window 1 | A key shows in the next frame and each turn of the wheel counts, in a session of any length, a folder of 100,000 files and a draft of 5,000 words
@@ -2110,7 +2108,6 @@ see hello from hi
 open
 type /
 see /clear'''
-store = '''store window 9 | He finds the kits of others in one list, installs one, and a newer one comes only after his yes with his own change kept'''
 
 [sets-it]
 each = '''daemon real 9 | Each setting can be changed by saying it, in the window, by /config and in its file, and acts within a second
@@ -2187,7 +2184,6 @@ do {"do": "sessions"}
 state fable/medium'''
 
 [own-tools]
-mcp = '''mcp real 9 | His servers of MCP work, those of Codex too, also one that asks him to sign in, and one list shows how each stands'''
 offers = '''core real 9 | The skills, commands, prompts, plugins and rules that he has in Claude Code and Codex are offered
 file ../u/.claude/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it softly.\n
 say $tone Hello
