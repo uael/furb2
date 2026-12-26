@@ -11,7 +11,7 @@ Each line here is paid at each reply of each agent of everybody who uses furb. L
 - A fault that no scene sees is `BLIND`, and no walk seeks it: write its scene below an `@law(text, old, new)`. One whose line is gone ends the run there. Then play the `check.py` of each kit whose text or doors changed.
 - Look at the bounds before the commit, and take lines out of the part that you change, by a simpler idea.
 - **A new text takes what an older one packed.** `pack()` of the kernel gives the past, the asks, the news, what is held, the open calls and each name, and `unpack()` of the newer text takes them at the next compact. So a field whose form changes takes a new name, with its default, and a Text or a call that was packed with other values must still open. No name is taken for granted before `begin`. A kit reads what crossed by `vars(me).update({..} | vars(me))`.
-- What stands before the ask of an agent is the same for all that begin there: one number of a row, one name or one time in it costs each 15,000 to 38,000 tokens. No check holds it here, and `models()` of the kit agents says the name of the agent there.
+- What stands before the ask of an agent is the same for all that begin there: one number of a row, one name or one time in it costs each 15,000 to 38,000 tokens. The story `many-agents.alike` holds it.
 - A new form of what an agent writes and Rust reads comes in three steps: the program takes both, the texts change, the program refuses the old one by the new one.
 - The text of the engine and of the kits that are on for all goes out together, since each open agent pays its whole past again for it.
 
