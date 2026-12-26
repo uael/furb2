@@ -1,4 +1,4 @@
-"""The laws of the kit compact, each with its planted fault. PYTHONPATH=check python kits/compact/check.py"""
+"""The laws of the kit compact, each with its planted fault"""
 from kit import prove
 
 def chosen(w, keep="[]", text="The number is 42"):

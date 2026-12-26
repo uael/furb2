@@ -72,7 +72,8 @@ async def recap(since=""):
   rows = [one for one in await _furb("sessions", ended=True) if one["last"] > at]
   left = await bash("git status --short 2>/dev/null | head -20; git log --oneline @{u}.. 2>/dev/null | head -20", ok=None)
   runs = [id for id, a in calls.items() if a.program not in ("", program.get()) and not a.done()] + [*asks]
-  return _told(sorted(rows, key=lambda one: one["does"] not in ("asks", "halted"))) + ("\nThis session is not done: " + "\n".join(filter(None, [", ".join(runs), f"{left}"])) if runs or left else "\nThis session can be closed")
+  wish = next((f"The last wish: {text}\n" for who, text in reversed(history) if who[0] == "@"), "")
+  return wish + _told(sorted(rows, key=lambda one: one["does"] not in ("asks", "halted"))) + ("\nThis session is not done: " + "\n".join(filter(None, [", ".join(runs), f"{left}"])) if runs or left else "\nThis session can be closed")
 
 async def btw(question: str):
   """Answer a person aside: a copy of you does it, and nothing of it stays here."""
@@ -89,7 +90,7 @@ def _with(kind, name="", *_):
     for one in me.began: _furb("run", one, code=f"{kind}()\n")
 
 async def _late():
-  """A command that runs long is told once, and an agent that nobody needs any more ends. At rest it has no timer."""
+  """A command that runs long is told once, and an agent that nobody needs any more ends."""
   told, sent, quiet, step = [], me.sent, 0, min(900, settings["rest"])
   while await _more.wait():
     await asyncio.sleep(step)

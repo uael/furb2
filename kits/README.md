@@ -1,6 +1,6 @@
 # Write a kit
 
-A kit is a folder with a little Python that adds one power. It gives the agents verbs, people commands, and the window new parts. All of it goes when the kit is turned off.
+A kit is a folder with a little Python that adds one power. It gives the agents verbs, people commands, and the window new parts.
 
 | File | What it is |
 |---|---|
@@ -39,8 +39,8 @@ COMMANDS = {"watch": "Run a command again and again, and hear when it says somet
 FIRST = ["watched()"]
 vars(me).update({"watch": {}, "watches": 0} | vars(me))
 
-def watch(command: str, every: int = 60):
-  """Run a command each so many seconds, for a name such as watch1, which stop(), pause() and resume() take."""
+def watch(command: str, every: int = 0):
+  """Run a command each so many seconds, or as often as the person set, for a name such as watch1, which stop(), pause() and resume() take."""
   me.watches += 1
   name = f"watch{me.watches}"
   me.watch[name] = command, every
@@ -59,7 +59,7 @@ async def _go(name):
       out = await bash(command, ok=None)
       if last not in (None, out): tell(name, f"{command} says now:\n{shorten(out, 2000)}", "reply")
       last = out
-    await asyncio.sleep(every)
+    await asyncio.sleep(every or settings["every"])
 
 @on("begin")
 def _again(*_):
@@ -82,7 +82,7 @@ The docstring of the module, and the head and docstring of each def and class th
 | Name | What it does |
 |---|---|
 | a def | a verb of the agent and of every other kit |
-| `COMMANDS = {"watch": "Run a command .."}` | these defs are commands of people too, with the words that they read. `/watch ls` runs `watch("ls")` as a program of that person, and he sees its value or what it prints. It can be an `async def` |
+| `COMMANDS = {"watch": "Run a command .."}` | these defs, `async` or not, are commands of people too, with the words that they read. `/watch ls` runs `watch("ls")` as a program of that person, and he sees its value or what it prints. |
 | `FIRST = ["watched()"]` | programs that run whenever the agent begins, before a model is asked: at its birth and after each compact. What they show stands in its past from there on, so show what is so now, and nothing when there is nothing |
 | `BEFORE` | a def with no argument. The text that it gives stands in the question by which the kit compact lets the agent choose what stays. `""` asks nothing |
 | a def with a name of `engine.py`, as `write` | takes its place for programs. `return below["write"](path, text)` goes on to the one before it, and `raise Refused(why)` forbids. A def `call(kind, *words, **k)` stands before all that begins, `bash()` and a reply too. A name of another kit is refused |
@@ -112,7 +112,7 @@ You get `settings`, the values of now, and `folder`, the place of your kit. When
 
 | Event | Words |
 |---|---|
-| `"begin"` | none that you need: the agent has begun, and all that crossed is there |
+| `"begin"` | the agent has begun, and what crossed is there |
 | `"say"` | `who, text`, and a type when it is an ask. A name with @ is a person |
 | `"call"` | `kind, *words` of each call that a program makes, also `say`, `answer`, `stop`, `pause` and `resume` |
 | `"done"` | `id, value, error` of each call that ended |

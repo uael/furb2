@@ -1,4 +1,4 @@
-"""The laws of the kit memory, each with its planted fault. PYTHONPATH=check python kits/memory/check.py"""
+"""The laws of the kit memory, each with its planted fault"""
 from kit import prove
 
 FILES = {"AGENTS.md": "Root rule @more.md", "more.md": "Imported rule", "CLAUDE.md": "@AGENTS.md", "deep/AGENTS.md": "Deep rule", "deep/er/AGENTS.md": "Deeper rule", "deep/er/a.txt": "one\ntwo\n"}
@@ -57,7 +57,7 @@ def waits(w):
   w.go("await read('deep/er/a.txt', span())")
   w.put("deep/er/a.txt", "one\n2\n")
   w.go("@Go on")
-  assert "+2" in w.sent[-2][1] or "+2" in w.sent[-1][1], w.sent[-3:]
+  assert any("+2" in text for _, text in w.sent[-2:]), w.sent
 
 def away(w):
   """After an absence the agent reads how long it was"""

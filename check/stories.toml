@@ -70,7 +70,15 @@ type Two
 key enter
 see/6 heard: Two
 gone stopped'''
-stands = '''core model 1 | With one word he hears where things stand, his last wish first and none left out'''
+stands = '''core real 1 | With one word he hears where things stand, his last wish first and none left out
+model a = bash("sleep 60; echo over")
+model say("It waits for your title")
+say Run the slow one and tell me
+see/20 bash
+say I also want a README later
+read/20 I also want a README later
+run recap()
+name/9 last wish: (I also want a README later)[\s\S]*not done: [^\n]*bash'''
 closable = '''core real 9 | He asks whether a session can be closed, and reads yes, or what is open, not pushed or left on the disk
 do {"do": "begin", "folder": "$P", "name": "two"}
 model v = await ask(str, "Which color?", "@people")
@@ -581,7 +589,24 @@ run recap("2h")
 see two
 see The red door'''
 mark = '''reader window 9 | A mark shows where he last looked, so he reads on from there'''
-unread = '''tui window 9 | A session whose answer he has not read bears a mark until he looks, in each window and after a restart'''
+unread = '''tui window 9 | A session whose answer he has not read bears a mark until he looks, in each window and after a restart
+do {"do": "begin", "folder": "$P", "name": "blue moon"}
+do {"do": "say", "in": "blue moon", "text": "The red door"}
+holds/30 furb log "blue moon" | grep "heard: The red door"
+do {"do": "begin", "folder": "$P", "name": "here"}
+do {"do": "say", "in": "here", "text": "Hi"}
+holds/30 furb log here | grep "heard: Hi"
+open 120x40
+see heard: Hi
+see ◆ blue moon
+kill daemon
+open 120x40
+see ◆ blue moon
+press blue moon
+see heard: The red door
+gone ◆
+window 1
+gone ◆'''
 tab = '''painter window 9 | The tab of the terminal says which session stands there and how many questions wait
 open
 type /rename blue moon
@@ -1347,10 +1372,75 @@ kill daemon
 $ furb sessions
 see blue moon'''
 named = '''naming model 9 | A session has a name of two to four words within a minute'''
-groups = '''tui window 5 | They stand by project, those that work first, with pins, groups, worktrees under one name, and many chosen for one act'''
-away = '''tui window 9 | He puts a session away from its row, and finds and opens it again with all that it knew'''
+groups = '''tui window 5 | They stand by project, those that work first, with pins, groups, worktrees under one name, and many chosen for one act
+$ git init -q && git -c user.name=a -c user.email=a@b.c commit -q --allow-empty -m a && git worktree add -q ../side
+open 120x40
+type First here
+key enter
+see heard: First here
+do {"do": "begin", "folder": "$P/../side", "name": "blue moon"}
+do {"do": "say", "in": "blue moon", "text": "The red door"}
+window 1
+type /sessions
+key enter
+see blue moon side
+once new session
+key tab tab
+see archive 2
+key ctrl+g
+type My doors
+key enter
+see My doors
+key ctrl+t
+see ▴
+key tab tab
+key ctrl+e
+see Archived
+gone My doors'''
+away = '''tui window 9 | He puts a session away from its row, and finds and opens it again with all that it knew
+open 120x40
+type First here
+key enter
+see heard: First here
+do {"do": "begin", "folder": "$P", "name": "blue moon"}
+do {"do": "say", "in": "blue moon", "text": "The red door"}
+window 1
+see blue moon
+menu blue moon
+press archive
+gone blue moon
+type /sessions
+key enter
+see Archived
+type moon
+key enter
+see heard: The red door
+type And now
+key enter
+see heard: And now'''
 machines = '''tui window 9 | Those of each other machine stand in the same list, and one that sleeps is said to be away'''
-second = '''tui window 9 | One key begins a second talk beside the first, and a press on a project a new one there'''
+second = '''tui window 9 | One key begins a second talk beside the first, and a press on a project a new one there
+open 120x40
+type First here
+key enter
+see heard: First here
+key ctrl+n
+see Say what you want
+type Over here
+key enter
+see heard: Over here
+key esc
+see heard: First here
+$ mkdir ../far
+do {"do": "begin", "folder": "$P/../far", "name": "blue moon"}
+window 1
+type /sessions
+key enter
+see type to find
+type moon
+key ctrl+n
+see Say what you want
+see /far'''
 ends = '''daemon real 5 | A session that he ends leaves no command and nobody who waits for it, and a word opens it again with all that it knew
 do {"do": "begin", "folder": "$P", "name": "two"}
 do {"do": "run", "in": "two", "code": "kept = 41\nbash('sleep 77.3')"}
@@ -1470,7 +1560,24 @@ see enter turn off
 key esc
 key esc
 see/20 login'''
-row = '''tui window 9 | Before his first words he chooses machine, project, session, model, effort and kits in the row of the input'''
+row = '''tui window 9 | Before his first words he chooses machine, project, session, model, effort and kits in the row of the input
+$ mkdir ../far
+do {"do": "begin", "folder": "$P/../far", "name": "blue moon"}
+open 120x40
+see kits ▾
+press kits ▾
+see type to find
+key esc
+type a draft
+press model.py
+see In use
+key esc
+press p ▾
+see Begin in
+type far
+key enter
+see far ▾
+see a draft'''
 shell = '''daemon real 9 | A command finds each program that his own shell finds, also when an app or ssh started furb
 file ../u/bin/mine #!/bin/sh\necho my own tool\n
 file ../u/.profile export PATH="$P/../u/bin:$PATH"\n
@@ -1715,7 +1822,24 @@ key up
 type  again
 key enter
 see heard: One again'''
-history = '''tui window 9 | /history has all that he sent in the project, a few words find one, and enter puts it into the input'''
+history = '''tui window 9 | /history has all that he sent in the project, a few words find one, and enter puts it into the input
+open
+type The red door
+key enter
+see heard: The red door
+type A blue one
+key enter
+see heard: A blue one
+type my draft
+key ctrl+r
+see type to find
+type red
+gone A blue one
+key enter
+gone my draft
+see The red door
+key esc
+see my draft'''
 
 [goes-back]
 moment = '''rewind real 9 | He goes back to a moment with the files as they were, what another hand changed stays, and he reads first how many commands ran since'''

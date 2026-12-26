@@ -1,4 +1,4 @@
-"""The laws of the kit skills, each with its planted fault. PYTHONPATH=check python kits/skills/check.py"""
+"""The laws of the kit skills, each with its planted fault"""
 from kit import prove
 
 def skill(name, about, text, more=""): return f"---\nname: {name}\ndescription: >\n  {about}\n  and more\n{more}---\n{text}\n"

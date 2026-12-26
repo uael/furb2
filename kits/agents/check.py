@@ -1,4 +1,4 @@
-"""The laws of the kit agents, each with its planted fault. PYTHONPATH=check python kits/agents/check.py"""
+"""The laws of the kit agents, each with its planted fault"""
 from kit import Kit, prove
 
 class Furb:
@@ -54,13 +54,14 @@ def steps(w):
 
 @play
 def seeks(w):
-  """Words of a work find who has it, and a recap says first who waits for a person, and what is open here"""
+  """Words of a work find who has it, and a recap says first his last wish and who waits for him, and what is open here"""
   got = w.go("/agents('wall')")
   assert "blue" in got and "red" not in got, got
   w.put("a.txt", "x")
   w.go("await bash('git init -q . && git add a.txt')")
+  w.go("@Paint the moon")
   got = w.go("/recap('1d')")
-  assert got.index("Which blue?") < got.index("Paint the door") and "A  a.txt" in got, got
+  assert got.index("wish: Paint the moon") < got.index("Which blue?") < got.index("Paint the door") and "A  a.txt" in got, got
 
 @play
 def aside(w):
