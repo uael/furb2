@@ -44,7 +44,7 @@ A title says what is so now, in one plain sentence. `fix: ` in front means that 
 |---|---|
 | have the bounds judge each commit, once in a new clone | `git config core.hooksPath check/hooks` |
 | build, and see what the lints say | `cargo build`, then `cargo clippy --workspace --all-targets` |
-| test one crate | `cargo test -p furb-log` |
+| test one crate | `python3 -B check/door.py cargo test -p furb-log` |
 | know in half a minute what your open change breaks: the bounds, the laws of its files and the stories nearest to it | `python3 -B check/quick.py PATH ..` |
 | play one story, and see what stood there at its fault | `uv run -q --no-project -p 3.14 --with pyte python -B check/play.py work-day.beside` |
 | know what is green, what is red and why, by owner | the same with `check/wall.py`, or `check/wall.py core` |

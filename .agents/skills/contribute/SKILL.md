@@ -24,7 +24,7 @@ All owners edit one folder on `main`, so what you change is open for all at once
 - One build of Rust runs at a time, in the one `target`, and a second waits for its lock. Keep a program to play with by `rm -f KEPT/furb; cp target/debug/furb KEPT/furb`, since macOS kills one that was written over, and name it in `FURB_PLAYED`. Its file bears the name `furb`.
 - All walls share nine places of the machine, so split a long check by the names of its stories. Play here what needs only your change: GitHub plays all, on both systems, while you go on. What plays for minutes, such as a planted fault, goes beside the short play that lets the change in.
 - What you would start one after the other goes behind one wait: one command, a file for the output of each part, and an end at the first failure. One job of several GB at a time. End what you started by the pid that you noted: `pkill furb` also ends the daemon of the person.
-- When others need a signature of yours, commit it first with its text and a `todo!()` or the old behavior behind it. Prove your crate by `cargo test -p <crate>`, then build the whole once.
+- When others need a signature of yours, commit it first with its text and a `todo!()` or the old behavior behind it. Prove your crate by `python3 -B check/door.py cargo test -p <crate>`, then build the whole once.
 
 ## After the push
 

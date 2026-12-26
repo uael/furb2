@@ -54,7 +54,7 @@ Take the first row that can see it.
 ## 3. Which command answers your question?
 | You ask | Run |
 | --- | --- |
-| May this be committed? | Once the checks of your part hold: `check/wall.py OWNER`, the `check.py` of a kit as `kits/README.md` says, `cargo test -p furb-log` for Rust, `check/play.py PART.STORY` for one story. The hook of a commit judges the bounds alone, and `.github/workflows/prove.yml` plays the whole once it is pushed |
+| May this be committed? | Once the checks of your part hold: `check/wall.py OWNER`, the `check.py` of a kit as `kits/README.md` says, `python3 -B check/door.py cargo test -p furb-log` for Rust, `check/play.py PART.STORY` for one story. The hook of a commit judges the bounds alone, and `.github/workflows/prove.yml` plays the whole once it is pushed |
 | What does the tree break as it stands? | `check/wall.py`, with the open edits of the others too. `--red` plays only what was red in the last one |
 | Does this one hold? | `check/play.py PART.STORY`, several side by side. It plays `target/debug/furb` as it was built last: build first, and play nothing when the build fails |
 | Does it hold with my files on main, whatever others have open? | `trial.py <path>.. -- <command>`, and `--and <command>` plays one more beside it. Without a word before `--` it takes all that is open. With Rust among these files: `--build` |
