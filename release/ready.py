@@ -49,6 +49,7 @@ def newer(at):
 def holds(kit):
   """A kit as it is committed, where no session reads it, and why it cannot come."""
   takes(git(KITS / kit, "config", "remote.origin.url"), new := READY / "kits" / kit)
+  if all(one.endswith(".md") for one in (git(new, "diff", "--name-only", git(KITS / kit, "rev-parse", "HEAD"), "HEAD", fails=True) or "?").split()): return 0  # a page alone changes nothing that runs
   got = subprocess.run(["uv", "run", "-q", "--no-project", "-p", "3.14", "--with", "pyte", "--with", "python-minifier", new / "check.py"], cwd=AT, env=os.environ | {"PYTHONPATH": str(AT / "check"), "FURB_ROOT": os.environ["STILL"]}, capture_output=True, text=True)
   return got.returncode and (got.stdout + got.stderr)[-2000:]
 
@@ -95,5 +96,6 @@ def main():
       if git(KITS / kit, "merge", "-q", "--ff-only", "FETCH_HEAD", fails=True) is None: why = f"somebody changed it in {KITS / kit}, and /upgrade {kit} brings both together"
     print(f"The kit {kit} stays as it was: {why}" if why else f"The kit {kit} is new:\n" + git(KITS / kit, "log", "--format=- %s", "ORIG_HEAD..HEAD"))
   if kits and (size := subprocess.run(["uv", "run", "-q", "check/bounds.py", "--kits", *(KITS / kit for kit in kits)], cwd=AT, capture_output=True, text=True)).returncode: print(size.stderr.strip())
+  if core is None: print(f"furb itself stays {has}: the first line says why")
 
 main()
