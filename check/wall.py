@@ -9,7 +9,7 @@ import atexit, concurrent.futures, collections, contextlib, fcntl, json, os, pat
 if "--deaf" in sys.argv: os.environ["FURB_PLAYED"] = str(pathlib.Path(__file__).resolve().parent / "deaf/furb")
 import play
 
-EXPERTS = "core", "daemon", "tui", "painter", "models", "knowledge", "proofs"
+EXPERTS = "product", "engine", "core", "providers", "client", "tui", "apps", "kits", "voice", "dx", "loop", "knowledge"
 PLACES = int(os.environ.get("WALL", 9))  # how many plays and checks of kits run at once on a machine of 14 cores, for all walls together
 FIRST = {"real": "work-day.thin", "window": "work-day.window"}  # without these no other play of that kind can hold, and each would wait for its time
 
@@ -94,7 +94,7 @@ def main():
     os.environ |= {"FURB_PLAYED": str(play.FURB), "STILL": str(still)}
   atexit.register(shutil.rmtree, still, True)
   kits = [pathlib.Path(shutil.copytree(kit, still / kit.name, symlinks=True, ignore=shutil.ignore_patterns(".git", "node_modules", "target", ".build", ".venv"))) for kit in kits]
-  judged(play.Story("ready", "proofs real 1 | A new interpreter is compiled once\nsay Hello\nsee/150 heard: Hello"))
+  judged(play.Story("ready", "dx real 1 | A new interpreter is compiled once\nsay Hello\nsee/150 heard: Hello"))
   dead = {way: got[0] for way, name in FIRST.items() if any(one.way == way for one in plays) and (got := judged(all_[name]) and judged(all_[name]))}
   dead |= {"window": dead["real"]} if "real" in dead else {}
   go = []

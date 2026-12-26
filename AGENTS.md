@@ -13,25 +13,26 @@ So the log is what is true. Every process may die between two steps, and the sam
 
 | Folder | What it holds | Read first | Owner |
 |---|---|---|---|
-| `crates/furb-agent/text/` | `engine.py`: what a model reads at its start, and all the code that runs under it | itself, whole | core |
-| `crates/furb-agent/interpreter/` | `kernel.py`, and the Python in WebAssembly that runs both | `crates/furb-agent/needs.md` | core |
-| `crates/furb-agent/src/` | the closed box around that Python | `src/lib.rs` | daemon |
-| `crates/furb-log/`, `crates/furb-machine/` | the log of an agent, and files and commands that outlive a kill | `src/lib.rs` | daemon |
-| `crates/furb-protocol/` | each line between the daemon and a face, with its right | `src/lib.rs` | daemon |
-| `crates/furb-daemon/`, `crates/furb/` | the sessions of a person on this machine, and the program `furb` | `src/lib.rs` | daemon |
-| `crates/furb-client/`, `crates/furb-tui/` | the views, in Python that Rust lays out, and the terminal that draws them | `src/lib.rs` | tui |
-| `kits/` | one power in each folder. The core names none | `kits/README.md`, and `kits/PROVIDER.md` for a model | `models/` and `scripted/` models, each `window.py` tui, all else core |
-| `check/` | the bounds, the stories, and what plays them | `check/stories.toml` | proofs |
+| `crates/furb-agent/text/` | `engine.py`: what a model reads at its start, and all the code that runs under it | itself, whole | engine |
+| `crates/furb-agent/interpreter/` | `kernel.py`, and the Python in WebAssembly that runs both | `crates/furb-agent/needs.md` | engine |
+| `crates/furb-agent/src/` | the closed box around that Python | `src/lib.rs` | core |
+| `crates/furb-log/`, `crates/furb-machine/` | the log of an agent, and files and commands that outlive a kill | `src/lib.rs` | core |
+| `crates/furb-protocol/` | each line between the daemon and a face, with its right | `src/lib.rs` | core |
+| `crates/furb-daemon/`, `crates/furb/` | the sessions of a person on this machine, and the program `furb` | `src/lib.rs` | core |
+| `crates/furb-client/widgets/` | the views, in Python | `crates/furb-client/src/lib.rs` | client |
+| `crates/furb-client/src/`, `crates/furb-tui/` | what lays the views out, and the terminal that draws them | `src/lib.rs` | tui |
+| `kits/` | one power in each folder. The core names none | `kits/README.md`, and `kits/PROVIDER.md` for a model | `models/` and `scripted/` providers, `choose/` and each `window.py` client, all else engine |
+| `check/` | the bounds, the stories, and what plays them | `check/stories.toml` | dx |
 | `release/` | the archives, the line that installs one, and what tries both | `.github/workflows/release.yml` | knowledge |
 | `docs/`, `.agents/skills/`, each `AGENTS.md` | why furb is as it is, and how its parts are made | `docs/design.md` | knowledge |
 
-What is not of a first start is a kit in a repository of its own, and its `check.py` holds its stories.
+What is not of a first start is a kit in a repository of its own, and its `check.py` holds its stories: such a kit belongs to `apps`, `kits` or `voice`. What comes next is for `product`, and how the work goes for `loop`.
 
 ## Make a change
 
 1. Find its story in `check/stories.toml`, or write it there first with its play, as something that a person does and sees: that one file each owner changes for his part. It is red until its play ran on the real program, and a play that never does what the story says is green for nothing.
 2. Read the contract of the part, which is the column above, and `docs/design.md` when you decide something. A weight there is out of 100 and stands beside the strongest other way, so bring a new fact before you weigh again.
-3. Change the files of the one owner. In a file of another owner you ask him: `await ask(str, "..", "daemon")`. A contract changes once both sides said yes, and in one commit with both sides. One that others wait for comes before all else.
+3. Change the files of the one owner. In a file of another owner you ask him: `await ask(str, "..", "core")`. A contract changes once both sides said yes, and in one commit with both sides. One that others wait for comes before all else.
 4. Play the story. What a person waits for goes in as soon as his own case is right on the screen, and its other cases come after it. Commit your own paths, and push: `git commit -m 'fix: What is so now' -- <paths>`. A new file needs `git add` first. While another commit holds `.git/index.lock`, wait some seconds, and never take that file away. All work stands in this folder on `main`: no branch, no worktree, no copy.
 
 A title says what is so now, in one plain sentence. `fix: ` in front means that it repairs what had been committed, and only that: the count of repairs reads it.
@@ -42,7 +43,7 @@ A title says what is so now, in one plain sentence. `fix: ` in front means that 
 | build, and see what the lints say | `cargo build`, then `cargo clippy -p furb --all-targets` |
 | test one crate | `cargo test -p furb-log` |
 | play one story, and see what stood there at its fault | `uv run -q --no-project -p 3.14 --with pyte python -B check/play.py work-day.beside` |
-| know what is green, what is red and why, by owner | the same with `check/wall.py`, or `check/wall.py daemon` |
+| know what is green, what is red and why, by owner | the same with `check/wall.py`, or `check/wall.py core` |
 | see the window as a person does | `uv run -q --no-project -p 3.14 --with pyte --with pillow python -B check/look.py 'open 120x40' 'wait 1' 'png /tmp/a.png'`, then look at that image. The folder of a kit as the first word turns it on |
 | try a kit with no build, and play its laws | `check/kit.py` and the `check.py` of the kit, as `kits/README.md` says |
 | see whether each page names only what there is | `python3 -B docs/check.py` |
