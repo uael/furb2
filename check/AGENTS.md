@@ -37,7 +37,7 @@ To change a tool here, take first what costs most over a day: the seconds of a r
 
 ## What makes a verdict wrong
 
-- A fault that a copy of an hour ago shows can be gone: play it on the last commit, and read `git diff` of the file that you blame, before you tell its owner.
+- A fault that a copy of an hour ago shows can be gone: play it on the last commit, and read `git diff` of the file that you blame, before you tell its owner. Once a stand-in was mended, take each number anew that it gave before, or the next report holds a fault that is gone.
 - A word also stands in its opposite: `"landed" in said` took `not landed`. Compare the exit code or the whole first word, and let a law name what its own fault alone says. `| grep` ends with 1 where it finds nothing.
 - A bound on time breaks by the load: give each step 20 s to come at all, and hold the quickest of several to that of the same step without what is judged, played right before. One on memory stands midway between with the fault and without. The time from a key counts until the frame that shows what it changed.
 - What waits for the disk on a busy Mac finds all in memory on a quiet machine: play a new bound on the furb of now first, and one that it holds does not see the fault yet.
