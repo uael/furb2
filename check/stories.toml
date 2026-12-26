@@ -1914,6 +1914,12 @@ see Refused
 in two: say Are you there?
 $ furb run two "print(kept + 1)"
 see 42'''
+said-where = '''core real 4 | Each message that he sent before names the session in which he said it
+begin two
+in two: say Hello there
+holds/9 furb log two | grep "heard: Hello there"
+$ furb run two 'mine = {one["id"]: one["name"] for one in await call("furb", {"do": "sessions"})}; print("said in", [mine[one["in"]] for one in await call("furb", {"do": "sent", "most": 5}) if one["text"] == "Hello there"])'; true
+see said in ['two']'''
 ends-owing = '''core real 5 | A session that he ends while it owes an answer asks no model any more
 begin two
 model await bash("sleep 66.4")
@@ -2505,6 +2511,11 @@ $ (furb say two Go > /dev/null 2>&1 &)
 wait 14
 set agents.most 9
 holds/20 furb log two | grep "heard: Go"'''
+says-limit = '''core real 5 | The list says of a session that works what its reply waits for, such as a limit
+begin two
+model waits the limit is reached\npause 60\nsay("too late")
+$ (furb say two Go > /dev/null 2>&1 &)
+holds/20 furb run main 'print([one["why"] for one in await call("furb", {"do": "sessions"}) if one["name"] == "two"])' | grep "the limit is reached"'''
 places = '''core real 9 | With each place taken a person still gets his answer at once, and who waits has the next place before another reply of the one who had it
 set agents.most 1
 begin two

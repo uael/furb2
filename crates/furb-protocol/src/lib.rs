@@ -460,6 +460,9 @@ pub struct Spoken {
   pub text: String,
   /// When.
   pub at: f64,
+  /// The id of the session in which he said it, where that is not told beside it.
+  #[serde(rename = "in", default, skip_serializing_if = "String::is_empty")]
+  pub session: String,
 }
 
 /// A question to people that is open.

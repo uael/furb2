@@ -261,6 +261,8 @@ impl Session {
       does = Does::Ended;
     } else if does == Does::Waits {
       why = stand.waits().map_or_default(|(row, one)| if one.text.is_empty() { format!("{}{row}", one.kind) } else { head(&one.text, 200) });
+    } else if does == Does::Works && let Some(one) = self.stuck.values().next() {
+      why.clone_from(&one.why);
     }
     Stands {
       id: self.info.id.clone(), name: self.info.name.clone(), project: self.info.project.clone(), folder: self.info.folder.clone(), top: self.top.clone(), by: self.info.by.clone(), does, why, since: stand.since, born: self.info.born, last: stand.last,

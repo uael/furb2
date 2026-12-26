@@ -249,7 +249,7 @@ impl Stand {
     }
   }
 
-  fn speaks(&mut self, who: &str, text: &str, at: f64) { self.said = Some(Spoken { who: who.to_owned(), text: line(text, 200), at }); }
+  fn speaks(&mut self, who: &str, text: &str, at: f64) { self.said = Some(Spoken { who: who.to_owned(), text: line(text, 200), at, session: String::new() }); }
 
   /// Keeps how long a command took, for the next one of the same words.
   fn takes(&mut self, text: String, seconds: f64) {
