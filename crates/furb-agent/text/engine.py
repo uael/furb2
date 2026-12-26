@@ -86,7 +86,6 @@ class Call(Future):
     return super().cancel(msg)
 
 def call(kind, *words, made=None, show=None):
-  """Start something outside. made, a verb too, builds the result from what comes."""
   id = send(kind, *words)
   calls[id] = names[id] = a = Call(id, made, show)
   return a
@@ -154,9 +153,7 @@ def forget(keep=(), text=""):
   tell("past", text)
   me.sent, me.anew = 0, True
 
-async def begin(state="", rows={}):
-  history.clear()
-  lost = unpack(state, rows)
+async def begin(lost):
   me.sent, me.anew = 0, False
   history[:] = [t for t in history if t[0][-5:] != "first"]
   if lost: tell("past", f"These names could not cross: {', '.join(lost)}")
@@ -188,7 +185,6 @@ def tell(who, what, by=""):
 def print(*x, sep=" ", end=""): tell(program.get() or me.name, sep.join(map(str, x)) + end)
 
 def on(kind):
-  """Run a function after each event of this kind, or on("call") at each call of yours."""
   return lambda f: hooks[kind].append(f) or f
 
 def start(f, *words):
@@ -213,10 +209,15 @@ def load(name, code="", **given):
 
 def receive(kind, *words):
   match [kind, *words]:
-    case ["begin", *state]: loop.create_task(begin(*state))
+    case ["begin", *state]:
+      history.clear()
+      loop.create_task(begin(unpack(*state or ("", {}))))  # what it cannot take ends the step
     case ["say", who, text, *wants]:
       me.idle = 0
       if wants: asks[who] = wants[0]
+      if text[40000:]:
+        names[it := f"text{loop.row}"] = text
+        text = f"{it} holds it whole\n{text}"
       tell(who, text, "" if " to @" in who else "reply")
     case ["run", code]: loop.create_task(run(call("run", code), code))
     case ["wrote", id, text] if id in calls: written(calls[id], text)
@@ -227,11 +228,11 @@ def receive(kind, *words):
       try:
         if error: raise Refused(error)
         if a.made: value = a.made(*value)
+        a.set_result(value)
         if a.show:
           value.shown = True
           tell(a.program or id, value.show(a.show))
-        a.set_result(value)
-      except Exception as x: a.set_exception(x)
+      except Exception as x: tell(a.program or id, fault(x)) if a.done() else a.set_exception(x)
   for f in hooks[kind]: start(f, *words)
 
 def ask_model():

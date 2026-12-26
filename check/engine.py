@@ -165,6 +165,29 @@ def _():
   w.wrote(id, "t.replace('y = 7', '')\n")
   assert "so somebody changed it" in w.past(id) and "0 times: 'y = 7'. The nearest lines: ['y = 2'" in w.past(id)
 
+@law("A show that raises is told, and what the call brought stays", "tell(a.program or id, fault(x)) if a.done() else ", "")
+def _():
+  w, id = start()
+  w.part(id, "r = await bash('make', show=grep('('))\n")
+  w.done()
+  w.wrote(id, "print('kept', r)\n")
+  assert "PatternError" in w.past(id) and "kept make ran" in w.past(id)
+
+@law("Words that are too long for a turn stand whole in a name", "names[it := ", "_ = [it := ")
+def _():
+  w, _ = start()
+  w.say("a" * 30000 + "the middle" + "b" * 30000)
+  assert "the middle" not in w.read
+  w.reply(f"print({w.read.split(' holds it whole')[0].split()[-1]}[29990:30020])\n")
+  assert "aaathe middlebbb" in w.past("reply")
+
+@law("A state that this engine cannot take ends the step, so the one before goes on", "begin(unpack(*state or (\"\", {})))", "begin([])")
+def _():
+  w, _ = start()
+  try: w.born("no state", {})
+  except Exception: return
+  assert 0, "it begins with nothing"
+
 @law("An answer has the type of its ask, and a debt is asked for again", "or not fits(value, asks[id])", "")
 def _():
   w, _ = start("got = await ask(list[{'a': int}], 'Which?')\nprint('got', got)\n")

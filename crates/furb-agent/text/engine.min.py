@@ -41,7 +41,7 @@ class Call(Future):
 	def cancel(self,msg=None):
 		if self.id in calls and not self.done():self.heard=True;send('stop',self.id)
 		return super().cancel(msg)
-def call(kind,*words,made=None,show=None):'Start something outside. made, a verb too, builds the result from what comes.';id=send(kind,*words);calls[id]=names[id]=a=Call(id,made,show);return a
+def call(kind,*words,made=None,show=None):id=send(kind,*words);calls[id]=names[id]=a=Call(id,made,show);return a
 def bash(command,stdin='',timeout=600,ok=(0,),show=None):'Run a shell command in me.cwd, for its Out. A code that ok lacks raises with both ends of the output, but for a search that finds nothing. ok=None takes each.';return call('bash',''+command,stdin,float(timeout),me.cwd,ok,made=Out,show=show)
 def read(path,show=None):
 	'The Text of a file or a def, or the names in a folder. You read the lines that show picks, else none.';code=callable(path)and inspect.getsource(path)
@@ -66,8 +66,8 @@ def stop(name=''):
 def pause(name=''):'Hold a program, a call, an ask or yourself until resume(name): what it began may end, nothing new begins.';held.add(str(name));send('pause',str(name))
 def resume(name=''):held.remove(str(name));send('resume',str(name))
 def forget(keep=(),text=''):'Cut your past: text stands for what goes. Words of people, what you owe or have not read, what runs and the parts that keep names stay. Once no program runs you begin anew with your calls, defs, plain values and Texts, and see your defs with a docstring.';stay={'first',*keep,*asks,*news,*running}-{program.get()};history[:]=[t for t in history if t[0][0]=='@'or t[0].split()[-1]in stay];tell('past',text);me.sent,me.anew=0,True
-async def begin(state='',rows={}):
-	history.clear();lost=unpack(state,rows);me.sent,me.anew=0,False;history[:]=[t for t in history if t[0][-5:]!='first']
+async def begin(lost):
+	me.sent,me.anew=0,False;history[:]=[t for t in history if t[0][-5:]!='first']
 	if lost:tell('past',f"These names could not cross: {", ".join(lost)}")
 	written((a:=Call('first')),'for _ in await asyncio.gather(*map(starts, (*kits.values(), names))): _\n');written(a,'');await run(a);history.sort(key=lambda t:t[0][-5:]!='first')
 async def starts(kit):
@@ -84,7 +84,7 @@ def tell(who,what,by=''):
 	if bare not in seen:me.idle=0
 	seen.add(bare);send('told',who,text)
 def print(*x,sep=' ',end=''):tell(program.get()or me.name,sep.join(map(str,x))+end)
-def on(kind):'Run a function after each event of this kind, or on("call") at each call of yours.';return lambda f:hooks[kind].append(f)or f
+def on(kind):return lambda f:hooks[kind].append(f)or f
 def start(f,*words):
 	async def apart():program.set('');await came(f(*words))
 	loop.create_task(apart(),name=f.__module__)
@@ -98,10 +98,11 @@ def load(name,code='',**given):
 	share()
 def receive(kind,*words):
 	match[kind,*words]:
-		case'begin',*state:loop.create_task(begin(*state))
+		case'begin',*state:history.clear();loop.create_task(begin(unpack(*(state or('',{})))))
 		case'say',who,text,*wants:
 			me.idle=0
 			if wants:asks[who]=wants[0]
+			if text[40000:]:names[(it:=f"text{loop.row}")]=text;text=f"{it} holds it whole\n{text}"
 			tell(who,text,''if' to @'in who else'reply')
 		case'run',code:loop.create_task(run(call('run',code),code))
 		case'wrote',id,text if id in calls:written(calls[id],text)
@@ -111,9 +112,9 @@ def receive(kind,*words):
 			try:
 				if error:raise Refused(error)
 				if a.made:value=a.made(*value)
-				if a.show:value.shown=True;tell(a.program or id,value.show(a.show))
 				a.set_result(value)
-			except Exception as x:a.set_exception(x)
+				if a.show:value.shown=True;tell(a.program or id,value.show(a.show))
+			except Exception as x:tell(a.program or id,fault(x))if a.done()else a.set_exception(x)
 	for f in hooks[kind]:start(f,*words)
 def ask_model():
 	for a in[a for a in calls.values()if a.done()and a.program not in running]:
