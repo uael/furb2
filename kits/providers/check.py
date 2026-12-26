@@ -608,11 +608,10 @@ def keeps(world):
   w.puts("a", "text x = 1\\n | pause 9 | text y = 2\\n")
   one = w.ask(code=short, keep=1).done()
   holds(one.text == "x = 1\ny = 2\n" and len(w.asked()) > 10 and one.last("used")["kept"], "a reply that is longer than the cache lives lets go of its past:", len(w.asked()), one.rows)
-  w.ask(code="import os, time; wall = time.time; time.time = lambda: wall() + 99 * os.path.exists(%r); " % (w.at + "/slept") + short, keep=1).done()
-  asked = len(w.asked())
-  open(w.at + "/slept", "w").close()
+  w = world(a="")
+  w.ask(code="import time; wall, rest, slept = time.time, time.sleep, []; time.time = lambda: wall() + sum(slept); time.sleep = lambda s: rest(s) or s == 1 and slept.append(99); " + short, keep=1).done()
   time.sleep(4)
-  holds(len(w.asked()) == asked, "after the machine slept a past that is gone is written again, for nobody")
+  holds(len(w.asked()) == 1, "after the machine slept a past that is gone is written again, for nobody")
 
 
 @play()
