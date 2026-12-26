@@ -118,7 +118,7 @@ class Window:
     self.stream = pyte.ByteStream(self.screen)
     self.fd, inner = os.openpty()
     self.sized()
-    self.process = subprocess.Popen([FURB], cwd=world.folder, env=world.env | {"FURB_AS": who}, stdin=inner, stdout=inner, stderr=inner, start_new_session=True, preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0))
+    self.process = subprocess.Popen([own if (own := world.at / "furb").is_file() else FURB], cwd=world.folder, env=world.env | {"FURB_AS": who}, stdin=inner, stdout=inner, stderr=inner, start_new_session=True, preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0))
     os.close(inner)
     threading.Thread(target=self.hear, daemon=True).start()
   def sized(self): fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", self.high, self.wide, *((self.wide * 10, self.high * 20) if self.brand else (0, 0))))

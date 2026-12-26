@@ -9,7 +9,7 @@ use bumpalo::Bump;
 use draw::Painter;
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
 use furb_machine::now;
-use furb_protocol::at;
+use furb_protocol::{Place, at};
 use hand::Hand;
 use link::Link;
 use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::Errno};
@@ -141,6 +141,9 @@ fn snapshot(cache: &Path, interpreter: &str, kernel: &str, engine: &str) -> Path
   cache.join(format!("window.{name:016x}.{interpreter}"))
 }
 
+/// The program of furb to begin now. An install can have taken away the one by which this window began.
+fn program(place: &Place) -> Result<String> { Ok(place.home.goes_on(&place.program)?.to_string_lossy().into_owned()) }
+
 pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let place = here.place;
   let cache = &place.cache;
@@ -176,9 +179,10 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let Window { goes, mut face, session, .. } = window;
   match goes {
     Goes::Anew => {
+      let program = program(place)?;
       face.does(Act::Over)?;
       drop(face);
-      Err(Fault::at(&here.place.program)(Command::new(&here.place.program).args(Some(session).filter(|name| !name.is_empty())).env(HANDED, "1").exec()))
+      Err(Fault::at(&program)(Command::new(&program).args(Some(session).filter(|name| !name.is_empty())).env(HANDED, "1").exec()))
     }
     Goes::Out(why) if !why.is_empty() => Err(Fault(why)),
     Goes::Out(_) | Goes::On => Ok(()),
@@ -363,7 +367,7 @@ impl Window<'_> {
       "editor" => self.edits(text()?)?,
       "start" => self.link.starts(text()?, &serde_json::from_str::<Vec<String>>(more)?)?,
       "give" => self.link.says(text()?, more)?,
-      "anew" if one == "true" => self.link.starts("anew", &["env".to_owned(), format!("{HANDED}={TRIES}"), self.here.place.program.display().to_string()])?,
+      "anew" if one == "true" => self.link.starts("anew", &["env".to_owned(), format!("{HANDED}={TRIES}"), program(self.here.place)?])?,
       "anew" => self.goes = Goes::Anew,
       "quit" => self.goes = Goes::Out(text()?.to_owned()),
       _ => return Err(Fault("nothing here has that name".to_owned())),
@@ -390,7 +394,7 @@ impl Window<'_> {
   /// Gives the face to a program, of which `furb` is this very one.
   fn becomes(&mut self, mut words: Vec<String>) -> Result<()> {
     if let Some(first) = words.first_mut().filter(|first| *first == "furb") {
-      *first = self.here.place.program.to_string_lossy().into_owned();
+      *first = program(self.here.place)?;
     }
     self.lends(Act::Becomes(words))
   }

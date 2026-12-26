@@ -1175,6 +1175,16 @@ tries = '''client window 4 | A window takes a newer furb only once that one drew
 $ mkdir ../new && cp -R $R/crates $R/kits ../new && ln -s $R/interpreter ../new/interpreter; FURB_LEFT=tries furb && echo "it draws"; echo 'raise ValueError("torn")' >> ../new/crates/furb-client/widgets/widgets.py; cd ../new && FURB_ROOT=$PWD FURB_LEFT=tries furb 2>&1
 see it draws
 see torn'''
+taken-away = '''client window 5 | A window whose own furb a newer install took away goes on at /reload by the one that is installed, with the draft kept
+$ one=../u/.local/share/furb/1; mkdir -p $one ../u/.local/bin && cp "$(command -v furb)" $one && ln -s "$(command -v furb)" ../u/.local/bin/furb && ln -s "$(cd $one && pwd)/furb" ../furb
+open
+type keep this
+see keep this
+$ rm -rf ../u/.local/share/furb/1
+window 1
+key f7
+holds/20 pgrep -f "[/]u/.local/bin/furb( main| [0-9a-f]+)?$"
+see/9 keep this'''
 clears = '''tui window 7 | He clears the kept draft before the window stands, and only what he writes after it is sent
 open
 type keep this
