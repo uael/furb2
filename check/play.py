@@ -191,9 +191,10 @@ class World:
   def serves(self):
     """The process of the daemon, by who holds the other end of its socket."""
     with socket.socket(socket.AF_UNIX) as link:
-      try: link.connect(str(self.home / "socket"))
+      try:  # it can die between these two
+        link.connect(str(self.home / "socket"))
+        return struct.unpack("i", link.getsockopt(0, 2, 4))[0] if sys.platform == "darwin" else struct.unpack("3i", link.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[0]
       except OSError: return 0
-      return struct.unpack("i", link.getsockopt(0, 2, 4))[0] if sys.platform == "darwin" else struct.unpack("3i", link.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[0]
   def kill(self, what="daemon"):
     if what == "window": return self.windows.pop().process.kill()
     if what == "all": return self.sweep()
