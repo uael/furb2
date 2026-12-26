@@ -677,6 +677,12 @@ def which(hand):
   h = hand(wide=70); h.rests(); assert "main" not in h.page.split("\n")[0], h.page
   h.stands("kid", since=h.now - 900); h.knows(); h.rests(); assert "main" in h.page.split("\n")[0], h.page
 
+@law((SIDE, "if busy(s) and begun(s) is s else", "if busy(s) else"), (SIDE, "if busy(s) and begun(s) is s else", "if 0 else"))
+def lit(hand):
+  """The light goes over the name of a session at work, and over none of the agents that it began."""
+  h = hand(); h.stands("shed", does="works", since=h.now - 60); h.stands("kid", by="main", does="works", since=h.now - 60); h.knows(); h.rests()
+  assert "glow" in h.finds("shed", look=True) and "glow" not in h.finds("kid", look=True), (h.finds("shed", look=True), h.finds("kid", look=True), h.page)
+
 @law((SIDE, 'if p.line["do"] == "say": aside.said', "if 0: aside.said"), (SIDE, "else wrote + 2", "else began"))
 def at_once(hand):
   """The session to which he just wrote is at work in the side from that key on, before the daemon says so."""

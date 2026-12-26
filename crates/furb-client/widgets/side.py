@@ -113,7 +113,7 @@ def session_row(s, wide, names, deep=0, title="", many=0):
   gap = max(2, names - 2 * deep - len(name) - 2 * bool(pin))
   look_ = "bold" if here else "" if does(s) != "rests" or unread(s) else "dim"
   tools = [(" " * max(2, len(ago_) - 1), ""), ("¶", "dim", f"renames {id}"), (" ", ""), (icon("close")[0].strip(), "dim", f"archives {id}")]
-  return text(*(shine(name, look_ or "ink") if busy(s) else [(name, look_)]), *pin, *([(" " * gap, ""), *more_] if more_ else []), lead=[("  " * deep, ""), lead], right=tools if pointed() == id else [("  ", ""), (f"{ago_:>3}", "warn" if ago_[:5] == "quiet" else "faint")], cut=True, on=f"near {id}", fill="quiet" if here else "")
+  return text(*(shine(name, look_ or "ink") if busy(s) and begun(s) is s else [(name, look_)]), *pin, *([(" " * gap, ""), *more_] if more_ else []), lead=[("  " * deep, ""), lead], right=tools if pointed() == id else [("  ", ""), (f"{ago_:>3}", "warn" if ago_[:5] == "quiet" else "faint")], cut=True, on=f"near {id}", fill="quiet" if here else "")
 def heading(key_, those, shut):
   """The name of a project. A press folds what stands in it, and under the pointer comes a way to begin a session there."""
   title, top, on_ = key_ if key_ != those[0]["project"] else project_name(those[0]), top_of(those[0]) if key_ == those[0]["project"] else "", f"project {key_}"
