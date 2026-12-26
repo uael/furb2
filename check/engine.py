@@ -165,7 +165,16 @@ def _():
   w.wrote(id, "t.replace('y = 7', '')\n")
   assert "so somebody changed it" in w.past(id) and "0 times: 'y = 7'. The nearest lines: ['y = 2'" in w.past(id)
 
-@law("A file that the program read or wrote can be written as a whole, and no other one", "known[-1:]", "known[:0]")
+@law("A folder that is set starts where the agent stands, as cd does", 'normpath(join(getattr(self, name, ""), value))', "value")
+def _():
+  w, id = start()
+  me = w.heap.furb.me
+  me.cwd = "/a/shop"
+  for to, at in ("docs", "/a/shop/docs"), ("../../clock", "/a/clock"), ("/b/", "/b"), ("~/src", "~/src"), ("../x", "~/x"), ("$TMPDIR", "$TMPDIR"):
+    me.cwd = to
+    assert me.cwd == at, (to, me.cwd)
+
+@law("A file that the program read or wrote can be written as a whole, and no other one", 'known.get(path, "")', '""')
 def _():
   w, id = start()
   w.part(id, "r = await read('a.py')\n")
