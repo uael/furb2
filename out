@@ -1,0 +1,6 @@
+breaks-2: holds (102.1 s, 99 of processor)
+plants-6: holds (112.5 s, 90 of processor)
+editor: holds (125.2 s, 31 of processor)
+kills: holds (26.2 s, 52 of processor)
+run: holds (16.1 s, 9 of processor)
+drives-6: holds (7.5 s, 11 of processor)
