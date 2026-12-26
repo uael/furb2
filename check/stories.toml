@@ -2514,7 +2514,6 @@ $ furb log main; furb sessions
 see sleep 60
 gone Hi there
 gone pause()'''
-hangs = '''discussions window 9 | A talk can hang on a place in the code or on a call'''
 machine = '''daemon real 9 | He begins and reaches a session on another machine
 file ../u/bin/ssh #!/bin/sh\nwhile test "$1" != --; do shift; done\ntest "$2" = box || { echo "no machine is named $2" >&2; exit 255; }\nunset FURB_AT\nexport FURB_HOME="$(cd "$(dirname "$0")/../../h2" && pwd)"\nexec sh -c "$3"\n
 $ chmod +x ../u/bin/ssh; mkdir ../h2; cp ../h/furb.toml ../h2; export PATH="$P/../u/bin:$PATH"; furb --at box begin far --in "$P"; furb --at box ask far "What is it?"; furb --at nowhere sessions; furb say far "Anybody here?"
