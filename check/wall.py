@@ -4,8 +4,8 @@ uv run -q --no-project -p 3.14 --with pyte python -B check/wall.py [OWNER or STO
 
 It builds furb, plays all and the check.py of each kit outside, and prints for each owner how many are green, red and without a play, then the first reds in the order in which he meets them. A play that was not red like that at the last wall
 goes once more with less beside it, so a loaded machine makes no red. target/wall.jsonl keeps each count with its hour, and target/wall.json why each red is red. --red plays what was red there. --kills ends the daemon at moments of chance while each play goes on.
---deaf plays them on a furb with nobody in it, where each play that is green is blind. --part=2/8 is the share of the second of eight machines, as in prove.yml, where the machine that builds plays the first of each way."""
-import atexit, concurrent.futures, collections, contextlib, fcntl, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, tomllib
+--deaf plays them on a furb with nobody in it, where each play that is green is blind. --part=2/8 is the share of the second of eight machines, as in prove.yml."""
+import atexit, concurrent.futures, collections, contextlib, fcntl, itertools, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, tomllib
 if "--deaf" in sys.argv: os.environ["FURB_PLAYED"] = str(pathlib.Path(__file__).resolve().parent / "deaf/furb")
 import play
 
@@ -44,14 +44,28 @@ def weight(story):
   """About how many seconds a play takes, so the longest begin first and no machine ends long after the others: what it took at the last green run, or a new one what it waits for, a check that it begins, and each step a little."""
   return TOOK.get(story.name) or sum(float(least or 0) + float(most or 0) / 3 + 15 * bool(re.search(r"check/|/check\.py|clients\.py|furb repair", step)) + 0.2 for step in story.steps for least, most in [re.match(r"(?:wait ([\d.]+)|\S+?/([\d.]+) )?", step).groups()])
 
-def share(plays, n, of):
-  """What the machine n of so many plays: each goes to the one that has the least yet."""
-  loads = [[0, n, []] for n in range(of)]
+def mine(plays, n, of, how=""):
+  """What the machine n of so many plays. All cut the same row, the longest plays first, into pieces of about as many seconds, and each takes a free one by a ref at GitHub, which only one can make: so a slow machine takes fewer. With no CLAIMS, as for a stranger, who may make none, the pieces are dealt."""
+  pieces, most, git = [[]], sum(map(weight, plays)) / of / 9, lambda *words, said="": subprocess.run(["git", *words], cwd=play.root, input=said, capture_output=True, text=True)
   for one in plays:
-    least = min(loads)
-    least[0] += weight(one)
-    least[2].append(one)
-  return loads[n - 1][2]
+    if sum(map(weight, pieces[-1])) >= most: pieces.append([])
+    pieces[-1].append(one)
+  if not (claims := os.environ.get("CLAIMS")) or "--deaf" in sys.argv:
+    for piece in pieces[n - 1::of]: yield from piece
+    return
+  claims, me = claims + how, git("hash-object", "-w", "--stdin", said=f"{claims} {n}").stdout.strip()
+  held, done, vain, said = {}, set(), 0, ""
+  while vain < 9:
+    before, rows = len(held), git("ls-remote", "origin", f"{claims}/*").stdout.splitlines()
+    held |= {int(row.rpartition("/")[2]): row.split()[0] for row in rows}
+    if new := [at for at in held if held[at] == me and at not in done]:  # what GitHub says and not how a push ended, so no piece is left by both
+      vain = done.update(new) or 0
+      for at in new: yield from pieces[at]
+      continue
+    if not (free := [at for at in range(len(pieces)) if at not in held]): return
+    time.sleep(max(0, (vain := 0 if len(held) > before else vain + 1) - 1))
+    said = git("push", "-q", "origin", f"{me}:{claims}/{free[(n - 1) % len(free)]}").stderr
+  sys.exit(f"RED: GitHub gives out no plays: {said[-400:]}")
 
 def told(kit):
   """The stories of a kit outside, each with why it is red: its lines `KIT way hour | words` in check.py, by what play.tells() printed of them. One of which nothing is printed never ran."""
@@ -94,7 +108,7 @@ def main():
   those = [one for one in play.stories() if not asked or any(fits(word, one) for word in asked)]
   plays, all_, why = [one for one in those if one.steps and (one.way != "model" or "FURB_ACCOUNTS" in os.environ)], {one.name: one for one in play.stories()}, {}
   plays.sort(key=lambda one: (-weight(one), one.name))
-  if part := next((one[7:].split("/") for one in sys.argv if one[:7] == "--part="), None): those = plays = share([one for one in plays if not any(re.search(r"check/(engine|year|test_bounds)\.py", step) for step in one.steps)], *map(int, part))  # prove.yml plays the engine, the year and the bounds beside it, since they say the same on each machine
+  if part := next(([*map(int, one[7:].split("/"))] for one in sys.argv if one[:7] == "--part="), None): plays = [one for one in plays if not any(re.search(r"check/(engine|year|test_bounds)\.py", step) for step in one.steps)]  # prove.yml plays the engine, the year and the bounds beside it, since they say the same on each machine
   if "--red" not in sys.argv and (idle := [word for word in asked if not any(fits(word, one) for one in plays) and word.partition(".")[0] not in ("kits" * bool(kits), *map(play.named, kits))]):
     sys.exit(f"RED: nothing plays for {', '.join(idle)}. It is no owner, no story and no kit whose folder stands beside this one, or none of its stories has a play here")
   while built := "FURB_PLAYED" not in os.environ and subprocess.run(["cargo", "build", "-q", "-p", "furb"], cwd=play.root, env={**os.environ, "CARGO_BUILD_WARNINGS": "warn"}, capture_output=True, text=True):
@@ -103,6 +117,7 @@ def main():
     if time.time() - begun > 600: break  # so what was built last plays with the texts of now
     time.sleep(30)
   if "--deaf" in sys.argv:
+    if part: plays = [*mine(plays, *part)]
     with concurrent.futures.ProcessPoolExecutor(PLACES) as pool: blind = [one.name for one, got in zip(plays, pool.map(judged, plays)) if not got and one.way != "count"]
     sys.exit(f"BLIND: {blind}" if blind else f"{len(plays)} plays are red on a furb with nobody in it")
   kept.parent.mkdir(exist_ok=True)
@@ -118,19 +133,21 @@ def main():
   atexit.register(shutil.rmtree, still, True)
   copies = {kit: pathlib.Path(shutil.copytree(kit, still / kit.name, symlinks=True, ignore=play.LEFT)) for kit in (play.beside() if kits else ())}  # all of them, since one may use what stands beside it
   kits = [copies[kit] for kit in kits]
-  judged(play.Story("ready", "dx real 1 | A new interpreter is compiled once\nsay Hello\nsee/150 heard: Hello"))
-  dead = {way: got[0] for way, name in FIRST.items() if not part and any(one.way == way for one in plays) and (got := judged(all_[name]) and judged(all_[name]))}
+  ready = play.Story("ready", "dx real 1 | A new interpreter is compiled once\nsay Hello\nsee/150 heard: Hello")
+  fell = judged(ready) and judged(ready)
+  dead = dict.fromkeys(FIRST, fell[0]) if fell else {way: got[0] for way, name in FIRST.items() if not part and any(one.way == way for one in plays) and (got := judged(all_[name]) and judged(all_[name]))}
   dead |= {"window": dead["real"]} if "real" in dead else {}
-  go, took = [], {}
-  for one in plays:
-    if one.way in dead: why[one.name] = f"{FIRST[one.way]} is red {dead[one.way]}", ""
-    else: go.append(one)
+  why |= {one.name: (f"{FIRST[one.way]} is red {dead[one.way]}", "") for one in plays if one.way in dead}
+  go, took, on = [one for one in plays if one.way not in dead], {}, {}
+  left = mine(go, *part, "-kills" * bool(kills)) if part else iter(go)
   with concurrent.futures.ProcessPoolExecutor(PLACES) as pool:
     runs = [pool.submit(told, kit) for kit in kits]
-    for one, got in zip(go, pool.map(timed, go, [kills] * len(go))): why[one.name], took[one.name] = got
+    while on.update({pool.submit(timed, one, kills): one.name for one in itertools.islice(left, PLACES + 2 - len(on))}) or on:
+      for run in concurrent.futures.wait(on, return_when="FIRST_COMPLETED").done: name = on.pop(run); why[name], took[name] = run.result()
     its = {kit: run.result() for kit, run in zip(kits, runs)}
+  if part: those = plays = [one for one in plays if one.name in why]
   new = lambda one, got: got and got[0] != last.get(one.name, [""])[0]
-  again, fell = [one for one in go if new(one, why[one.name])], [kit for kit in kits if any(new(*one) for one in its[kit])]
+  again, fell = [one for one in go if new(one, why.get(one.name))], [kit for kit in kits if any(new(*one) for one in its[kit])]
   print(f"{time.strftime('%H:%M')} Once more, with less beside them:", *(one.name for one in again), *map(play.named, fell), flush=True)
   with concurrent.futures.ProcessPoolExecutor(3) as pool:
     runs = [pool.submit(told, kit) for kit in fell]
@@ -148,7 +165,7 @@ def main():
   for name, row in sorted(counts.items(), key=lambda one: EXPERTS.index(one[0]) if one[0] in EXPERTS else 9): print(f"{name:14}{row[0]:>6}{row[1]:>6}{row[2]:>9}")
   print(f"{'all':14}" + "".join(f"{sum(column):>{wide}}" for column, wide in zip(zip(*counts.values()), (6, 6, 9))))
   print("The longest, in seconds:", ", ".join(f"{name} {took[name]:.0f}" for name in sorted(took, key=took.get, reverse=True)[:None if part else 12]))
-  print(held := "" if asked or part and part[0] != "1" else laws())
+  print(held := "" if asked or part and part[0] > 1 else laws())
   reds = [one for one in those if why.get(one.name)]
   for one in reds[:22]: print(f"{one.hour} {one.who} {one.name}: {why[one.name][0][:150]}")
   fcntl.flock(turn := open(kept.with_suffix(".lock"), "w"), fcntl.LOCK_EX)
