@@ -108,8 +108,9 @@ def _(below):
 @key("ctrl+b")
 def _():
   """Show or hide what stands beside the talk."""
-  if me.wide < 110: return show_view("Sessions")
-  note("side", me.notes.get("side") is False)
+  if me.wide >= 110: note("side", me.notes.get("side") is False)
+  elif keys.on == "Sessions": keys.on = ""
+  else: show_view("Sessions")
 
 # The sessions.
 
