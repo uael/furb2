@@ -708,7 +708,7 @@ def many_rows(hand):
 
 # What stands over it.
 
-ALLOW = lambda *who: [{"name": "allow", "kit": "people", "about": "Give a person a right", "words": [{"name": "who", "type": "str", "must": True, "choices": [*who]}, {"name": "may", "type": "", "must": True, "choices": ["read", "github:"]}]}]
+ALLOW = lambda *who: [{"name": "allow", "kit": "people", "about": "Give a person a right", "words": [{"name": "who", "type": "str", "must": True, "choices": [*who]}, {"name": "may", "type": "", "must": True, "choices": ["read", "read all", "github:"]}]}]
 @law((INPUT, "if slash and (why := why_not(said)):", "if 0:"), (INPUT, "difflib.get_close_matches(low, [w[0] for w in those], 2)", "()"), (INPUT, 'f". Did you mean', 'f"'), (INPUT, 'if said == slash[0] and command_of(slash[1]): fills(f"{said} ")', "pass"), (INPUT, "if names_ and said_ not in", "if 0 and said_ not in"))
 def refused(hand):
   """A command that cannot run as he wrote it stays in the input and says why, or opens the list of what it needs. One that he mistyped names the one that is near."""
@@ -717,11 +717,11 @@ def refused(hand):
     h.sends(said); assert h.draft.rstrip() == said and why in h.page, (h.draft, h.page)
     h.key("ctrl+c"); h.rests(9)
   kept("/effort", "medium"); kept("/effort hihg", "hihg is no level: default, low, medium, high, max"); kept("/cd", "/cd needs folder: Work in another folder"); kept("/modle opus", "Did you mean /model?")
-  kept("/allow", "/allow needs who and may: Give a person a right"); kept("/allow bob", "/allow needs may"); kept("/allow bob reed", "reed is no may: read, github:"); assert not h.said, h.said
+  kept("/allow", "/allow needs who and may: Give a person a right"); kept("/allow bob", "/allow needs may"); kept("/allow bob reed", "reed is no may: read, read all, github:"); assert not h.said, h.said
   h.types("/modle"); assert "Change the model" in h.page and "nothing is named" not in h.page, h.page
   h.key("enter"); assert h.draft == "/model ", h.draft
   h.key("ctrl+c"); h.sends("/allow bob read"); assert "allow" in h.said[-1]["code"] and not h.draft, h.said
-@law((INPUT, 'low[-1:] == " " or', "0 or"), (INPUT, "if draft.text == left_ and me.now < at + 1.5: return", "pass"), (INPUT, "hand.pick >= 0 or not found(True)", "not found(True)"), (INPUT, "on_ = n == at and lit_ >= 0", "on_ = n == at"), (INPUT, 'and name[-1:] not in "/:")', ")"))
+@law((INPUT, 'low[-1:] == " " or', "0 or"), (INPUT, "sends(True)", "sends()"), (INPUT, "if draft.text == left_ and me.now < at + 1.5: return", "pass"), (INPUT, "hand.pick >= 0 or not found(True)", "not found(True)"), (INPUT, "on_ = n == at and lit_ >= 0", "on_ = n == at"), (INPUT, 'and name[-1:] not in "/:")', ")"))
 def runs_once(hand):
   """Enter on a choice of the last word of a command runs it, once: the enter behind it does nothing, also to a question that waits. A command that can do without its word lights none until he moves."""
   h = hand(); h.says("Hi"); h.rests(); ran = lambda: [one["code"] for one in h.said if one["do"] == "run"]; lit = lambda name: "bold" in h.finds(name, look=True)
@@ -732,7 +732,8 @@ def runs_once(hand):
   h.types("/model "); assert "bold" not in h.finds("opus", 2, look=True), h.page
   h.key("down", "down", "enter"); assert "swift" in ran()[-1], h.said
   h.state(commands=ALLOW("bob", "eve")); many = len(ran()); h.types("/allow "); h.key("enter"); assert h.draft == "/allow bob " and len(ran()) == many, h.draft
-  h.key("down", "enter"); assert h.draft == "/allow bob github:" and len(ran()) == many, h.draft
+  h.key("down", "down", "enter"); assert h.draft == "/allow bob github:" and len(ran()) == many, h.draft
+  h.key("ctrl+c"); h.types("/allow bob "); h.key("enter"); assert "read" in ran()[-1] and "all" not in ran()[-1].replace("allow", ""), ran()
 @law((TIPS, "return in_one(when(float(at))", "return in_one(clock(float(at))"), (WINDOW, "stands_off() or rooted(), me.home", "'', me.home"), (WINDOW, '*(map(opened, x) if kind == "open" else x)', "*x"), (INPUT, "tip=lambda url: f\"{homed(opened(url))}   ", "tip=lambda url: f\""), (TIPS, "because_of(b) if b.error or failing(b) else", ""), (TIPS, "why[2]).strip() if why", "why[2]).strip() if 0"), (TIPS, "short(first, max(20, me.width - 40))", '""'), (TIPS, "if room_ - len(does) < (len(fact) if path else min(len(fact), 40))", "if 0"), (TIPS, 'known.get("by") and', "0 and"))
 def tells(hand):
   """What the pointer rests on says in the foot what it is before what a press does: a file its whole path, a link its address, an hour its date, work when it ran, by whom and why, a line what came of it, a paste its first line and the model who pays for it."""

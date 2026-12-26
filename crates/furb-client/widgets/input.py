@@ -415,17 +415,17 @@ def _(rest_):
 
 # What he does with it.
 
-def sends():
+def sends(took=False):
   """Enter: what he wrote answers the question over it, goes to the agent, or runs. The enter right behind one that ran a choice of the list was meant for that too."""
   if draft.python: return runs_it()
   (left_, at), hand.ran = hand.ran or ("", 0.0), None
   if draft.text == left_ and me.now < at + 1.5: return
   got, at, q, said = found(), word(), asked_here(), whole().strip()
   if not got and at and at[1] and unsure(): return waits_for("enter")
-  if takes_it():
+  if not took and takes_it():
     takes()
     guess, (w, low, _) = all(at[1].lower() not in name.lower() and about[:1] != "/" for name, about, *_ in got), word() or ("", "", 0)
-    if not guess and not any(w["must"] for w in command_of(draft.text[1:].strip())["words"]) if at[0] == "/" else isinstance(at[0], dict) and (low[-1:] == " " or w["type"].strip("'\"") == "folder"): sends(); hand.ran = draft.text, me.now
+    if not guess and not any(w["must"] for w in command_of(draft.text[1:].strip())["words"]) if at[0] == "/" else isinstance(at[0], dict) and (low[-1:] == " " or w["type"].strip("'\"") == "folder"): sends(True); hand.ran = draft.text, me.now
     return
   if q and (hasty(q) or gives(q) == "message"): q = None  # it was meant for what stood there before
   goes_on()
