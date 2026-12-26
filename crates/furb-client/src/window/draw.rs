@@ -699,7 +699,7 @@ impl<'a> Frame<'_, 'a> {
     let column = self.painter.room.column;
     let measure = Some(self.columns(opts.get("measure"))).filter(|most| *most > 0).map_or(wide, |most| most.min(wide));
     let inner = measure.saturating_sub(indent).max(2 * column);
-    let right = clip(&right, wide / 2);
+    let right = clip(&right, wide * 2 / 3);
     let first = if right.is_empty() { inner } else { inner.min(wide.saturating_sub(indent + span(right) + column)).max(2 * column) };
     let mut more = self.list();
     let found = if opts.get("cut").yes() {
