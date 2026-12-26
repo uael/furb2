@@ -346,7 +346,8 @@ def cache(world):
 def together(world):
   """Of forks, and of new agents, that find nothing in the cache one writes what they share, and the others read it, also after a cut."""
   w = world(a="")
-  w.goes_on(w.ask().done(), ["ask1", "Look"])
+  w.goes_on(w.ask().done(), ["ask1", "Look. " * 3000])
+  w.goes_on(w.ask().done())
   ends = lambda: shutil.rmtree(w.at + "/home/models/said")
   begins, model = [["program first", "look()\n"], ["first", "A rule. " * 3000]], "desk/anthropic/m" if w.of == "desk" else ""
   wrote = lambda one: sum(one.done().last("used")[word] for word in ("written", "new"))
@@ -491,7 +492,8 @@ FAULTS = [
   ("made_up", "ask.py", "found = MADE_UP.match(line)", "found = None"),
   ("cache", "ask.py", 'if kept.get("beside") == self.beside(n, *more) else {}', 'if False else {}'),
   ("together", "ask.py", "return fcntl.flock(self.first, fcntl.LOCK_EX | fcntl.LOCK_NB)", "return None"),
-  ("together", "ask.py", "(0, 0)] * self.marked]", "(0, 0)] * False]"),
+  ("together", "ask.py", "*[(0, 0)] * bool(self.start)", ""),
+  ("together", "ask.py", "*[(end - 1, -1)] * bool(end), ", ""),
   ("together", "openai.py", "heard[0][0], *", "*"),
   ("together", "ask.py", "    if at: yield text[:at]", "    at = 0"),
   ("together", "ask.py", """or name == "first" and next""", """or False and next"""),

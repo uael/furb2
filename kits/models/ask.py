@@ -102,7 +102,7 @@ class Try:
     self.shared = self.places[-2] if self.places[1:] else self.start  # what other agents can begin with too: forks all but the last turn, and a new one, or one after a cut, the row `first`
     warm = self.warm()
     self.model = warm.get("model") if warm.get("account") == self.account.name else None  # its whole name while the cache lasts, since a newer one behind a short name reads none of it
-    self.used, self.thought, self.kept, self.since, self.heard, self.first, self.marked, self.stop = {}, [], 0, time.time(), False, None, False, lambda: None
+    self.used, self.thought, self.kept, self.since, self.heard, self.first, self.stop = {}, [], 0, time.time(), False, None, lambda: None
     self.read, self.pictures, total, most = self.since, {}, 0, 20 << 20
     for name in dict.fromkeys(name for _, read in self.turns for _, text in read for name in IMAGE.findall(text)):
       path = os.path.join(ask["images"], name)
@@ -123,8 +123,7 @@ class Try:
   def waits(self):
     """Of agents that begin alike and find nothing in the cache, one writes what they share, and the others ask once it was heard. Nobody waits while no answer comes."""
     waited = False
-    while self.shared and "mark" not in self.way.without and not self.warm():
-      self.marked = True  # a maker keeps only what ends at a mark
+    while self.shared and not self.warm():
       if self.stays(self.shared): break
       os.makedirs(os.path.dirname(self.shared), mode=0o700, exist_ok=True)
       self.first = open(self.shared + ".first", "a")
@@ -136,9 +135,11 @@ class Try:
     return waited
 
   def shares(self):
-    """It was heard, so what the others share with it stands in the cache now."""
-    if self.first:
-      with self.first, changes(self.shared, {}) as kept: kept.update({"model": self.used.get("model"), **kept, "account": self.account.name, "at": time.time()})
+    """It was heard, so what the others share with it stands in the cache from the moment of this ask on."""
+    for place in filter(None, (self.start, self.shared)):
+      with changes(place, {}) as kept: kept.update({"model": self.used.get("model"), **kept, "account": self.account.name})
+      os.utime(place, (self.read, self.read))
+    if self.first: self.first.close()
 
   def before(self, n, *more):
     """What the model thought before its words in turn n. It holds only behind the same images."""
@@ -146,9 +147,9 @@ class Try:
     return kept if kept.get("beside") == self.beside(n, *more) else {}
 
   def marks(self):
-    """Behind which pieces a maker marks the past for its cache, as (turn, piece): the last one, and where others part from this past."""
+    """Behind which pieces a maker marks the past for its cache, as (turn, piece): the end, the turn before, and the row `first`. A mark finds what was marked up to 20 pieces before it, and lets that live on: so many images in one turn lose no past, and what copies, new agents and a past that was cut begin with is written once. Its system text a maker marks itself."""
     end = len(self.turns) - 1
-    return [(end, -1), *[(end - 1, -1) if end else (0, 0)] * self.marked]
+    return [(end, -1), *[(end - 1, -1)] * bool(end), *[(0, 0)] * bool(self.start)]
 
   def beside(self, n, *more):
     names = [name for _, read in self.turns[:n] for _, text in read for name in IMAGE.findall(text) if name in self.pictures]
