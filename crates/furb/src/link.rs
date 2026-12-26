@@ -3,7 +3,7 @@
 use furb_machine::{Fault, Result, takes};
 use furb_protocol::{Asked, Does, Line, Mouth, Place, State, Stuck, Told, What, at, join, key};
 use serde_json::{Value, json};
-use std::{collections::BTreeSet, env, fmt::Display, io::{self, IsTerminal as _}, mem, process::{self, Stdio}, sync::mpsc::{self, Receiver, Sender}, thread, time::{Duration, Instant, UNIX_EPOCH}};
+use std::{collections::{BTreeMap, BTreeSet}, env, fmt::Display, io::{self, IsTerminal as _}, mem, process::{self, Stdio}, sync::mpsc::{self, Receiver, Sender}, thread, time::{Duration, Instant, UNIX_EPOCH}};
 
 /// After so long with no word a command looks at what it waits for.
 const TICK: Duration = Duration::from_secs(5);
@@ -71,6 +71,7 @@ impl Link {
     }
     let line = Line { key: key(), session: session.to_owned(), by, from, what };
     let (person, mut waits) = (line.by.is_empty(), Waits { asks, ..Waits::default() });
+    let to = |session: &str, what: What| Line { key: key(), session: session.to_owned(), what, ..line.clone() };
     loop {
       // When nobody hears it the link ends too.
       drop(self.mouth.say(&line));
@@ -80,8 +81,8 @@ impl Link {
         heard |= matches!(come, Ok(Comes::Told(_)));
         let next = match come {
           Ok(Comes::Gone) => break,
-          Ok(Comes::Typed(text)) if signs => vec![What::Types { of: line.key.clone(), text }],
-          Ok(Comes::Typed(text)) => waits.typed(text.trim()).into_iter().collect(),
+          Ok(Comes::Typed(text)) if signs => vec![to(&line.session, What::Types { of: line.key.clone(), text })],
+          Ok(Comes::Typed(text)) => waits.typed(text.trim()).iter().map(|(of, what)| to(of, what.clone())).collect(),
           Ok(Comes::Told(told)) => match told {
             Told::Given { key, value } if key == line.key => return Ok(value),
             Told::Refused { key, why } if key == line.key => return Err(Fault(why)),
@@ -90,7 +91,7 @@ impl Link {
                 return Ok(json!(row));
               }
               waits.row = row;
-              vec![What::Open { after: Some(row), most: 0 }]
+              vec![to(&line.session, What::Open { after: Some(row), most: 0 })]
             }
             Told::Signs { key, open, says, asks } if key == line.key => {
               if !open.is_empty() {
@@ -109,12 +110,14 @@ impl Link {
               Vec::new()
             }
             Told::State(state) => {
-              waits.stands(*state);
+              let behind = waits.stands(*state);
               if !waits.open.is_empty() && person && io::stdin().is_terminal() {
                 self.types();
               }
-              Vec::new()
+              // Each name counts as it does for the session that asks there.
+              behind.into_iter().map(|(by, key, session)| Line { key, session, by, what: What::Open { after: None, most: 0 }, from: None }).collect()
             }
+            Told::Refused { key, .. } if waits.seen.contains(&key) => Vec::new(),
             Told::Refused { why: text, .. } | Told::Notice(text) => {
               tells(text);
               Vec::new()
@@ -132,15 +135,15 @@ impl Link {
             Vec::new()
           }
           Err(_) if self.types || waits.here => Vec::new(),
-          Err(_) => waits.nobody(person)?,
+          Err(_) => waits.nobody(person)?.iter().map(|(of, what)| to(of, what.clone())).collect(),
         };
         waits.over()?;
-        for what in next {
-          drop(self.mouth.say(&Line { key: key(), what, ..line.clone() }));
+        for line in next {
+          drop(self.mouth.say(&line));
         }
       }
       self.mouth = joined(&self.place, &self.comes.0)?;
-      (waits.open, waits.seen) = Default::default();
+      (waits.all, waits.open, waits.seen) = Default::default();
     }
   }
 }
@@ -153,29 +156,54 @@ struct Waits {
   row: i64,
   /// Whether a person looks at furb.
   here: bool,
-  /// The questions to people, and whether furb itself asks since the agent cannot go on.
-  open: Vec<(bool, Asked)>,
+  /// Its session, and how each stands that it waits for: one that was asked can ask another one, and that one a person.
+  first: Option<String>,
+  all: BTreeMap<String, State>,
+  /// The questions to people, each with its session and whether furb itself asks since that agent cannot go on.
+  open: Vec<(String, bool, Asked)>,
+  /// The calls that it knows, each by its session.
   seen: BTreeSet<String>,
   /// Why no model answers, and since when.
   stuck: Option<(Instant, Stuck)>,
 }
 
 impl Waits {
-  /// Takes how its session stands, and tells what is new of it.
-  fn stands(&mut self, state: State) {
+  /// Takes how a session stands and tells what is new, and gives who asks whom by which key, for each other one of which it has to hear from now on.
+  fn stands(&mut self, state: State) -> Vec<(String, String, String)> {
     let row = |name: &str| name.trim_start_matches(char::is_alphabetic).parse().unwrap_or(i64::MAX);
-    self.open.retain(|(_, one)| state.asks.iter().any(|open| open.name == one.name));
-    for one in state.asks {
-      let by = state.runs.iter().find(|run| run.name == one.name).map_or("", |run| run.by.as_str());
-      let own = by == "reply";
-      if row(by).min(row(&one.name)) >= self.row && (self.asks || !own) && self.seen.insert(one.name.clone()) {
-        let labels: Vec<String> = (1..).zip(options(&one.form)).map(|(at, (label, _))| format!("\n  {at} {label}")).collect();
-        tells(format!("{} asks: {}{}", state.stands.name, one.text, labels.concat()));
-        self.open.push((own, one));
+    let first = self.first.get_or_insert_with(|| state.stands.id.clone()).clone();
+    self.all.insert(state.stands.id.clone(), state);
+    let (mut behind, mut at) = (vec![(first.clone(), 0.0)], 0);
+    let (mut asks, mut next, mut stuck) = (Vec::new(), Vec::new(), None);
+    while let Some((id, since)) = behind.get(at).cloned() {
+      at += 1;
+      let Some(state) = self.all.get(&id) else { continue };
+      let by = |name: &str| state.runs.iter().find(|run| run.name == name).map_or("", |run| run.by.as_str());
+      // What a call began before has nothing to do with it.
+      let ours = |name: &str, at: f64| if id == first { row(by(name)).min(row(name)) >= self.row } else { at >= since };
+      let own = |name: &str| by(name) == "reply";
+      let whole = self.asks || id != first;
+      asks.extend(state.asks.iter().filter(|one| ours(&one.name, one.at) && (whole || !own(&one.name))).map(|one| (id.clone(), own(&one.name), one.clone())));
+      let halted = (state.stands.does == Does::Halted).then(|| Stuck { why: state.stands.why.clone(), until: None, turn: false });
+      stuck = stuck.or_else(|| state.runs.iter().find_map(|run| run.stuck.clone()).or(halted).filter(|_| whole));
+      for run in state.runs.iter().filter(|run| run.name.starts_with("ask") && !run.to.is_empty() && !run.to.starts_with('@') && ours(&run.name, run.since)) {
+        let key = format!("{id} {}", run.name);
+        if self.seen.insert(key.clone()) {
+          next.push((id.clone(), key, run.to.clone()));
+        }
+        let owes = |one: &State| one.owes.iter().any(|name| name.rsplit_once('.').is_some_and(|(who, _)| who == state.stands.name));
+        let new: Vec<_> = self.all.iter().filter(|(id, one)| owes(one) && behind.iter().all(|(known, _)| known != *id)).map(|(id, _)| (id.clone(), run.since)).collect();
+        behind.extend(new);
       }
     }
-    let halted = (state.stands.does == Does::Halted).then_some(Stuck { why: state.stands.why, until: None, turn: false });
-    let stuck = state.runs.into_iter().find_map(|run| run.stuck).or(halted).filter(|_| self.asks);
+    self.open.retain(|(of, _, one)| asks.iter().any(|(id, _, open)| id == of && open.name == one.name));
+    for (id, own, one) in asks {
+      if self.seen.insert(format!("{id} {}", one.name)) {
+        let labels: Vec<String> = (1..).zip(options(&one.form)).map(|(at, (label, _))| format!("\n  {at} {label}")).collect();
+        tells(format!("{} asks: {}{}", self.all.get(&id).map_or("", |state| &state.stands.name), one.text, labels.concat()));
+        self.open.push((id, own, one));
+      }
+    }
     let was = self.stuck.take();
     if let Some(stuck) = stuck {
       if was.as_ref().is_none_or(|(_, was)| was.why != stuck.why) {
@@ -183,6 +211,7 @@ impl Waits {
       }
       self.stuck = Some((was.map_or_else(Instant::now, |(since, _)| since), stuck));
     }
+    next
   }
 
   /// Fails once no model answers for long.
@@ -193,19 +222,20 @@ impl Waits {
   }
 
   /// What the agent reads when no person can answer it. With nothing left that it could do by itself the ask fails.
-  fn nobody(&mut self, person: bool) -> Result<Vec<What>> {
-    mem::take(&mut self.open).into_iter().map(|(own, one)| if own || !person { Err(stays(&format!("nobody is there to answer: {}", one.text))) } else { Ok(What::Answer { name: one.name, value: Value::Null, refused: NOBODY.to_owned() }) }).collect()
+  fn nobody(&mut self, person: bool) -> Result<Vec<(String, What)>> {
+    mem::take(&mut self.open).into_iter().map(|(of, own, one)| if own || !person { Err(stays(&format!("nobody is there to answer: {}", one.text))) } else { Ok((of, What::Answer { name: one.name, value: Value::Null, refused: NOBODY.to_owned() })) }).collect()
   }
 
   /// The answer that a person typed to the oldest question. An empty line leaves it to the agent.
-  fn typed(&mut self, text: &str) -> Option<What> {
-    let value = answers(&self.open.first()?.1.form, text);
+  fn typed(&mut self, text: &str) -> Option<(String, What)> {
+    let value = answers(&self.open.first()?.2.form, text);
     if value.is_none() && !text.is_empty() {
       tells("that is no answer to it");
       return None;
     }
     let refused = if value.is_none() { "He leaves it to you".to_owned() } else { String::new() };
-    Some(What::Answer { name: self.open.remove(0).1.name, value: value.unwrap_or_default(), refused })
+    let (of, _, one) = self.open.remove(0);
+    Some((of, What::Answer { name: one.name, value: value.unwrap_or_default(), refused }))
   }
 }
 

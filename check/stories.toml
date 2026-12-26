@@ -1681,6 +1681,45 @@ see one asks: Which door?
 see 1 red
 see/20 blue, by myself
 holds furb log one | grep "Nobody looks at furb now"'''
+behind = '''core real 9 | A script goes on also when an agent that its own one asks waits for a person, whom nobody can be: that one reads so and decides
+model got = await ask(str, "Which door?", "two")\nanswer("two says " + got, [*asks][0])
+model await ask(typing.Literal["red", "blue"], "Red or blue?", "@people")
+model answer("blue, by myself", [*asks][0])
+$ furb begin one; furb begin two; perl -e 'alarm 60; exec @ARGV' furb ask one "What is it?" < /dev/null
+see two asks: Red or blue?
+see two says blue, by myself'''
+vain-behind = '''core real 9 | A script ends with its reason when an agent that its own one asks brings nothing new, also for a program that it runs itself
+model answer(await consult(str, "Which door?"), [*asks][0])
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+$ furb begin one; perl -e 'alarm 60; exec @ARGV' furb ask one "What is it?" < /dev/null
+see nobody is there to answer
+see exit 1
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+$ furb begin two; perl -e 'alarm 60; exec @ARGV' furb run one 'await ask(str, "Which way?", "two")' < /dev/null
+see nobody is there to answer
+see exit 1'''
 terminal = '''core real 9 | Who sits at the terminal of a script answers its agent there, by the number of an option or by its words
 model door = await ask(typing.Literal["red", "blue"], "Which door?", "@people")\nanswer("through " + door, [*asks][0])
 $ furb begin one; (echo green; echo 2) | python3 -c 'import pty, sys; pty.spawn(sys.argv[1:])' furb ask one "Which way?"
