@@ -1,5 +1,5 @@
 """The laws of the kit store on the real git, each with its planted fault. In the folder of furb: PYTHONPATH=check python kits/store/check.py"""
-import http.server, json, os, pathlib, subprocess, sys, tempfile, threading
+import http.server, json, os, pathlib, socketserver, subprocess, sys, tempfile, threading
 here = pathlib.Path(__file__).parent
 stands_in = sys.argv[1:2] == ["github"]  # for the story makes-it-his.store of check/stories.toml, in the folder that it names
 theirs = pathlib.Path(sys.argv[2] if stands_in else tempfile.mkdtemp()).resolve()  # where the repositories of others stand
@@ -105,9 +105,12 @@ esac
 """)
 (theirs / "bin/gh").chmod(0o755)
 os.environ["PATH"] = f"{theirs}/bin:{os.environ['PATH']}"
-served = http.server.ThreadingHTTPServer(("127.0.0.1", 0), GitHub)
+class Door(socketserver.ThreadingTCPServer):  # a server of http.server asks DNS for the name of the machine, 30 s on a Mac at GitHub
+  allow_reuse_address = daemon_threads = True
+
+served = Door(("127.0.0.1", 0), GitHub)
 threading.Thread(target=served.serve_forever, daemon=True).start()
-at = f"http://127.0.0.1:{served.server_port}"
+at = f"http://127.0.0.1:{served.server_address[1]}"
 (theirs / "gitconfig").write_text(f'[url "{theirs}/"]\n  insteadOf = https://github.com/\n')
 os.environ.update(FURB_GITHUB_API=at, FURB_GITHUB_RAW=at, GIT_CONFIG_GLOBAL=str(theirs / "gitconfig"))
 if stands_in:
