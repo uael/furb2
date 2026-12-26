@@ -170,6 +170,7 @@ class Model(Sheet):
     self.levels = {**self.levels, m["name"]: those[max(0, min(those.index(self.level(m)) + by, len(those) - 1))]}
   def rows(self):
     those, (now_, _), made, of = given("models", 60) or [], model_now(), [], None
+    those = [*those, *({**a, "efforts": [], "window": 0} for a in me.accounts if a.get("why") and a["name"] not in {m.get("by") for m in those})]  # an account with which nobody can sign in yet names no model
     for m in sorted(those, key=lambda m: (m["name"] != now_, bool(m.get("why")))):
       group = "In use" if m["name"] == now_ else "Not ready" if m.get("why") else "Ready"
       if group != of: made.append(item("", (group, "bold"))); of = group
@@ -185,7 +186,7 @@ class Model(Sheet):
       ("ctrl+s", "and for new sessions", lambda: (send("set", name="model", value="/".join(filter(None, (m["name"], self.level(m)))), place="person"), takes_model(m["name"], self.level(m))))]
   def readies(self, m):
     """What makes a model ready stands as a command in the reason why it is not."""
-    if to := re.search(r"/([a-z_]+)( [\w-]+)?", m["why"]): keys.on = ""; order(to[0])
+    if to := re.search(r"/[a-z_]+( [\w-]+)*", m["why"]): keys.on = ""; order(to[0])
     else: notice(f"{m['name']}: {m['why']}", "warn", 30)
 @press("model", tip="click to take this one")
 def _(rest_): takes_model(*rest_.split(" "))

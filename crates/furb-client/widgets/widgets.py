@@ -283,6 +283,7 @@ def noted(below, s):
 @draws("stop", "pause", "resume")
 def controlled(below, s):
   """What a stop, a pause or a resume did, who said so, and what follows from it."""
+  if s.by == s.text: return None  # its end, told by itself: one that begins again, or whose stop stands above
   by, of = s.talk.acts.get(s.by), s.talk.acts.get(s.text)
   if of and not of.by and of.kind not in ("reply", "run"): return None  # what furb asked for itself
   who = "You" if by and by.who == me.who else by and by.who or s.talk.name or "furb"

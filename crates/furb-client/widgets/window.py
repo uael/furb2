@@ -798,7 +798,8 @@ class Talk:
     was, self.state = self.state, now_ or self.state
     runs = {r["name"]: r for r in self.state.get("runs", ())}
     for r in was.get("runs", ()):  # what held a reply up, and holds it no more
-      if r.get("stuck") and r["name"] in runs and not runs[r["name"]].get("stuck"): self.log.append(Said(self, self.last + 0.5, me.now, "", f"It goes on after {seconds(me.now - r['since'])}. What held it: {r['stuck']['why']}", sort="note", sign="done"))
+      went = r["name"] in runs or (a := self.acts.get(r["name"])) and a.code and not a.error  # it can be over already
+      if r.get("stuck") and went and not runs.get(r["name"], {}).get("stuck"): self.log.append(Said(self, self.last + 0.5, me.now, "", f"It goes on after {seconds(me.now - r['since'])}. What held it: {r['stuck']['why']}", sort="note", sign="done"))
     for name, r in runs.items():
       if name not in self.acts and self.come: a = self.acts[name] = Act(self, name, re.match(r"[a-z_]*", name)[0], r["by"], r.get("line"), [r.get("to"), "", r["text"]] if r.get("to") else [r["text"]], r["since"], int(re.search(r"\d+$", name)[0])); self.open.add(name)
       if name in self.acts: self.acts[name].runs, self.acts[name].end = r, None
@@ -855,6 +856,7 @@ def goes_to(id, back=False):
   view.id, view.talk = id, talks.get(id) or follows(id)
   do("session", id)
   if not view.talk.come: follows(id)
+  send("settings", then=lambda got, why: got and me.__dict__.update(settings=got["keys"], wrong=got["wrong"]))
   takes_state(first)
   me.seq += 1
   emit("view", id)
@@ -958,7 +960,10 @@ def hears(said):
     case "notes": me.notes.update(x)
     case "settings" if x.get("in", "") in ("", view.id): me.settings, me.wrong = x["keys"], x["wrong"]
     case "people": me.people, me.may = x, next((p["may"] for p in x if p["name"] == me.who), me.may)
-    case "accounts": me.accounts = x
+    case "accounts":
+      me.accounts = x
+      for asked_, had in seen.items():
+        if asked_.startswith('["models"'): had["at"] = -99  # who is signed in says which of them are ready
     case "kits":
       for one_ in x: me.kits[one_["name"]] = one_; takes_kit(one_["name"], one_.get("window", "") if one_["on"] and not me.cuts else "", one_.get("settings") or {})
     case "newer": me.newer = x

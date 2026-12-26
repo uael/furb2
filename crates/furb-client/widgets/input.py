@@ -109,7 +109,7 @@ def all_commands():
   for (sort, name), those in doors.items():
     if sort != "command": continue
     f = those[-1][1]
-    own[name] = {"name": name, "about": (f.__doc__ or "").strip().split("\n")[0].rstrip("."), "words": [{"name": p.name.strip("_"), "type": p.annotation if isinstance(p.annotation, str) else "", "must": p.default is p.empty} for p in inspect.signature(f).parameters.values()]}
+    own[name] = {"name": name, "kit": those[-1][0], "about": (f.__doc__ or "").strip().split("\n")[0].rstrip("."), "words": [{"name": p.name.strip("_"), "type": p.annotation if isinstance(p.annotation, str) else "", "must": p.default is p.empty} for p in inspect.signature(f).parameters.values()]}
   return [*own.values(), *(c for c in commands() if c["name"] not in own)]
 def command_of(name): return next((c for c in all_commands() if c["name"] == name), None)
 def values(w, low):
@@ -142,7 +142,7 @@ def found(whole_=False):
   if hand.shut or not (at := word()): return []
   sign, low, _ = at
   low = low.lower()
-  if sign == "/": those = sorted([c["name"], c["about"]] for c in all_commands())
+  if sign == "/": those = [[c["name"], c["about"]] for c in sorted(all_commands(), key=lambda c: (c.get("kit", "furb") != "furb", c["name"]))]
   elif sign == "@": those = [[s["name"], "session"] for s in stands.values() if s["id"] != view.id and s["name"]] + [[path, "folder" if path[-1:] == "/" else "file"] for path in given("paths", word=at[1], folders=False) or []]
   elif sign == "$": those = show("skills") or []
   else: those = values(sign, at[1])
@@ -180,7 +180,7 @@ def _(*_):
 @draws("list")
 def listed(below):
   """The names that fit, over the input, with the letters lit that he wrote."""
-  got, fit = found(), max(3, min(12, me.height // 3 - 2))
+  got, fit = found(), max(3, min(20, me.height // 2 - 4))
   if not got and unsure() and word()[1]: return plate(text(*shine("looking for", "dim"), (f" {word()[1]}", ""), lead="  ", cut=True), "float", soft=False)
   if not got: return plate(text((f"nothing is named {nobody()}", "warn"), lead="  ", cut=True), "float", soft=False) if nobody() else None
   at, low = hand.pick % len(got), word()[1].lower()

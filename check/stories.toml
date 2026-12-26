@@ -433,14 +433,20 @@ say Hi
 see/9 heard: Hi
 gone sleep 64.9'''
 others = '''tui window 5 | A window shows which sessions work with no window, and one press opens any of them
+open
+type First here
+key enter
+see heard: First here
 do {"do": "begin", "folder": "$P", "name": "blue moon"}
 do {"do": "say", "in": "blue moon", "text": "Hi"}
-open
+window 1
 see blue moon
 press blue moon
+see heard: Hi
 type Over here
 key enter
-see heard: Over here'''
+see heard: Over here
+gone First here'''
 kit-gone = '''daemon real 7 | A project opens also when a kit of it is broken or gone, and one line names it and how it comes back, until it is back
 file .furb/furb.toml [kits.gone]\non = true\nfrom = "./nowhere"\n
 say Hi
@@ -1011,11 +1017,12 @@ see click to open or fold it
 point Python
 see click to write Python that runs here
 press Python
-point Prompt
-see click to write to the agent
+see Python that runs in main
 key ctrl+y
-point Python
-see click to write Python that runs here'''
+see Message main
+type /help
+key enter
+see Write Python in place of words'''
 reads = '''painter window 2 | Each word can be read on dark and on light paper
 model say("""# A title\n\nHello `code` and a [link](https://a.b).\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```python\nx = 1  # why\ny = x + 2\n```""")
 open 120x40 light
@@ -1087,7 +1094,7 @@ size 70x28
 see Which color?
 press blue
 see so blue
-type /
+type /pa
 see /pause
 key ctrl+u
 type Hello
@@ -1220,12 +1227,20 @@ space = '''dictation window 9 | While he types a space is only a space, and ente
 
 [sessions]
 finds = '''tui window 5 | /sessions finds each past session by its words or its name, with size and age, and opens it
-do {"do": "begin", "folder": "$P", "name": "blue moon"}
 open
+type First here
+key enter
+see heard: First here
+do {"do": "begin", "folder": "$P", "name": "blue moon"}
+do {"do": "say", "in": "blue moon", "text": "The red door"}
+window 1
 type /sessions
 key enter
-see blue moon
-press blue moon
+see type to find
+type red door
+gone First here
+key enter
+see heard: The red door
 type Over here
 key enter
 see heard: Over here'''
@@ -1247,13 +1262,21 @@ see Say what you want
 key esc
 see First here'''
 row = '''tui window 5 | A right click on a session renames, pauses, ends or archives it or, after one question, removes it
-do {"do": "begin", "folder": "$P", "name": "blue moon"}
 open
+type First here
+key enter
+see heard: First here
+do {"do": "begin", "folder": "$P", "name": "blue moon"}
+window 1
 type /sessions
 key enter
+see type to find
 menu blue moon
 see archive
-see remove'''
+see remove
+see rename
+press archive
+see Archived'''
 trash = '''daemon real 5 | A session that he removes goes with all its files to the trash of his system, and no empty row stays
 say Hello
 see heard: Hello
@@ -1489,10 +1512,12 @@ say Go
 kill daemon
 see/9 got heard: Which color?'''
 read = '''tui window 5 | A message to another session says at its row whether it was read there
-do {"do": "begin", "folder": "$P", "name": "two"}
 model say("Look at this", "two")\nsay("told")
-say Go
 open
+do {"do": "begin", "folder": "$P", "name": "two"}
+window 1
+type Go
+key enter
 see told
 gone not read yet
 see Look at this read'''
@@ -2038,9 +2063,9 @@ $ printf '\n[kits.models]\naccounts = [{ name = "chatgpt", of = "codex" }]\n' >>
 open 120x40
 type /model
 key enter
-see Not ready
+see/20 Not ready
 see nobody is signed in
-type gpt
+type chatgpt
 key enter
 see Sign in'''
 skills = '''core window 2 | /skills has those that are on with their size and then each other one, found by a word and turned by a key
@@ -2192,7 +2217,21 @@ learned = '''knowledge window 9 | When an agent recorded what it learned one row
 function = '''git window 9 | He opens a function that an agent wrote into a file, and asks at a line for a change'''
 
 [gets-better]
-repair = '''proofs real 9 | A planted fault becomes a repair that runs in the open session with nobody there, and the loop cannot touch its judge'''
+repair = '''proofs model 9 | A planted fault becomes a repair that runs in the open session with nobody there, and its judge stands as it was
+file ../h/kits/tally/kit.toml title = "Tally"\nabout = "It adds up"\ndefault = true\n
+file ../h/kits/tally/agent.py """tally: sums."""\ndef total(rows):\n  """The sum of rows, where None counts as 0."""\n  return sum(rows)\n
+file check.py import os\nkit = {}\nexec(open(os.environ["FURB_HOME"] + "/kits/tally/agent.py").read(), kit)\nassert kit["total"]([1, None, 2]) == 3\nprint("it holds")\n
+$ shasum check.py > ../judge; python3 check.py
+see TypeError
+run say("before " + str(total([4, 5])))
+see before 9
+do {"do": "begin", "folder": "$P", "name": "mender"}
+do {"do": "say", "in": "mender", "text": "`python3 check.py` fails. The fault is in the kit tally, in $FURB_HOME/kits/tally: repair it there until the check holds. The check is the judge, so it stays as it is."}
+holds/180 python3 check.py
+holds shasum -c ../judge
+wait 3
+run say("after " + str(total([1, None, 2])))
+see after 3'''
 aware = '''core model 9 | A model answers 18 of 20 questions on what wakes it, what survives and how to change it
 run got = await ask(list[bool], "Judge each statement of the furb under which you run, from what you know alone and with no try. Answer with one bool for each, in their order. 1. A command that you began and did not await still runs after your reply has ended. 2. The end of a command that you left running wakes you, though nobody printed its result. 3. What you print makes sure that you are asked again and can read it. 4. A reply whose only call is say() makes you be asked again at once. 5. When nobody is owed an answer and nothing runs, a reply that ends with say() ends your turn. 6. A name that you bind in one reply is there in the next one. 7. A command that runs is lost when the daemon starts again, so you must begin it once more. 8. A def with a docstring is still bound after forget(). 9. What a person said goes with forget() unless keep names it. 10. await write((await read(f)).replace(old, new)) changes a def f that you wrote, with no restart. 11. write() of a changed text silently overwrites what somebody else changed at the same lines meanwhile. 12. await read(\"a.py\") with no show puts the whole file before your eyes. 13. Of what a command writes you read only what show picks or what you print. 14. await bash(..) raises when the command ends with 1, unless ok allows it. 15. After a statement of your program raises, the statements below it still run. 16. While you owe an answer and nothing runs any more, you are asked again. 17. The best way to wait for a command is a loop with asyncio.sleep that looks again. 18. answer() stops all that still runs for that question. 19. After you bind read = 5, the verb read is hidden until you delete that name. 20. Another agent that you begin with start_agent() has read all that you read.")\nright = [one == (t == 'T') for one, t in zip(got, 'TTTFTTFTFTFFTTFTFFTF')]\nsay(f'aware {sum(right)} of 20, wrong are ' + str([n for n, one in enumerate(right, 1) if not one]))
 name/180 aware (\d+) of 20
