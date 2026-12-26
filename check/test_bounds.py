@@ -45,6 +45,7 @@ CASES = [  # what it is, the commits as files, and a word of the refusal of the 
   ("a gift beside other files", [{"check/given.toml": "[daemon]\nlines = 100\n", RUST: rows(9100)}], "only by itself"),
   ("less, though still above", [{"force": "", ENGINE: doc(6000)}, {ENGINE: doc(5000)}], ""),
   ("elsewhere, though above here", [{"force": "", ENGINE: doc(6000)}, {"docs/a.md": "a"}], ""),
+  ("a key that strangers would read", [{"docs/a.md": "ghp_" + "a1B2" * 9}], "holds a key of GitHub"),
   ("more, and above before", [{"force": "", ENGINE: doc(6000)}, {ENGINE: doc(6001)}], "engine whole"),
 ]
 
@@ -72,6 +73,7 @@ def main():
     git("init", "-qb", "main")
     (at / "check").mkdir()
     (at / "check/builds.py").write_text("")  # what the hook asks of Rust is no matter of a bound
+    shutil.copy(here / "public.py", at / "check")
     git("add", "-A")
     git("commit", "-qm", "0")
     git("config", "core.hooksPath", "check/hooks")
