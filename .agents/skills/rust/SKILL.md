@@ -1,95 +1,147 @@
 ---
 name: rust
-description: Use before you write, change or review any Rust of furb, also one function: state, types, errors, waits, files, processes, contracts, memory or unsafe.
+description: Use before you write, change or review any Rust here, also one function. It teaches the order of the work, the shape of a function, types and errors, and names the skill to load beside it for contracts and their words, state, futures, files, memory or unsafe.
 ---
 
-# Rust in furb
+# Rust
 
-A stranger reads the code once, finds nothing to take away, and can name the faults that it cannot have. The lints in `Cargo.toml` hold what a machine can hold, each with its reason. When a lint is wrong in one place, put `#[expect(<lint>, reason = "<why it is safe here>")]` on the smallest item, and never pass it by another spelling. Nothing formats this code: two spaces, and a line that ends where a thought does, 140 signs at most.
+The bar: a stranger reads the code once, finds nothing to take away, and can name the faults that it cannot have.
 
-## The order
+| When you touch | Load also |
+|---|---|
+| A `pub` item, a signature, a `lib.rs`, a doc comment, a new crate or module | `rust-contracts` |
+| A field, flag, enum, map, id, or a refusal of the borrow checker | `rust-state` |
+| `async`, a wait, a select, a limit, something that can be stopped | `rust-futures` |
+| A process, file, folder, lock or socket | `rust-io` |
+| A copy, a buffer, a large value, a hot loop | `rust-memory` |
+| `unsafe`, a pointer, bytes as a type, the border to wasm | `rust-unsafe` |
+| A test of any of it | `testing` |
 
-1. Say in one sentence, with no word of code, what must hold: "a stop that was asked is never lost, also when the daemon dies". With no such sentence there is no test either.
-2. Look for what stands: the contract of each crate that you touch (`crates/*/src/lib.rs`), then `std`, then the crates that are here.
-3. Settle the state: which cases there can be, who owns each, what outlives a kill. This decides more than all code after it.
-4. Write the contract and each signature, with the bodies as `todo!()`. Change that until nothing is left to take away: a value that is there twice, a field that only remembers where something stands, a branch that exists since a type permits too much.
-5. Write the bodies. When one is not dull, go back to 3.
-6. Plant the fault that step 1 forbids, and see it refused for that reason.
+`Cargo.toml` and `.cargo/config.toml` hold each rule that a machine can hold, each with its reason: a warning fails `cargo clippy --workspace --all-targets`.
+When a lint is wrong in one place, put `#[expect(<lint>, reason = "<why it is safe here>")]` on the smallest item. Never pass it by another spelling: `drop(result)`, `_ = result` and `let _kept = result` hide an error as `let _ = result` does. That one needs both names, `#[expect(clippy::let_underscore_must_use, let_underscore_drop, reason = "..")]`, where its error owns memory.
+Nothing formats this code. Write as its neighbors do: two spaces, and a line that ends where a thought does, at most 140 signs long, since `check/bounds.py` counts a longer one as often as it would fill 140.
+
+## The order of the work
+
+1. **Say what must hold**, in one sentence with no word of code: "a stop that was asked is never lost, also when the daemon dies". A change with no such sentence has no test either.
+2. **Look for what stands.** Read the contract of each crate that you touch, `crates/*/src/lib.rs`, then `std`, then the crates that are here already. Half of what one wants to write exists.
+3. **Settle the state**: which cases can be, who owns them, what must outlive a kill. This decides more than all code after it.
+4. **Write the contract and the skeleton**: each signature with its doc comment, as the caller wants to read them, and each `async fn` with its waits, since its awaits are the shape. Every other body is `todo!()`. It compiles, and on one screen a reader sees who owns what and who waits for whom.
+5. **Change the skeleton until nothing is left to take away.** Two or three rounds cost minutes here and days later. In each one ask: which value is there twice, which field exists only to remember where something stands, which branch exists only since a type permits too much? When a comment needs an "and", or a "must not", cut again.
+6. **Write the bodies.** They should be dull by now. When one is not, go back to 3. The lint on `todo!` keeps an empty one out of a commit.
+7. **Plant the fault** that step 1 forbids and see the test, the lint or the compiler refuse it for that reason.
+8. **Read the diff as a stranger**, by the list at the end.
+
+To judge a claim about the language, a crate or a lint, compile it. A case answers in seconds and waits for no lock of cargo:
+```sh
+uv run .agents/skills/rust/case.py run /tmp/case.rs compio futures-util   # compiles it and runs its `main` or its tests
+uv run .agents/skills/rust/case.py lints /tmp/case.rs                     # what clippy says by the rules of this workspace
+uv run .agents/skills/rust/api.py compio-io 'fn (read|write)'             # what a crate offers, in the version of Cargo.lock
+```
+A commit builds nothing and plays no clippy, so wait for a green one of the whole workspace first: a lint that fired came into `main` so, and the clippy of all was red. It refuses more than seven arguments, `self` among them, a function of more than 100 lines, and an index into a `Value` of serde_json. Look for the name of each new method by `git grep -nP 'fn NAME\b'` too: the `impl` of one type stands in several files, and two methods of one name cost a whole play.
+A program of several files of your own, as for a measure, stands outside of this tree, where the default toolchain of the machine can lack `cargo`. Build it by `cargo +$(rustup show active-toolchain | cut -d' ' -f1)`, with the part in `$(..)` run here.
 
 ## Leave no place for a class of faults
 
-Take the first that can hold it, and say which classes stay possible.
+Think in classes, not in single faults. For each class that the code can have, take the first step that can hold it.
+1. **No place.** The code where it could stand does not exist: one truth in place of two, one thread in place of locks, a crate feature left off. The interpreter reaches no clock, chance or file of the machine: its linker gives it the time of the event, numbers drawn from its row, and the texts of the library.
+2. **A type.** The wrong state has no value: an enum of the cases, never flags and `Option`s that must agree. A private field and one constructor guard the rest, in a module of their own, since all code of a module reaches its private fields.
+3. **Ownership.** The wrong order or author does not compile: a step returns a token that only it can make, and the next step consumes it. `rust-state` shows how to seal one.
+4. **One door.** One function parses what enters, from a file, a peer or a person, into a type that needs no second check.
+5. **A proof with no process, disk or clock**: many orders of events, as `check/engine.py` plays them on the text that an agent runs.
+6. **A run of the real program** with real kills: `check/play.py NAME --kills` at random moments, and a story of `check/stories.toml` for each order that once broke it.
 
-1. **No place:** one truth in place of two, one owner in place of a lock.
-2. **A type:** an enum of the cases that can be, never flags and `Option`s that must agree. Parse once where it enters, into a type that needs no second look.
-3. **Ownership:** a step takes its input by value, and gives what only it can make to the next one.
-4. **One door**, which all must take.
-5. **Many orders of events** on the pure part, with no process, disk or clock.
-6. **A run of the real program**, killed at random moments.
+Say which classes stay possible. When two designs come close, take the one that leaves fewer.
+Go one step down when the type costs its readers more than the fault: no brand by lifetime, no type parameter for a state that is stored or chosen at run time, no newtype for a value with no rule.
 
-## State
+## One function, twice
 
-| What it is | Its home |
-|---|---|
-| It must outlive a kill | The log or a file, written before anything acts on it. A field in memory is a copy that a start makes again |
-| It follows from something else | A function |
-| It matters while one piece of work runs | A local of that `async fn` |
-| One part changes it | A private field of that part, with one function for each change |
+Both ask a job to stop. The first compiles, passes a test of the good case, and can kill the daemon.
 
-- What decides is a plain function: it takes the state, what happened and the time, and gives what to do. It awaits nothing and touches no disk, clock or process, so a test plays any order of events. What can fail comes first, then the commit, then the fields, then the effects.
-- Walk each state against each event before the body: the same again, two at once, a stop, a failure, a late end, the owner goes, a kill before and after the commit, a thousand of them. A pair with no answer is a fault that somebody finds later.
-- Never give a name twice. What comes late for a name that is gone finds nothing and is passed over.
-- What only grows needs a bound, and somebody who takes out of it.
-- The borrow checker refuses when two parts hold one value. Take fewer fields, end the borrow, `mem::take` the part, give the change back as a value, or store a key. A `RefCell`, a `Mutex` or a `clone()` that only makes it quiet moves the fault to run time.
+```rust
+// Bad
+pub fn stop_job(folder: &PathBuf, wait: bool, force: bool) -> Result<bool, Box<dyn Error>> {
+  let pid: i32 = fs::read_to_string(folder.join("claim")).unwrap_or_default().trim().parse().unwrap_or(0);
+  if force || pid > 1 {
+    unsafe { libc::kill(pid, if force { 9 } else { 15 }) };
+    fs::write(folder.join("stop"), "")?;
+  }
+  if wait { while !folder.join("end").exists() { thread::sleep(Duration::from_millis(50)) } }
+  Ok(true)
+}
+
+// Good
+/// Asks the job in `folder` to stop. It stays open until [`run`] gives its end.
+pub fn stop(folder: &Path) -> io::Result<()> {
+  if !folder.exists() || folder.join("end").exists() {
+    return Ok(());
+  }
+  // The supervisor looks for this mark, also one that has not begun yet. No signal goes from here, so none can reach a stranger.
+  replace(&folder.join("stop"), b"")
+}
+```
+
+| In the bad one | What it does | In the good one |
+|---|---|---|
+| `unwrap_or(0)` | A claim that is missing or torn becomes 0, and a signal to 0 goes to the own process group: the daemon and all beside it | It reads no number |
+| Signal, then mark | A supervisor that starts between the two sees no stop and runs on for ever | The mark is all, so there is no order |
+| The number out of a file | Its process may be gone, and a stranger has the number | Only the supervisor signals, by the number and the birth of the command |
+| `wait`, `force` | Four functions in one, and `stop_job(&f, true, false)` says nothing at its call | One job. Who waits calls `run`, and that one does the forcing, by its limit |
+| `Ok(true)` | Always true, so each caller checks what tells nothing | `()`, since asking is all that it does |
+| `Box<dyn Error>`, the ignored result of `kill` | Nobody can react, and one failure is silent | `io::Result`, and each failure goes up |
+
+## Types
+
+- `match` names each case, so a new case fails to compile where nobody handles it. An enum that another crate can grow, as `io::ErrorKind`, takes `if` or `matches!`. Destructure a struct whole where each field counts, as in an encoder or `PartialEq`.
+- Two arguments of one type that can be swapped take types of their own, or one struct with named fields.
+- An enum holds a closed set. A trait is for cases that others add. `dyn` is only for a value whose type has no name, or where a crate asks for it.
+- Take `&str`, `&Path` and `&[T]` for what you read, and the value for what you keep. A generic needs two types that call it.
+- What the numbers of a program must hold among each other is checked when it compiles: `const _: () = assert!(FRONT.is_multiple_of(1 << 16));`.
+- `From` never fails and never guesses: a conversion with a fallback is `TryFrom`.
+- A number from outside takes `checked_` or `saturating_` operations: an overflow panics in release too.
+- Compare a length that an interpreter or a peer gives with a bound before you take memory for it. Fuel does not count the work of a host function, so bound that work too.
 
 ## Errors
 
-| Who reads it | Its type |
-|---|---|
-| A person, and the thing ends | `Fault`, a sentence: `fs::read(&path).map_err(Fault::at(&path))?` |
-| The model that asked, and it goes on | words that say what to do instead: "it changed since you read it: read it again" |
-| Code that reacts | an enum with one case for each reaction |
+Ask who reads the error and what he does then. That gives its type.
 
-`unwrap_or_default()` on a read makes a disk that fails look like an empty file, and the next save makes that true. `NotFound` is mostly a case, and each other error goes up with its path. What input, a file or a peer can cause is an error. A broken rule of this code is an `assert!` before the wrong state is stored.
+| Who reads it | Type | Example |
+|---|---|---|
+| A person, and the thing ends or cannot begin | `Fault`, a sentence. `?` takes any error into it | `fs::read(&path).map_err(Fault::at(&path))?` |
+| The model that asked, and it goes on | `Outcome<T>`, words that say what to do instead | "it changed since you read it: read it again" |
+| Code that reacts | An enum with one case for each reaction, holding what the reaction needs | `Stopped::Cut { program, why }` against `Stopped::Raised(why)` |
+| Code that reacts to one kind | The error of the crate, asked for that kind | `Err(why) if why.kind() == ErrorKind::NotFound => Ok(None)` |
 
-## Waits
+```rust
+let text = fs::read_to_string(path)?;                             // Bad: "No such file or directory (os error 2)". Which one?
+let text = fs::read_to_string(path).unwrap_or_default();          // Worse: a disk that fails looks like an empty file, and the next save makes it true
+let text = fs::read_to_string(path).map_err(Fault::at(path))?;    // Good
+```
 
-- Decide in plain functions, wait in futures, and know at each `await` what a drop loses. What was done and nobody hears of now belongs in the log or in a piece of work of its own, never only in a future that another may drop.
-- A piece of work owns what it needs and ends as a value that brings it back. An arm of a select awaits nothing itself: while it waits, no other piece goes on.
-- `accept`, `read`, `write` and a limit are pinned outside of a select. A limit made in its arm begins again at each turn.
-- What was read before a wait can be false after it, so look it up again by its key.
-- What blocks or computes for longer than a frame goes to `spawn_blocking`, by value, and nobody can stop it there: what it writes must bear a cut.
-- Each queue has a bound and somebody who meets it. Each wait on a process, a peer or the network has a limit, or a person sees it by its name and can stop it. Count tries within a span of time: where each new start succeeds before it meets the same fault, a success that sets the count to zero lets it start for ever.
-- A timer stands still while the machine sleeps, so a wait for a stored moment reads the clock again.
+- What input, a file, a process or a peer can cause is an error value. A broken rule of this code is a bug: `assert!` it before the wrong state is stored or sent, and never put a default in its place. `debug_assert!` is gone in the program that ships, so it guards nothing.
+- A panic in `spawn_blocking` comes back as an error, and one in a step of a session is caught and sets that session aside, so other work goes on. A panic on the loop ends the daemon, and the next one goes on from the log. A `Drop` never panics, since a second panic ends the whole process.
+- When the code goes on after an error, it tells the error and what happens instead.
+- The words name the thing, what happened to it, and what helps, with no word of the inside: not "invalid state 3".
 
-## Files and processes
+## Shape
 
-Ask of each effect: what stands after a kill at this line, who does the same at this moment, and how does the next process know that it happened?
-
-- The intent is on the disk before the act, the end after it. "I do not know" is an answer, and a guess of 0 is none.
-- A file appears whole: written beside, `sync_all`, `rename`, `sync_all` of the folder. What is mapped into memory is never written in place.
-- To look first and then act is a race. Do the act that fails when another one was first: `try_lock`, `create_new`, `rename`.
-- A lock is on the open file and not on its path, and each child that inherits it holds it too. Whoever waits for its end asks also whether its first holder lives, by number and birth. Two opens of one file are two holders, also in one process.
-- A command leads a process group. Signal the group before you reap its leader, and take a number out of a file only with the birth that stands beside it. On macOS a process that forks at that moment escapes one signal, so signal again up to a bound: `EPERM` there means that only ended ones are left, `ESRCH` that none is.
-- What a command writes goes to a file. A full pipe that nobody reads stops it.
-- Several effects that must all happen are each tried, and the first fault is told at the end: a `?` in that loop leaves the rest undone.
-- macOS gives a process that starts from the desktop 256 open files, and a shell many more. Its disk takes some 5 ms for a full sync, so no key waits for one.
-- A peer is a stranger, also our own window of an older build. A line has a longest length, a refusal bears the key of what it refuses, and the same key again gives the same receipt with no second effect.
-
-## Contracts
-
-`lib.rs` holds every public item of its crate with its words, and calls private modules that do the work. No `pub use` from below. Take each promise to the first that can hold it: the signature, a name as `std` would give it, a `const` assertion, then a doc comment. That says what the item is for, and only what the caller cannot see: what must be true before, which failure he can act on, what a drop of a public `async fn` leaves, a cost that the name hides, `# Panics`, `# Safety`. It never says how it is done inside, how it was before, or the signature in words. A comment in a body gives the reason that the code cannot show.
-
-## Memory
-
-On what runs at each key, frame, event or row: do nothing when nothing changed, lend what stands somewhere (`Cow`, `&RawValue`, a closure that gets the text), fill the same buffer again, or put all that ends together into one arena. A `&str` in a struct for JSON refuses the first text with an escape, and a `Cow` without `#[serde(borrow)]`, or inside an `Option`, always copies: only a count of allocations shows it. Elsewhere write the clear form.
-
-## Unsafe, and the border of the closed Python
-
-Look first for a safe call in `std` or `rustix`. One operation stands in one block, all checks before it in safe code. Its `// SAFETY:` answers each condition of the function with a fact that a reader can check, and says who keeps it true. Between `fork` and `exec` make plain system calls alone: no memory, no lock, no `format!`.
-
-Take each number from the guest as if an enemy wrote it: `usize::try_from`, a checked range, a bound before memory is taken. After a call into the guest its memory may have moved. A trap leaves it dead: go on from the saved memory. The host does work in an import that no fuel counts, so take fuel for it. Nothing that differs between two runs may enter: no clock, chance, address, environment or order of a hash.
+- The function that decides holds the branches. Its helpers compute and do not ask which mode the caller is in.
+- Code beside yours can be of an older form, and "as the neighbors do" holds for spaces and words, never for a shape that a skill here calls wrong. Then write the good shape for your part, and say what stays old.
+- Leave early what is not the subject: `let Some(one) = ... else { return ... };`, so the subject stands at the left.
+- Inline a function with one caller, unless its name spares the reader its body or a contract calls it. No trait with one type, no builder for three fields, no parameter that each caller gives alike.
+- A module reads from the top: public types, public functions, then each helper below its first caller. Each item is as private as it can be and has one path.
+- A comment in a body says why, where the code looks free to be otherwise. It restates no code.
+- When the code makes your change awkward, first change its shape in a commit that alters no behavior, then make the change.
+- A program takes its words by `clap` with `derive`: the doc comments of the struct are its help, an enum its commands, and nothing else looks at `env::args`.
+- Before you add a crate read its code, and look at what it brings: `cargo tree -e normal -i <crate>`, the seconds of a clean build and its size in the program.
+- Look in `std` before you add a crate or a helper. Stable by now: `File::try_lock`, `io::pipe`, `mem::DropGuard`, `cfg_select!`, `fmt::from_fn` (it builds a text with `write!` and `?`), `assert_matches!`, `get_disjoint_mut` of slices and `HashMap`, `extract_if` of `Vec` and maps, `str::floor_char_boundary`, `Path::with_added_extension`, async closures, `let` chains, `if let` guards, and `Allocator`.
 
 ## Read the diff as a stranger
 
-Say in one sentence why each of these stands, or take it out: `bool` and `Option` in a signature, `_ =>`, `pub`, `clone()`, `Rc`, `dyn`, a text or a number that stands for a case, `.ok()`, `unwrap_or`, `as`, an index, a wait with no limit, two lines that must stand in this order, a new crate, and what the change left without a use.
+Stop at each of these, and say in one sentence why it stands, or take it out:
+- `bool` and `Option` in a struct or a signature, `_ =>`, `pub`, `clone()`, `Rc`, `dyn`, `'static`, a text or a number that stands for a case, a type parameter, a new crate;
+- a field that only says where one piece of work stands: is it the line of its `async fn`?
+- `unwrap_or`, `unwrap_or_default`, `.ok()`, `let Ok(..) = .. else { return Ok(()) }`: which failure does it hide, and who hears of it?
+- `as`, an index, a length from outside, a loop or a wait with no bound;
+- two lines that must stand in this order: does the type or a comment say so?
+- what the change made useless and did not take away: a function, a field, a word in a contract, a test.

@@ -1,0 +1,53 @@
+# furb-log: SQLite as the log
+
+Why one agent is one file, what a step keeps and how a call is named stands in the skill `design-log`.
+
+## Commits
+
+- A commit waits for the disk itself only when something follows from it: a call that reaches out, or a word with a key, whose receipt says that no kill loses it (`sync` of `Log::record`, by `commit` in `crates/furb-daemon/src/work.rs`). Any other takes `synchronous = normal`, which a loss of power can take and a kill not (88). `full` for each (20) held the loop for half of its time with 50 agents. One file for the commits of all (45) leaves no log whole by itself.
+- After a kill a start can read a commit that no disk has, so nothing may act on one that was made with no sync.
+- A checkpoint is a sync too, and SQLite makes it within a commit. So it holds the step of that one session on its thread. On a loop for all it belongs on another thread, with `wal_autocheckpoint = 0`.
+- On macOS only `F_FULLFSYNC` reaches the disk: `File::sync_all` uses it, and SQLite with `pragma fullfsync = on`.
+- What a start asks of each session stands in the index of the home (`rests` and `opens` in `crates/furb-daemon/src/site.rs`), so a start opens only the log of one that was at work (92; the last row of a log as its mark 30, since only an open tells it).
+- What an open does, each start does for each agent: `max(at)` beside `max(row)` read the whole log, and a `pragma user_version` with the value that stands costs a full sync.
+- The files of a job are not synced, so a command has no safety from a loss of power.
+
+## Tables
+
+- `create table if not exists` passes over a table that stands, so a new column never reaches an older log. A new table needs nothing. Any other change takes the next `VERSION` of `src/lib.rs`, and a furb refuses each log of another one: it leaves each open session behind and closes the way back. Nobody writes a step that brings a log up (0, a person said so). Try a table more first (90), and ask the owner before such a change.
+- A text that stands by its digest, as a long one of a row `begin` does in the table `text`, holds no name of a call (92), or each equal one is another text.
+- The texts of furb and of its kits stand in `text` by their digest, and a row `born` names them, so a past plays on the very texts with which it was lived.
+- What the session is after a step stands in the one row of `stands`, written in the same commit. A copy has none, and who opens it plays its rows (`as_it_was` in `crates/furb-daemon/src/work.rs`). To ask the rows each time had 85, and a table with a place for each field 40, since each `back` and fork fills it anew.
+- A table that is worked out from rows keeps the last row that it counts, and is filled anew when that differs: an older furb adds rows without it, and a copy takes the table along and then deletes rows, so later ones pass that row again (85).
+- What a reply cost is what a provider says: from 0 to a trillion counts, all else is not told, since an error there comes again at each start.
+- `USE TEMP B-TREE` in `explain query plan` says that long texts are sorted on the disk: find the rows first and then the texts by `row in (..)`. `order by row` beside such a term walks the whole log: write `+row`.
+- The keys alone answer `key >= 'a' and key < 'b'` from their index. No index holds `at`, and it costs a seek for each row: find the first row of a time by halves.
+- What is asked again and again asks after the last row that was looked at, and keeps the one number that it needs of a long text.
+- To read the whole past is a seek for each long text: 950 MB took 137 s by reads of 4 KB, and 14 through `mmap_size`, as `Log::reads` sets it.
+- A query of several lines stands in a `.sql` file, by `include_str!`, as `tables.sql` and `follow.sql`: play it on a real log with `mode=ro` before a build.
+- What cannot be read is no empty value: only what is not there counts as none.
+- A save writes the whole memory of an agent into `heap`: 40 of 180 MB took 14 s at GitHub. Before you call a check with large memories red, look at `Dirty` in `/proc/meminfo`.
+- A test of a change starts from a log that the older build made. One changed byte in `heap` gives a wrong answer with no fault.
+
+## From outside the daemon
+
+- A copy of an agent is `vacuum into`, with what came later and each key taken out (`Log::copy`), which holds with readers beside it. A clone of the file right after `wal_checkpoint(truncate)` is faster, and right only for who alone writes there.
+- A copy has none of the keys of its source, or it takes a word to itself for one that the source heard. A call that was open in the source ends in the copy, with the word that it runs there alone.
+- Copy a log with `vacuum into` or the backup API, since the last commits can stand in `log-wal` alone.
+- An open log takes 3 files and some 170 KB, which neither `pragma shrink_memory` nor a close gives back to macOS. The last link that closes moves the WAL in with a full sync, unless `SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE` is set: then the next open reads it as after a kill. So a session at rest lets go of its log with its Python, and the next word to it opens it again (88; for good 40, since people read on).
+- Inside the daemon open the path of an open log only through SQLite: a `File` that closes takes its locks away.
+- Who writes into the log of a living daemon from outside holds its lock under 5 s, or a commit of the daemon fails. Take a step back after 0.8 s by `set_progress_handler`, and make one checkpoint, at the end: the commit after it waits for a full sync.
+- A check opens it with `mode=ro`: a read-write link that closes last moves the WAL into the file. With `log-wal` and `log-shm` both gone the SQLite of macOS refuses that: use `immutable=1`. A second copy in `spares/` reads by `mode=ro`.
+- What people said: `kind = 'say' and by is null` with `substr(said, 1, 150)`. What they ran: the same with `kind = 'run'`.
+
+## When the log itself is lost
+
+- An agent goes on from its second copy, in `spares/` of the home or in the folder that the setting `spare` names. `Log::follow` brings it up to the log as the session rests, and each minute while it works (`spares` in `crates/furb-daemon/src/core.rs`). Two whole clones, the last at most ten minutes old, had 92, a second log written along 45, `vacuum into` 60. It counts once it was read whole (92; untested 20).
+- One function reads the log whole when something went wrong, at a start or as the loop ends, and gives a damaged one another name. From there it is a log that is gone (90; to repair where each reads 40). That is `lost` in `crates/furb-daemon/src/work.rs`.
+- The agent hears it by an event with a key, so once. Its words stand in the file `lost` of its folder until the new log has it (90; a row in the spare 35: it plays again as no step).
+- That event stands a million rows on (`JUMP`), so no name comes twice (92; to search the jobs 50). What is left of the damaged log lies in `damaged<time>` beside it.
+- A command that the spare holds as open, with no folder, ends as one of which nobody knows whether it ran (85; to run it 10).
+- With no log and no second copy the agent begins anew past each lost row, and reads where what is left of its log lies (84; refuse 60).
+- What a person says is kept by his face until the receipt says that the log holds it, and is said again after a cut. A file beside the log for his words had 88 while no face did so, and nothing 30.
+- A removed session gets a name that ends with `.gone` in one step, and goes into the trash of the system from there, also after a kill (90; in its place 15: it comes back after a kill).
+- Refused: a file of lines (58), with no transaction and no key.
