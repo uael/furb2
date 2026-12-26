@@ -8,6 +8,7 @@ A kit is a folder with a little Python that adds one power. It gives the agents 
 | `agent.py` | runs inside each agent, beside its programs |
 | `look.py` | functions that run on the machine, outside of any agent |
 | `window.py` | runs in each open window |
+| `bin/` | programs that stand first in `PATH` of each command, such as a `rm` of your own. `FURB_CALL` there is the name of the call, and `FURB_TOP` the folder of the project |
 
 One of your own stands in `$FURB_HOME/kits/<name>`, for all projects. It is on as soon as it stands there, an open session takes each change within seconds, and `/kits` turns it off.
 

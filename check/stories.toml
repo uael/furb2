@@ -5080,7 +5080,10 @@ see/30 Shut it softly.
 say Again
 see/30 heard: Again
 read Shut it softly.
-read del opens
+run last = [text for who, text in transcript if who == "kit door"]; print("rows", len(last), "opens" in last[-1], "unlocks" in last[-1])
+see rows 1 False True
+file ../h/kits/door/agent.py """door: other ways."""\ndef unlocks():\n  """Go in."""\ndef shuts():\n  """Shut it softly."""\n
+holds/30 furb run main 'print("still", len([text for who, text in transcript if who == "kit door"]), kits["door"]["__doc__"])' | grep 'still 1 door: other ways.'
 run print(len([ast.parse(line) for _, line in transcript]) > 20, 'and all of it is Python')
 see True and all of it is Python'''
 offers = '''engine real 9 | The skills, commands, prompts, plugins and rules that he has in Claude Code and Codex are offered
