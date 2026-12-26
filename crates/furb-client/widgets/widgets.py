@@ -329,8 +329,9 @@ def gave(b, wide):
   if b.end is None: return short(next((r for r in reversed(plain(b.out[-2000:]).split("\n")) if r.strip()), ""), wide), "dim"
   if b.error: return ("stopped", "dim") if stopped(b) else (short(because_of(b), wide), "bad")
   match b.kind:
-    case "bash" if b.exit: return f"exit {b.exit}", "faint" if excused(b) else "warn"
-    case "bash": return short(next((r for r in reversed(plain(str(b.value or "")[-2000:]).split("\n")) if re.search(r"\w", r)), ""), wide), "dim"
+    case "bash":
+      last = next((r for r in reversed(plain(str(b.value or "")[-2000:]).split("\n")) if re.search(r"\w", r)), "")
+      return short(": ".join([*[f"exit {b.exit}"] * bool(b.exit), *[last] * bool(last)]), wide), ("faint" if excused(b) else "warn") if b.exit else "dim"
     case "read": return many(b.lines, "line"), "dim"
     case "write": return [(f"+{b.lines}", "good"), (f" −{b.gone}" * bool(b.gone), "bad")]
     case "ask": return short(told(b.value), wide), "dim"
@@ -442,7 +443,7 @@ def because(a):
   came += [f"the end of {worded(b, 40)}" for b in acts_ if shown(b) and since_ < b.last] + ["what the last one printed"] * any(b.printed and b.kind in ("reply", "run") and since_ <= b.row for b in acts_)
   still_ = [worded(b, 40) for b in acts_ if shown(b) and (b.end is None or b.last > a.row)]
   some = lambda those_: ", ".join(those_[:3]) + f" and {len(those_) - 3} more" * (len(those_) > 3)
-  return text(*[("asked for ", "faint"), (some(came), "dim")] if came else (), ("   still open: " if came else "still open: ", "faint") if still_ else "", (some(still_), "dim")) if came or still_ else None
+  return text(*[("asked for ", "faint"), (some(came), "dim")] if came else (), ("   still open: " if came else "still open: ", "faint") if still_ else "", (some(still_), "dim"), lead="  ") if came or still_ else None
 @draws("program")
 def program(below, a):
   """A program: its acts in one line each once it ended, and while it runs its lines with what came of each."""
