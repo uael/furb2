@@ -230,6 +230,7 @@ A function that raises shows as one line with its place in your file, and what s
 | `standing` | the pieces at the left of the foot, which say how the session stands: `[*below(), ("  3 open", "dim")]` |
 | `work, wide` | rows of the side below the sessions, for what goes on, as a list of tasks. With nothing to tell give `below()` |
 | `session, s` | the pieces behind the name of a session in each list, as `[*below(), ("  red", "dim")]` |
+| `marks, s` | the pieces at the right end of his message `s`, as what became of it: `[("done", "dim", "branch"), *below()]` |
 | `elsewhere` | sessions that another daemon has, for the list of all: `[*below(), {"machine": "box", "why": "away", "sessions": []}]`, each session as in `stands`. Enter opens one by `furb --at box ID` |
 | `context, wide` | rows in `/context` under the bar |
 | `model` | the pieces behind the name of the model under his input: `[*below(), ("  plan", "accent", "plan")]` |
@@ -264,6 +265,7 @@ Your names are those of [`window.py`](../crates/furb-client/widgets/window.py), 
 | `run("stop({name})", name=x)` | a program in the session in his name, only from a key or a press. Each value stands there as Python writes it, and a tuple as a command line with each word quoted. Never build a program from a text yourself: the name of a branch or of a file can hold code |
 | `send("begin", "", folder=.., name=..)` | each other line. With `then=f`, `f(value, why)` gets the answer, and may speak for him when a press of his began it |
 | `Program("hear.py", heard, "word")` | a program of your kit where he sits, for what only that machine has, as a microphone. Each side writes one JSON to a line: `.say(at=1)`, `.end()`, and `heard(line)`, with `None` at its end and the reason in `.why` |
+| `emit("finished", talk, row, at, "branch red", title, result, sign)` | what he asked for ended, or stands open again, as `row` says: his talk tells it in place of its older row, with `result` as what he can try now and the press `branch red`. `sign` is `done`, `asks` for his look, `drop` or `todo`. What ended while he was away stands together |
 | `note("branch.pins", [..])` | what your kit keeps for him: each window of his has it in `me.notes`, also after a restart |
 | `state("mine", open=False)` | an object that stays with the view of this session, also after a restart |
 | `notice("copied")`, `copy(text)`, `again(1)` | a line for some seconds, his clipboard, and one more frame in a second |

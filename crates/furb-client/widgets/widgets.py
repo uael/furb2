@@ -282,7 +282,8 @@ def queued(s):
   if not isinstance(s.row, int) or s.row <= s.talk.state.get("read", 0) or s.own or s.to: return False
   if (left := s.at + 1 - me.now) > 0: again(left)
   return left <= 0
-def marks(s):
+@draws("marks")
+def marks(below, s):
   """What stands at the right of a message: its hour, or how far it came."""
   if not hasattr(s, "got"): return [("queued  ", "dim")] * queued(s) + [(clock(s.at), "faint")]
   if (left := s.at + 0.3 - me.now) > 0: again(left); return []  # what is there at once says nothing of its way
@@ -315,7 +316,7 @@ def cut_of(s):
 def talk(below, s):
   """A message: of a person on a plate, of the agent as it is, and between agents as one row."""
   if cut_of(s): return None
-  mine, own, right = s.who == me.who, s.own, marks(s)
+  mine, own, right = s.who == me.who, s.own, show("marks", s)
   if own and s.to and s.to[:1] != "@" and s.to != "itself": right = [("not read yet  " if s.row in s.talk.state.get("unread", ()) else "read  ", "dim"), *right]
   said_ = whole_of(s.row, s.left, s.text, lambda r: r["text"] if r["did"] == "said" else told(r["words"][2 if r["kind"] == "say" else 1]))
   to = [(" to everyone" if s.to == "@people" else f" to {s.to}", "dim")] if s.to not in ("", me.who) else []
