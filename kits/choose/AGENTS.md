@@ -37,8 +37,5 @@ Bring one back by its reason, and look at what it cost first.
 
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
-| The number of a question | It keeps it while it is open, also when it comes again. Today the next ones move up as soon as one is answered | 90 |
 | An answer with several parts | One part after another in the same card. Backspace goes back | 88. All at once (70) |
-| A text that the question links to | It stands whole below the question, in the same place that scrolls: a `.md`, a `.txt` or a diff | 88. A press opens it as a view (55): he reads there and answers here |
-| The looks of one question | They have one height and stand on the same rows: a person compares them | 88 |
 | What was decided in all sessions | What was read of each log is kept, by its birth, its inode and its last row, so the next look reads only what came after | 90. With nothing kept (20): 288 logs took 28 s |
