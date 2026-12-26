@@ -48,6 +48,13 @@ CASES = [  # what it is, the commits as files, and a word of the refusal of the 
   ("more, and above before", [{"force": "", ENGINE: doc(6000)}, {ENGINE: doc(6001)}], "engine whole"),
 ]
 
+WHERE = [  # what `git config furb.branch` names, the folder of the commit, and a word of the refusal
+  ("a commit on the branch that is set", "main", ".", ""),
+  ("a commit on another branch", "one", ".", "is on main"),
+  ("a commit in a linked worktree", "far", "far", "is on far in a linked worktree"),
+  ("a commit there where nothing is set", "", "far", ""),
+]
+
 KITS = [  # a kit in a repository of its own: what it is, its files, and a word of what is wrong
   ("a kit outside with a long license", {"kit.toml": "title = 'a'\n", "a.md": words(9000), "LICENSE": words(9000)}, ""),
   ("a kit outside that holds too much", {"kit.toml": "title = 'a'\n", "a.md": words(10001)}, "of 10,000 tokens"),
@@ -86,6 +93,14 @@ def main():
           path[:5] == "open:" or git("add", path)
         got = git("commit", "-qm", name, *["--no-verify"] * ("force" in files))
         if "main" in files and (said := re.search(r"git config furb\.bounds \w+", got.stderr)): git(*said[0].split()[1:]), (got := git("commit", "-qm", name))
+      right = want in got.stderr and bool(got.returncode) == bool(want)
+      missed += not right
+      print("holds:" if right else "BLIND:", name, "" if right else got.stderr[-400:])
+    git("reset", "-q", "--hard", "base")
+    git("worktree", "add", "-qb", "far", "far")
+    for name, branch, folder, want in WHERE:
+      git("config", *["furb.branch", branch] if branch else ["--unset", "furb.branch"])
+      got = git("-C", folder, "commit", "-qm", name, "--allow-empty")
       right = want in got.stderr and bool(got.returncode) == bool(want)
       missed += not right
       print("holds:" if right else "BLIND:", name, "" if right else got.stderr[-400:])
