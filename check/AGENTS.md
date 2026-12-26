@@ -16,10 +16,10 @@ What counts is the time from a saved file to its verdict. When all waited for on
 | a widget, on the real sessions of this home | `check/lives.py` | 4 s for 19 | 10 s |
 | the engine | `check/engine.py 300` | 12 s | 10 s |
 | an open change of any part, before its commit | `check/quick.py` | 14 to 28 s, at a load of 75 | 30 s |
-| all | `check/wall.py`, at GitHub after a push | 30 to 45 minutes here, 3 there on Linux | 5 minutes there |
+| all | `check/wall.py`, at GitHub after a push | 30 to 45 minutes here, under 5 there on both systems | 5 minutes there |
 
 - **When the seconds of a check are far above those of its processor, it waits for something: find what.** One check waited 59 s for looks at files that come twice a second, since its client left unread bytes in a socket, and took 6 s of processor.
-- **Beside many agents the bound is the processor, and then the files that are written.** At a load of 150 one second of it takes 16 s by the clock. A folder of 661 copies, written and deleted, took 60 s with 5 of processor, and links to the folders 5 s. So count both for each step of what all wait for.
+- **Beside many agents the bound is the processor, and then the files that are written.** At a load of 150 one second of it takes 16 s by the clock. Count that of the player too, over ten plays in one process, by `resource.getrusage` before and after each: when the tenth costs more than the first, something of the others still runs. A folder of 661 copies, written and deleted, took 60 s with 5 of processor, and links to the folders 5 s. So count both for each step of what all wait for.
 - **A command that takes more than 60 s is a defect**: it is split, made faster or stopped, and nobody gives it more time. A bound for each part is none for the whole: 52 checks, each inside of its own, held the machine for 91 minutes.
 - **A slow check can show a slow product.** Profile it before you play less of it: a quarter of the walks was the signature of each verb, read anew at each event, and the engine did the same for each agent.
 
@@ -45,6 +45,7 @@ To change a tool here, take first what costs most over a day: the seconds of a r
 - A `see` or a `gone` that holds before the act has ended goes by at once: wait first for what that act alone shows. A new play that holds without the repair too measured something else: read its page.
 - To see that something never comes, wait first for what stands beside it, and never for the good state that follows.
 - A killed process stands in the list for seconds: wait for its end with a bound.
+- A crowd in a play waits a moment between two tries, as people do: eight loops with no wait took a machine of three cores whole, and what they stood beside was red for that alone.
 - A race that lasts under 0.3 s shows in no play at a load above 100. Prove what follows from it, or hold it open by `kill -STOP`.
 - A stand-in looks for its mark where a play puts it, sets what it does not play to nothing, answers in the form of `crates/furb-protocol/src/lib.rs`, and prints what it had no answer for. A short state is written down by the stand-in that makes it, or lasts until it was looked at. What must go on while a play looks goes on until the play ends, and not for a count of seconds.
 - A stand-in that must be found as a program is a copy of `sys.executable` with `PYTHONHOME`, and on Linux with `LD_LIBRARY_PATH`, or it ends at once: look that it lives after the step.
