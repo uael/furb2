@@ -1,11 +1,21 @@
 # A release of a commit on main: built on a machine of each system, joined, and tried on each as a stranger installs it. It ends as a draft that only the owners see, with its text to edit.
-# To give it to all: raise the version in Cargo.toml, `gh workflow run release.yml`, look at the draft on the page of releases, and press Publish.
+# To give it to all: raise the version in Cargo.toml, `gh workflow run release.yml`, look at the draft on the page of releases, and press Publish with "Set as the latest release", since the line in README.md takes the latest.
 name: release
 on: { workflow_dispatch: }
 permissions: { contents: read }
 env: { GH_TOKEN: "${{ github.token }}" }
 jobs:
+  interpreter:
+    runs-on: macos-15  # interpreter.lock names a compiler for it alone. The cache is that of prove.yml
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - { id: kept, uses: actions/cache@v6, with: { path: out, key: "${{ hashFiles('crates/furb-agent/interpreter/interpreter.lock') }}" } }
+      - if: steps.kept.outputs.cache-hit != 'true'
+        run: curl -LsSf https://astral.sh/uv/install.sh | sh && ~/.local/bin/uv python install 3.15 && PATH="$HOME/.local/bin:$PATH" crates/furb-agent/interpreter/build.sh "$PWD/out"
+      - { uses: actions/upload-artifact@v7, with: { name: interpreter, path: "out/*.wasm\nout/*.json", if-no-files-found: error } }
   part:
+    needs: interpreter
     strategy:
       matrix:
         include:
@@ -16,11 +26,7 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
-      - name: The interpreter that interpreter.lock names
-        run: |
-          sums=$(sed -n '/^\[outputs\]/,$s/^"\(.*\)" = "\(.*\)"$/\2  \1/p' crates/furb-agent/interpreter/interpreter.lock)
-          gh release download "interpreter-$(echo "$sums" | head -c 12)" -D ~/.cache/furb/interpreter
-          cd ~/.cache/furb/interpreter && echo "$sums" | shasum -a 256 -c
+      - { uses: actions/download-artifact@v8, with: { name: interpreter, path: ~/.cache/furb/interpreter } }
       - if: runner.os == 'Linux'
         run: sudo apt-get update -q > /dev/null && sudo apt-get install -yq --no-install-recommends musl-tools > /dev/null
       - run: rustup target add ${{ matrix.target }}

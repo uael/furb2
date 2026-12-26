@@ -49,7 +49,7 @@ A title says what is so now, in one plain sentence. `fix: ` in front means that 
 | try a kit with no build, and play its laws | `check/kit.py` and the `check.py` of the kit, as `kits/README.md` says |
 | see whether each page names only what there is | `python3 -B docs/check.py` |
 | see what each part holds beside its bound | `uv run -q check/bounds.py` |
-| bring what is committed into the furb that you work in | `uv run -q --no-project -p 3.14 --with pyte python -B release/ready.py` |
+| bring what is committed into the furb that you work in, once its first plays held | `uv run -q --no-project -p 3.14 --with pyte python -B release/ready.py` |
 | try furb without touching the one that you work in | `FURB_HOME=/tmp/fn-<your name>`, and end what you began |
 
 ## What no check can hold for you

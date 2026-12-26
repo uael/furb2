@@ -55,7 +55,7 @@ def join(parts, out, at=""):
   for mark, value in {"@FROM@": at or f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/v{version}", "@NAME@": f"{version}-{short}", "@SUMS@": "\n".join(sums)}.items(): script = script.replace(mark, value)
   (out / "install.sh").write_text(script)
 
-match sys.argv[1:]:
-  case ["part", target, out]: part(target, pathlib.Path(out).resolve())
-  case ["join", parts, out, *at]: join(pathlib.Path(parts).resolve(), pathlib.Path(out).resolve(), *at)
-  case _: sys.exit(__doc__)
+what, *words = sys.argv[1:] or [""]  # no match statement here, since the python3 of a Mac is 3.9
+if what == "part" and len(words) == 2: part(words[0], pathlib.Path(words[1]).resolve())
+elif what == "join" and len(words) in (2, 3): join(pathlib.Path(words[0]).resolve(), pathlib.Path(words[1]).resolve(), *words[2:])
+else: sys.exit(__doc__)
