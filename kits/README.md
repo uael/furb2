@@ -221,7 +221,7 @@ key("f6")(lambda: show_view("Branches"))
 | `@key("f6")` | a key that nothing else takes at that moment. `/help` shows its docstring |
 | `@on("row")` | `f(talk, row)` hears each row of a session. Also `"view"` when he goes to another session, `"says"` with his words, where True takes them from the agent, `"strikes"` with each key as `f(name, said)`, where True takes it from the view and `said` can hold several signs that he typed fast, and each kind of `Told` in [`furb-protocol`](../crates/furb-protocol/src/lib.rs), as `"notes"` or `"state"` |
 
-A function that raises shows as one line with its place in your file, and what stood below it stands in. A press and a key do the same thing by one function, and each thing has both.
+A function that raises shows as one line with its place in your file, and what stood below it stands in. A name that the window has already, as `changed`, comes to yours first for every place that bears it: take one of your own, or give `False` for what is not yours. A press and a key do the same thing by one function, and each thing has both.
 
 ## The parts
 

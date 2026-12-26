@@ -118,3 +118,10 @@ What such a loop rests on:
 | One row above the input when a thing first matters, one at a time, and the next after another reply. The price comes only where no subscription covers it, and `/changes` only in a repository of git | 86. A tour at the start (42): he reads before he has a reason |
 | It is for who met the first page as somebody new, or whose settings hold what he was told | 88. Each without that setting (30): who knows furb for weeks is taught it |
 | What he was told is written at his next key or press | 90. As the row goes (0): only a key of his may speak for him |
+
+## tasks: whether he has it, and how he tries it
+
+| Decision | Weight, and the strongest other |
+|---|---|
+| A setting, a command that prints the commit that he uses. One command waits until it holds what the agent wrote, and the row says `Not in use yet`, then `In use since 07:20`. The first commit of the file since it was written has to be part of what he uses, whatever lies open beside it | 45, since it costs 620 tokens in the kit and one `git merge-base --is-ancestor` says it. The word of the agent (20): it says done once its test holds |
+| A fresh model names from his words alone how he will try it, while the work begins, and who works on it reads that. A run that held before he said it again is refused once | 86. A look at the proof at its end (60): it named four of eight old faults in 2 min, this one five in 1 |
