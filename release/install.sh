@@ -66,7 +66,8 @@ install() {
   if [ "$before" = "$DATA/$NEW" ]; then echo "furb ${NEW%-*} stands here already, and it is the one of this release"
   elif [ -n "$before" ]; then
     "$LINK" restart > /dev/null 2>&1 || :  # what runs goes on in the newer one
-    for one in "$DATA"/*/; do case ${one%/} in "$DATA/$NEW" | "$before") ;; *) rm -rf "$one" ;; esac; done  # that of a moment ago stays for what is open
+    used=$({ ls -l /proc/[0-9]*/exe || :; /usr/sbin/lsof -c furb -a -d txt -Fn || :; } 2> /dev/null)  # a daemon of another FURB_HOME begins no reply without its files
+    for one in "$DATA"/*/; do case "$DATA/$NEW/ $before/ $used" in *"$one"*) ;; *) rm -rf "$one" ;; esac; done  # that of a moment ago stays for what is open
     echo "furb ${NEW%-*} is here, and what is open goes on in it"; news "${before##*-}"
   else echo "furb ${NEW%-*} is here, in $DATA"; fi
   case ":$PATH:" in
