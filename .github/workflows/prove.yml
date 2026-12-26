@@ -1,7 +1,7 @@
 # Each push on both systems, as a stranger has it. Each owner has a machine of its own, so the list of the run says whose part broke, and the summary of a job what stood there.
 name: prove
 on:
-  push: { branches: [main] }
+  push: { branches: [main, tmp] }
   pull_request:
   schedule: [{ cron: "0 2 * * *" }]
   workflow_dispatch:
