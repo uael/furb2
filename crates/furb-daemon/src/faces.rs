@@ -2,7 +2,7 @@
 
 use crate::{core::{Happened, Whom}, site::shared};
 use furb_protocol::{Line, Told, What};
-use std::{fs, io::{BufRead as _, BufReader, Write as _}, mem, net::Shutdown, os::unix::net::{UnixListener, UnixStream}, sync::{Arc, atomic::{AtomicUsize, Ordering}, mpsc::{self, Sender}}, thread};
+use std::{env, fs, io::{BufRead as _, BufReader, Write as _}, mem, net::Shutdown, os::unix::net::{UnixListener, UnixStream}, sync::{Arc, atomic::{AtomicUsize, Ordering}, mpsc::{self, Sender}}, thread};
 
 /// A face that leaves so many bytes unread is cut off. It comes back after the last row that it has.
 const UNREAD: usize = 16 << 20;
@@ -52,13 +52,16 @@ fn serve(face: u64, stream: UnixStream, owner: String, says: &Sender<Happened>, 
     return;
   }
   drop(says.send(Happened::Joined { face, who: owner }));
-  let mut guest = false;
+  let (mut guest, home) = (false, env::home_dir().unwrap_or_default());
   let mut reads = BufReader::new(stream);
   let mut line = Vec::new();
   while reads.read_until(b'\n', &mut line).is_ok_and(|size| size > 0) {
     match serde_json::from_slice::<Line>(&line) {
       Ok(mut line) => {
-        // One project has one name, also behind a link and for each worktree.
+        // A folder counts from the home of the person, for who knows nothing else here. One project has one name, also behind a link and for each worktree.
+        if let What::Begin { folder, .. } | What::Sessions { folder: Some(folder), .. } = &mut line.what {
+          *folder = home.join(folder.strip_prefix("~").unwrap_or(folder)).components().collect();
+        }
         if let What::Sessions { folder: Some(folder), .. } = &mut line.what && let Ok(real) = fs::canonicalize(&*folder) {
           *folder = shared(&real);
         }

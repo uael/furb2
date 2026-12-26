@@ -4,17 +4,20 @@
 use clap::{Args, Parser, Subcommand};
 use compio::runtime::Runtime;
 use furb_machine::{Fault, Result, job};
-use furb_protocol::{Did, Does, Ears, Line, Mouth, Page, Place, Stands, Told, What, join, key};
+use furb_protocol::{Did, Does, Ears, Line, Mouth, Page, Place, Stands, Told, What, at, join, key};
 use serde_json::{Value, json};
 mod login;
-use std::{env, fmt::Display, fs, io::{self, IsTerminal as _, Read as _, Write as _}, path::{Path, PathBuf}, process};
+use std::{env, fmt::Display, fs, io::{self, IsTerminal as _, Read as _, Write as _}, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process, thread};
 
 /// furb: an agent whose every reply is a program that runs at once.
 #[derive(Parser)]
-#[command(version, args_conflicts_with_subcommands = true, disable_help_subcommand = true)]
+#[command(version, disable_help_subcommand = true)]
 struct Furb {
   /// The session that the window opens, by its name or its id. With none it is the last one of this folder, or a new one.
   name: Option<String>,
+  /// Do it on another machine, as `ssh` names it. furb has to stand there too. A folder is one of that machine, from the home of the person there.
+  #[arg(long, value_name = "MACHINE", global = true)]
+  at: Option<String>,
   #[command(subcommand)]
   command: Option<Command>,
 }
@@ -117,6 +120,8 @@ enum Command {
   Restart,
   /// Repair what keeps furb or a session from starting, and tell what was wrong.
   Repair,
+  /// Pass on what a face says by stdin and what it hears by stdout. `furb --at` runs this on the other machine.
+  Link,
   /// Serve all sessions of this person. Each other command begins it when none serves.
   #[command(hide = true)]
   Serve,
@@ -180,7 +185,25 @@ impl Link {
   }
 }
 
-fn whole(folder: &Path) -> Result<PathBuf> { fs::canonicalize(folder).map_err(Fault::at(folder)) }
+fn whole(folder: &Path) -> Result<PathBuf> { if at().is_some() { Ok(folder.to_owned()) } else { fs::canonicalize(folder).map_err(Fault::at(folder)) } }
+
+/// Is a face for somebody whose furb runs elsewhere, until he or the daemon ends it.
+fn passes() -> Result<()> {
+  let place = Place::found()?;
+  let (mut mouth, mut ears) = join(&place.home, &place.program)?;
+  thread::spawn(move || {
+    let mut said = io::stdin().lines();
+    while said.next().is_some_and(|line| line.is_ok_and(|line| mouth.text(&line).is_ok())) {}
+    mouth.rests()
+  });
+  let mut out = io::stdout();
+  while let Some(line) = ears.line()? {
+    if out.write_all(line.as_bytes()).and_then(|()| out.flush()).is_err() {
+      break;
+    }
+  }
+  Ok(())
+}
 
 /// The words of a command, with all of stdin in the place of a dash at their end.
 fn words(words: &[String]) -> Result<String> {
@@ -206,8 +229,17 @@ fn main() {
 }
 
 fn does(furb: Furb) -> Result<()> {
+  // From here on it stands in the environment, so a window that begins anew keeps it.
+  if let Some(named) = furb.at.filter(|named| at().as_ref() != Some(named)) {
+    let program = env::current_exe()?;
+    return Err(Fault::at(&program)(process::Command::new(&program).args(env::args_os().skip(1)).env("FURB_AT", named).exec()));
+  }
+  if let (Some(name), Some(_)) = (&furb.name, &furb.command) {
+    return Err(Fault(format!("{name} is no command. The session stands behind it, as in `furb say {name} Hello`")));
+  }
   let Some(command) = furb.command else { return furb_tui::open(&Place::found()?, furb.name.as_deref().unwrap_or_default()) };
   match command {
+    Command::Link => return passes(),
     Command::Serve => return furb_daemon::serve(Place::found()?),
     Command::Repair => {
       for line in furb_daemon::repair(Place::found()?)? {
@@ -277,7 +309,7 @@ fn does(furb: Furb) -> Result<()> {
       let all: Vec<Stands> = serde_json::from_value(link.asks("", What::Sessions { folder: None, ended: false })?)?;
       says(format!("furb serves {} sessions", all.len()));
     }
-    Command::Serve | Command::Keep { .. } => {}
+    Command::Link | Command::Serve | Command::Keep { .. } => {}
   }
   Ok(())
 }

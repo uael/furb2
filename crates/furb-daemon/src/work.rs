@@ -176,6 +176,8 @@ fn goes_back(site: &Site, body: Body, gives: &mut Stepped, came: Came, now: f64,
       gives.back = true;
       commit(&mut body, gives, &mut vec![Step { event, calls: Vec::new() }], &stand, &mut Vec::new())?;
       ends.into_iter().rev().for_each(|came| queue.push_front(came));
+      // Who has to take more back than the talk, as the files of a kit, hears from where: all since the first of these rows is undone.
+      queue.push_front(Came::new(json!(["went", to, row])));
       Ok(body)
     }
   }

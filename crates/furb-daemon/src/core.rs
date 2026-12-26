@@ -83,7 +83,10 @@ pub(crate) struct Watched {
 
 pub(crate) enum Act {
   Tell { face: u64, told: Told },
-  Step { info: Info, stand: Stand, body: Option<Box<Body>>, came: Vec<Came> },
+  /// Lets a session hear what came. With `first` a person waits for it.
+  Step { info: Info, stand: Stand, body: Option<Box<Body>>, came: Vec<Came>, first: bool },
+  /// A person waits by now for a session that has something to do.
+  First(String),
   Rest { info: Info, stand: Stand, body: Box<Body> },
   /// Begins the call of a row, or goes on with it.
   Start { info: Info, row: i64, model: String },
@@ -152,7 +155,7 @@ struct Session {
   asks: i64,
   /// Who waits until it is removed.
   leaves: Option<(Whom, String)>,
-  /// The lines that came before anybody read its log since the start of the daemon, or since it was made as a copy: until then nobody knows how it stands.
+  /// The lines that came before anybody read its log, when only its first step can do so, as for a copy: until then nobody knows how it stands.
   later: Option<Vec<(Whom, Line)>>,
   /// Whether it stands aside, since the daemon ended again and again as it opened.
   aside: bool,
@@ -256,6 +259,12 @@ impl Session {
     State { stands: self.stands(), cwd, runs, asks: self.stand.asks(), owes: self.stand.owes.clone(), held: self.stand.held.clone(), clock: self.stand.clock, commands: self.commands.clone(), row: self.stand.row, read: self.stand.read, unread, cuts: self.stand.cuts.clone() }
   }
 
+  /// Whether a person waits for what it does next: he looks at it, or his word is the last that came.
+  fn first(&self) -> bool {
+    let his = |key: &String| key.starts_with('@');
+    !self.faces.is_empty() || !self.prints.is_empty() || self.stand.asked.values().any(his) || self.inbox.iter().filter_map(|came| came.key.as_ref()).any(his)
+  }
+
   /// Whether a change of a setting or a kit acts on it at once, and not when it wakes.
   fn watched(&self) -> bool { !self.info.ended && (!self.faces.is_empty() || !matches!(self.phase, Phase::Away)) }
 
@@ -304,7 +313,7 @@ impl Core {
       let aside = opens > OPENS;
       let phase = if aside { Phase::Halted { why: "furb ended again and again as it opened, so it stands aside and all others go on".to_owned(), at: now } } else { Phase::Away };
       let top = projects.get(&info.project).cloned().unwrap_or_default();
-      (info.id.clone(), Session { later: (!aside && opens > 0).then(Vec::new), aside, phase, ..Session::new(info, stand, top) })
+      (info.id.clone(), Session { later: (!aside && opens > 0 && stand.row == 0).then(Vec::new), aside, phase, ..Session::new(info, stand, top) })
     }).collect();
     let mut core = Self { hello, sessions, projects, people, faces: BTreeMap::new(), waits: BTreeMap::new(), looked: now, offered: 0.0, tidied: now - HOUR + 10.0, kits: Vec::new(), accounts: Vec::new(), limits: Limits::default(), wrong: Vec::new(), gone: BTreeMap::new(), took: BTreeSet::new(), newer: None, shown: String::new(), acts: Vec::new() };
     if let Some(seen) = seen {
@@ -650,11 +659,15 @@ impl Core {
   /// Gives a session all that came for it, unless a thread has it. With `opens` also when nothing came.
   fn steps(&mut self, id: &str, opens: bool) {
     let Some(one) = self.sessions.get_mut(id) else { return };
+    let first = one.first();
+    if first && matches!(one.phase, Phase::Busy) {
+      self.acts.push(Act::First(id.to_owned()));
+    }
     if one.aside || matches!(one.phase, Phase::Busy) || one.inbox.is_empty() && !opens {
       return;
     }
     let body = if let Phase::Ready { body, .. } = mem::replace(&mut one.phase, Phase::Busy) { body } else { None };
-    self.acts.push(Act::Step { info: one.info.clone(), stand: one.stand.clone(), body, came: mem::take(&mut one.inbox) });
+    self.acts.push(Act::Step { info: one.info.clone(), stand: one.stand.clone(), body, came: mem::take(&mut one.inbox), first });
   }
 
   fn stepped(&mut self, id: &str, body: Option<Box<Body>>, stepped: Stepped, now: f64) {
@@ -1227,6 +1240,7 @@ impl Core {
   fn opens(&mut self, whom: &Whom, id: &str, after: Option<i64>, most: usize) -> Result<i64, String> {
     let (Some(one), Whom::Face(face)) = (self.sessions.get_mut(id), whom) else { return Err("an agent follows no session".to_owned()) };
     one.faces.insert(*face, Some(Vec::new()));
+    self.acts.push(Act::First(id.to_owned()));
     self.acts.push(Act::Open { face: *face, info: one.info.clone(), after, most, row: one.stand.row, commands: one.stand.commands });
     Ok(one.stand.row)
   }

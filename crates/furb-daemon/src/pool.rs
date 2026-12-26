@@ -1,0 +1,88 @@
+//! Threads that share one line of work, in which what a person waits for comes before all else.
+
+use std::{collections::VecDeque, io, sync::{Arc, Condvar, Mutex, PoisonError}, thread};
+
+type Work = Box<dyn FnOnce() + Send>;
+
+/// What waits for a thread.
+struct Waits {
+  /// For which session it is.
+  of: String,
+  /// Whether a person waits for it.
+  first: bool,
+  work: Work,
+}
+
+#[derive(Default)]
+struct Line {
+  all: Mutex<VecDeque<Waits>>,
+  came: Condvar,
+}
+
+pub(crate) struct Pool(Arc<Line>);
+
+impl Pool {
+  /// So many threads take whatever comes, and some more only that for which a person waits: so he finds one however much all others have to do.
+  pub(crate) fn new(name: &str, many: usize, more: usize) -> io::Result<Self> {
+    let line = Arc::<Line>::default();
+    for n in 0..many + more {
+      let line = Arc::clone(&line);
+      thread::Builder::new().name(name.to_owned()).spawn(move || -> ! {
+        loop {
+          line.next(n >= many)();
+        }
+      })?;
+    }
+    Ok(Self(line))
+  }
+
+  pub(crate) fn does(&self, of: &str, first: bool, work: impl FnOnce() + Send + 'static) {
+    self.0.all.lock().unwrap_or_else(PoisonError::into_inner).push_back(Waits { of: of.to_owned(), first, work: Box::new(work) });
+    self.0.came.notify_all();
+  }
+
+  /// From now on a person waits for what a session has here.
+  pub(crate) fn hurries(&self, of: &str) {
+    self.0.all.lock().unwrap_or_else(PoisonError::into_inner).iter_mut().filter(|one| one.of == of).for_each(|one| one.first = true);
+    self.0.came.notify_all();
+  }
+}
+
+impl Line {
+  /// Waits for the next work: the oldest for which a person waits, or else the oldest, unless this thread is for him alone.
+  fn next(&self, his: bool) -> Work {
+    let mut all = self.all.lock().unwrap_or_else(PoisonError::into_inner);
+    loop {
+      if let Some(one) = all.iter().position(|one| one.first).or((!his).then_some(0)).and_then(|at| all.remove(at)) {
+        return one.work;
+      }
+      all = self.came.wait(all).unwrap_or_else(PoisonError::into_inner);
+    }
+  }
+}
+
+#[cfg(test)]
+#[expect(clippy::unwrap_used, reason = "a test ends at the first thing that is not so")]
+mod tests {
+  use super::Pool;
+  use std::{sync::mpsc, time::Duration};
+
+  #[test]
+  fn what_a_person_waits_for_passes_all_that_waits() {
+    let pool = Pool::new("test", 1, 1).unwrap();
+    let ((says, hears), (opens, door)) = (mpsc::channel(), mpsc::channel::<()>());
+    // One that never ends holds the only thread for all, and others wait behind it.
+    pool.does("heavy", false, move || door.recv().unwrap());
+    for of in ["a", "b", "c"] {
+      let says = says.clone();
+      pool.does(of, false, move || says.send(of).unwrap());
+    }
+    assert!(hears.recv_timeout(Duration::from_millis(50)).is_err(), "nobody waits for these");
+    pool.hurries("b");
+    assert_eq!(hears.recv_timeout(Duration::from_secs(5)), Ok("b"));
+    pool.does("his", true, move || says.send("his").unwrap());
+    assert_eq!(hears.recv_timeout(Duration::from_secs(5)), Ok("his"));
+    opens.send(()).unwrap();
+    assert_eq!((hears.recv(), hears.recv()), (Ok("a"), Ok("c")));
+  }
+}

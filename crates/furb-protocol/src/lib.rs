@@ -23,7 +23,7 @@ pub use furb_machine::{Fault, Result};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{collections::BTreeMap, env, fs::{self, File}, hash::{BuildHasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, net::Shutdown, os::unix::net::UnixStream, path::{Path, PathBuf}, process::{self, Child, Stdio}, thread, time::{Duration, Instant}};
+use std::{collections::BTreeMap, env, fs::{self, File}, hash::{BuildHasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, net::Shutdown, os::{fd::OwnedFd, unix::net::UnixStream}, path::{Path, PathBuf}, process::{self, Child, Stdio}, thread, time::{Duration, Instant}};
 
 /// One line of a face.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -917,10 +917,38 @@ pub struct Mouth(UnixStream);
 #[derive(Debug)]
 pub struct Ears(BufReader<UnixStream>);
 
-/// Links a face with the daemon, and starts one by `program serve` when none serves.
+/// The machine of `FURB_AT`, when it is another one.
+pub fn at() -> Option<String> { env::var("FURB_AT").ok().filter(|at| !at.is_empty()) }
+
+/// What `ssh` runs on another machine to join the daemon there. The line that installs furb puts it into that folder, which a shell for one command may not know.
+const LINK: &str = r#"exec sh -c 'PATH="$PATH:$HOME/.local/bin"; exec furb link'"#;
+
+/// Links a face with the daemon of another machine, by all that `ssh` knows of it.
+fn far(at: &str) -> Result<(Mouth, Ears)> {
+  let (own, theirs) = UnixStream::pair()?;
+  let mut ssh = process::Command::new("ssh").args(["-T", "-o", "ConnectTimeout=15", "-o", "ServerAliveInterval=15", "--", at, LINK]).stdin(OwnedFd::from(theirs.try_clone()?)).stdout(OwnedFd::from(theirs)).stderr(Stdio::piped()).spawn().map_err(Fault::at("ssh"))?;
+  let faults = ssh.stderr.take();
+  let said = thread::spawn(move || {
+    let last = faults.and_then(|faults| BufReader::new(faults).lines().map_while(io::Result::ok).filter(|line| !line.trim().is_empty()).last());
+    drop(ssh.wait());
+    last
+  });
+  let mut ears = Ears(BufReader::new(own.try_clone()?));
+  // The daemon speaks first, so an end before that is one of `ssh`, or of a machine with no furb.
+  if ears.0.fill_buf()?.is_empty() {
+    return Err(Fault(format!("no furb answers at {at}: {}", said.join().ok().flatten().unwrap_or_else(|| "ssh ended with no word".to_owned()))));
+  }
+  Ok((Mouth(own), ears))
+}
+
+/// Links a face with the daemon, and starts one by `program serve` when none serves. With `FURB_AT` it is that of another machine, as `ssh` names it.
 ///
 /// When one fails at its start, that of before takes its place, which the daemon keeps in `before` of its home. With none the wait ends at once, with what it wrote last.
 pub fn join(home: &Home, program: &Path) -> Result<(Mouth, Ears)> {
+  if let Some(at) = at() {
+    let (mouth, ears) = far(&at)?;
+    return as_other(mouth, ears);
+  }
   let (begun, mut started, mut failed) = (Instant::now(), None::<Child>, None::<String>);
   let before = home.0.join("before/furb");
   loop {
@@ -937,7 +965,7 @@ pub fn join(home: &Home, program: &Path) -> Result<(Mouth, Ears)> {
       } else {
         serve.env_remove("FURB_WHY");
       }
-      serve.arg("serve").env("FURB_HOME", &home.0).env_remove("FURB_AS").current_dir(&home.0).stdin(Stdio::null()).stdout(Stdio::null()).stderr(faults);
+      serve.arg("serve").env("FURB_HOME", &home.0).env_remove("FURB_AS").env_remove("FURB_AT").current_dir(&home.0).stdin(Stdio::null()).stdout(Stdio::null()).stderr(faults);
       started = Some(serve.spawn().map_err(Fault::at(program))?);
       continue;
     };
@@ -984,6 +1012,9 @@ impl Mouth {
 
   /// Ends the link, so its ears hear no more. What was said before still arrives.
   pub fn end(self) { drop(self.0.shutdown(Shutdown::Both)); }
+
+  /// Says that nothing more comes. What the daemon still says arrives.
+  pub fn rests(&self) -> io::Result<()> { self.0.shutdown(Shutdown::Write) }
 
   /// Says a line that is JSON already.
   pub fn text(&mut self, line: &str) -> io::Result<()> { self.0.write_all(format!("{line}\n").as_bytes()) }

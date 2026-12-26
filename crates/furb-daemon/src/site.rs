@@ -20,7 +20,7 @@ const TRUST: &str = "trust";
 /// Who keeps in the notes by which mark the disk knows the folder of each project.
 const PLACE: &str = "place";
 /// A session at whose opening the daemon ended more often than this in a row stands aside, so that all others go on.
-pub(crate) const OPENS: u32 = 4;
+pub(crate) const OPENS: u32 = 8;
 /// The end of the name of a folder that goes into the trash.
 const GONE: &str = ".gone";
 
@@ -163,6 +163,18 @@ impl Site {
       log.copy(&own.join("log"), log.calls(row)?.last().map_or(row, |call| call.row))?;
     }
     Ok(folder)
+  }
+
+  /// Each session with how it stood last, and how often in a row the daemon opened it. For one that was at work its log says so: above 0 with no row, it is not to be read.
+  pub(crate) fn all(&self) -> Result<Vec<(Info, Stand, u32)>> {
+    let mut all = self.index()?.all()?;
+    for (info, stand, opens) in &mut all {
+      if *opens > 0 {
+        let said = || serde_json::from_str(&Log::reads(&self.folder(&info.id).join("log")).ok()?.stands().ok()??).ok();
+        *stand = said().unwrap_or_else(|| Stand { name: info.name.clone(), model: info.model.clone(), ..Stand::default() });
+      }
+    }
+    Ok(all)
   }
 
   /// Ends all that runs for a session, and puts its files into the trash of the system.
@@ -595,8 +607,8 @@ impl Index {
     Ok(())
   }
 
-  /// Each session with how it stood last, and how often in a row the daemon opened it: above 0 only its log knows how it stands now.
-  pub(crate) fn all(&self) -> Result<Vec<(Info, Stand, u32)>> {
+  /// Each session with how it stood as it rested last, and how often in a row the daemon opened it since: above 0 its log alone knows how it stands now.
+  fn all(&self) -> Result<Vec<(Info, Stand, u32)>> {
     let mut look = self.0.prepare("select id, name, model, project, folder, by, born, ended, stand, busy from session order by born")?;
     let rows = look.query_map([], |r| {
       let info = Info { id: r.get(0)?, name: r.get(1)?, model: r.get(2)?, project: r.get(3)?, folder: r.get::<_, String>(4)?.into(), by: r.get(5)?, born: r.get(6)?, ended: r.get(7)? };
