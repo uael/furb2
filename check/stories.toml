@@ -2303,6 +2303,13 @@ $ python3 deaf.py $(basename ../h/sessions/*)
 see cut off
 say Again
 see/9 heard: Again'''
+turn = '''core real 9 | A key and the words of an agent have their turn before the commands on a Mac, also when these fill all its cores
+file turn.sh # Linux gives nobody a better turn, and a Mac of GitHub holds all its programs at one\n[ "$(uname)$(ps -o nice= -p $$ | tr -d ' ')" = Darwin0 ] || exit 0\nps -M -p $1 | awk 'NR == 2 { exit $6 + 0 != 37 }'\n
+open 120x40
+run await bash("sleep 19.3", timeout=30)
+holds/9 sh turn.sh $(lsof -t -a -c furb -d cwd "$P" | head -1)
+holds/9 sh turn.sh $(lsof -t "$FURB_HOME/socket" | head -1)
+holds/9 ! sh turn.sh $(pgrep -f "^sleep 19.3" | head -1) || [ "$(ps -o nice= -p $$)" -ne 0 ] || [ $(uname) = Linux ]'''
 together = '''core real 9 | All commands of all sessions share one bound of memory: the heaviest end first and their agents read why, and what has room goes on
 file eat.py import os, sys, time\nmost = os.sysconf("SC_PAGE_SIZE") * os.sysconf("SC_PHYS_PAGES") * float(sys.argv[1]) / 100\nsaid, x = open(f"ate{os.getpid()}", "w", 1), []\nwhile len(x) << 24 < most:\n  x.append(bytearray(b"1") * (1 << 24))\n  print(time.time(), len(x) << 24, file=said)\ntime.sleep(9)\nprint("whole")\n
 set memory 3
@@ -5388,7 +5395,7 @@ see three
 gone scripted/echo'''
 no-agent = '''core real 9 | An agent says no yes for him to what came with a project, gives nobody a right and answers no question to people
 file .furb/furb.toml model = "scripted/echo"\n
-model for one in ({"do": "set", "name": "trust", "value": True, "place": "project"}, {"do": "allow", "who": "@eve", "may": "command"}):\n  try: say(f"DONE {await call('furb', one)}")\n  except Exception as x: say(f"no: {x}")
+model for one in ({"do": "set", "name": "trust", "value": True, "place": "project"}, {"do": "allow", "who": "@eve", "may": "command"}, {"do": "answer", "name": ask(str, "Red or blue?", "@people").id, "value": "red"}):\n  try: say(f"DONE {await call('furb', one)}")\n  except Exception as x: say(f"no: {x}")
 say Go
 see no: only a person
 gone DONE
