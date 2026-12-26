@@ -24,10 +24,10 @@ def outside():
 
 def told(kit):
   """The stories of a kit outside, each with why it is red: its lines `KIT way hour | words` in check.py, by what play.tells() printed of them. One of which nothing is printed never ran."""
-  name, check = play.named(kit), kit / "check.py"
-  env = {key: value for key, value in os.environ.items() if key != "FURB_KITS"} | {"PYTHONPATH": str(play.root / "check"), "FURB_ROOT": str(play.root), "PYTHONDONTWRITEBYTECODE": "1"}
+  name, check, root = play.named(kit), kit / "check.py", os.environ.get("STILL", str(play.root))
+  env = {key: value for key, value in os.environ.items() if key != "FURB_KITS"} | {"PYTHONPATH": f"{root}/check", "FURB_ROOT": root, "PYTHONDONTWRITEBYTECODE": "1"}
   with tempfile.TemporaryFile("w+") as out:
-    ran = subprocess.Popen(["uv", "run", "-q", "--no-project", "-p", "3.14", "--with", "pyte", "--with", "python-minifier", check], cwd=play.root, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+    ran = subprocess.Popen(["uv", "run", "-q", "--no-project", "-p", "3.14", "--with", "pyte", "--with", "python-minifier", check], cwd=root, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
     try: ended = f"check.py ended with {ran.wait(1200)}"
     except subprocess.TimeoutExpired: ended = "check.py took over 20 minutes"
     with contextlib.suppress(OSError): os.killpg(ran.pid, 9)
@@ -57,8 +57,11 @@ def main():
   if "--red" in sys.argv: asked = [*last]
   kits = [kit for kit in outside() if not asked or any(word.partition(".")[0] in ("kits", play.named(kit)) for word in asked)]
   those = [one for one in play.stories() if not asked or any(word in (owner(one), one.who) or one.name.startswith(word) for word in asked)]
-  built = subprocess.run(["cargo", "build", "-q", "-p", "furb"], cwd=play.root, env={**os.environ, "CARGO_BUILD_WARNINGS": "warn"}, capture_output=True, text=True) if "FURB_PLAYED" not in os.environ else None
-  if built and built.returncode: print("It does not build:", *re.findall(r"(?m)^error.*(?:\n +-->.*)?", built.stderr)[:3], sep="\n")
+  while built := "FURB_PLAYED" not in os.environ and subprocess.run(["cargo", "build", "-q", "-p", "furb"], cwd=play.root, env={**os.environ, "CARGO_BUILD_WARNINGS": "warn"}, capture_output=True, text=True):
+    if not built.returncode: break
+    print(f"{time.strftime('%H:%M')} It does not build:", *re.findall(r"(?m)^error.*(?:\n +-->.*)?", built.stderr)[:3], sep="\n", flush=True)
+    if time.time() - begun > 600: break  # so what was built last plays with the texts of now
+    time.sleep(30)
   plays, all_, why = [one for one in those if one.steps and (one.way != "model" or "FURB_ACCOUNTS" in os.environ)], {one.name: one for one in play.stories()}, {}
   if "--deaf" in sys.argv:
     with concurrent.futures.ProcessPoolExecutor(8) as pool: blind = [one.name for one, got in zip(plays, pool.map(judged, plays)) if not got and one.way != "count"]
@@ -70,9 +73,11 @@ def main():
   still = pathlib.Path(tempfile.mkdtemp(prefix="fw", dir="/tmp"))
   if built:  # the program and its texts as they stand now, whatever others write or build meanwhile
     shutil.copytree(play.root, still, symlinks=True, ignore=shutil.ignore_patterns("target", ".git"), dirs_exist_ok=True)
+    (still / ".git").write_text(f"gitdir: {play.root}/.git")
     (still / "interpreter").unlink(missing_ok=True)
     shutil.copytree(pathlib.Path.home() / ".cache/furb/interpreter", still / "interpreter", ignore=lambda _, names: {*names} - {"interpreter.wasm", "library.json"})  # where a release has it
-    play.FURB = pathlib.Path(shutil.copy2(play.FURB, still / "furb"))
+    (still / "target/debug").mkdir(parents=True)
+    play.FURB = pathlib.Path(shutil.copy2(play.FURB, still / "target/debug/furb"))
     os.environ |= {"FURB_PLAYED": str(play.FURB), "STILL": str(still)}
   atexit.register(shutil.rmtree, still, True)
   kits = [pathlib.Path(shutil.copytree(kit, still / kit.name, symlinks=True, ignore=shutil.ignore_patterns(".git", "node_modules", "target", ".build", ".venv"))) for kit in kits]
