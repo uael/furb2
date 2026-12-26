@@ -48,7 +48,7 @@ def _(told):
     past_.said = said_
     if said_[-1] == "/run " * bool(draft.python) + whole().strip(): fills("")
   other_ = "".join(sign for sign in (told.get(f"window.{view.id}") or {}).get("draft", {}).get("text", "") if ord(sign) < SIGN)
-  if not draft.text.startswith(other_): draft["beside"] = other_  # it is no change of his here, so this window has nothing to say
+  if not draft.text.startswith(other_): dict.__setitem__(draft, "beside", other_)  # it is no change of his here: a window that said it would put its own draft over the newer one
 def picked(): return tuple(sorted((draft.start, draft.caret))) if draft.start is not None and draft.start != draft.caret else None
 def change(lo, hi, new=""):
   if not draft.text:  # for whom he begins to write. What he begins just as a question comes was no answer to it
