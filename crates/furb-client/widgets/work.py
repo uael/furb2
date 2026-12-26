@@ -22,8 +22,8 @@ def reason_in(said):
 def because_of(b):
   """Why a call failed: of a command how it ended and the line that names its fault, of all else the last line of its error."""
   first, _, more_ = plain(b.error).strip().partition("\n")
+  if furbs_ := re.search(r"(?s)furb ended this command.*", plain(b.error)): return " ".join(furbs_[0].split()) + " The setting memory moves this bound."
   if not b.exit: return (more_.strip() or first).rpartition("\n")[2]
-  if furbs_ := re.search(r"furb ended this command.*", more_, re.S): return " ".join(furbs_[0].split()) + " The setting memory moves this bound."
   return ": ".join(filter(None, [ENDS_AS.get(b.exit, f"exit {b.exit}"), reason_in(more_ or str(b.value or ""))]))
 def passed(a): return any(b.kind == "reply" and b.row > a.row for b in reversed(a.talk.acts.values()))  # its agent went on, so its fault is past
 def stopped(b): return bool(HALTED(b.error)) and not (b.kind == "ask" and show("gave ask", b))  # one that a kit took for him is over
@@ -33,11 +33,12 @@ def excused(b):
   """Whether the exit code of a command is one that its program expects: ok= names it, or a search found nothing."""
   ok = b.words[4] if b.words[4:] else [0]
   return ok is None or b.exit in (ok if isinstance(ok, list) else [ok]) or found_none(b)
-def failing(b): return bool(b.exit) and not found_none(b) and (b.words[4:5] == [None] or not excused(b))  # also one that its program reads and goes on from
+def failing(b): return bool(b.exit) and not found_none(b) and (b.words[4:5] == [None] or not excused(b)) and not by_command(b)  # also one that its program reads and goes on from
 
 def gave(b, wide):
   """What came of a call, for the right end of its row: (text, look), or some of them."""
   if made_ := show(f"gave {b.kind}", b): return made_
+  if b.kind == "bash" and by_command(b) and not b.error: return "", "dim"
   if b.end is None and b.kind == "ask": return ("waiting for you", "warn") if b.words[0] in ("@people", me.who) else ("", "")
   if b.end is None: return short(next((r for r in reversed(plain(b.out[-2000:]).split("\n")) if r.strip()), ""), wide), "dim"
   if b.error: return ("stopped", "dim") if stopped(b) else (short(because_of(b), wide), "dim" if passed(b) else "bad")
@@ -205,7 +206,7 @@ def worded(b, most=90):
   if b.kind == "bash":  # what a command does, and not how it got there
     if by_ := by_command(b): return f"{verb} {by_}"
     those = parts_of(plain(first))
-    if (b.exit or b.error) and not stopped(b): those = [next((p for p in reversed(those) if not TELLS.match(p)), those[-1])] if those else []  # what failed is the last one that is no look at what came
+    if (b.exit or b.error) and not stopped(b): those = [next((p for p in reversed(those) if not TELLS.match(p)), those[0])] if those else []  # what failed is the last one that is no look at what came
     elif those and program_of(those[0]) in PREPARES: those = those[:1]
     one_ = re.sub(r"^\S*python3?(?: -\w+)* ['\"]?\S*/kits/([\w-]+)/\w+\.py['\"]?", r"\1", those[0]) if len(those) == 1 else ""
     first = "a script" if one_ and SCRIPTED.match(one_) else one_ or ", ".join(programs_of(plain(first))) or bared(plain(first))
@@ -224,10 +225,11 @@ def lines_changed(those):
   return [(f" +{more}" * bool(more), "good"), (f" −{less}" * bool(less), "bad")]
 def commands_of(those):
   """Some commands by the programs that they ran, or by the command of a kit that ran them."""
-  names_ = [*dict.fromkeys(n for b in those for n in ([by_command(b)] if by_command(b) else programs_of(plain(str(b.words[0])))))]
+  each = [[by_command(b)] if by_command(b) else programs_of(plain(str(b.words[0]))) for b in those]
+  names_ = [*dict.fromkeys(n for some in each for n in some)]
   loud = [n for n in names_ if n not in PREPARES] or names_
   if not loud: return many(len(those), "command")
-  if len(loud) == 1: return loud[0] + f" {len(those)} times" * (loud[0][:1] != "/")
+  if len(loud) == 1: return loud[0] + (f" {n} times" if (n := sum(loud[0] in some for some in each)) > 1 else "")
   return ", ".join(loud[:3 if len(loud) == 3 else 2]) + f" and {len(loud) - 2} others" * (len(loud) > 3)
 def whom(names_):
   """Agents by their names, each a press that goes there."""
@@ -322,7 +324,7 @@ def said_lines(code):
   except SyntaxError: return frozenset(), False
   calls_ = lambda node: {getattr(c.func, "id", getattr(c.func, "attr", "")) for c in ast.walk(node) if isinstance(c, ast.Call)}
   says = [node for node in body if isinstance(node, ast.Expr) and calls_(node) & {"say", "answer"} and isinstance(call := getattr(node.value, "value", node.value), ast.Call) and getattr(call.func, "id", "") in ("say", "answer")]
-  quiet = all(node in says or isinstance(node, (ast.Pass, ast.Expr, ast.Assign, ast.AugAssign)) and (any(isinstance(x, ast.Await) for x in ast.walk(node)) and calls_(node) <= {"sleep", "wait", "wait_for", "gather"} or calls_(node) <= {"print", "done", "answer", "len", "str", "join", "strip", "format", "range", "dedent", "append"} or isinstance(node, ast.Pass)) for node in body)
+  quiet = all(node in says or isinstance(node, (ast.Pass, ast.Expr, ast.Assign, ast.AugAssign)) and (any(isinstance(x, ast.Await) for x in ast.walk(node)) and calls_(node) <= {"sleep", "wait", "wait_for", "gather"} or calls_(node) <= {"print", "done", "answer", "tell", "len", "str", "join", "strip", "format", "range", "dedent", "append"} or isinstance(node, ast.Pass)) for node in body)
   return frozenset(n for node in says for n in range(node.lineno, node.end_lineno + 1)), quiet
 @draws("empty")
 def empty(below, a):
@@ -345,7 +347,9 @@ def ran(below, those):
   said_ = [s for s in those if not isinstance(s, Act)]
   talked = [s for s in said_ if s.sort == "talk"]
   with_ = [("Talked with " if not calls_ else ", talked with ", "dim"), *whom(s.to if s.own else s.who for s in talked)] if talked else []
-  words_ = summed(calls_) or ([] if with_ else [(f"Computed {many(len(acts_), 'time')}", "dim")] if acts_ else [(said_[0].text, "dim"), (f" and {len(said_) - 1} more", "dim")])
+  notes_ = [s.text for s in said_ if s.sort == "note"]
+  if notes_ and (calls_ or with_): with_ += [(f", {one_[:1].lower()}{one_[1:]}", "dim") for one_ in notes_[:2]] + [(f" and {len(notes_) - 2} more", "dim")] * (len(notes_) > 2)
+  words_ = summed(calls_) or ([] if with_ else [(notes_[0] + f" and {len(notes_) - 1} more" * bool(notes_[1:]), "dim")] if notes_ else [(f"Computed {len(acts_)} times", "dim")])
   right = [("  ", ""), *([] if open_ else outcome(calls_)), ("  stopped" * any(stopped(b) for b in calls_), "dim"), *(leads_on(bad[0]) if bad and not inside_ else []), (f"  {seconds(took)}" if took >= 1 else "", "faint"), *[icon(" open")] * bool(open_)]
   sign = "  " if open_ else icon("failed", "dim") if bad and not inside_ else icon("folded")
   head = text(*purposed([*words_, *with_], acts_, me.width - 2 * edge() - 6 - measured(right)), lead=sign, right=right, cut=True, on=f"open {key_}")

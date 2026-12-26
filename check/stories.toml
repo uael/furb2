@@ -246,12 +246,12 @@ see sleep 67.1'''
 [sees-why]
 change = '''client window 3 | A change that he opens shows the number of each line and what came and went in it
 $ printf 'a = 1\ntotal = price\n' > calc.py
-model await write("calc.py", (await read("calc.py")).replace("price", "price * tax"))
+model t = await read("calc.py")\nawait write("calc.py", t.replace("price", "price * tax"))
 model say("It holds")
 open
 send Go
 see It holds
-press calc.py
+press Read calc.py
 press await write
 see 2 − total = price
 see 2 + total = price * tax'''
@@ -272,10 +272,13 @@ model await bash("cat notes; for f in a b; do echo $f; done; git -C /nowhere sta
 open 120x40
 send Go
 see Ran yes
+send Then
 see Ran /recap
+gone went on
+send Last
 see Three
 gone 141
-see Ran git status
+see Ran git -C /nowhere status
 see cannot change to
 gone Run the tests'''
 unasked = '''engine window 9 | When no model could be asked he reads why, and each answer of his is one more try
@@ -592,8 +595,10 @@ model # Write the test first\nawait write("test.sh", "echo 12 passed")\nawait ba
 model say("It holds")
 open 120x40
 send Go
-see It holds
+see/20 It fails
 see Look around, then prove it
+send Go on
+see It holds
 see 12 passed
 press retried
 see # Write the test first'''
@@ -607,10 +612,10 @@ press above
 see first_one
 see/12 Written'''
 words-come = '''client window 1 | A long answer that a program builds first and says at its end comes as the words that it is, with no code and no marks, and stands as the answer once it is said
-model essay = """# What a cart needs\n\nA picture helps a person see that this is **the right thing**, long before he reads.\npause 3\nA missing `price` is an error, and never a silent zero.\n"""\nsay(essay)
+model essay = """# What a cart needs\n\nA picture helps a person see that this is **the right thing**, long before he reads.\npause 5\nA missing `price` is an error, and never a silent zero.\n"""\nsay(essay)
 open 70x28
 send Write it
-see/3 helps a person see
+see/9 helps a person see
 gone Writing code
 gone **
 see/9 never a silent zero
