@@ -73,7 +73,7 @@ def question_in(said):
 def asks_what(s):
   """What it asks him: a question to people, or one in its last words, which stands until somebody writes there."""
   said = s.get("said") or {}
-  if asks_him(s) or s["does"] != "rests" or "@" not in s["by"][:1] or said.get("who", "@")[:1] == "@": return asks_him(s) and s["question"]
+  if asks_him(s) or s["does"] not in ("rests", "paused") or "@" not in s["by"][:1] or said.get("who", "@")[:1] == "@": return asks_him(s) and s["question"]
   return question_in(said.get("ends") or said["text"])
 def asks_now(s): return bool(asks_what(s)) and not cannot(s)  # also while it works on or is paused
 def needs(s): return asks_now(s) or cannot(s)
@@ -105,7 +105,7 @@ def aged(s):
   past = max(0, me.now - (s.get("since") or me.now))
   if s["does"] != "rests" or past < 3600: again(1 - past % 1 if past < 60 and s["does"] != "rests" else 60 - past % 60)
   return ("now" if s["does"] == "rests" else f"{past:.0f}s" if past >= 1 else "") if past < 59.5 else f"{past // 60:.0f}m" if past < 3600 else f"{past // 3600:.0f}h" if past < 86400 else f"{past // 86400:.0f}d"
-def alive(): return [s for s in stands.values() if awake(s) and (asks_him(s) or s["does"] != "paused")]
+def alive(): return [s for s in stands.values() if awake(s) and (asks_now(s) or s["does"] != "paused")]
 def counted(those):
   """How many ask him, work and are held, for the head of a list. One that waits for its own command works, since he has nothing to do there."""
   asks_, those = sum(map(asks_now, those)), [s for s in those if not asks_now(s)]

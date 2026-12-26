@@ -1124,8 +1124,12 @@ $ furb run kid 'pause()'; furb run two "ask(str, 'Which file?', 'kid')"
 open 160x40
 see 1 asks you
 see main Which hour is wrong?
+run pause()
+window 1
+see main paused: Which
 see two waits for kid
 say Nine
+window 1
 gone asks you'''
 low = '''choose window 9 | A long question with many answers leaves these in sight on a phone, and a tap leads to each of them and to all that is asked
 model q = "Which way shall the discount go?" + chr(10) + chr(10).join(f"The fact {n} says that somebody pays for each of these ways, and that it is not the same one." for n in range(1, 8)) + " THE END OF IT."\nv = await choose(q, {f"way {n}, which bears a name that is longer than one row of a phone can ever be, NAME {n}": [80 - n, f"It is one of several that are good. It costs a little, and nobody has tried it yet on a whole shop with real people in it. GOOD {n}."] for n in range(9)})\nsay("so " + v[:5])
