@@ -96,7 +96,7 @@ stands = '''engine real 1 | With one word he hears where things stand: what came
 begin blue
 model a = bash("sleep 90; echo over"); say("The moon dries")
 in blue: say Paint the moon
-holds/20 furb log blue | grep "The moon dries"
+holds/20 furb log blue | grep "began say.*The moon dries"
 begin two
 model v = await ask(str, "Which color?", "@people")
 in two: say Go
@@ -3378,7 +3378,7 @@ send More
 see/20 Running
 kill window
 $ touch go
-holds/30 furb log main | grep "The end of two"
+holds/30 furb log main | grep -x "The end of two"
 open 70x28
 see/20 The top of two
 see new ──
@@ -3693,7 +3693,7 @@ renamed = '''engine real 9 | One that was asked once ends with its answer also w
 model v = await consult(str, "Which color?", start_agent("judge"))\nsay("It is " + v)
 model await bash("until test -e go; do sleep 0.2; done")\nanswer("blue", [*asks][-1])
 say Go
-holds/20 furb log judge | grep -F "until test -e go"
+holds/20 furb log judge | grep "began bash.*until test -e go"
 run await start_agent("twin", copy=True)
 run await rename("red door")
 wait 1

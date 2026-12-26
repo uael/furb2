@@ -435,6 +435,9 @@ class Story:
     self.name, self.hour, self.steps = name, int(hour), [one.strip() for one in steps if one.strip() and one.strip()[0] != "#"]
     verbs = [re.split(r"[ /]", one)[0] for one in self.steps]
     if "gone" in verbs and not {"see", "state", "read"} & {*verbs[:verbs.index("gone")]}: self.steps = ["blind, since a fault shows nothing either: let it `see` something before it says `gone`"]
+    code = "\n".join(one for one in self.steps if one[:6] == "model ")
+    early = [words for one in self.steps if one[:5] == "holds" for _, words in re.findall(r"""furb log .*?grep (?:-F )?(['"])(.+?)\1""", one) if words in code]
+    if early: self.steps = [f"early, since the log holds the code of a reply before that code runs: seek `began say.*{early[0]}`"]
 
 def stories():
   """All of them, in the order in which he meets them."""
