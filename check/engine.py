@@ -165,6 +165,21 @@ def _():
   w.wrote(id, "t.replace('y = 7', '')\n")
   assert "so somebody changed it" in w.past(id) and "0 times: 'y = 7'. The nearest lines: ['y = 2'" in w.past(id)
 
+@law("A file that the program read or wrote can be written as a whole, and no other one", "known[-1:]", "known[:0]")
+def _():
+  w, id = start()
+  w.part(id, "r = await read('a.py')\n")
+  w.done("read")
+  for text in "one", "two":
+    w.part(id, f"await write('a.py', '{text}')\n")
+    w.done("write")
+    assert w.file == text
+  w.wrote(id, "1\n")
+  w.say("Again")
+  w.part(w.last(), "await write('a.py', 'three')\n")
+  w.done("write")
+  assert w.file == "two" and "somebody changed it" in w.past()
+
 @law("A show that raises is told, and what the call brought stays", "tell(a.program or id, fault(x)) if a.done() else ", "")
 def _():
   w, id = start()

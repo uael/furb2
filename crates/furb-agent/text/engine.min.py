@@ -25,7 +25,7 @@ class Text(str):
 def span(lo=1,hi=-1):'The lines lo to hi, or -40 to the end.';return lambda rows:range(1,len(rows)+1)[lo-(lo>0):hi if hi>0 else hi+1 or None]
 def grep(pattern,around=0):return lambda rows:{m for(n,row)in enumerate(rows,1)if re.search(pattern,row)for m in range(n-around,n+around+1)}
 def defined(*names):
-	'Each definition of these names whole, in any language that indents. With no name: the first line of each.';head=rf"(\s*)(?:[\w()]+ )*?(?:def|class|fn|func|function|struct|enum|trait|impl|mod|type|interface|const)\b(?: \(.*?\))?[^(={{:;]*?\b(?:{"|".join(names)or"\\w+"})\b"
+	head=rf"(\s*)(?:[\w()]+ )*?(?:def|class|fn|func|function|struct|enum|trait|impl|mod|type|interface|const)\b(?: \(.*?\))?[^(={{:;]*?\b(?:{"|".join(names)or"\\w+"})\b"
 	def how(rows):
 		for(n,row)in enumerate(rows,1):
 			if(m:=re.match(head,row)):body=itertools.takewhile(re.compile(rf"{m[1]}[\s)\]}}{{]|\s*$").match,rows[n:]if names else());yield from range(n,n+1+len([*body]))
@@ -47,7 +47,7 @@ def read(path,show=None):
 	'The Text of a file or a def, or the names in a folder. You read the lines that show picks, else none.';code=callable(path)and inspect.getsource(path)
 	if code:path=f"furb://{path.__module__}/{path.__qualname__}"
 	return call('read',path,me.cwd,code,made=Text,show=show)
-def write(path,text=None):'write(text) puts a changed Text in place, also that of a def, and write(path, text) makes a file. You see what is new to you. It is refused when somebody changed the same lines.';text=path if text is None else Text(path,text,'');old,code={*text.disk.split('\n')},source(program.get());return call('write',text.path,text,me.cwd,text.disk,made=Text,show=lambda rows:[n for(n,row)in enumerate(rows,1)if row not in old and row not in code])
+def write(path,text=None):'write(text) puts a changed Text in place, also that of a def, and write(path, text) makes a file, or replaces one that this program read. You see what is new to you. It is refused when somebody changed the same lines.';known=[a._result.disk for a in calls.values()if getattr(a._result,'path','')==path];text=path if text is None else Text(path,text,''.join(known[-1:]));old,code={*text.disk.split('\n')},source(program.get());return call('write',text.path,text,me.cwd,text.disk,made=Text,show=lambda rows:[n for(n,row)in enumerate(rows,1)if row not in old and row not in code])
 def ask(answer_type,message,to=''):'Ask yourself, a person by to="@people" or an agent by to="judge", for a plain value of answer_type: str, list[str], typing.Literal["a", "b"], {"ok": bool, "why": str}.';return call('ask',to or me.name,typed(answer_type),message)
 def answer(value,id):
 	'End an ask that you owe, and no work: what runs goes on.'
