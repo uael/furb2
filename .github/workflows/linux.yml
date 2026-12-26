@@ -1,0 +1,18 @@
+name: linux
+on: { push: { branches: [try-linux-13855] } }
+permissions: { contents: read, actions: read }
+env: { UV_NO_PROJECT: "1", UV_PYTHON: "3.14", PYTHONDONTWRITEBYTECODE: "1", GH_TOKEN: "${{ github.token }}" }
+jobs:
+  plays:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - run: curl -LsSf https://astral.sh/uv/install.sh | sh
+      - uses: actions/cache@v6
+        with: { path: "~/.cargo/registry\ntarget", key: "linux-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}" }
+      - run: gh run download 51927624521 -n interpreter -D ~/.cache/furb/interpreter && cargo build -p furb
+      - run: |
+          ln -s ~/.cache/furb/interpreter interpreter
+          echo "### crates"
+          (cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace) 2>&1 || echo "RED crates"

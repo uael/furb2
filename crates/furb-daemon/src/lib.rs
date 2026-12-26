@@ -7,7 +7,7 @@
 //! calls again: a command or a reply that still runs is found by its folder, and none runs twice.
 
 use crate::{core::{Act, Core, Happened, MOST, Whom}, faces::Mouth, pool::Pool, site::Site, work::Stepped};
-use furb_machine::{Fault, Result, files::there, held, job, now, opens_many, sign, takes, zone};
+use furb_machine::{Fault, Result, files::there, goes_first, held, job, now, opens_many, sign, takes, zone};
 use furb_protocol::{Hello, Place, Told, What};
 use rustix::process::setsid;
 use serde_json::json;
@@ -51,6 +51,7 @@ pub fn serve(place: Place) -> Result<()> {
   let (own, at) = (lock.metadata()?, home.lock());
   // The terminal in which somebody began it can close, and the shell of `Site::path` has to have none.
   let _own = setsid();
+  goes_first();
   opens_many()?;
   job::reap()?;
   let owner = format!("@{}", env::var("USER").unwrap_or_else(|_| "owner".to_owned()));
@@ -69,9 +70,7 @@ pub fn serve(place: Place) -> Result<()> {
   let seen = site.watch(&[], &projects);
   let mut core = Core::new(hello, sessions, projects, people, seen);
   // The old socket goes once this one can serve, and nobody else can: the lock says so.
-  if socket.exists() {
-    fs::remove_file(&socket).map_err(Fault::at(&socket))?;
-  }
+  drop(there(fs::remove_file(&socket)).map_err(Fault::at(&socket))?);
   let listener = UnixListener::bind(&socket).map_err(Fault::at(&socket))?;
   let (says, hears) = mpsc::channel::<Happened>();
   let (joins, joined) = mpsc::channel();
