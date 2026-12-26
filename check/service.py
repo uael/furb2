@@ -13,7 +13,7 @@ time goes by, and is red once furb pays twice for a past that the service still 
                               or late, when what should keep it warm came after its end
   spends read 95 of 100       what was read, as a share. `spends at most 90000` counts the input by its price, with 1 for a plain token, and `spends 1 request` the asks of each kind
 
-A maker asks it by steps() of kits/models/check.py, with all that it sends, one after the other: {"system": TEXT}, {"text": TEXT or
+A maker asks it by steps() of kits/providers/check.py, with all that it sends, one after the other: {"system": TEXT}, {"text": TEXT or
 [KIND, BASE64]} and {"wrote": TEXT, "thought": [{"thought": WORDS}]}, each with a `cache_control` where it marks the cache. Each request is
 a line of the file `asked` in the folder of the play."""
 import base64, contextlib, fcntl, hashlib, json, os, pathlib, re, struct, subprocess, sys, time
@@ -83,7 +83,7 @@ def counts(cache, one, asked):
 
 
 def steps(folder, who, asked, model, effort, agent):
-  """The next answer of this account, in the steps of kits/models/check.py. What was read and written comes before the first one."""
+  """The next answer of this account, in the steps of kits/providers/check.py. What was read and written comes before the first one."""
   folder, one = pathlib.Path(folder), {"at": time.time(), "agent": agent, "who": who, "model": model, "effort": effort, "dropped": 0}
 
   def note(kind, **more):
@@ -188,7 +188,7 @@ class Service:
     self.knows(what, *rest)
 
   def knows(self, *names):
-    (self.world.home / "furb.toml").write_text(f'model = "{self.model}"\n{self.sets(self.folder)}' + "".join(f'[[kits.models.accounts]]\nname = "{name}"\nof = "{self.maker}"\ntoken = {{ file = "{self.folder}/{name}.token" }}\n' for name in names))
+    (self.world.home / "furb.toml").write_text(f'model = "{self.model}"\n{self.sets(self.folder)}' + "".join(f'[[kits.providers.accounts]]\nname = "{name}"\nof = "{self.maker}"\ntoken = {{ file = "{self.folder}/{name}.token" }}\n' for name in names))
 
   def answers(self, words):
     if self.looked: self.seen, self.looked = len(self.asked()), False

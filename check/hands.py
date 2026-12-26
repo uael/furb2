@@ -1147,7 +1147,7 @@ def grouped(hand):
   h.key("enter"); h.rests(3); assert row("Cut  ") < row("Paint  ") < row("Draw  ") and "2 on" in h.page and h.lit() == "sheet paint", h.page
   h.settings = sets(paint=True, draw=False, cut=False, bad=True); h.step(["told", {"settings": {"keys": h.settings, "wrong": []}}]); h.rests(3); assert row("Paint  ") < row("Cut  ") < row("Draw  ") and "1 on" in h.page and h.lit() == "sheet paint", h.page
 
-@law(("kits/models/window.py", 'f"orders {way[0]}"', '""'), (SIDE, "    if says: silent", "    if says and not most: silent"), kits=("models",))
+@law(("kits/providers/window.py", 'f"orders {way[0]}"', '""'), (SIDE, "    if says: silent", "    if says and not most: silent"), kits=("providers",))
 def not_signed_in(hand):
   """An account whose sign-in is missing or over is one row at the side, whatever its limits were, and a press on its command signs it in."""
   h = hand(wide=150); account = lambda name, why, *limits: {"name": name, "of": "claude", "who": "", "why": why, "until": None, "limits": [*limits]}

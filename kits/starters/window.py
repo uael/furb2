@@ -47,7 +47,7 @@ class Doctor(Sheet):
     for file, line, why in me.wrong:
       yes = ("enter", "say yes to it", lambda: send("set", name="trust", value=True, place="project")) if "until you say yes" in why else ("enter", "make it a comment", lambda file=file, line=line: asks("comments", file, line))
       adds(homed(f"{file}:{line}"), why, yes, ("o", "open it", lambda file=file, line=line: do("open", f"{file}:{line}")))
-    named = setting("kits.models.accounts") or alone()  # one that he never asked for is no fault
+    named = setting("kits.providers.accounts") or alone()  # one that he never asked for is no fault
     for a in me.accounts:
       if named and a.get("why") and not a.get("until"): adds(f"{a['of']} {a['name']}", a["why"], ("enter", "sign in", lambda a=a: (show_view("Accounts"), send("login", "", service=a["of"], name=a["name"]))))
     for name, why in show("broken").items(): adds(f"The kit {name}", why, ("enter", "turn it off", lambda name=name: off(name)), ("r", "let the agent repair it", lambda name=name, why=why: writes(f"Repair the kit {name} in {me.kits[name]['folder']}: {why}")))

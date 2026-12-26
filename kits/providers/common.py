@@ -1,7 +1,7 @@
 """What every maker shares: files, faults and their classes, secrets, the network, an account with its limits, and a sign-in on a page."""
 import base64, contextlib, fcntl, hashlib, http.client, http.server, json, os, queue, re, secrets, socketserver, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request
 
-HOME = os.path.join(os.environ.get("FURB_HOME") or os.path.expanduser("~/.furb"), "models")
+HOME = os.path.join(os.environ.get("FURB_HOME") or os.path.expanduser("~/.furb"), "providers")
 LOST = OSError, http.client.HTTPException  # what a network that comes and goes raises
 # What the words of a maker mean. The first that fits counts, and a status counts before the last two.
 CLASSES = (

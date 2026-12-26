@@ -220,5 +220,5 @@ def login(name, account, settings):
     return keyed(given, "", got("https://openrouter.ai/api/v1/auth/keys", {"code": code, "code_verifier": proof, "code_challenge_method": "S256"})["key"])
   if service in SERVICES or given.get("url"): return keyed(given, (SERVICES.get(service) or ["", "", ""])[2])
   one = provider(service)
-  if not re.fullmatch(r"https://[^${}\s]+", one.get("api") or ""): raise Fault("person", "models.dev knows no address of %s. Any service that speaks as OpenAI does goes into kits.models.accounts with its url" % service)
+  if not re.fullmatch(r"https://[^${}\s]+", one.get("api") or ""): raise Fault("person", "models.dev knows no address of %s. Any service that speaks as OpenAI does goes into kits.providers.accounts with its url" % service)
   return keyed(dict(given, url=one["api"]), re.sub("^https://", "", one.get("doc") or ""))

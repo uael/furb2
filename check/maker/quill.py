@@ -1,9 +1,9 @@
-"""The smallest maker that comes in by the door of kits/PROVIDER.md. It answers by the scripts of kits/models/check.py, so each play of an account, a limit or a sign-in goes through that door."""
+"""The smallest maker that comes in by the door of kits/PROVIDER.md. It answers by the scripts of kits/providers/check.py, so each play of an account, a limit or a sign-in goes through that door."""
 import json, os, sys, time
 from check import steps
 from common import Fault, classed, listed, lists, load, say, secret
 
-KEEPS, OWN = 300, {}  # as kits/models/ask.py says
+KEEPS, OWN = 300, {}  # as kits/providers/ask.py says
 
 
 def there(name): return os.path.join(OWN["plays"], name)

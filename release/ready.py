@@ -13,7 +13,7 @@ KITS = pathlib.Path(os.environ.get("FURB_HOME") or "~/.furb/home").expanduser() 
 SHIPS = "crates", "kits", "Cargo.*", ".cargo", "rust-toolchain.toml", "LICENSE*", "README.md"
 TARGET = platform.machine().replace("arm64", "aarch64") + {"Darwin": "-apple-darwin", "Linux": "-unknown-linux-musl"}[platform.system()]
 # For one passage, from 26 December 2026: what left furb for a kit of its own, as a file that the furb before has and HEAD lacks, and the folder of that kit beside this tree. Without it his agents would have no model.
-LEFT = {"kits/models/claude.py": "furb-subscription"}
+LEFT = {"kits/providers/claude.py": "furb-subscription"}
 # Without these he stands before a closed door.
 FIRST = "work-day.thin", "work-day.window", "comes-back.place", "comes-back.build", "never-lost.newest", "hands-on.writes", "makes-it-his.tried"
 OVER = """daemon real 1 | Who works in the furb of before goes on in this one

@@ -1,4 +1,4 @@
-"""models: puts an account first, or keeps until when it has a free reset. And which kit outside asks a program of this machine."""
+"""providers: puts an account first, or keeps until when it has a free reset. And which kit outside asks a program of this machine."""
 import shutil, sys, time
 import ask
 

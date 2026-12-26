@@ -1,11 +1,11 @@
-# kits/models: the one program that asks every maker
+# kits/providers: the one program that asks every maker
 
 What holds for each provider of models stands in the skill `design-providers`, with its weights, and the contract in `kits/PROVIDER.md`. `ask.py` holds accounts, limits, waits, cuts and the cache, `common.py` what the makers share, and `chatgpt.py`, `openai.py` and what another kit brings only translate.
 
-- `python3 -B kits/models/check.py` plays what makers do wrong, with a stand-in for each, in half a minute: the whole once before you commit, else a play by its name, as `check.py keeps`. `--plant` plays each planted fault, and is red when nobody saw one. `check/stories.toml` names the plays that show a story, so one wrong case leaves the others green.
+- `python3 -B kits/providers/check.py` plays what makers do wrong, with a stand-in for each, in half a minute: the whole once before you commit, else a play by its name, as `check.py keeps`. `--plant` plays each planted fault, and is red when nobody saw one. `check/stories.toml` names the plays that show a story, so one wrong case leaves the others green.
 - A new case waits for a file or a line that shows the step, and for no number of seconds: five were red at a load of 130. Play it in a copy where the maker and its stand-in begin 0 to 4 s late: that showed in a minute what GitHub broke by chance. Name the words of the line too, such as `at its limit`: a planted fault went unseen where any wait would do.
 - These programs run on the `python3` of macOS, 3.9, with nothing installed, so they use no `match`.
-- Each furb of a person shares the files below `$FURB_HOME/models`, that of a newer build too. So a new form gets a file of a new name.
+- Each furb of a person shares the files below `$FURB_HOME/providers`, that of a newer build too. So a new form gets a file of a new name.
 - A file that several asks share can be gone between two looks, since `sweep` removes each old one: look by `touched`, or by `os.fstat` of the open file. One `getmtime` with no guard stopped every agent of a session for 40 minutes.
 - An ask that waits looks for its `ask.json`, and ends once that is gone.
 - **What it waits for is the reason alone** (90): the window says before it whether furb goes on by itself and when, by `until`, or what he presses, by `helps()`. A promise inside of the reason (0) was cut where it stood last, and stood there still once it went on.
@@ -55,7 +55,7 @@ What holds for each provider of models stands in the skill `design-providers`, w
 - **What it thinks** comes as short titles, all at once when a thought ends: `response.in_progress` came after 1 s and all three titles of a thought of gpt-6.3-astra after 47 s, with `summary` as `auto` and as `detailed` alike (24 December 2026). They go out as `thinks`, for a person alone.
 - **A sign-in lets each agent go on that could not without it, in each session** (88): `login` writes `signed` into the file of the account, and `ready` compares it with the moment of the fault. The time decides and not the login (30), since one that OpenAI took back looks like one that serves. That a renewal by another process ends the wait too is right.
 - **A sign-in has its room on the disk before OpenAI is asked** (90): what renews one serves once, so a new one that could not be kept signed the person out for good. `trades` writes the blanks first, and puts the sign-in over them.
-- **The `auth.json` of the program codex stays as it is**: `/login codex` writes a file of its own below `$FURB_HOME/models/keys`, since a key of the API and more of his stand there, and that program alone renews what it wrote. In the furb before a sign-in changed the tokens there (88), and to refuse it (60) left an agent that asks for one with a command that does nothing.
+- **The `auth.json` of the program codex stays as it is**: `/login codex` writes a file of its own below `$FURB_HOME/providers/keys`, since a key of the API and more of his stand there, and that program alone renews what it wrote. In the furb before a sign-in changed the tokens there (88), and to refuse it (60) left an agent that asks for one with a command that does nothing.
 - While ChatGPT is at its limit an answer to any other ask ends the wait of all (`answers`), and else one ask of all that wait tries it (`takes`).
 
 ## Each service that speaks the form of OpenAI
@@ -92,7 +92,7 @@ OpenRouter signs a person in by [PKCE](https://openrouter.ai/docs/guides/overvie
 - No `/v1/models` says how much a model reads now. Ollama says it as `context_length` in `/api/ps`, for a loaded model alone, LM Studio in `loaded_instances` of `/api/v1/models`, and llama.cpp as `n_ctx` in `/props`. `n_ctx_train`, `max_context_length` and `/api/show` name what it could read at most, which is no promise.
 - Ollama cuts what is longer in silence, 4,096 tokens by default on a small machine, and no field of a request changes that: its person sets `OLLAMA_CONTEXT_LENGTH`. An agent needs 16,384, so less is refused with what to change. A `/api/generate` with the name of a model alone loads it, so `/api/ps` tells its number before the first ask.
 - Ollama hears no `tool_choice`: a model may answer in text, or think and say nothing. With no model its `/v1/models` gives `"data": null`.
-- `servers()` looks at the ports of `kits.models.ports` when furb asks which models there are, and at each ask of one of them. No program watches them (30): a port that is off costs a look nothing.
+- `servers()` looks at the ports of `kits.providers.ports` when furb asks which models there are, and at each ask of one of them. No program watches them (30): a port that is off costs a look nothing.
 - A server that says too late how much its models read is there. One that is off, and one with no such model, is a wait that names the ports or the models that there are.
 - All of them are `local/<model>`, whatever server has them (86, against a name for each server, 60). A name that two have goes to the first port of the setting, and a service that a person named `local` himself wins.
 - What is on this machine is asked with no proxy (`opened`): with one in the environment Python sends even a request to 127.0.0.1 there.

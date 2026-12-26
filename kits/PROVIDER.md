@@ -1,6 +1,6 @@
 # A program that asks a model
 
-A kit whose `kit.toml` has a `[provider]` asks models for every agent. `kits/models` is the one that furb brings, and `check/scripted` the smallest one: it costs nothing, and proofs alone use it, by `kits.scripted.from`.
+A kit whose `kit.toml` has a `[provider]` asks models for every agent. `kits/providers` is the one that furb brings, and `check/scripted` the smallest one: it costs nothing, and proofs alone use it, by `kits.scripted.from`.
 
 ```toml
 [provider]
@@ -65,12 +65,12 @@ A model reads one Python program: each row is Python, and you add no word. Betwe
 
 `ask.py login SERVICE [NAME]` reads the same object as the first line of stdin and talks in lines: `{"open": "https://..", "says": "Sign in on this page"}`, `{"asks": "The code that the page shows"}`, whose answer it takes as a line on stdin and which no log may keep, since it can be a key, `{"set": {"accounts": [..]}}`, settings of the kit that the host writes for this person, and at last `{"done": "", "says": "second is signed in"}` or `{"done": "why not"}`.
 
-## What `kits/models` is told
+## What `kits/providers` is told
 
-`kits/models/kit.toml` says what each setting does. With nothing set the sign-ins of this machine serve.
+`kits/providers/kit.toml` says what each setting does. With nothing set the sign-ins of this machine serve.
 
 ```toml
-[kits.models]
+[kits.providers]
 order = "reset"
 fallback = ["codex/gpt-6.3-astra"]  # goes on at a limit of all accounts, and after a safety stop
 accounts = [
@@ -81,15 +81,15 @@ accounts = [
 
 ## A maker of your own
 
-For a service with an API of its own a kit brings one file, its maker, which only translates. `kits/models` asks by it, so accounts, limits, fallback, the cache, `/login` and `/usage` are the same as for all others.
+For a service with an API of its own a kit brings one file, its maker, which only translates. `kits/providers` asks by it, so accounts, limits, fallback, the cache, `/login` and `/usage` are the same as for all others.
 
 ```toml
 [provider]
-with = "models"           # the kit whose program asks
+with = "providers"           # the kit whose program asks
 maker = "quill.py"        # the file. Its name is that of the service, as in `of = "quill"` and `/login quill`
 models = ["quill-*"]      # the names that it answers. With no `/` in any of them they are called as they stand here, else `quill/<name>`
 ```
 
-The head of `kits/models/ask.py` says each def of a maker, and `check/maker` is the smallest one. Its settings, the table `[kits.<name>]`, stand in its dict `OWN` before the first call, and `common.py` of `kits/models` is there to import. A fault in it stops no other service: the reply waits, says which kit does not begin and why, and goes on once the file is mended. While `models` is off your kit is off too.
+The head of `kits/providers/ask.py` says each def of a maker, and `check/maker` is the smallest one. Its settings, the table `[kits.<name>]`, stand in its dict `OWN` before the first call, and `common.py` of `kits/providers` is there to import. A fault in it stops no other service: the reply waits, says which kit does not begin and why, and goes on once the file is mended. While `models` is off your kit is off too.
 
-The `check.py` of such a kit adds its small model to `SMALL` and itself to `BROUGHT` of `kits/models/check.py`, and writes a stand-in for its service. Then each play there that is not of one maker is played on yours. https://github.com/uael/furb-subscription does so.
+The `check.py` of such a kit adds its small model to `SMALL` and itself to `BROUGHT` of `kits/providers/check.py`, and writes a stand-in for its service. Then each play there that is not of one maker is played on yours. https://github.com/uael/furb-subscription does so.

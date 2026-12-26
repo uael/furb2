@@ -2,7 +2,7 @@ title = "Quill"
 about = "A maker that nobody has: a play says what it answers"
 
 [provider]
-with = "models"
+with = "providers"
 maker = "quill.py"
 models = ["quill*"]
 

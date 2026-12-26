@@ -1,7 +1,7 @@
 r"""What makers do wrong, played: a stand-in for each service, and what ask.py makes of it. The check.py of a kit that brings a maker plays the same on it, once it stands in SMALL and BROUGHT.
 
-python3 -B kits/models/check.py [NAME ..]        each play below, or those that begin so. With --plant beside the names, or with no word, it breaks ask.py in one place after the other, and the play of that place has to see it
-python3 -B kits/models/check.py home a="SCRIPT" b=    puts such accounts of the maker in check/maker into $FURB_HOME, for a play of the whole furb. The one with the name `login` is that of this machine
+python3 -B kits/providers/check.py [NAME ..]        each play below, or those that begin so. With --plant beside the names, or with no word, it breaks ask.py in one place after the other, and the play of that place has to see it
+python3 -B kits/providers/check.py home a="SCRIPT" b=    puts such accounts of the maker in check/maker into $FURB_HOME, for a play of the whole furb. The one with the name `login` is that of this machine
 
 A script has a line for each reply of its account, and with none left it writes say("NAME"). Behind `home` in a story `\n` ends a reply and `\\n` a line of its program. A statement runs only once the next line begins,
 so what has to have run before a cut stands above one more line and a pause: `text await bash("echo x >> ran")\\none = 1\\n | pause 1 | cut`. The steps of a reply stand between ` | `:
@@ -172,7 +172,7 @@ class World:
   """A home of its own with these accounts."""
   def __init__(self, service_, kit=KIT, folder="", **scripts):
     self.at, self.kit, self.of, self.replies = tempfile.mkdtemp(prefix="fm"), kit, service_, []
-    self.known = "%s/home/models/accounts/%s_a.json" % (self.at, self.of)
+    self.known = "%s/home/providers/accounts/%s_a.json" % (self.at, self.of)
     self.url = service(self.at) if service_ not in BROUGHT else ""
     self.env = dict(os.environ, FURB_HOME=self.at + "/home", FURB_OPENAI_URL=self.url)
     self.settings = dict(home(self.at, service_, scripts, self.url), fallback=[], keep=0, quiet=30, stall=600, ports=[])
@@ -443,7 +443,7 @@ def missed(world):
   def lost(why, model="", **settings):
     w.goes_on(w.ask().done(), ["@ada", "On"])
     if why == "rest":
-      for folder, _, names in os.walk(w.at + "/home/models/said"): [os.utime(os.path.join(folder, name), (9, 9)) for name in names]
+      for folder, _, names in os.walk(w.at + "/home/providers/said"): [os.utime(os.path.join(folder, name), (9, 9)) for name in names]
     if why == "cut": w.history = [["@ada", "Go"], ["past", "It went on"], ["turn", "9"]]
     os.remove(w.at + "/asked")
     said = w.ask(model=model, **settings).done().waits
@@ -493,7 +493,7 @@ def newer(world):
 def stays(world):
   """A past stays with the account that has it in its cache, also when the rest of another one is lost sooner, but with no key while a subscription answers. A new past takes that one."""
   w = world(a="", b="")
-  ends = lambda name, seconds: save("%s/home/models/accounts/%s_%s.json" % (w.at, w.of, name), {"resets": time.time() + seconds})
+  ends = lambda name, seconds: save("%s/home/providers/accounts/%s_%s.json" % (w.at, w.of, name), {"resets": time.time() + seconds})
   ends("a", 99), ends("b", 50)
   one = w.ask(order="reset").done()
   w.goes_on(one, ["@ada", "On"])
@@ -569,7 +569,7 @@ def together(world):
   w = world(a="")
   w.goes_on(w.ask().done(), ["ask1", "Look. " * 3000])
   w.goes_on(w.ask().done())
-  ends = lambda: shutil.rmtree(w.at + "/home/models/said")
+  ends = lambda: shutil.rmtree(w.at + "/home/providers/said")
   begins, model = [["first", "A rule. " * 2000], ["first", "A verb. " * 1000], ["names", "found"]], "desk/anthropic/m" if w.of == "desk" else ""
   wrote = lambda one: sum(one.done().last("used")[word] for word in ("written", "new"))
   for shared in w.history[:-1], begins:
@@ -619,7 +619,7 @@ def keeps(world):
 def unused(world):
   """The account whose rest is lost first answers, and one that its maker shut is never asked again."""
   w = world(a="", b="", c="status 403 Your organization has been disabled", d="status 403 Your account is on hold")
-  for name, resets in ("a", 99), ("b", 50), ("c", 9), ("d", 8): save("%s/home/models/accounts/%s_%s.json" % (w.at, w.of, name), {"resets": time.time() + resets})
+  for name, resets in ("a", 99), ("b", 50), ("c", 9), ("d", 8): save("%s/home/providers/accounts/%s_%s.json" % (w.at, w.of, name), {"resets": time.time() + resets})
   for name in "ef":  # a new agent, since a past stays with the account that has it in its cache
     w.history[0] = ["@ada", name]
     holds(w.ask(name, order="reset").done().text == 'say("b")\n' and len(w.asked("c")) == len(w.asked("d")) == 1, name, w.asked())
@@ -635,7 +635,7 @@ def first(world):
   w.ask().done()
   holds(w.look("b")["set"]["accounts"][0]["name"] == "b" and w.look("a")["set"]["order"] == "list", "b is not the first")
   holds(w.ask().done().text == 'say("a")\n', "the limit of a is not forgotten")
-  for name, resets in ("a", 9e5), ("b", 5e5): save("%s/home/models/accounts/%s_%s.json" % (w.at, w.of, name), {"resets": time.time() + resets})
+  for name, resets in ("a", 9e5), ("b", 5e5): save("%s/home/providers/accounts/%s_%s.json" % (w.at, w.of, name), {"resets": time.time() + resets})
   for free, who in ("none", "b"), (time.strftime("%Y-%m-%d", time.localtime(time.time() + 1e5)), "a"), ("2020-01-01", "b"):
     w.look("a", free)
     w.history[0] = ["@ada", free]  # a past of its own, since one stays with the account that has it in its cache
@@ -695,13 +695,13 @@ def at_once(world):
 @play("quill", "codex", "desk")
 def models(world):
   w = world(a="limit 3600", b="")
-  if w.of == "codex": save(w.at + "/home/models/lists/codex.json", {"gpt-6-sol": {"price": [5, 30, 0.5, 5]}, "gpt-6-luna": {"price": [1, 6, 0.1, 1]}, "gpt-6-terra": {"price": [2, 12, 0.2, 2]}})
+  if w.of == "codex": save(w.at + "/home/providers/lists/codex.json", {"gpt-6-sol": {"price": [5, 30, 0.5, 5]}, "gpt-6-luna": {"price": [1, 6, 0.1, 1]}, "gpt-6-terra": {"price": [2, 12, 0.2, 2]}})
   w.ask().done()
   os.makedirs(w.at + "/codex")
   w.puts("codex/config.toml", 'model = "gpt-6-luna"\nmodel_reasoning_effort = "low"\n[profiles.x]\nmodel = "another"\n')
   w.env["CODEX_HOME"] = w.at + "/codex"
   if w.of in BROUGHT:
-    path = "%s/home/models/lists/%s.json" % (w.at, w.of)
+    path = "%s/home/providers/lists/%s.json" % (w.at, w.of)
     w.replies[-1].until(lambda _: SMALL[w.of][0] in load(path))  # what stands beside a reply is written once it is done
     save(path, {"of-a-newer-furb": {}})
   if w.of == "desk": w.settings["accounts"].insert(0, dict(w.settings["accounts"][0], name="late", of="late", url=w.url + "/late/v1"))
@@ -818,7 +818,7 @@ def judged(name, kit=KIT, folder=""):
 
 def planted(name, file, old, new):
   at = tempfile.mkdtemp(prefix="fm")
-  kit, folder = at + "/models", at + "/maker"
+  kit, folder = at + "/providers", at + "/maker"
   shutil.copytree(KIT, kit)
   shutil.copytree(os.path.dirname([*BROUGHT.values()][-1](at)["path"]), folder, ignore=shutil.ignore_patterns(".git"))
   path = next(one + "/" + file for one in (kit, folder) if os.path.exists(one + "/" + file))
@@ -837,11 +837,11 @@ def lays(service, scripts):
   os.makedirs(at, exist_ok=True)
   given = home(at, service, dict(re.sub(r"(?<!\\)\\n", "\n", one).replace("\\\\n", "\\n").split("=", 1) for one in scripts))  # \n ends a reply, and \\n a line of its program
   with open(path) as file: rows = file.read().splitlines()
-  tables = {row: {} for row in rows if row[:6] == "[kits." and row not in ("[kits.scripted]", "[kits.models]")}
+  tables = {row: {} for row in rows if row[:6] == "[kits." and row not in ("[kits.scripted]", "[kits.providers]")}
   for one in given.pop("makers"):
     tables["[kits.%s]" % one["kit"]] = one["settings"]
     if not os.path.exists(kit := os.environ["FURB_HOME"] + "/kits/" + one["kit"]): shutil.copytree(os.path.dirname(one["path"]), kit, ignore=shutil.ignore_patterns(".git"))
-  tables["[kits.models]"] = given  # last, since a play adds to it
+  tables["[kits.providers]"] = given  # last, since a play adds to it
   with open(path, "w") as file: file.write('model = "%s"\n' % SMALL[service][0] + "".join(table + "\n" + "".join("%s = %s\n" % (key, json.dumps(value).replace('": ', '" = ')) for key, value in all_.items()) for table, all_ in tables.items()))
 
 
