@@ -28,6 +28,8 @@ pub(crate) struct Came {
 impl Came {
   pub(crate) fn new(said: Value) -> Self { Self { key: None, said: if let Value::Array(said) = said { said } else { vec![said] } } }
   pub(crate) fn keyed(key: String, said: Value) -> Self { Self { key: Some(key), ..Self::new(said) } }
+  /// A word of furb that the agent reads with its next reply, and that wakes it for none.
+  pub(crate) fn tells(text: &str) -> Self { Self::new(json!(["set", format!("tell('furb', {})", json!(text))])) }
   fn kind(&self) -> &str { self.said.first().and_then(Value::as_str).unwrap_or_default() }
   fn text(&self, at: usize) -> &str { self.said.get(at).and_then(Value::as_str).unwrap_or_default() }
 }
@@ -186,17 +188,8 @@ fn used(used: &Value) -> Option<String> {
   (read > 0).then(|| format!("me.used, me.window = {read}, {}", number("reads")))
 }
 
-/// An event as the agent hears it. What a reply used stands in the log alone, and so does the row of the text of a cut.
-fn heard(said: &[Value]) -> Value {
-  let mut said = said.to_vec();
-  if let [kind, name, used, ..] = said.as_mut_slice() && kind == "done" && name.as_str().is_some_and(|name| name.starts_with("reply")) {
-    *used = Value::Null;
-  }
-  if said.first().is_some_and(|kind| kind == "begin") {
-    said.truncate(3);
-  }
-  Value::Array(said)
-}
+/// An event as the agent hears it. The row of the text of a cut stands in the log alone.
+fn heard(said: &[Value]) -> Value { Value::Array(said.iter().take(if said.first().is_some_and(|kind| kind == "begin") { 3 } else { said.len() }).cloned().collect()) }
 
 /// A call as the engine says it: its kind, the program with its line, and its words.
 fn entry(row: i64, cause: i64, at: f64, call: &[Value]) -> Entry {

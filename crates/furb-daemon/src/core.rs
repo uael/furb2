@@ -22,6 +22,10 @@ const SELDOM: f64 = 15.0;
 const OFFERS: f64 = 60.0;
 /// So many while somebody stays there.
 const FRESH: f64 = 300.0;
+/// So often it looks for what nobody uses.
+const HOUR: f64 = 3600.0;
+/// The log alone stays of a session that somebody ended so many seconds ago.
+const WEEK: f64 = 7.0 * 24.0 * HOUR;
 /// So many sessions of a project are asked what a person said there.
 const NEAR: usize = 40;
 /// After so many seconds with no word from his face a person counts as gone.
@@ -100,6 +104,8 @@ pub(crate) enum Act {
   Settings(Info),
   /// Brings the second copy of a session up to its log.
   Spare(String),
+  /// Takes away what a session left on the disk and has no use for. Of one that is `over`, which no thread has meanwhile, its log alone stays.
+  Tidy { info: Info, stand: Stand, over: bool },
   /// Asks the providers how their accounts stand.
   Offers,
   Login { face: u64, key: String, service: String, name: String },
@@ -173,6 +179,8 @@ pub(crate) struct Limits {
   pub(crate) models: BTreeMap<String, u64>,
   /// The model for which each name stands.
   pub(crate) names: BTreeMap<String, String>,
+  /// Whether the disk has no room for anything new.
+  pub(crate) full: bool,
 }
 
 /// What somebody waits for who sent a line.
@@ -194,6 +202,8 @@ pub(crate) struct Core {
   looked: f64,
   /// When it asked last how the accounts stand.
   offered: f64,
+  /// When it looked last for what nobody uses.
+  tidied: f64,
   kits: Vec<Kit>,
   accounts: Vec<Account>,
   limits: Limits,
@@ -293,7 +303,7 @@ impl Core {
       let phase = if aside { Phase::Halted { why: "furb ended again and again as it opened, so it stands aside and all others go on".to_owned(), at: now } } else { Phase::Away };
       (info.id.clone(), Session { later: (!aside && opens > 0).then(Vec::new), aside, phase, ..Session::new(info, stand) })
     }).collect();
-    let mut core = Self { hello, sessions, projects, people, faces: BTreeMap::new(), waits: BTreeMap::new(), looked: now, offered: 0.0, kits: Vec::new(), accounts: Vec::new(), limits: Limits::default(), wrong: Vec::new(), gone: BTreeMap::new(), took: BTreeSet::new(), newer: None, shown: String::new(), acts: Vec::new() };
+    let mut core = Self { hello, sessions, projects, people, faces: BTreeMap::new(), waits: BTreeMap::new(), looked: now, offered: 0.0, tidied: now - HOUR + 10.0, kits: Vec::new(), accounts: Vec::new(), limits: Limits::default(), wrong: Vec::new(), gone: BTreeMap::new(), took: BTreeSet::new(), newer: None, shown: String::new(), acts: Vec::new() };
     if let Some(seen) = seen {
       core.happens(Happened::Watched(Box::new(seen)), now);
     }
@@ -312,7 +322,7 @@ impl Core {
   /// After how many seconds it looks again at the settings and the kits: soon while somebody is there or an agent is awake, and never when nobody would see it.
   fn watches(&self, now: f64) -> Option<f64> {
     let awake = self.sessions.values().any(|one| matches!(one.phase, Phase::Busy | Phase::Ready { .. })) || self.faces.values().any(|face| now < face.here + HERE);
-    if awake { Some(WATCH) } else { (!self.faces.is_empty()).then_some(SELDOM) }
+    if awake || self.limits.full { Some(WATCH) } else { (!self.faces.is_empty()).then_some(SELDOM) }
   }
 
   /// What is to do now. All that a face is told passes here, so nobody else hears what is for the owner alone.
@@ -430,7 +440,12 @@ impl Core {
       Happened::Watched(seen) => {
         let Watched { changed, kits, limits, wrong, moved } = *seen;
         self.watched(kits);
-        self.limits = limits;
+        let was = mem::replace(&mut self.limits, limits);
+        if was.full && !self.limits.full {
+          for id in self.sessions.keys().cloned().collect::<Vec<_>>() {
+            self.begins(&id);
+          }
+        }
         let old = mem::replace(&mut self.wrong, wrong.clone());
         wrong.iter().filter(|line| !old.contains(line)).for_each(|line| self.notice(line));
         for (project, folder) in moved {
@@ -452,6 +467,7 @@ impl Core {
       }
       Happened::Tick => self.tick(now),
     }
+    self.tidies(now);
     if self.looked == 0.0 || self.watches(now).is_some_and(|every| now >= self.looked + every) {
       self.looked = now;
       let all: Vec<Own> = self.sessions.values().filter(|one| one.watched()).map(|one| (one.info.clone(), one.stand.kits.clone())).collect();
@@ -467,6 +483,21 @@ impl Core {
         self.shown = shown;
         self.tells(&Told::People(people));
       }
+    }
+  }
+
+  /// Lets go of what nobody uses.
+  fn tidies(&mut self, now: f64) {
+    if now < self.tidied + HOUR {
+      return;
+    }
+    self.tidied = now;
+    for one in self.sessions.values_mut() {
+      let over = one.info.ended && now > one.stand.at + WEEK && matches!(one.phase, Phase::Away);
+      if over {
+        one.phase = Phase::Busy;
+      }
+      self.acts.push(Act::Tidy { info: one.info.clone(), stand: one.stand.clone(), over });
     }
   }
 
@@ -554,7 +585,7 @@ impl Core {
 
   /// Whether so many agents work with this model, or at all, that another one has to wait.
   fn full(&self, model: &str) -> bool {
-    let Limits { most, models, names } = &self.limits;
+    let Limits { most, models, names, .. } = &self.limits;
     let real = |word: &str| names.get(word.split('/').next().unwrap_or_default()).map_or_else(|| word.to_owned(), String::clone);
     let work = |head: &str| self.sessions.values().filter(|one| one.stand.open.iter().any(|(row, open)| open.kind == "reply" && real(&open.text).starts_with(head) && one.started.contains(&format!("reply{row}")))).count() as u64;
     *most > 0 && work("") >= *most || models.iter().any(|(head, most)| real(model).starts_with(head.as_str()) && work(head) >= *most)
@@ -808,7 +839,7 @@ impl Core {
 
   /// Begins each open call that no thread has.
   fn begins(&mut self, id: &str) {
-    let Some(one) = self.sessions.get(id) else { return };
+    let Some(one) = self.sessions.get(id).filter(|_| !self.limits.full) else { return };
     let now = one.stand.at;
     let new: Vec<(i64, Open)> = one.stand.open.iter().filter(|(row, open)| {
       let name = format!("{}{row}", open.kind);
@@ -1031,6 +1062,9 @@ impl Core {
       _ => session.as_ref().and_then(|id| self.sessions.get(id)).map_or_default(|one| one.info.project.clone()),
     };
     self.may(&person, &project, &line.what)?;
+    if self.limits.full && matches!(line.what, What::Begin { .. } | What::Say { .. } | What::Ask { .. }) {
+      return Err("the disk has less than 64 MiB left, so furb takes nothing new until there is room".to_owned());
+    }
     if let Some(later) = session.as_ref().and_then(|id| self.sessions.get_mut(id)).and_then(|one| one.later.as_mut()) {
       later.push((whom.clone(), line));
       return Ok(());

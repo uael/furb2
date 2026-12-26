@@ -7,12 +7,11 @@ use std::{collections::BTreeMap, fs, path::{Path, PathBuf}};
 use toml_edit::{Array, Document, DocumentMut, InlineTable, Item, Table, TableLike, value};
 
 /// The settings of furb itself: the key, its title, its type, its default as JSON and what it does.
-const OWN: [(&str, &str, &str, &str, &str); 9] = [
+const OWN: [(&str, &str, &str, &str, &str); 8] = [
   ("model", "Model", "model", "\"\"", "Which model a new session takes, with its effort, as opus/high. With none it is the one of Claude Code or Codex on this machine"),
   ("names", "Names for models", "table", "{}", "Each stands for a model wherever one is named, as cheap = \"haiku\", or for the first one of a list that somebody answers now"),
   ("agents.most", "Agents that work at once", "number", "0", "One above it waits until another one has its reply. With 0 all work at once"),
   ("agents.limits", "The same for one model", "table", "{}", "Such as opus = 4, for each model whose name begins so"),
-  ("agents.rest", "Days until an agent at rest leaves the list", "number", "0", "What it said can still be read. With 0 each one stays"),
   ("memory", "Memory of one command", "number", "50", "How many percent of the memory of this machine a command may hold with all that it started. What holds more is ended. With 0 there is no bound"),
   ("spare", "Folder for second copies", "text", "\"\"", "Each session is copied there while it works, as to another disk"),
   ("quiet", "Seconds until an agent without a result is marked", "seconds", "1200", "The list shows since when nothing came of its work"),

@@ -3,12 +3,12 @@
 use crate::{core::{Limits, Own, Watched}, kits::{Offers, runs}, settings::{self, Joined}, stand::Stand};
 use furb_agent::Interpreter;
 use furb_log::Log;
-use furb_machine::{Fault, Result, files::{Places, digest, there}, job::{self, Supervisor}};
+use furb_machine::{Fault, Result, files::{self, Places, digest, there}, job::{self, Supervisor}};
 use furb_protocol::{Home, May, Model, Setting};
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::{BTreeMap, BTreeSet}, env, fs, os::unix::fs::{DirEntryExt as _, MetadataExt as _}, mem, path::{Path, PathBuf}, process::Command, sync::{Mutex, MutexGuard, OnceLock, PoisonError, atomic::{AtomicU64, Ordering}}, time::{Duration, SystemTime}};
+use std::{collections::{BTreeMap, BTreeSet}, env, fs, os::unix::fs::{DirEntryExt as _, MetadataExt as _}, mem, path::{Path, PathBuf}, process::Command, sync::{Mutex, MutexGuard, OnceLock, PoisonError, atomic::{AtomicU8, AtomicU64, Ordering}}, time::{Duration, SystemTime}};
 use trash::Error;
 #[cfg(not(target_os = "macos"))]
 use trash::delete;
@@ -77,6 +77,8 @@ pub(crate) struct Site {
   /// Who holds it asks them.
   pub(crate) asking: Mutex<()>,
   path: OnceLock<String>,
+  /// How little room the disk has: 1 when people have to hear so, and 2 when nothing new is kept.
+  scarce: AtomicU8,
   /// Who holds it alone begins, ends or removes the folder of a job.
   pub(crate) jobs: Mutex<()>,
   /// What went wrong with furb itself, one line for people each, and whether a face can have all of them by now.
@@ -89,7 +91,7 @@ impl Site {
     let (index, fault) = Index::open(&home.0)?;
     let (index, faults) = (Mutex::new(index), Mutex::new((Vec::from_iter(fault), false)));
     let interpreter = Interpreter::new(interpreter, &cache)?;
-    Ok(Self { home, own: root, program, interpreter, cache, index, version: AtomicU64::new(1), seen: Mutex::default(), offers: Mutex::default(), asking: Mutex::default(), path: OnceLock::new(), jobs: Mutex::default(), faults })
+    Ok(Self { home, own: root, program, interpreter, cache, index, version: AtomicU64::new(1), seen: Mutex::default(), offers: Mutex::default(), asking: Mutex::default(), path: OnceLock::new(), scarce: AtomicU8::new(0), jobs: Mutex::default(), faults })
   }
 
   /// The folder of a session: its log, its jobs, what is temporary.
@@ -273,7 +275,7 @@ impl Site {
     let models = joined.keys.iter().filter_map(|(key, said)| Some((key.strip_prefix("agents.limits.")?.to_owned(), said.last()?.0.as_u64()?))).collect();
     let offers = self.offered();
     let names = joined.keys.keys().filter_map(|key| key.strip_prefix("names.")).chain(offers.names.keys().map(String::as_str)).map(|name| (name.to_owned(), offers.named(&joined, name))).collect();
-    Limits { most: joined.get("agents.most").and_then(|most| most.as_u64()).unwrap_or(0), models, names }
+    Limits { most: joined.get("agents.most").and_then(|most| most.as_u64()).unwrap_or(0), models, names, full: false }
   }
 
   /// The share of the memory of the machine that a command of a session may hold, or nothing when it may take all.
@@ -320,11 +322,26 @@ impl Site {
       let mut faults = self.faults.lock().unwrap_or_else(PoisonError::into_inner);
       (faults.0.clone(), mem::replace(&mut faults.1, true))
     };
-    if !anew && changed.is_none() && moved.is_empty() && told {
+    let (was, scarce) = (self.scarce.load(Ordering::Relaxed), self.room());
+    self.scarce.store(scarce, Ordering::Relaxed);
+    if !anew && changed.is_none() && moved.is_empty() && told && was == scarce {
       return None;
     }
+    let disk = match scarce {
+      0 => None,
+      1 => Some("has less than 1 GiB left. Under 64 MiB furb begins nothing new"),
+      _ => Some("has less than 64 MiB left, so furb begins nothing new until there is room. What runs goes on"),
+    };
+    let disk = disk.map(|says| format!("the disk of {} {says}", self.home.0.display()));
     let wrong: BTreeSet<String> = infos.iter().chain([&Info::default()]).flat_map(|info| self.counts(info).joined.wrong).map(|(path, line, why)| format!("{}:{line} counts as not there: {why}", path.display())).collect();
-    Some(Watched { changed: changed == Some(true), kits: self.kits(all), limits: self.limits(), wrong: faults.into_iter().chain(wrong).collect(), moved })
+    Some(Watched { changed: changed == Some(true), kits: self.kits(all), limits: Limits { full: scarce > 1, ..self.limits() }, wrong: faults.into_iter().chain(disk).chain(wrong).collect(), moved })
+  }
+
+  /// How little room the disk has by now. It has to win some back before the word before is taken back, or he would hear it again and again.
+  fn room(&self) -> u8 {
+    let was = self.scarce.load(Ordering::Relaxed);
+    let under = |most: u64, level: u8| files::room(&self.home.0).is_ok_and(|room| room < if was >= level { most * 2 } else { most });
+    if under(64 << 20, 2) { 2 } else { u8::from(under(1 << 30, 1)) }
   }
 
   /// Where the folder of a project lies by now, when it has another name beside its old one.

@@ -24,6 +24,7 @@ mod settings;
 mod site;
 mod solo;
 mod stand;
+mod tidy;
 mod view;
 mod work;
 
@@ -99,6 +100,9 @@ pub fn serve(place: Place) -> Result<()> {
       thread::sleep(GOOD);
       if let Err(why) = before::keeps(&site.home.0, &site.own, &site.program, &interpreter) {
         site.tells(format!("No furb of before could be kept: {why}"));
+      }
+      if let Err(why) = tidy::cache(&site.cache) {
+        note(&format!("what is old in the cache could not be taken away: {why}"));
       }
     }
   })?;
@@ -279,6 +283,19 @@ impl Shell {
       Act::Spare(id) => self.spares.send(Box::new(move || {
         if let Err(why) = site.spares(&id) {
           site.tells(format!("{id} has no new second copy: {why}"));
+        }
+      })).map_err(gone),
+      Act::Tidy { info, stand, over } => self.spares.send(Box::new(move || {
+        match tidy::session(&site, &info, &stand, over) {
+          Ok(new) if new.is_empty() => {}
+          Ok(new) => {
+            let text = format!("Nobody used these in your $TMPDIR for 7 days, so they go tomorrow: {}. `touch` what you still need", new.join(", "));
+            say(Happened::Came { id: info.id.clone(), came: work::Came::tells(&text) });
+          }
+          Err(why) => note(&format!("what {} left could not be taken away: {why}", info.id)),
+        }
+        if over {
+          say(Happened::Rested { id: info.id });
         }
       })).map_err(gone),
       Act::Put(info) => site.index()?.put(&info),
