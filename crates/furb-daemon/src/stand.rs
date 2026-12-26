@@ -5,7 +5,7 @@ use furb_log::{Entry, Step, row_of};
 use furb_protocol::{Asked, Does, Runs, Spoken};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::{BTreeMap, BTreeSet};
+use std::{collections::{BTreeMap, BTreeSet}, mem};
 
 /// The kinds of calls that are over as they are said. What others hear of them stands in [`Stand::outbox`] until they have it.
 const SAID: [&str; 5] = ["say", "answer", "stop", "pause", "resume"];
@@ -20,6 +20,8 @@ pub(crate) struct Stand {
   /// The last row that a reply has read.
   pub(crate) read: i64,
   pub(crate) name: String,
+  /// The names that it bore before. Each still finds it while nobody else bears it.
+  pub(crate) was: Vec<String>,
   pub(crate) model: String,
   /// The model that the settings named when it took theirs, or nothing for one that got a model of its own.
   pub(crate) chosen: String,
@@ -199,7 +201,12 @@ impl Stand {
     }
     if let Some(me) = said.me.as_object() {
       let text = |key: &str| me.get(key).and_then(Value::as_str).unwrap_or_default().to_owned();
-      (self.name, self.model, self.cwd) = (text("name"), text("model"), text("cwd"));
+      let was = mem::replace(&mut self.name, text("name"));
+      if was != self.name {
+        self.was.push(was);
+        self.was.retain(|one| !one.is_empty() && *one != self.name);
+      }
+      (self.model, self.cwd) = (text("model"), text("cwd"));
     }
     self.running = said.running.iter().map(|name| {
       let begun = row_of(name).and_then(|row| self.open.get(&row)).map(|one| one.since);

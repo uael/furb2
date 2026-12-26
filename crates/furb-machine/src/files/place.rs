@@ -5,7 +5,7 @@ use std::{fs, io, path::{Path, PathBuf}};
 
 pub(crate) fn real(places: &Places, cwd: &str, path: &str) -> PathBuf {
   let own = places.own.as_ref().map(|own| ("$TMPDIR/", own));
-  for (mark, root) in [("furb://", &places.furb), ("$FURB_HOME/", &places.kept), ("~/", &places.home)].into_iter().chain(own) {
+  for (mark, root) in [("furb://", &places.furb), ("$FURB_ROOT/", &places.furb), ("$FURB_HOME/", &places.kept), ("~/", &places.home)].into_iter().chain(own) {
     if let Some(rest) = path.strip_prefix(mark) {
       return root.join(rest);
     }

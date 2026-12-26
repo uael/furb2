@@ -242,7 +242,7 @@ impl Session {
     if let Phase::Halted { why: halted, .. } | Phase::Apart { why: halted, .. } = &self.phase {
       (does, why) = (Does::Halted, halted.clone());
     } else if let Some(part) = self.plays {
-      (does, why) = (Does::Opens, format!("{part} %"));
+      (does, why) = (Does::Opens, format!("{part}%"));
     } else if self.later.is_some() {
       // It was at work, and its log is being read.
       does = Does::Works;
@@ -1035,15 +1035,15 @@ impl Core {
     }
   }
 
-  /// The session that a name means to one: that of its project first.
+  /// The session that a name means to one: that of its project first, and the newest of those that bore it before when none bears it now.
   fn named(&self, near: &str, name: &str) -> Option<String> {
     if self.sessions.contains_key(name) {
       return Some(name.to_owned());
     }
     let project = self.sessions.get(near).map(|one| &one.info.project);
-    let mut fits: Vec<&Session> = self.sessions.values().filter(|one| one.info.name == name).collect();
-    fits.sort_by_key(|one| (Some(&one.info.project) != project, one.info.ended));
-    fits.first().map(|one| one.info.id.clone())
+    let rank = |one: &Session| (one.info.name == name, Some(&one.info.project) == project, !one.info.ended);
+    let fits = self.sessions.values().filter(|one| one.info.name == name || one.stand.was.iter().any(|was| was == name));
+    fits.max_by(|one, other| rank(one).cmp(&rank(other)).then(one.info.born.total_cmp(&other.info.born))).map(|one| one.info.id.clone())
   }
 
   /// A name that no other session of the project has.

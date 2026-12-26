@@ -354,7 +354,7 @@ pub enum Does {
   Works,
   /// What runs outside has to end, or a time has to come, before it goes on.
   Waits,
-  /// Its saved memory is gone, so its past plays again, and [`Stands::why`] says how far it is, as `40 %`. Then it goes on as before.
+  /// Its saved memory is gone, so its past plays again, and [`Stands::why`] says how far it is, as `40%`. Then it goes on as before.
   Opens,
   /// A person has to answer it.
   Asks,
@@ -899,12 +899,14 @@ pub struct Place {
 }
 
 impl Place {
-  /// Each of them from the environment, as `FURB_ROOT` and `FURB_INTERPRETER`, or by where the program stands.
+  /// Each of them from the environment, as `FURB_ROOT` and `FURB_INTERPRETER`, or by where the program stands. An agent has both from the furb in which it
+  /// works, so the one that it puts in its place does not take the texts of that.
   pub fn found() -> Result<Self> {
     let (home, program) = (Home::found()?, env::current_exe()?);
     let named = |name: &str| env::var_os(name).filter(|named| !named.is_empty()).map(PathBuf::from);
-    let above = || fs::canonicalize(&program).ok()?.ancestors().find(|one| one.join("crates/furb-agent/text/engine.py").exists()).map(Path::to_owned);
-    let root = named("FURB_ROOT").or_else(above).ok_or_else(|| Fault(format!("no folder above {} holds the texts of furb: name it in FURB_ROOT", program.display())))?;
+    let above = |program: &Path| fs::canonicalize(program).ok()?.ancestors().find(|one| one.join("crates/furb-agent/text/engine.py").exists()).map(Path::to_owned);
+    let theirs = named("FURB").and_then(|other| above(&other));
+    let root = named("FURB_ROOT").filter(|root| theirs.as_ref() != Some(root)).or_else(|| above(&program)).or(theirs).ok_or_else(|| Fault(format!("no folder above {} holds the texts of furb: name it in FURB_ROOT", program.display())))?;
     let interpreter = named("FURB_INTERPRETER").unwrap_or_else(|| root.join("interpreter"));
     let cache = env::home_dir().unwrap_or_else(|| home.0.clone()).join(".cache/furb/made");
     Ok(Self { home, root, program, interpreter, cache })

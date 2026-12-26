@@ -46,7 +46,7 @@ pub struct Places {
   pub folder: PathBuf,
   /// The home of the person, for a path that begins with `~`.
   pub home: PathBuf,
-  /// The folder of the texts that furb is made of, for a path that begins with `furb://`.
+  /// The folder of the texts that furb is made of, for a path that begins with `furb://` or `$FURB_ROOT/`.
   pub furb: PathBuf,
   /// The folder that furb keeps for the person, with his kits, for a path that begins with `$FURB_HOME/`, whether that variable is set or not.
   pub kept: PathBuf,

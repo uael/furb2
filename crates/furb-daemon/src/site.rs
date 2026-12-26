@@ -317,7 +317,7 @@ impl Site {
 
   /// What each program of furb finds in its environment, on top of that of the daemon.
   pub(crate) fn env(&self, info: &Info) -> Vec<(String, String)> {
-    let mut all = vec![("FURB_HOME", self.home.0.display().to_string()), ("FURB", self.program.display().to_string()), ("PATH", self.path().to_owned())];
+    let mut all = vec![("FURB_HOME", self.home.0.display().to_string()), ("FURB_ROOT", self.root().display().to_string()), ("FURB", self.program.display().to_string()), ("PATH", self.path().to_owned())];
     if !info.id.is_empty() {
       all.extend([("FURB_SESSION", info.id.clone()), ("FURB_PROJECT", self.private(&info.project).display().to_string()), ("TMPDIR", self.folder(&info.id).join("tmp").display().to_string())]);
     }

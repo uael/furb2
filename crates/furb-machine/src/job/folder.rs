@@ -40,11 +40,12 @@ pub(crate) fn open(folder: &Path, name: &str) -> io::Result<File> {
 static MAKES: Mutex<()> = Mutex::new(());
 
 pub(crate) fn make(folder: &Path, spec: &Spec, files: &[(&str, &[u8])]) -> io::Result<()> {
+  // One at a time: 300 threads that did this at once made each open of the whole process wait, that of its loop too, for 20 s.
+  let _one = MAKES.lock().unwrap_or_else(PoisonError::into_inner);
+  // A stop can make it in the moment in which it begins, and the first of them holds.
   if folder.exists() {
     return Ok(());
   }
-  // One at a time: 300 threads that did this at once made each open of the whole process wait, that of its loop too, for 20 s.
-  let _one = MAKES.lock().unwrap_or_else(PoisonError::into_inner);
   let new = folder.with_added_extension("new");
   if new.exists() {
     fs::remove_dir_all(&new)?;
@@ -162,4 +163,23 @@ fn waited(folder: &Path, supervisor: &Supervisor) -> io::Result<Option<End>> {
   }
   let Some(bytes) = there(fs::read(folder.join("end")))? else { return Ok(None) };
   Ok(Some(*puns::from_bytes::<End>(&bytes).map_err(|why| io::Error::other(format!("the file end: {why:?}")))?))
+}
+
+#[cfg(test)]
+#[expect(clippy::unwrap_used, reason = "a test ends at the first thing that is not so")]
+mod tests {
+  use super::make;
+  use crate::job::Spec;
+  use std::{env, fs, process, thread};
+
+  #[test]
+  fn a_job_that_several_make_at_once_stands_for_each_of_them() {
+    let own = env::temp_dir().join(format!("furb-makes-{}", process::id()));
+    for n in 0..50 {
+      let folder = own.join(format!("bash{n}"));
+      thread::scope(|all| (0..8).map(|_| all.spawn(|| make(&folder, &Spec { program: Vec::new(), cwd: own.clone(), env: Vec::new(), timeout: None, memory: None, apart: false }, &[]))).collect::<Vec<_>>().into_iter().for_each(|one| one.join().unwrap().unwrap()));
+      assert!(folder.join("job.json").exists());
+    }
+    fs::remove_dir_all(own).unwrap();
+  }
 }
