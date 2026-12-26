@@ -58,6 +58,7 @@ prove("kits/memory", {refuses: ("old text", "new text")}, files={"deep/AGENTS.md
 
 - Wait for what is so and never for the hint of a key: the foot names fewer keys once somebody makes it calmer, and eight scenes then waited 90 s each for one. `state rests` is an agent at rest, in a play with no window: once one is open a play reads the screen, so wait for words there.
 - `see` finds its words also in the code of the reply, which the window shows while it runs: wait for words that only the result holds, or let the code write them in two parts, `say("Two " + "doors")`.
+- Before you call a view of a kit right, look at it once in a long session on a real folder: a dozen messages, some of them long, and forty changed files. A play with one message and one file shows none of what is too long, too many or out of sight.
 - The first line of the window names the session by the first message, so `once` counts those words there too: say something else first.
 - What moves by the clock, such as a film or a notice, lasts longer than a slow machine takes to look: frames of 0.2 s had ended before the scene saw the second one, at GitHub too, and it held once they stayed 0.5 s. A wait for its end grows with it.
 - With none left a model of a play says `heard: ` and the words. One that raised is asked again, so give it a next reply.

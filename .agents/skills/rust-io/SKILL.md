@@ -88,7 +88,7 @@ let Some(lock) = held(&path)? else { return Ok(()) };
 - Read as bytes a file that still grows: its last character can be torn, as `Tail::more` allows for.
 - A write at a fixed place is no whole write either: a reader of `claim` takes four bytes or none.
 - `NotFound` is mostly a case and no fault, and so is `NotADirectory`, which a path below a file gives: a look for `<each name of a folder>/log` meets it at the first plain file. Each other error goes up with its path. A read that fails must never look like an empty file.
-- What an agent wants to change was read before by somebody. Take what he saw as the base, compare it when you write, and refuse when it moved: `files::write` takes it as `before`, looks again up to the end of the write, and puts the new text in place.
+- What an agent wants to change was read before by somebody. Take what he saw as the base, and compare it when you write: `files::write` takes it as `before` and looks again up to the end of the write. What moved at other lines goes in beside the change, and it refuses only the same lines.
 - The log is SQLite in WAL mode. What belongs together stands in one transaction, and nothing acts on an entry before a commit with a full sync holds it. `crates/furb-log/AGENTS.md` says how.
 - A stored or sent shape only grows. A new field has a default, a reader passes over what it does not know, and no name changes its meaning. A test reads a file of each older shape.
 - A stored time comes from the system clock, by the one function that reads it.
