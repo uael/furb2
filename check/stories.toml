@@ -4171,6 +4171,25 @@ say Let another one count the doors.
 see/30 They are counted
 grows
 spends read 60 of 100'''
+leaves = '''providers wire 9 | After a cut an agent begins with some 45,000 tokens at most, whatever it would keep, since it reads them again with each reply
+service first
+answers run seq -f 'row %g of the stock' 2000
+answers run seq -f 'row %g of the hall' 2000
+answers run seq -f 'row %g of the cellar' 2000
+answers run seq -f 'row %g of the street' 2000
+answers run seq -f 'row %g of the roof' 2000
+answers run seq -f 'row %g of the attic' 2000
+answers says They are counted.
+say How many rows are there in each?
+see/60 They are counted
+grows
+answers shorter all: Each has 2000 rows.
+answers says There are 9 doors.
+run compact()
+see/20 Each has 2000 rows
+say And doors?
+see/20 There are 9 doors
+spends at most 45000'''
 once = '''providers wire 9 | One message asks the model once, also when the daemon dies in the middle of its answer
 service first
 answers slow 20 s run seq 3 then says There are three.

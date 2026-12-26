@@ -155,6 +155,7 @@ def writes(intention):
     case "begins": return f"print(await ask(str, {said(words)}, await start_agent({said(name)})))\n"
     case "copies": return f"print(await ask(str, {said(words)}, await fork({said(name)})))\n"
     case "returns": return f"answer({said(rest)}, [*asks][-1])\n"
+    case "shorter" if name == "all": return f"answer('keep: ' + ' '.join(dict.fromkeys(t[0].split()[-1] for t in history[::-1])) + chr(10) + {said(words)}, [*asks][-1])\n"
     case "shorter": return f"answer({said('keep:' + chr(10) + rest)}, [*asks][-1])\n"
     case "nothing": return "pass\n"
   raise SystemExit(f"no model intends this: {intention}")
@@ -240,7 +241,7 @@ class Service:
     at = next((n for n, (a, b) in enumerate(zip(was["bare"], one["bare"])) if a != b), len(was["bare"]))
     differs = f"block {at} of {len(was['bare'])} was {was['heads'][at]} and is {(one['heads'][at:] or ['gone'])[0]}" if at < len(was["bare"]) else ""
     if was["model"] != one["model"] or was["effort"] != one["effort"]: return "model", ""
-    if one["read"] < 0.98 * sum(was["each"][:at]): return "account" if was["who"] != one["who"] else "rest" if one["at"] >= was["until"] else "lost", differs
+    if one["read"] < 0.98 * sum(was["each"][:at]) - LEAST: return "account" if was["who"] != one["who"] else "rest" if one["at"] >= was["until"] else "lost", differs
     return "system" if differs and was["heads"][at][:6] == "system" else "shorter" if differs and one["total"] < 0.8 * was["total"] else "changed" if differs else "", differs
 
   def told(self, those): return "\n".join(f"{one['who']:>8} {one['total']:>7} read {one['read']:>7} written {one['written']:>7} plain {one['plain']:>5} {why or 'grows'} {differs}{' MORE' * one['more']}" for one, why, differs in those)
