@@ -94,5 +94,6 @@ def main():
       git(KITS / kit, "fetch", "-q", READY / "kits" / kit, "HEAD")
       if git(KITS / kit, "merge", "-q", "--ff-only", "FETCH_HEAD", fails=True) is None: why = f"somebody changed it in {KITS / kit}, and /upgrade {kit} brings both together"
     print(f"The kit {kit} stays as it was: {why}" if why else f"The kit {kit} is new:\n" + git(KITS / kit, "log", "--format=- %s", "ORIG_HEAD..HEAD"))
+  if kits and (size := subprocess.run(["uv", "run", "-q", "check/bounds.py", "--kits", *(KITS / kit for kit in kits)], cwd=AT, capture_output=True, text=True)).returncode: print(size.stderr.strip())
 
 main()
