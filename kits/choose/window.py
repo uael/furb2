@@ -31,6 +31,12 @@ def numbers():
 # The card.
 
 def last_of(name): return max(0, me.laid.get(name, 0) - parts[name])  # the row from which its end shows
+@press("stands", tip="click to see the next answers")
+def _(rest_):
+  *key_, n = rest_.split(" ")
+  now_ = state("choice")
+  if now_.of != " ".join(key_): now_.of, now_.marks = " ".join(key_), []
+  now_.at = int(n)
 hidden = []  # the answer on which he stands, all that speaks for it with what it looks like, and the word that leads there, while the window is too low for it
 class Preview(Page):
   """All that belongs to one answer, or with none to the question, in the place of the talk."""
@@ -53,10 +59,11 @@ def long_(name, node, high):
   return column(node, most=high, named=name, **{"from": min(card.read, last_of(name))})
 press("reads", tip="click to read on")(lambda _: reads(me.height // 4))
 
+def asked_high(q): return max(2, min(max(4, me.height // 3), me.height - 22 - len(q.form.get("options") or [])))  # the answers stay in sight below it
 @draws("asked")
 def _(below, q):
   parts.clear()
-  made = long_(f"asked {q.key}", column(below(), *linked(q)), max(4, me.height // 3))
+  made = long_(f"asked {q.key}", column(below(), *linked(q)), asked_high(q))
   return column(made, on="preview question") if last_of(f"asked {q.key}") else made
 LINKED = re.compile(r"(?<!!)\[([^\]]+)\]\(([^)\s]+\.(?:md|txt|diff|patch))\)")
 def linked(q):
@@ -83,7 +90,7 @@ def _(below, q):
   wide = me.width - 2 * edge() - 6
   beside_ = any(o.get("shows") for o in those) and wide >= 82
   # In a low window the names of all answers stay: first what speaks for the others goes, then the look of this one behind a press.
-  room_, least = me.height - 20 - min(rows_of(q.text, wide) + 99 * bool(linked(q)), max(4, me.height // 3)), min(rows_of(shown_, wide), 6) + 2 if shown_ else 0
+  room_, least = me.height - 20 - min(rows_of(q.text, wide) + 99 * bool(linked(q)), asked_high(q)) - (rows_of(final, wide) if final else 0) - 2 * (len(questions()) > 1), min(rows_of(shown_, wide), 6) + 2 if shown_ else 0
   def left(some):
     """How many rows the look has beside or above these answers."""
     said = 2 * len(those) + 1 + longer + sum(rows_of(closed(o["said"]), (wide * 2 // 5 if beside_ else wide) - 3) for o in some if o.get("said"))
@@ -92,14 +99,19 @@ def _(below, q):
   longer = sum(rows_of(way_name(o), (wide * 2 // 5 if beside_ else wide) - 24) - 1 for o in one_)  # its name stands whole
   few = left(those) < least
   low = few and left(one_) < least
-  hidden[:] = [way_name(one_[0]), "\n\n".join(filter(None, [one_[0].get("said"), shown_])), ("preview" if shown_ else "more") * low] if one_ else []
+  own = room_ - len(those) if low else 99  # the rows that the answer has on which he stands, beside those of the names
+  hidden[:] = [way_name(one_[0]), "\n\n".join(filter(None, [f"**{way_name(one_[0])}**" * (longer > 0), one_[0].get("said"), shown_])), ("preview" if shown_ else "more") * low] if one_ else []
   def way(n, o):
     ticked = [icon("ticked" if n in (now_.marks or []) and now_.of == q.key else "unticked")] * several
-    head = text(*map(tuple, inline(way_name(o), "bold")), ("  recommended" * (not n and not final), "accent"), lead=[(f"{n + 1}  ", "bold warn" if n == at else "faint"), *ticked], right=[*[(f"  {word_}", "accent", "preview") for word_ in hidden[2:] if word_ and n == at], (f"  {o['weight']:g}", "dim")], cut=n != at)
+    head = text(*map(tuple, inline(way_name(o), "bold")), ("  recommended" * (not n and not final), "accent"), lead=[(f"{n + 1}  ", "bold warn" if n == at else "faint"), *ticked], right=[*[(f"  {word_}", "accent", "preview") for word_ in hidden[2:] if word_ and n == at], (f"  {o['weight']:g}", "dim", *["preview"] * bool(low and n == at))], cut=n != at or longer > own)
     said = closed(o.get("said", ""))
-    return column(head, box(column(markdown(re.sub(r"(?<!`)`([^`\n]+)`(?!`)", r"\1", said) if n == at else said, 0, "dim"), **{"most": max(2, room_ - len(those) - longer)} if low else {}), edge="none", **{"fill": "mark", "on": "preview"} if low else {}, left=3 + 4 * several) if said and (n == at or not few) else None, fill="mark" if n == at else "", on=f"answer {q.key} {n + 1}")
+    return column(head, box(column(markdown(re.sub(r"(?<!`)`([^`\n]+)`(?!`)", r"\1", said) if n == at else said, 0, "dim"), **{"most": own - longer} if low else {}), edge="none", **{"fill": "mark", "on": "preview"} if low else {}, left=3 + 4 * several) if said and (n == at and own - longer > 1 or not few) else None, fill="mark" if n == at else "", on=f"answer {q.key} {n + 1}")
   parts_ = [node for n, o in enumerate(those) for node in ([""] * bool(n and not few and any(o_.get("said") for o_ in those)) + [way(n, o)])]
   rows = [text((final, "warn"), lead=icon("notice", "warn")) if final else None, *parts_, *[""] * (len(parts_) > len(those)), text(("or write your own words below", "faint"), left=3) if q.form.get("free") and not low else None]
+  if low and own < 0:  # not even all the names fit: those around the one where he stands, and a press on what is left turns to the next ones
+    size = max(2, room_ - 1)
+    lo = max(0, min(at - size // 2, len(those) - size))
+    return column(*rows[:1], *parts_[lo:lo + size], text((f"… {len(those) - size} more answers", "accent"), left=3, on=f"stands {q.key} {(lo + size) % len(those)}"))
   if low: return column(*rows)
   top_, alike.high = max(4, me.height // 3 - 2), 0
   if high := one_height(those, wide * 3 // 5 - 6 if beside_ else wide - 6): alike.high = min(high, top_)

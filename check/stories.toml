@@ -790,6 +790,29 @@ see What holds instead?
 press as decimals
 key enter
 see I take that back: as decimals, and not with a check'''
+low = '''choose window 9 | A long question with many answers leaves these in sight on a phone, and a tap leads to each of them and to all that is asked
+model q = "Which way shall the discount go?" + chr(10) + chr(10).join(f"The fact {n} says that somebody pays for each of these ways, and that it is not the same one." for n in range(1, 8)) + " THE END OF IT."\nv = await choose(q, {f"way {n}, which bears a name that is longer than one row of a phone can ever be, NAME {n}": [80 - n, f"It is one of several that are good. It costs a little, and nobody has tried it yet on a whole shop with real people in it. GOOD {n}."] for n in range(9)})\nsay("so " + v[:5])
+open 70x28
+send Go
+see 1 way 0
+see Send
+see 4 more answers
+wait 1
+press more rows
+see THE END OF IT.
+press back
+see Send
+press 4 more answers
+see 6 way 5
+press 4 more answers
+see 9 way 8
+see Send
+press more  72
+see NAME 8
+see GOOD 8.
+press back
+press Send
+see so way 8'''
 choices = '''choose window 1 | A question has choices and room for his own words, and its answers are in sight, on a phone and on a wide screen
 model d = "```py" + chr(10) + chr(10).join(f"row = {n}" for n in range(12)) + chr(10) + "```"\nv = await choose("Which color?", {n: [w, f"**Pro:** {n} is bold." + chr(10) * 2 + f"**Con:** {n} fades.", d] for n, w in (("red", 82), ("blue", 76), ("green", 58))})\nsay("so " + v)
 open 70x28
