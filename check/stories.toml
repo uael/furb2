@@ -465,6 +465,14 @@ kit-gone = '''core real 7 | A project opens also when a kit of it is broken or g
 file .furb/furb.toml [kits.gone]\non = true\nfrom = "./nowhere"\n
 say Hi
 see heard: Hi'''
+kit-fails = '''core real 5 | A kit whose code fails is never told as on: the call for it ends with the fault
+file ../h/kits/bad/kit.toml title = "Bad"\nabout = "It fails"\n
+file ../h/kits/bad/agent.py 1/0\n
+say Hi
+see heard: Hi
+$ furb run main 'print(await kit("bad"))'; true
+see ZeroDivisionError
+gone bad is on'''
 skill-broken = '''engine real 9 | A skill that is broken says so when it is turned on, with its file and what is wrong
 file .agents/skills/bad/SKILL.md ---\nname: [\n
 say $bad Hello

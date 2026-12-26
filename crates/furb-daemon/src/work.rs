@@ -339,6 +339,11 @@ fn blame(came: &Came, stand: &Stand, why: &str, queue: &mut VecDeque<Came>) {
     "done" => (format!("the end of {} could not be heard", came.text(1)), Some(program(came.text(1)).unwrap_or_default())),
     kind => (format!("furb could not hear {kind}"), Some(String::new())),
   };
+  // Who asked for a kit hears by that call why it is off.
+  if let Some(end) = queue.front_mut().filter(|end| came.kind() == "set" && end.kind() == "done" && end.text(1).starts_with("kit")) {
+    end.said = vec!["done".into(), end.text(1).into(), Value::Null, format!("{what}: {why}").into()];
+    return;
+  }
   queue.push_front(Came::keyed("blamed".to_owned(), json!(["say", "furb", format!("{what}: {why}")])));
   if let Some(name) = stops {
     queue.push_front(Came::keyed("blamed".to_owned(), json!(["run", format!("stop({})", json!(name))])));
