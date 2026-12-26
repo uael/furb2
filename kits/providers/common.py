@@ -202,8 +202,10 @@ class Account:
   def free(self): return [end for end in self.known().get("free") or () if end > time.time()]
 
   def lost(self):
-    """When what it still holds is lost: its week ends, or a free reset, which helps only one that is used up. A key loses nothing and is billed, so it comes last."""
-    return float("inf") if "key" in self.given else min([self.known().get("resets") or 0, *self.free()])
+    """When what it still holds is lost: its week ends, or a free reset, which helps only one that is used up. A limit of hours is lost over and over, so its account comes first and the others fill its gaps. A key loses nothing and is billed, so it comes last."""
+    limits = self.known().get("limits")
+    weekly = limits and not self.free() and not any(name.endswith(" h") for name in limits)
+    return "key" in self.given, bool(weekly), min([self.known().get("resets") or 0, *self.free()])
 
 
 def stream(t, request, heads=lambda headers: None):

@@ -27,7 +27,7 @@ title = "Use accounts by"
 words = { reset = "earliest reset", list = "list order" }
 type = "reset or list"
 default = "reset"
-about = "With reset the account whose rest is lost first, and a conversation stays where its cache is. With list the first that is free"
+about = "With reset an account that has a limit of hours, then the one whose week ends first, and a conversation stays where its cache is. With list the first that is free"
 
 [settings.fallback]
 title = "Fallback models"

@@ -628,6 +628,18 @@ def unused(world):
 
 
 @play()
+def hours(world):
+  """An account with a limit of some hours answers before one that has a week alone, also when that week ends sooner: what it does not use of these hours is gone, and the other one goes on in its gaps. A free reset is still used up before its day, and an account that never answered is tried."""
+  w, now = world(a="", b=""), time.time()
+  knows = lambda name, **known: save("%s/home/providers/accounts/%s_%s.json" % (w.at, w.of, name), known)
+  week = {"limits": {"week": [0.1, now + 5e5]}, "resets": now + 5e5}
+  for case, known, who in ("a week alone", week, "a"), ("a free reset", dict(week, free=[now + 1e5]), "b"), ("never asked", {}, "b"):
+    knows("a", limits={"5 h": [0.1, now + 9e3], "week": [0.1, now + 9e5]}, resets=now + 9e5), knows("b", **known)
+    w.history[0] = ["@ada", case]  # a past of its own, since one stays with the account that has it in its cache
+    holds(w.ask(case, order="reset").done().text == 'say("%s")\n' % who, case, "gives", w.replies[-1].text)
+
+
+@play()
 def first(world):
   """One command puts an account first and tries it at once, and a free reset is used up before its day."""
   w = world(a="limit 3600", b="")
@@ -801,6 +813,9 @@ FAULTS = [
   ("first", "look.py", '"full": {}, ', ""),
   ("first", "common.py", "self.known().get(\"resets\") or 0, *self.free()", "self.known().get(\"resets\") or 0"),
   ("first", "common.py", " if end > time.time()]", "]"),
+  ("hours", "common.py", 'name.endswith(" h")', "False"),
+  ("hours", "common.py", "limits and not self.free() and", "limits and"),
+  ("hours", "common.py", "weekly = limits and", "weekly = not limits or"),
   ("renews", "chatgpt.py", "with locked(os.path.splitext(path)[0]):", "if True:"),
   ("without", "openai.py", "return t.way.without.add(what)", "break"),
   ("without", "openai.py", "status == 404", "False"),

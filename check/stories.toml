@@ -199,6 +199,9 @@ see/15 open again'''
 unused = '''providers count 9 | The account whose limit or free reset would end unused goes first, and he sees who still has a reset
 try unused
 see exit 0'''
+hours = '''providers count 9 | An account with a limit of hours goes before one that has a week alone, so the other one fills its gaps and the work stands still less
+try hours
+see exit 0'''
 maker = '''providers count 9 | A model of another maker steps in last
 try maker
 see exit 0'''

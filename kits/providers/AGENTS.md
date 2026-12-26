@@ -3,7 +3,7 @@
 What holds for each provider of models stands in the skill `design-providers`, with its weights, and the contract in `kits/PROVIDER.md`. `ask.py` holds accounts, limits, waits, cuts and the cache, `common.py` what the makers share, and `chatgpt.py`, `openai.py` and what another kit brings only translate.
 
 - `python3 -B kits/providers/check.py` plays what makers do wrong, with a stand-in for each, in half a minute: the whole once before you commit, else a play by its name, as `check.py keeps`. `--plant` plays each planted fault, and is red when nobody saw one. `check/stories.toml` names the plays that show a story, so one wrong case leaves the others green.
-- A new case waits for a file or a line that shows the step, and for no number of seconds: five were red at a load of 130. Play it in a copy where the maker and its stand-in begin 0 to 4 s late: that showed in a minute what GitHub broke by chance. Name the words of the line too, such as `at its limit`: a planted fault went unseen where any wait would do.
+- A new case waits for a file or a line that shows the step, and for no number of seconds: five were red at a load of 130. What keeps the past of the ask before warm asks on beside it, so a play that counts requests begins with a `world` of its own. Play it in a copy where the maker and its stand-in begin 0 to 4 s late: that showed in a minute what GitHub broke by chance. Name the words of the line too, such as `at its limit`: a planted fault went unseen where any wait would do.
 - These programs run on the `python3` of macOS, 3.9, with nothing installed, so they use no `match`.
 - Each furb of a person shares the files below `$FURB_HOME/providers`, that of a newer build too. So a new form gets a file of a new name.
 - A file that several asks share can be gone between two looks, since `sweep` removes each old one: look by `touched`, or by `os.fstat` of the open file. One `getmtime` with no guard stopped every agent of a session for 40 minutes.
@@ -31,6 +31,7 @@ What holds for each provider of models stands in the skill `design-providers`, w
 | Question | Taken | Weight, and the strongest other |
 |---|---|---|
 | When an open conversation leaves the account that has it in its cache | With `list` as soon as one before it is free. With `reset` never while the cache lasts, since a move writes the past anew | 86. Once, when the list changed (72): one that never rests leaves the first account unused |
+| Which account a new conversation takes | With `reset` one that has a limit of hours, then the one whose week ends first | 85. The week that ends first alone (50) stood still for 4.6 of 42 hours where this never did, on half the replies of three real days, since a limit of five hours held one hour of work. An exception for a week that would end unused (70) saved no hour |
 | An account that its maker shut | All leave it alone for a day, and a sign-in by `/login` tries it at once | 88. As full (30) it was asked again and again |
 
 ## ChatGPT
