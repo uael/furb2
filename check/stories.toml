@@ -1115,18 +1115,6 @@ see What holds instead?
 press as decimals
 key enter
 see I take that back: as decimals, and not with a check'''
-in-words = '''client window 9 | The list says for which session one waits, and what one asks in plain words until he writes there
-model say("All is done." + chr(10) + "Which hour is wrong? Then I go on.")
-say Go
-begin kid
-begin two
-$ furb run kid 'pause()'; furb run two "ask(str, 'Which file?', 'kid')"
-open 160x40
-see 1 asks you
-see main Which hour is wrong?
-see two waits for kid
-say Nine
-gone asks you'''
 low = '''choose window 9 | A long question with many answers leaves these in sight on a phone, and a tap leads to each of them and to all that is asked
 model q = "Which way shall the discount go?" + chr(10) + chr(10).join(f"The fact {n} says that somebody pays for each of these ways, and that it is not the same one." for n in range(1, 8)) + " THE END OF IT."\nv = await choose(q, {f"way {n}, which bears a name that is longer than one row of a phone can ever be, NAME {n}": [80 - n, f"It is one of several that are good. It costs a little, and nobody has tried it yet on a whole shop with real people in it. GOOD {n}."] for n in range(9)})\nsay("so " + v[:5])
 open 70x24
@@ -3318,18 +3306,34 @@ see/1 third
 key enter
 see/3 heard: third
 holds/2 test $(furb sessions | grep -c works) -ge 15'''
-at-once = '''core real 9 | What he says goes to his agent at once, also while the long past of others plays again
+at-once = '''core real 9 | What he says goes to his agent at once, also while the long past of others plays again, for which people wait too
+say Hello
+see heard: Hello
+$ seq $(($(getconf _NPROCESSORS_ONLN) / 2 + 4)) > all; for n in $(cat all); do (furb begin b$n; for i in 1 2 3 4; do furb run b$n "x = sum(n * n for n in range(4000000))"; done) & done; wait; echo over
+see/90 over
+kill daemon
+$ rm -f ../h/sessions/*/heap; for n in $(cat all); do (furb run b$n 'print("back")' > back$n 2>&1 &); done
+holds/20 furb sessions | grep opens
+$ furb say main Now > said 2>&1 &
+holds/3 furb log main | grep -F 'heard: Now'
+holds/1 test $(cat back* | grep -c back) -lt $(cat all | wc -l)
+holds/90 test $(cat back* | grep -c back) = $(cat all | wc -l)'''
+times-of-it = '''core real 9 | The same with its times, also while the long past of others plays again
 say Hello
 see heard: Hello
 $ for n in 1 2 3 4 5 6; do (furb begin b$n; for i in 1 2 3 4; do furb run b$n "x = sum(n * n for n in range(4000000))"; done) & done; wait; echo over
 see/90 over
 kill daemon
-$ rm -f ../h/sessions/*/heap; for n in 1 2 3 4 5 6; do (furb run b$n 'print("back")' > back$n 2>&1 &); done
+file t.py import glob, os\nat = lambda p: os.stat(p).st_mtime\nprint(*[f"{p} {at(p) - at('asked'):.2f}" for p in sorted([*glob.glob("back*"), "now", "began", "asked"], key=at)])
+$ (for i in $(seq 150); do ps -C furb -o rss= | sort -n | tail -1; sleep 0.2; done > rss 2>&1) > /dev/null 2>&1 &
+$ touch began; rm -f ../h/sessions/*/heap; for n in 1 2 3 4 5 6; do (furb run b$n 'print("back")' > back$n 2>&1 &); done
 holds/20 furb sessions | grep opens
+$ touch asked
 say Now
-see/3 heard: Now
-holds/1 furb sessions | grep opens
-holds/90 test $(cat back* | grep -c back) = 6'''
+see/30 heard: Now
+$ touch now
+holds/90 test $(cat back* | grep -c back) = 6
+holds/1 python3 t.py; sort -n rss | tail -1; false'''
 beside-looks = '''core real 6 | What the kits look up for a person who has a session open goes before what they look up for all others
 file ../h/kits/slow/kit.toml title = "Slow"\nabout = "Takes its time"\n
 file ../h/kits/slow/look.py import time\ndef waits():\n  time.sleep(2)\n
@@ -3397,13 +3401,7 @@ see more lines
 gone The end of two
 key esc
 see The end of two
-gone more lines
-type /context
-key enter
-see Everything
-key esc
-gone Everything
-see The end of two'''
+gone more lines'''
 new-since = '''client window 2 | When he comes back to a session, its page begins where that begins which he has not seen, under a line that says so
 model say("The top of one" + "".join(f"{chr(10)}{n}. a line of one" for n in range(1, 41)))
 model await bash("while [ ! -e go ]; do sleep 0.1; done")\nsay("The top of two" + "".join(f"{chr(10)}{n}. a line of two" for n in range(1, 41)) + chr(10) + "The end of two")

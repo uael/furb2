@@ -1,0 +1,22 @@
+name: probe-daemon
+on: { push: { branches: [probe-daemon] } }
+permissions: { contents: read, actions: read }
+env: { UV_NO_PROJECT: "1", UV_PYTHON: "3.14", PYTHONDONTWRITEBYTECODE: "1" }
+jobs:
+  plays:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - run: curl -LsSf https://astral.sh/uv/install.sh | sh
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh run download 51923674156 -n "furb-$RUNNER_OS" -D "$RUNNER_TEMP"
+          tar xzf "$RUNNER_TEMP/furb.tar.gz" -C ~ .cache .cargo && tar xzf "$RUNNER_TEMP/furb.tar.gz" target && ln -s ~/.cache/furb/interpreter interpreter
+      - env: { FURB_PLAYED: "${{ github.workspace }}/target/debug/furb" }
+        run: |
+          WALL=2 uv run -q --with pyte python -B check/wall.py never-lags.at-once || true
+          jq -r 'to_entries[] | "### \(.key)\n\(.value[0])\n````\n\(.value[1])\n````"' target/wall.json
+          uv run -q --with pyte python -B check/play.py never-lags.at-once || true
+          uv run -q --with pyte python -B check/play.py never-lags.times-of-it || true
