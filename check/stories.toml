@@ -1349,6 +1349,7 @@ say Hello
 see heard: Hello
 model answer("keep: reply9 (the clock haiku)" + chr(10) + "The number is 42", [*asks][-1])
 run compact()
+see/20 The number is 42
 say Again
 see heard: Again
 read The number is 42
