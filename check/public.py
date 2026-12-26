@@ -5,6 +5,7 @@ It refuses a key by its form, the path of a home folder, and what `.git/info/nev
 It reads no image and no other binary file, so it refuses each one whose name the message does not say: five screenshots of a draft were public before anybody saw them. A stand-in for a key in a test is written in two parts.
 
   python3 -B check/public.py         one planted fault of each kind, and a commit with none
+  python3 -B check/public.py --commit    what is about to be committed, since a commit that others stand on already stops the push of everybody
   python3 -B check/public.py REV     what this commit and those below it add to what GitHub has"""
 # /// script
 # requires-python = ">=3.9"
@@ -47,6 +48,10 @@ def faults(at, *revs):
   own = kinds(at)
   return [*dict.fromkeys(f"{place} holds {kind}" for place, text in adds(at, *revs) for kind, form in own.items() if form.search(text))]
 
+def staged(at):
+  """What is about to be committed, as a commit that no branch bears."""
+  return git("-c", "user.name=a", "-c", "user.email=a@example.com", "commit-tree", git("write-tree", at=at).strip(), "-p", "HEAD", "-m", "-", at=at).strip()
+
 def refusal(found): return f"strangers would read this at GitHub: {'; '.join(found[:8])}{f'; and {len(found) - 8} more' * (len(found) > 8)}. Take it out of each commit that holds it, also when a later one removed it. A stand-in for a key is written in two parts, and an image that strangers may see is named in the title"
 
 def control():
@@ -76,10 +81,15 @@ def control():
     sees("a name", ["the name of reddoor.txt"], ("a file", {"reddoor.txt": "x\n"}))
     sees("taken away again", ["d.txt:1 holds a key"], ("in", {"d.txt": keys[0] + "\n"}), ("out", {"d.txt": "\n"}))
     sees("what only goes away", [], ("less", {"c.txt": "", "b.txt": "1\n"}))
+    (at / "e.txt").write_text(keys[1] + "\n"); git("add", "e.txt", at=at)
+    if (got := faults(at, f"HEAD..{staged(at)}")) != ["e.txt:1 holds a key of OpenAI or OpenRouter"]: wrong.append(f"about to be committed: {got}")
   for one in wrong: print(f"FAULT {one}")
   if not wrong: print(f"{len(keys)} keys, a home, a word, a message, a name and a key that went away again are seen, and two commits with none hold")
   return bool(wrong)
 
 if __name__ == "__main__":
   if not sys.argv[1:]: sys.exit(control())
-  if found := faults(".", sys.argv[1], "--not", "--remotes"): sys.exit(refusal(found))
+  if sys.argv[1] == "--commit":
+    found = [one for one in faults(".", f"HEAD..{staged('.')}") if "holds an image" not in one]  # its title is not written yet
+    if found: sys.exit(refusal(found))
+  elif found := faults(".", sys.argv[1], "--not", "--remotes"): sys.exit(refusal(found))
