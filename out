@@ -1,0 +1,6 @@
+reload: holds (30.7 s, 19 of processor)
+plants-12: holds (69.5 s, 97 of processor)
+plants-3: holds (81.0 s, 123 of processor)
+replies: holds (1.8 s, 2 of processor)
+reload_places: holds (53.0 s, 31 of processor)
+limited: holds (18.7 s, 6 of processor)
