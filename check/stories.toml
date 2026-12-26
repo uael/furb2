@@ -1733,12 +1733,15 @@ see ValueError: boom
 gone yyyy
 gone it was stopped
 holds test "$(furb log main --faults --last 1 --json)" = "$(furb log main --faults --json | tail -n 1)"'''
-code = '''core real 9 | He drives a session from Rust, Python or TypeScript in a few lines
-say Hello
-see heard: Hello
-file ask.py import json, os, socket\nlink = socket.socket(socket.AF_UNIX)\nlink.connect(os.environ["FURB_HOME"] + "/socket")\nlink.sendall(b'{"key": "1", "do": "sessions"}' + bytes([10]))\nfor line in link.makefile():\n  told = json.loads(line)\n  if "given" in told: name = told["given"]["value"][0]["id"]; break\nlink.sendall(json.dumps({"key": "2", "in": name, "do": "ask", "text": "What is it?", "type": "str"}).encode() + bytes([10]))\nfor line in link.makefile():\n  told = json.loads(line)\n  if told.get("given", {}).get("key") == "2": print("it says", told["given"]["value"]); break\n
-$ python3 ask.py
-see it says heard: What is it?'''
+code-python = '''apps count 9 | He drives a session from Python in a few lines: one file beside his program asks for a typed value, reads what comes and stops, also while furb begins anew
+$ uv run -q --no-project -p 3.14 --with pyte python -B check/clients.py python
+see python: it does what the page shows, and each planted fault is seen'''
+code-ts = '''apps count 9 | He drives a session from TypeScript in a few lines: one file beside his program asks for a typed value, reads what comes and stops, also while furb begins anew
+$ uv run -q --no-project -p 3.14 --with pyte python -B check/clients.py ts
+see ts: it does what the page shows, and each planted fault is seen'''
+code-rust = '''apps count 9 | He drives a session from Rust in a few lines: one file beside his program asks for a typed value, reads what comes and stops, also while furb begins anew
+$ uv run -q --no-project -p 3.14 --with pyte python -B check/clients.py rust
+see rust: it does what the page shows, and each planted fault is seen'''
 
 [first-minutes]
 install = '''knowledge real 9 | One command installs it from a release on a Mac or on Linux, and says what changed

@@ -22,6 +22,7 @@ So the log is what is true. Every process may die between two steps, and the sam
 | `crates/furb-client/widgets/` | the views, in Python | `crates/furb-client/src/lib.rs` | client |
 | `crates/furb-client/src/`, `crates/furb-tui/` | what lays the views out, and the terminal that draws them | `src/lib.rs` | tui |
 | `kits/` | one power in each folder. The core names none | `kits/README.md`, and `kits/PROVIDER.md` for a model | `models/` and `scripted/` providers, `choose/` and each `window.py` client, all else engine |
+| `clients/` | one file for each of Python, TypeScript and Rust, which a person copies beside his program | `docs/drive.md` | apps |
 | `check/` | the bounds, the stories, and what plays them | `check/stories.toml` | dx |
 | `release/` | the archives, the line that installs one, and what tries both | `.github/workflows/release.yml` | knowledge |
 | `docs/`, `.agents/skills/`, each `AGENTS.md` | why furb is as it is, and how its parts are made | `docs/design.md` | knowledge |

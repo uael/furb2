@@ -135,6 +135,7 @@ git diff | furb ask review "Review this change. Reply with only the worst proble
 | You want to | |
 |---|---|
 | find your way around | [The first hour](docs/start.md). In furb `/help` has each key and command, and `/config` each setting |
+| drive it from a script, or from Python, TypeScript or Rust | [Drive furb](docs/drive.md) |
 | teach furb something new | [Write a kit](kits/README.md) |
 | know why it is made so | [The decisions](docs/design.md) |
 | work on furb itself | [AGENTS.md](AGENTS.md), for people and for models |
