@@ -89,10 +89,10 @@ def rests(w):
   assert len(w.furb.did("end")) == 1
 
 def knows(w):
-  """It knows from its start who it is, by which model, and the first ones of each account that it can ask, in 150 tokens"""
+  """It knows from its start the first models of each account that it can ask, in 150 tokens, and behind what all agents read alike who it is and by which model"""
   w.go("forget()")
   past = w.past("first")
-  assert "You are main, by scripted/echo. Models: opus, router/maker/long-name-399, router" in past and "gone" not in past and os.uname().sysname in past, past
+  assert "Models: opus, router/maker/long-name-399, router" in past and "main" not in past and "You are main, by scripted/echo" in w.past("agents") and "gone" not in past and os.uname().sysname in past, past
   assert past.count("name-39") < 4 and "name-377" in w.go("await models('377')"), past
 
 def told(w):
