@@ -97,8 +97,8 @@ def load(name,code='',**given):
 	for fs in hooks.values():fs[:]=[f for f in fs if f.__module__!=name]
 	for t in asyncio.all_tasks():
 		if t.get_name()==name:t.cancel()
-	old=name in kits and face(kits[name]);kits[name]={'__name__':name,'__builtins__':verbs,**given};define(name,code,kits[name]);new=face(kits[name])
-	if new!=old:tell(f"kit {name}",new if code else'It is off')
+	told=lambda:re.split('\\n(?=\\S)',face(kits[name]).strip())if name in kits else();old=told();kits[name]={'__name__':name,'__builtins__':verbs,**given};define(name,code,kits[name]);new=told()
+	if new!=old:tell(f"kit {name}",'\n'.join([one for one in new if one not in old]+[f"- {one[:60]}"for one in old if one not in new])if code else'It is off')
 	if not code:del kits[name]
 	share()
 def receive(kind,*words):

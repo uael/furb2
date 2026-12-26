@@ -3755,6 +3755,17 @@ do {"do": "sessions"}
 state fable/medium'''
 
 [own-tools]
+told-anew = '''engine real 3 | A kit that changed tells an agent what is new in it and what is gone, and not all of it again
+file ../h/kits/door/kit.toml title = "Door"\nabout = "It opens"\ndefault = true\n
+file ../h/kits/door/agent.py """door: ways in."""\ndef opens():\n  """Open it."""\ndef shuts():\n  """Shut it."""\n
+say Hello
+see/30 heard: Hello
+file ../h/kits/door/agent.py """door: ways in."""\ndef unlocks():\n  """Open it."""\ndef shuts():\n  """Shut it softly."""\n
+see/30 Shut it softly.
+say Again
+see/30 heard: Again
+read Shut it softly.
+read - def opens'''
 offers = '''engine real 9 | The skills, commands, prompts, plugins and rules that he has in Claude Code and Codex are offered
 file ../u/.claude/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it softly.\n
 say $tone Hello

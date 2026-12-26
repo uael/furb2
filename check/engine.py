@@ -409,6 +409,15 @@ def _():
   w.load("web", KITS["web"].replace("Read a page.", "Read a whole page."))
   assert "whole page" in w.past("kit web")
 
+@law("A kit that changed tells what is new in it and what is gone, and nothing else", "if one not in old]", "]")
+def _():
+  w, _ = start()
+  door = '"""door: ways in."""\ndef opens():\n  """Open it."""\ndef shuts():\n  """Shut it."""\n'
+  w.load("door", door)
+  w.load("door", door.replace("Shut it.", "Shut it softly.").replace("def opens", "def unlocks"))
+  told = w.past("kit door")
+  assert told.count("ways in") == 1 and "softly" in told and "def unlocks" in told and "- def opens" in told
+
 @law("Replies with nothing new end in a question", "me.idle % 4 == 0", "0")
 def _():
   w, _ = start()
@@ -580,6 +589,6 @@ if __name__ == "__main__":
   begun, walks = time.perf_counter(), int((sys.argv[1:] or [300])[0])
   for seed in range(walks): walk(seed)
   sys.stdout.write(f"{walks} walks held, in {time.perf_counter() - begun:.0f} s\n")
-  if not less.exists() or less.read_text() != LESS:
-    less.write_text(LESS)
+  if not less.exists() or less.read_text().strip() != LESS.strip():
+    less.write_text(LESS.strip() + "\n")
     sys.exit("engine.min.py is new: commit it too")
