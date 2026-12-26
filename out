@@ -1,0 +1,160 @@
+window-7: fails (158.2 s, 115 of processor)
+  forth: FAULT a setting that the newest alone knows was refused:
+  
+  
+  
+  
+  
+  
+  
+    ┃
+    ┃ Message main
+    ┃
+    ┃   Prompt    Python   ⌃Y      to main   script  default effort
+    ┃
+  
+      / commands   @ deeds   ⌃P palette
+  lends: holds (5.1 s)
+  pythons: holds (2.6 s)
+  smuggles: holds (1.4 s)
+  until_hour: holds (1.4 s)
+  lapses: holds (6.8 s)
+  discussions_typed: holds (23.1 s)
+  steps_back: holds (4.7 s)
+  lists_all: holds (9.5 s)
+  rewinds_over: holds (2.6 s)
+  lists_skills: holds (1.0 s)
+  tasks: holds (12.8 s)
+  model: sees what was planted: the top said that an agent with a model has none
+  alters: sees what was planted: '(?m) src/part00.py' did not come in 15 s:
+  ends_page: sees what was planted: 'row 59 of it' did not come in 15 s:
+  housework: sees what was planted: 'Furb sorts the books' did not come in 15 s:
+  otherform: sees what was planted: 'this window lost what it kept' did not come in 15 s:
+  sessions: sees what was planted: '(?s)Sessions\\s*\\n.*Paint the door.*With these words\\s*\\n.*Find “paint”' did not come in 15 s:
+  unfolds: sees what was planted: '2 . +b = 2' did not come in 15 s:
+  shares: sees what was planted: 'No,\\ the\\ app\\ waits' did not come in 15 s:
+  shortens: sees what was planted: 'Compacting the context.*■ stop' did not come in 15 s:
+  steps_back: sees what was planted: 'Looking for a faster way to work' did not come in 15 s:
+  arranges: sees what was planted: '(?s)\\A(?!.*Paint the door( ▴)? +shop)' did not come in 15 s:
+  rewinds: sees what was planted: 'esc again to rewind' did not come in 15 s:
+  uses_up: sees what was planted: 'main  in shop.*75%' did not come in 15 s:
+  visuals: sees what was planted: '(?s)july.log.*august.log.*june.log' did not come in 15 s:
+window-1: fails (186.9 s, 130 of processor)
+  wishes: FAULT 'wish3 was dropped' did not come in 90 s:
+    ▕ /search_messages paint  it|no such words   10:44
+     2026-12-26 10:43 UTC, @runner to main ───
+     Make a.txt. Always write short texts. And paint it blue.
+    ▕ /drop_wish wish3 not blue   10:44
+     paint it blue was dropped: paint it blue (not blue)
+     Dropped: paint it blue   @runner  10:44
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     / commands   @ files   ⌃P palette
+    came and went: ┃   Prompt    Python   ⌃Y      to main   script  default effort   here   ▪ room   22 kits
+    came and went: / commands   @ files   ⌃P palette                                                     1 wish
+  answers: holds (7.9 s)
+  failed: holds (12.3 s)
+  idles: holds (32.5 s)
+  outage: holds (5.6 s)
+  settles: holds (9.6 s)
+  unknowns: holds (3.3 s)
+  pauses: holds (11.7 s)
+  picks: holds (9.2 s)
+  reads_changes: holds (5.8 s)
+  starts: holds (10.0 s)
+  rewinds: holds (5.6 s)
+  goes_along: holds (8.4 s)
+  takes_newer: holds (14.7 s)
+  paused: sees what was planted: '‖ paused  go on  by .*: the tests are red' did not come in 15 s:
+      streams: 185 frames, 17 rows jump, 79 cells flash, 40 inputs show after 13.2 ms at the median and 32.8 ms at most
+  streams: sees what was planted: jump: 17 rows moved where none may, as (seconds, rows down, how many, one of them): [(0.04, 1, 9, 'Part 1 of the start t
+  dries: sees what was planted: '(?m)kid .*no news' did not come in 15 s:
+  heads: sees what was planted: '(?m)^ +Running 1 command, read a\\.txt' did not come in 15 s:
+  names_it: sees what was planted: '(?s)Find “theme”.*\\n +Files\\n.*src/theme\\.rs' did not come in 15 s:
+  rescues: sees what was planted: 'ended with a fault' did not come in 15 s:
+  touches: sees what was planted: a bar does not touch its box: [('334455', '334455'), ('default', '29292e'), ('default', '29292e'), ('default', '29292e')
+  tells_heard: sees what was planted: 'Red +(main read it and goes on|read)' did not come in 15 s:
+  keeps: sees what was planted: '1 Where shall.* 2 Which col' did not come in 15 s:
+  shows_branch: sees what was planted: '\\A[^\\n]*\\S {3}side\\b' did not come in 15 s:
+  holds_all: sees what was planted: '(?m)Paint the door( ▴)? +asks you$' did not come in 15 s:
+  rewinds_slow: sees what was planted: 'esc again to rewind' did not come in 15 s:
+  looked: sees what was planted: '(?m)^ +photo[.]png *$' did not come in 15 s:
+  tasks: sees what was planted:   furb  /tmp/furb-client-qaacil4c/room                                        1.0k  no price known
+alone-4: fails, stopped (240.2 s, 81 of processor)
+  FAULT too slow: alone-4 did not end in 240 s, so it was stopped. It is of dx, who owns xtask/check/alone.py. It used 81 s of processor in 240 s, at a load of 10 on 4 cores
+  it stood at xtask/check/alone.py:82 in play < xtask/check/alone.py:112 in <lambda>
+  it stood at xtask/check/alone.py:82 in play < xtask/check/alone.py:105 in each
+  it stood at xtask/check/alone.py:112 in <genexpr> < xtask/check/alone.py:112 in each
+  it stood at xtask/check/alone.py:118 in judged < xtask/check/alone.py:132 in main < xtask/check/alone.py:142 in <module>
+  strangers: window order holds (7.9 s)
+  strangers: window idles holds (34.0 s)
+  strangers: window torn holds (5.6 s)
+  strangers: window few_keys holds (4.9 s)
+  strangers: window rewinds_on holds (9.4 s)
+alone-57: holds (83.7 s, 64 of processor)
+alone-34: holds (59.0 s, 52 of processor)
+alone-12: fails (92.7 s, 69 of processor)
+  none: left out are 112 of 280 cases and 232 of 357 scenarios, which are of a kit
+  none: breaks message holds (1.3 s)
+  none: breaks displaced holds (2.8 s)
+  none: breaks serves holds (3.5 s)
+  none: window darkens holds (7.8 s)
+  none: window undone holds (7.3 s)
+  strangers: breaks far holds (6.0 s)
+  strangers: breaks daily holds (6.1 s)
+  strangers: breaks newname holds (10.0 s)
+  strangers: window agent is red, and plays again (7.9 s): agent: FAULT ['/usr/bin/env', 'HOME=/home/runner', 'FURB_HOME=/tmp/furb-client-tgp2spvt/home', 'FURB_ROOT=/home/runner/work/furb2/.tmp/furb-alone/40061/strangers/root', '/home/runner/work/furb2/.tmp/furb-alone/40061/strangers/program', '--in', '7920f0017c11', '--agent', 'writer']
+  strangers: breaks thinks holds (18.0 s)
+  strangers: window letters holds (20.4 s)
+  strangers: window unknowns holds (6.4 s)
+  strangers: window takes_issues holds (18.6 s)
+  strangers: window reverts holds (4.2 s)
+  strangers: window agent: FAULT: agent: FAULT ['/usr/bin/env', 'HOME=/home/runner', 'FURB_HOME=/tmp/furb-client-bk9q_oce/home', 'FURB_ROOT=/home/runner/work/furb2/.tmp/furb-alone/40061/strangers/root', '/home/runner/work/furb2/.tmp/furb-alone/40061/strangers/program', '--in', 'c8fa7be43530', '--agent', 'writer']
+  agent: FAULT ['/usr/bin/env', 'HOME=/home/runner', 'FURB_HOME=/tmp/furb-client-bk9q_oce/home', 'FURB_ROOT=/home/runner/work/furb2/.tmp/furb-alone/40061/strangers/root', '/home/runner/work/furb2/.tmp/furb-alone/40061/strangers/program', '--in', 'c8fa7be43530', '--agent', 'writer']
+  2 worlds, 14 plays, 1 faults
+window-15: fails (207.0 s, 139 of processor)
+  trial: FAULT 'heard' did not come in 90 s:
+    ▕ planted. What now?
+    ▕ › 1  go on
+    ▕   2  Type your own answer
+    ▕ Press enter to answer, or write your own words
+    ▕ answers main
+     enter answer   ⌃C refuse   ⌃L later   esc write your own words
+    came and went: Waiting for your answer   esc esc stop   / commands   @ files   ⌃P palette   ⌃N new
+    came and went: Waiting for your answer   / commands   @ files   ⌃P palette
+    came and went: ┃   Prompt    Python   ⌃Y      to main   script  default effort
+    came and went: ┃ main asks                                                                           waits 9s
+    came and went: furb  /tmp/furb-client-59gkpbhh/room                                            connecting again
+    came and went: ┃ main asks                                                                          waits 59s
+  corrects: holds (13.5 s)
+  halts: holds (5.7 s)
+  longs: holds (4.1 s)
+  refuses: holds (4.7 s)
+  stuck: holds (41.8 s)
+  graph_fits: holds (10.4 s)
+  fields: holds (3.7 s)
+  goes_to_file: holds (4.4 s)
+  talks_alone: holds (3.6 s)
+  goes_back: holds (10.6 s)
+  ends_job: holds (4.5 s)
+  first_things: holds (5.8 s)
+  fits: holds (13.8 s)
+  begun_by: sees what was planted: 'fixture +sleep .*\\ds' did not come in 15 s:
+  brings: sees what was planted: 'bringing back its past, +\\d+%' did not come in 15 s:
+  frees: sees what was planted: 'still here' did not come in 15 s:
+  lets_go: sees what was planted: the terminal holds 10 of ten images
+  quietly: sees what was planted: 114 frames for 196 rows
+  spins: sees what was planted: 'eager\\s+asks\\s+all\\s+the\\s+time' did not come in 15 s:
+  updates: sees what was planted: 'back to writer' did not come in 15 s:
+  pauses: sees what was planted:   furb  /tmp/furb-client-fb1jjl0a/room                                                      ≈ 7.5k
+  holds_tables: sees what was planted: 'table.csv' did not come in 15 s:
+  lists_far: sees what was planted: 'Clean car on mini' did not come in 15 s:
+  opens: sees what was planted: 'click to begin in it' did not come in 15 s:
+  all_keys: sees what was planted: 'Begin a new line.*shift' did not come in 15 s:
+  doctor_repairs: sees what was planted: ANOTHER FAULT ALONE, 
+  held: sees what was planted: 'Paint the wall blue +nobody' did not come in 15 s:
+alone-15: holds (79.7 s, 60 of processor)
+alone-18: holds (32.1 s, 38 of processor)
+alone-55: holds (51.7 s, 49 of processor)
+
+window-7: holds, and failed before on the same files: chance or a busy machine breaks it (123.4 s, 89 of processor)
