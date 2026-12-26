@@ -34,6 +34,7 @@ def planned(files, to):
   python, bounds, left = [sys.executable, "-B"], ["uv", "run", "-q", "check/bounds.py"], []
   engine = any(one.startswith("crates/furb-agent/") and one.endswith(".py") or one == "check/engine.py" for one in files)
   those = [("the laws of the engine, and then the bounds", ["sh", "-c", 'said=$("$0" -B check/engine.py --once 2>&1); bad=$?; echo "$said"; case $bad$said in 0*|*"is new"*) "$@" || bad=1; esac; exit $bad', sys.executable, *bounds])] if engine else [("the bounds", bounds)]  # they count engine.min.py, which the laws make anew
+  if engine or any(one.startswith(("check/scripted/", "check/year.py")) for one in files): those.append(("three days of the year", python + ["check/year.py", "3"]))  # GitHub plays the whole of it
   old = lambda path: subprocess.run(["git", "-C", str(ROOT), "show", f"HEAD:{path}"], capture_output=True, text=True).stdout
   diff = trial.git("diff", "-U3", "HEAD", "--", *files).decode(errors="replace") + "".join((to / one).read_text(errors="replace") for one in files if (to / one).is_file() and not old(one))
   begun = {f"{part}.{key}": text for part, rows in play.tomllib.loads(old("check/stories.toml")).items() for key, text in rows.items()}

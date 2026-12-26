@@ -5,7 +5,7 @@ uv run -q --no-project -p 3.14 python -B check/year.py [--disk] [days] [seed]
 --disk plays it in the closed Python of furb, with its log on the disk, and kills it each ten days: 40 days take two minutes."""
 import collections, contextlib, ctypes, gc, json, os, pathlib, random, re, resource, sqlite3, subprocess, sys, tempfile, time, tomllib, types
 import door, engine
-from scripted import scripted
+from scripted import words  # where engine.py finds it
 
 DAY, KIT = 86400, engine.HOME.parent.parent / "kits/compact"
 SETTINGS = {name: one["default"] for name, one in tomllib.loads((KIT / "kit.toml").read_text())["settings"].items()}
@@ -42,7 +42,7 @@ class Year(engine.World):
       return one
     engine.heap = heap
     super().__init__()
-  def loads(self, name, code): return f"load({name!r}, {code!r}, settings={SETTINGS if name == 'compact' else {}!r})"
+  def loads(self, name, code): return f"load({name!r}, {code!r}, settings={ {'shown': True} | (SETTINGS if name == 'compact' else {})!r})"
   def sees(self, what, much): self.worst[what][self.day] = max(self.worst[what][self.day], much)
   def born(self, *state):
     self.log.clear()
@@ -64,7 +64,7 @@ class Year(engine.World):
     n = self.count
     self.step("set", f"me.used, me.window = {self.long() * 2 // 5}, 1000000")  # as the daemon tells it with each reply
     text = f"Until day {self.day}: {'what was decided. ' * 200}"
-    told = " ".join(scripted.words(text) for who, text in self.heap.furb.transcript if who == "past")
+    told = " ".join(words(text) for who, text in self.heap.furb.transcript if who == "past")
     owed = "".join(f"names.pop({name!r}, None) and None\n" for name in re.findall(r"\('(\w+)', \d+\)", told.rpartition("largest first: ")[2]))
     owed += "".join(f"answer({text if 'str' in str(self.heap.furb.asks[id]) else True!r}, {id!r})\n" for id in self.state["asks"])
     return owed + self.chance.choice([
