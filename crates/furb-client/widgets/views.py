@@ -24,11 +24,20 @@ def bar(parts, wide, of=1.0):
 def called(s): return s.get("name") or short(s.get("first", ""), 40) or "a new session"
 def near():
   """The sessions of this project that are open, each below the one that began it, the newest first."""
-  own = stands.get(view.id, {}).get("project")
-  those = sorted((s for s in stands.values() if s.get("does") != "ended" and s.get("project") == own), key=lambda s: -s.get("born", 0))
+  own, pins = stands.get(view.id, {}).get("project"), me.notes.get("pins") or []
+  those = sorted((s for s in stands.values() if s.get("does") != "ended" and s.get("project") == own), key=lambda s: (s["id"] not in pins, -s.get("born", 0)))
   names = {s["id"] for s in those}
   def below(of, deep): return [x for s in those if (s["by"] if s["by"] in names else "") == of for x in ((s, deep), *below(s["id"], deep + 1))] if deep < 9 else []
   return below("", 0)
+def unread(s):
+  """Whether it said something that he has not seen, in a session that he began or where he looked before."""
+  said = s.get("said") or {}
+  return said.get("who") not in (None, me.who) and said["at"] > me.notes.get(f"seen.{s['id']}", 0 if s["by"] == me.who else me.now)
+@on("state", "sessions", "view", "focused")
+def _(*_):
+  """What stands before him is read, in each window of his and also after a restart."""
+  at = (stands.get(view.id, {}).get("said") or {}).get("at", 0)
+  if me.focused and at > me.notes.get(f"seen.{view.id}", 0): note(f"seen.{view.id}", at)
 def sign(s):
   """How a session stands, as one sign."""
   match s.get("does"):
@@ -36,7 +45,7 @@ def sign(s):
     case "halted": return icon("stuck")
     case "works": return f"{spin()} ", "accent turns aside"
     case "waits": return "· ", "accent aside"
-  return "  ", ""
+  return icon("unread") if unread(s) else ("  ", "")
 def doing(s):
   """What a session does, in a few words."""
   if s["does"] == "waits": return next((worded(a, 60) for a in running(talks.get(s["id"])) if shown(a)), "") if s["id"] in talks else short(s.get("why", ""), 60)
@@ -47,13 +56,14 @@ def since(s): return f"quiet {seconds(me.now - s['last'])}" if s["does"] in ("wo
 def _(below, s, wide, deep=0):
   """One row of the list of sessions: how it stands, its name, what it does and since when."""
   if s["does"] in ("works", "waits", "asks"): again(1 - me.now % 1)
-  return text((called(s), "bold" if s["id"] == view.id else "" if s["does"] != "rests" else "dim"), (f"  {doing(s)}", "faint"), lead=[("  " * deep, ""), sign(s)], right=(f"  {since(s)}", "warn" if since(s)[:5] == "quiet" else "faint"), cut=True, on=f"goes {s['id']}", fill="quiet" if s["id"] == view.id else "")
+  return text((called(s), "bold" if s["id"] == view.id else "" if s["does"] != "rests" or unread(s) else "dim"), (f"  {doing(s)}", "faint"), lead=[("  " * deep, ""), sign(s)], right=(f"  {since(s)}", "warn" if since(s)[:5] == "quiet" else "faint"), cut=True, on=f"goes {s['id']}", fill="quiet" if s["id"] == view.id else "")
 def counted(those):
   """How many ask him, work, wait and are held, for the head of a list."""
   some = lambda *of: sum(s["does"] in of for s in those)
   said = lambda n, word_, look_: (f"  {n} {word_}{'s' * (n == 1 and word_ != 'paused')}" * bool(n), look_)
   asks_ = some("asks")
-  return [(f"  {asks_} ask{'s' * (asks_ == 1)} you" * bool(asks_), "warn"), said(some("works"), "work", "dim"), said(some("waits"), "wait", "dim"), said(some("paused", "halted"), "paused", "warn")]
+  new = sum(map(unread, those))
+  return [(f"  {asks_} ask{'s' * (asks_ == 1)} you" * bool(asks_), "warn"), (f"  {new} unread" * bool(new), "accent"), said(some("works"), "work", "dim"), said(some("waits"), "wait", "dim"), said(some("paused", "halted"), "paused", "warn")]
 @draws("sessions")
 def _(below, wide):
   """The sessions of this project: how many work, wait and ask him stands in the head."""
@@ -94,46 +104,84 @@ def _(below):
 def _():
   """Show or hide what stands beside the talk."""
   if me.wide < 110: return show_view("Sessions")
-  me.notes["side"] = shown_ = me.notes.get("side") is False
-  send("note", "", name="side", value=shown_)
+  note("side", me.notes.get("side") is False)
 
 # The sessions.
 
-def pauses(s): run("resume()" if s["does"] == "paused" else "pause()", s["id"])
 def renames(s):
   show_view("Sessions", at=s["id"])
   one("Sessions").asks(f"A new name for {called(s)}", lambda said: said.strip() and send("name", s["id"], name=said.strip()), text=s.get("name", ""))
-def removes(s):
-  show_view("Sessions", at=s["id"])
-  one("Sessions").asks(f"Remove {called(s)}, with all that was said there? Its files go to the trash", lambda _: send("remove", s["id"]))
-def acts_on(s):
-  """What he can do with a session, in its row and by the right button."""
-  open_ = s["does"] != "ended"
-  return [("enter", "open", lambda: (setattr(keys, "on", ""), goes_to(s["id"]))), ("ctrl+r", "rename", lambda: renames(s)), *[("ctrl+k", "go on" if s["does"] == "paused" else "pause", lambda: pauses(s)), ("ctrl+e", "archive", lambda: send("end", s["id"]))] * open_, ("ctrl+x", "remove", lambda: removes(s))]
+def named_all(those): return called(those[0]) if len(those) == 1 else f"these {len(those)}"
+def removes(those):
+  show_view("Sessions", at=those[0]["id"])
+  one("Sessions").asks(f"Remove {named_all(those)}, with all that was said there? Its files go to the trash", lambda _: [send("remove", s["id"]) for s in those])
+def pins_(those):
+  """Keep sessions at the top of their list, or let them go from there."""
+  ids, pins = [s["id"] for s in those], me.notes.get("pins") or []
+  note("pins", [id for id in pins if id not in ids] + ids * (ids[0] not in pins))
+def groups_(those, name=None):
+  """Put sessions under a name of his own, or with no name back under their projects."""
+  had = me.notes.get("groups") or {}
+  if name is not None: return note("groups", {**{k: v for k, v in had.items() if k not in [s["id"] for s in those]}, **({s["id"]: name.strip() for s in those} if name.strip() else {})})
+  show_view("Sessions", at=those[0]["id"])
+  one("Sessions").asks(f"A group for {named_all(those)}, or no name for none" + (f". So far: {', '.join(dict.fromkeys(had.values()))}" if had else ""), lambda said: groups_(those, said), text=had.get(those[0]["id"], ""))
+def acts_on(s, chosen=()):
+  """What he can do with a session or with all those that he chose, in its row and by the right button."""
+  those = [*chosen] or [s]
+  open_, some = [one_ for one_ in those if one_["does"] != "ended"], f" {len(those)}" * (len(those) > 1)
+  held_ = s["does"] == "paused"
+  return [("enter", "open", lambda: (setattr(keys, "on", ""), goes_to(s["id"]))), *[("ctrl+r", "rename", lambda: renames(s))] * (not some),
+    *[("ctrl+k", ("go on" if held_ else "pause") + some, lambda: [run("resume()" if held_ else "pause()", one_["id"]) for one_ in open_]), ("ctrl+e", "archive" + some, lambda: [send("end", one_["id"]) for one_ in open_])] * bool(open_),
+    ("ctrl+t", ("unpin" if s["id"] in (me.notes.get("pins") or []) else "pin") + some, lambda: pins_(those)), ("ctrl+g", "group" + some, lambda: groups_(those)), ("ctrl+x", "remove" + some, lambda: removes(those))]
 @menu("goes")
 def _(name): return [(what, f) for _, what, f in acts_on(next(s for s in stands.values() if name in (s["id"], s["name"])))]
+def top_of(s): return str(s.get("top") or s["folder"])
+def every_session():
+  """Those of all projects, the archived too."""
+  those = {s["id"]: s for s in given("sessions", 20, folder=None, ended=True) or []}
+  return [*(those | {k: {**those.get(k, {}), **s} for k, s in stands.items()}).values()]
 class Sessions(Sheet):
-  empty = "No other session yet"
+  empty, chosen = "No other session yet", ()
   def head(self):
     made = super().head()
     made[1]["right"] = pieces(counted([s for s, _ in near()]))
     return made
   def rows(self):
-    those = {s["id"]: s for s in given("sessions", 20, folder=None, ended=True) or []}
-    those |= {k: {**those.get(k, {}), **s} for k, s in stands.items()}
-    own, made = stands.get(view.id, {}).get("project"), []
-    for title, fits in (("", lambda s: s["project"] == own and s["does"] != "ended"), ("Archived", lambda s: s["project"] == own and s["does"] == "ended"), ("In other folders", lambda s: s["project"] != own)):
-      if some := sorted(filter(fits, those.values()), key=lambda s: -s.get("last", 0)): made += [item("", (title, "bold"))] * bool(title) + [self.row(s, title) for s in some]
+    """By his groups and by project, this one first. In each those that he pinned come first, then those that ask, then those that work."""
+    all_, places, made = every_session(), {}, []
+    own, pins, groups = stands.get(view.id, {}).get("project"), me.notes.get("pins") or [], me.notes.get("groups") or {}
+    chosen = [s for s in all_ if s["id"] in self.chosen]
+    for s in all_: places.setdefault((2, "Archived") if s["does"] == "ended" else (0, groups[s["id"]]) if s["id"] in groups else (1, s["project"]), []).append(s)
+    for (sort, title), some in sorted(places.items(), key=lambda p: (p[0][0] == 2, p[0] != (1, own), p[0][0], -max(s["last"] for s in p[1]))):
+      top = top_of(some[0])
+      made.append(item("", [(title, "bold")] if sort != 1 else [(top.rpartition("/")[2] or "/", "bold"), (f"  {homed(top)}", "faint")], ("new session", "accent", f"begins {top}") if sort == 1 else ""))
+      made += [self.row(s, sort != 1, chosen) for s in sorted(some, key=lambda s: (s["id"] not in pins, ["asks", "halted", "works", "waits"].index(s["does"]) // 2 if s["does"] in ("asks", "halted", "works", "waits") else 2, -s["last"]))]
+    return made + self.elsewhere()
+  def elsewhere(self):
+    """Those of his other machines, which a kit knows. One that sleeps says so."""
+    made = []
+    for one_ in show("elsewhere") or []:
+      made.append(item("", [(one_["machine"], "bold"), (f"  {one_['why']}" * bool(one_.get("why")), "warn")]))
+      made += [item(f"{one_['machine']} {s['id']}", [sign(s), (called(s), ""), (f"  {s['folder']}", "faint")], (since(s), "dim"), [("enter", "open", lambda s=s, one_=one_: do("becomes", ["furb", "--at", one_["machine"], s["id"]]))]) for s in one_["sessions"]]
     return made
-  def row(self, s, title):
-    said = " ".join((s.get("said") or {}).get("text", "").split())
+  def row(self, s, away_, chosen):
+    said, top = " ".join((s.get("said") or {}).get("text", "").split()), top_of(s)
     words_ = doing(s) or (s.get("first", "") if s.get("name") else "") or said
-    return item(s["id"], [sign(s), (called(s), "bold" if s["id"] == view.id else ""), (f"  of {called(stands[s['by']])}" if s["by"] in stands else "", "faint"), (f"  {homed(s['folder'])}" if "other" in title else "", "faint"), (f"  {short(unmarked(words_), 120)}", "dim")],
-      [(f"{size(s.get('used', 0))}  ", "faint"), (since(s), "warn" if since(s)[:5] == "quiet" else "dim")], acts_on(s), lambda: self.told(s), find=f"{s.get('first', '')} {said} {s['folder']} {s['does']}")
+    place_ = [top.rpartition("/")[2]] * away_ + [s["folder"].rstrip("/").rpartition("/")[2]] * (s["folder"] != top)
+    return item(s["id"], [icon("ticked") if s in chosen else sign(s), (called(s), "bold" if s["id"] == view.id else ""), *[(" ", ""), icon("pinned")] * (s["id"] in (me.notes.get("pins") or [])), (f"  of {called(stands[s['by']])}" if s["by"] in stands else "", "faint"), ("  " + "/".join(place_) if place_ else "", "faint"), (f"  {short(unmarked(words_), 120)}", "dim")],
+      [(f"{size(s.get('used', 0))}  ", "faint"), (since(s), "warn" if since(s)[:5] == "quiet" else "dim")],
+      [*acts_on(s, chosen), ("tab", "choose", lambda: self.chooses(s["id"])), ("ctrl+n", "new session there", lambda: begins_in(top))], lambda: self.told(s), find=f"{s.get('first', '')} {said} {s['folder']} {s['does']}")
   def told(self, s):
     """Who began it and for what, and where it works on which model."""
     who = called(stands[s["by"]]) if s["by"] in stands else "you" if s["by"] == me.who else s["by"]
     return [text((f"“{s['first']}”", "dim"), cut=True) if s.get("first") else None, text((f"{who} began it {clock(s['born'])}   {homed(s['folder'])}   {s['model']}" + f"   ${s['cost']:,.2f}" * bool(s.get("cost")), "faint"), cut=True)]
+  def chooses(self, id):
+    """One more of those for which the next key counts, or one less."""
+    self.chosen = [k for k in self.chosen if k != id] + [id] * (id not in self.chosen)
+    self.at = id; self.moves(1)
+  def ends(self):
+    if self.chosen: self.chosen = ()
+    else: super().ends()
 @command
 def sessions_(words_=""):
   """Find each session, open it, or give it another name."""
@@ -143,6 +191,57 @@ def begin_(name=""):
   """Begin a session beside this one."""
   begins(name)
 key("ctrl+n")(lambda: begins())
+@command
+def pin_():
+  """Keep the session that you look at at the top of its list, or let it go from there."""
+  pins_([view.talk.state])
+@command
+def group_(name=""):
+  """Put the session that you look at into a group by its name. With no name it leaves its group."""
+  groups_([view.talk.state], name)
+
+# Where a new session works.
+
+def fresh(): return bool(view.id and view.talk.come and not page())
+def begins_in(folder):
+  """Begin a session in another folder. One in view that has no word yet makes place for it, and his draft comes along."""
+  keys.on = ""
+  was, said = (view.id, whole()) if fresh() else ("", "")
+  begins(folder=folder, then=lambda: was and (fills(said), send("remove", was)))
+press("begins", tip="click to begin a session there")(begins_in)
+class Projects(Sheet):
+  title, empty = "Begin in", "No folder has a session yet. Type the path of one"
+  def rows(self):
+    tops = {}
+    for s in every_session(): tops.setdefault(top_of(s), []).append(s["last"])
+    made = [item(top, [(top.rpartition("/")[2] or "/", "bold" if top == me.folder else ""), (f"  {homed(top)}", "faint")], (f"{many(len(those), 'session')}  {clock(max(those))}", "faint"), [("enter", "begin there", lambda top=top: begins_in(top))]) for top, those in sorted(tops.items(), key=lambda t: -max(t[1]))]
+    typed_ = given("paths", word=self.sought, folders=True) or [] if self.sought[:1] in ("/", "~", ".") and self.sought else []
+    return made + [item(path, path, ("folder", "faint"), [("enter", "begin there", lambda path=path: begins_in(path.replace("~", me.home, 1)))], find=self.sought) for path in typed_]
+@draws("place")
+def _(below):
+  """Where a session with no word yet works and with what, in the row of the input. Each is a press away from another one."""
+  if not fresh(): return []
+  on_ = sum(bool(k["on"]) for k in me.kits.values())
+  those = [("this machine", "sessions")] * bool(show("elsewhere")) + [(top_of(view.talk.state).rpartition("/")[2] or "/", "projects"), (view.talk.name, "sessions"), (many(on_, "kit"), "kits")]
+  return [one_ for word_, name in those for one_ in ((word_, "", f"view {name}"), (" ▾   ", "faint", f"view {name}"))]
+
+# What he sent before.
+
+class History(Sheet):
+  empty = "You sent nothing in this project yet"
+  def rows(self): return [item(str(at), (" ".join(said.split()), ""), (clock(at), "faint"), [("enter", "into the input", lambda said=said: brings(said))], find=said) for said, at in {p["text"]: p["at"] for p in reversed(given("sent", 20, most=500) or [])}.items()][::-1]
+def brings(said):
+  """Put what he sent into the input. esc brings his draft back."""
+  keys.on = ""
+  if said.startswith("/run ") != bool(draft.python): switch()
+  said, draft.held = said.removeprefix("/run "), whole()
+  fills(said)
+  draft.back = 1
+@command
+def history_(words_=""):
+  """Find what you sent in this project, and put it into the input."""
+  show_view("History", sought=words_)
+key("ctrl+r")(history_)
 
 # The model.
 
@@ -170,6 +269,7 @@ class Model(Sheet):
   def rows(self):
     those, (now_, _), made, of = given("models", 60) or [], model_now(), [], None
     those = [*those, *({**a, "efforts": [], "window": 0} for a in me.accounts if a.get("why") and a["name"] not in {m.get("by") for m in those})]  # an account with which nobody can sign in yet names no model
+    if those and now_ and now_ not in [m["name"] for m in those]: those.append({"name": now_, "kit": "", "efforts": [], "window": 0})  # one that he wrote by hand
     for m in sorted(those, key=lambda m: (m["name"] != now_, bool(m.get("why")))):
       group = "In use" if m["name"] == now_ else "Not ready" if m.get("why") else "Ready"
       if group != of: made.append(item("", (group, "bold"))); of = group
@@ -276,7 +376,7 @@ class Part(Page):
 @command
 def context_():
   """What fills the context, and all that the model was given."""
-  show_view("Context", kind="")
+  show_view("Context")
 key("f4")(context_)
 
 # The settings and the kits.
@@ -423,8 +523,7 @@ away = types.SimpleNamespace(rows=[], asked=False)
 @on("goes")
 def leaves_it(*_):
   """He looks elsewhere, or closes this window: what each session had cost until now tells later how much it did meanwhile."""
-  me.notes["left"] = now_ = {"at": me.now, "cost": {s["id"]: s.get("cost", 0) for s in stands.values()}}
-  send("note", "", name="left", value=now_)
+  note("left", {"at": me.now, "cost": {s["id"]: s.get("cost", 0) for s in stands.values()}})
 def comes_back():
   """What ended meanwhile, the largest work first."""
   if not (had := me.notes.get("left")): return
@@ -461,6 +560,7 @@ Look back
 pageup|Half a screen up
 end|Go to the newest row
 ctrl+f|Find in this session
+ctrl+r|Find what you sent before
 Go
 ctrl+p|Find all that you can do
 esc|Close what is open, or go back to the session before

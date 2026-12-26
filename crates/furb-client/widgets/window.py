@@ -13,7 +13,7 @@ A fault of a kit shows as one line, and what stood below it stands in. This file
 nothing itself. A kit sees its names alone."""
 import ast, base64, bisect, collections, difflib, functools, inspect, itertools, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(who="", may="command", people=[], home="", root="", folder="", offset=0, id="", opens="", begins=None, width=80, wide=80, height=24, room=18, now=0.0, due=None, linked=False, why="", since=0.0, began=0.0,
+me = types.SimpleNamespace(who="", at="", may="command", people=[], home="", root="", folder="", offset=0, id="", opens="", begins=None, width=80, wide=80, height=24, room=18, now=0.0, due=None, linked=False, why="", since=0.0, began=0.0,
   near=0.0, drawn=0.0, saved=0.0, told=0.0, focused=True, paper="#16161c", cell=None, releases=False, count=0, late=None, seq=0, did=0.0, dirty=False, acting=False, rests="", rests_at=(0, 0), rows=[0], skip=0, hits=0, laid={}, theme=None,
   status=None, asked="", barred="", accounts=[], settings=[], wrong=[], unkept="", kits={}, notes={}, newer="")
 out, made, doors, notices = [], [], {}, []
@@ -100,7 +100,7 @@ def feed(items, skip=0, **o):
   """Named widgets, one under the other, of which the end is seen. Only this hides rows of a list, and skip says how many of the end."""
   return ["f", {**o, "skip": skip}, items]
 ICONS = {n: (glyph, ink) for n, glyph, ink in (one.replace("_", " ").split(":") for one in """failed:✗:bad stopped:■:dim stuck:■:warn
-  stop:■:faint asks:?:warn paused:‖:warn done:✓:dim todo:□: unread:◆: new:●: notice:●: ticked:[✓]:accent unticked:[_]:dim picked:◉:accent
+  stop:■:faint asks:?:warn paused:‖:warn done:✓:dim todo:□: unread:◆:accent pinned:▴:faint new:●: notice:●: ticked:[✓]:accent unticked:[_]:dim picked:◉:accent
   unpicked:○:dim folded:▸:faint open:▾:faint rises:▴:accent falls:▾:accent back:←:dim next:→:dim more:↓:faint came:└:faint gave:→:faint
   swaps:↔:faint drop:✕:faint close:×:dim swatch:■: file:≡:call folder:◧:number agent:◇:keyword person:◉:you star:✶:faint""".split())}
 def icon(name, ink=None):
@@ -671,8 +671,7 @@ def show_view(name, **more):
   """Open a Page or a Sheet by its name, with these of its attributes. One that an agent opens while he writes takes none of his keys: he opens it by a press."""
   if not me.acting and state("draft").text: return
   v = one(name)
-  v.skip, v.at, v.sought, v.field = 0, "", "", None
-  vars(v).update(more)
+  vars(v).clear(); vars(v).update(more)  # it opens as it was made
   keys.on = name
 
 def views(): return [those[-1][1] for (sort, _), those in doors.items() if sort == "view"]
@@ -835,6 +834,10 @@ def send(do_, to=None, then=None, **words_):
   line = {"key": f"{me.id}.{me.count}", "do": do_, **({"in": to} if (to := view.id if to is None else to) else {}), **words_}
   if do_ not in ("close", "here"): sent[line["key"]] = types.SimpleNamespace(line=line, at=me.now, got=False, row=0, then=then, acted=me.acting)
   if me.linked: do("send", line)
+def note(name, value):
+  """Keep something for him. Each window of his has it in me.notes, also after a restart."""
+  me.notes[name] = value
+  send("note", "", name=name, value=value)
 def run(code, to=None, then=None, **values):
   """Run a program in the session, in the name of this person. Each {name} of values becomes that value as Python writes it, and a tuple a command line with each word quoted:
   run("await bash({line})", line=("git", "switch", branch)). So no text that somebody else wrote is ever code."""
@@ -964,7 +967,7 @@ def hears(said):
   """One line of the daemon."""
   (kind, x), = said.items()
   match kind:
-    case "hello": me.who, me.home, me.root, me.offset, me.newer = x["you"], x["home"].rstrip("/"), x["root"], x["zone"], ""; marked.cache_clear()
+    case "hello": me.who, me.home, me.root, me.offset, me.newer = x["you"], x["home"].rstrip("/"), x["root"], x["zone"], ""; me.folder = me.folder or me.home; marked.cache_clear()  # on another machine he begins at his home there
     case "state":
       stands[x["id"]] = x
       t = talks.setdefault(x["id"], Talk(x["id"]))
@@ -1028,12 +1031,13 @@ def listed_(got, why):
   those = [s for s in got or [] if s["folder"] == me.folder and s["by"][:1] == "@" and s["does"] != "ended"]
   if those: goes_to(max(those, key=lambda s: (s["by"] == me.who, s["last"]))["id"])
   else: begins()
-def begins(name="", model="", folder=""):
-  """A new session, which is in view as soon as it stands."""
+def begins(name="", model="", folder="", then=None):
+  """A new session, which is in view as soon as it stands, in the folder of the one that he sees."""
   def stands_(got, why):
     if why: me.barred = why; return notice(f"no session begins: {why}", "bad", 60)
     lists([got]); goes_to(got["id"])
-  send("begin", "", then=stands_, folder=folder or me.folder, name=name, model=model)
+    if then: then()
+  send("begin", "", then=stands_, folder=folder or stands.get(view.id, {}).get("folder") or me.folder, name=name, model=model)
 
 def receive(kind, *x):
   """An event of the terminal or of the link."""
@@ -1042,7 +1046,7 @@ def receive(kind, *x):
   if me.acting: me.focused, notices[:] = True, [n for n in notices if n[1] != "bad"]  # his next act ends it
   match [kind, *x]:
     case ["open", about]:
-      me.__dict__.update({k: about[k] for k in ("id", "folder", "width", "height", "cell")}, wide=about["width"], opens=about.get("session") or "", cuts=about.get("cuts", 0), began=me.now, since=me.now)
+      me.__dict__.update({k: about[k] for k in ("id", "folder", "width", "height", "cell")}, wide=about["width"], opens=about.get("session") or "", cuts=about.get("cuts", 0), at=about.get("at") or "", began=me.now, since=me.now)
       if me.cuts: notice("the window computed too long and began again, without the views of the kits. /reload brings them back", "warn", 60)
     case ["linked"]: links()
     case ["lost", why]: me.since = me.now if me.linked else me.since; me.linked, me.why = False, why

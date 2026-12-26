@@ -101,7 +101,7 @@ press("writes", tip="click to write it")(lambda said: change(*(picked() or (draf
 
 # The names behind / and @ and $, and the words of a command.
 
-OLDER = dict(new="clear", reset="clear", abort="stop", cancel="stop", halt="stop", hold="pause", models="model", thinking="effort", resume_session="sessions", history="sessions", settings="config", refresh="reload", restart="reload", keys="help", hotkeys="help",
+OLDER = dict(new="clear", reset="clear", abort="stop", cancel="stop", halt="stop", hold="pause", models="model", thinking="effort", resume_session="sessions", settings="config", refresh="reload", restart="reload", keys="help", hotkeys="help",
   exit="quit", install="kits", publish="kits", plugins="kits", mcp="kits", task="tasks", wishes="tasks", cost="usage", spending="usage", graph="agents", unsay="rewind", undo="rewind", diff="changes", members="invite", tailnet="remote", claude_login="login", codex_login="login", search="find", tokens="context")
 def all_commands():
   """Each command: those of the window, then those that kits bring to the session."""
@@ -401,7 +401,7 @@ def typed(below):
   colors = {"code": [*([len(one_), look_] for one_, look_ in python(shown_[:20000])), [0, ""]]} if draft.python else {}
   mark = {"from": at[draft.start]} if picked() else {}
   way = lambda name, on_: (f"  {name}  ", "bold mark" if on_ else "dim", name.lower())
-  under = text(way("Prompt", not draft.python), way("Python", draft.python), (f" {keyed('ctrl+y')}   ", "faint", "key ctrl+y"), (s.get("model") or "no model", "dim" if s.get("model") else "warn", "view model"), *(show("model") or []), *(show("filled") or [] if me.width == me.wide else []), right=quiet(), cut=True)
+  under = text(way("Prompt", not draft.python), way("Python", draft.python), (f" {keyed('ctrl+y')}   ", "faint", "key ctrl+y"), *show("place"), (s.get("model") or "no model", "dim" if s.get("model") else "warn", "view model"), *(show("model") or []), *(show("filled") or [] if me.width == me.wide else []), right=quiet(), cut=True)
   return column(show("list"), plate(column(edit(shown_, at[min(draft.caret, len(at) - 1)], hint=hint, rest=first + f" …+{more_.count(chr(10)) + 1}" * bool(more_), most=max(3, me.height // 3), inks=inks_, **colors, **mark), *["", under] * (me.height >= 16)), "fill", edge="bar", style="line" if not me.focused else "keyword" if draft.python else "warn" if asked_here() else "accent"))
 def quiet():
   """What he can bring back, at the end of the row under the input."""

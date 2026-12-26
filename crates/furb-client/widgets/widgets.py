@@ -57,8 +57,9 @@ def top(below):
   folder, _, last = homed(str(view.talk.state.get("cwd") or me.folder)).rstrip("/").rpartition("/")
   why = [("a newer furb is here  ", "dim"), ("take it", "accent", "newer")] if me.newer else []
   if not me.linked or view.id and not view.talk.come: why = [*shine("loading the session" if me.linked else me.why or "starting", "warn"), (f" {seconds(me.now - (me.since or me.began))}", "dim")]
+  if not why and not breadth(): why = [(*one_, "view sessions") for one_ in counted([s for s, _ in near() if s["id"] != view.id])]  # with no side beside the talk
   back = [(*icon("back"), "back")] * bool(view.was)
-  return text(("furb  ", "bold accent"), *back, (view.talk.name + "  " * bool(view.talk.name), "bold", "view sessions"), (folder + "/" * bool(folder), "faint", "folder"), (last or "/", "faint", "folder"), right=why, cut=True)
+  return text(("furb  ", "bold accent"), *back, (f"{me.at}  " * bool(me.at), "warn"), (view.talk.name + "  " * bool(view.talk.name), "bold", "view sessions"), (folder + "/" * bool(folder), "faint", "folder"), (last or "/", "faint", "folder"), right=why, cut=True)
 press("back", tip="click to go back")(lambda _: goes_back())
 press("orders", tip="click to do it")(lambda line: order(line))
 press("newer", tip="click to take the newer furb. What runs goes on")(lambda _: send("restart", ""))
