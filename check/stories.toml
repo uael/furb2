@@ -2415,7 +2415,6 @@ see It is calm'''
 asks-itself = '''core count 9 | When what an agent began runs for 15 minutes without it, it asks itself whether that is right
 $ PYTHONPATH=check uv run -q --no-project -p 3.14 --with python-minifier python -B kits/agents/check.py
 see holds A command that runs long is told once'''
-issues = '''git real 9 | Issues that he wrote or approved come by themselves, an agent takes each, and its answer stands under it'''
 decided = '''choose window 1 | /decisions has what was decided without him with its ways and weights, and one press takes one back
 model a, b = await asyncio.gather(choose("With a percent discount too, when is it taken off?", {"after the discount": [90, "It is fair"], "before the discount": [20, "It is much"]}), choose("Which color?", {"red": [90, "It is bold"], "blue": [20, "It is calm"]}))\nsay("so " + b)
 open 120x40
