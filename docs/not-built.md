@@ -75,7 +75,7 @@ Bring it back once a full machine holds up the work of its person.
 | `full_pace("bash12")` of its agent lets one go first for which a person waits, by a file `ahead` in the folder of its job | 82. The guard finds it out (0): nothing tells it |
 | What is left behind ends when it has no parent and its folder below that of the sessions is gone, at two looks a minute apart | 86. By its age or name (20): a server that a person wants is old too |
 
-## tailnet: a node of its own
+## remote: a node of its own
 
 The way in was a program in Go on `tsnet`, and an app drew the window. A page in the browser needs neither.
 
