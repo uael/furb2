@@ -1,0 +1,5 @@
+walks_all-1: holds (28.0 s, 55 of processor)
+taught: holds (20.4 s, 32 of processor)
+laws-2: holds (52.6 s, 34 of processor)
+drives-4: holds (13.2 s, 1 of processor)
+taken: holds (185.4 s, 139 of processor)
