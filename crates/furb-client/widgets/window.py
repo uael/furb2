@@ -835,6 +835,7 @@ def given(do_, every=10, **words_):
   had = seen.setdefault(json.dumps([do_, view.id, words_]), {"at": -99, "got": None, "way": False, "why": ""})
   def takes(got, why): had.update(got=got if got is not None else had["got"], why=why, way=False, came=True); me.seq += 1
   if me.linked and not had["way"] and me.now - had["at"] > (2 if me.did > had["at"] else every): had.update(at=me.now, way=True); send(do_, then=takes, **words_)
+  if not had["way"] and every < 3600: again(had["at"] + every - me.now)  # what shows it may have no other reason to be drawn
   return had["got"]
 def look(kit, name, *words_, every=10):
   """What a function in look.py of a kit gives, as given() does it."""
@@ -909,6 +910,8 @@ def page():
     rows.append(one_)
   return rows
 def key_of(one_): return one_[0].key if isinstance(one_, list) else one_.key
+@still
+def page_keys(): return [key_of(one_) for one_ in page()]
 
 # What a person writes behind a slash.
 

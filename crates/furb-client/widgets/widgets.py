@@ -103,22 +103,23 @@ def drawn_row(one):
 @draws("room")
 def room(below):
   """The rows from where he reads upwards, one and a half screens of them. The painter keeps the row that he reads in its place."""
-  rows, t = [*page()], view.talk
+  rows, keys, t = [*page()], [*page_keys()], view.talk
   last = next((n for n in range(len(rows), 0, -1) if isinstance(rows[n - 1], list) or rows[n - 1].place < 1 << 60), 0)
-  rows[last:last] = unsent()  # above what runs, as it will stand once the log has it
+  rows[last:last] = new = unsent()  # above what runs, as it will stand once the log has it
+  keys[last:last] = map(key_of, new)
   if not rows: return middle(show("welcome") if t.come else text(*shine("Loading the session", "dim")) if me.now - me.began >= 1 else again(1) or "")
-  at = next((n for n in reversed(range(len(rows))) if key_of(rows[n]) == place.key), -1) if place.key else -1
+  at = keys.index(place.key) if place.key in keys else -1
   if at < 0: at, place.skip = len(rows) - 1, 0
   skip, hold = place.skip, sight.hold
-  if sight.to and sight.hit: at = next((n for n, one_ in enumerate(rows) if key_of(one_) == sight.hit[0]), at)
+  if sight.to and sight.hit: at = keys.index(sight.hit[0]) if sight.hit[0] in keys else at
   if hold or sight.to:  # what he opens or seeks can need the rows below it too, and only the painter knows how many
-    while at < len(rows) - 1 and skip < 2 * me.height: at += 1; skip += me.laid.get(key_of(rows[at]), 1)
-  sight.last, sight.ends = key_of(rows[at]), at == len(rows) - 1
-  tall = [me.laid.get(key_of(one_), 4) for one_ in rows]
+    while at < len(rows) - 1 and skip < 2 * me.height: at += 1; skip += me.laid.get(keys[at], 1)
+  sight.last, sight.ends = keys[at], at == len(rows) - 1
+  tall = [*map(me.laid.get, keys, itertools.repeat(4))]
   below_, all_ = sum(tall[at + 1:]) + skip, sum(tall)
   made, left = [], me.height * 3 // 2 + skip
   while at >= 0 and left > 0:
-    if node := drawn_row(rows[at]): made.append([key_of(rows[at]), node]); left -= me.laid.get(key_of(rows[at]), 1)
+    if node := drawn_row(rows[at]): made.append([keys[at], node]); left -= me.laid.get(keys[at], 1)
     at -= 1
   if at < 0 and t.first and not t.whole: older(); made.append(["older", text(*shine("loading more", "dim"), lead="  ")])
   if len(sight.drawn) > 400: sight.drawn.clear()
@@ -133,17 +134,17 @@ def _(*_):
 
 def scroll(rows):
   """Move by so many rows, up when it is above zero."""
-  those = page()
-  if not those: return
-  at, skip = next((n for n, one in enumerate(those) if key_of(one) == place.key), len(those) - 1), place.skip + rows
-  tall = lambda n: me.laid.get(key_of(those[n]), 4)
+  keys = page_keys()
+  if not keys: return
+  at, skip = keys.index(place.key) if place.key in keys else len(keys) - 1, place.skip + rows
+  tall = lambda n: me.laid.get(keys[n], 4)
   while at and skip >= tall(at): skip -= tall(at); at -= 1
   above_ = 0
   for n in range(at, -1, -1):
     if (above_ := above_ + tall(n)) - skip >= me.room: break
   else: skip = above_ - me.room  # the first row that is here is the end of the way up
-  while skip < 0 and at < len(those) - 1: at += 1; skip += tall(at)
-  place.key, place.skip = ("", 0) if at == len(those) - 1 and skip <= 0 else (key_of(those[at]), max(skip, 0))
+  while skip < 0 and at < len(keys) - 1: at += 1; skip += tall(at)
+  place.key, place.skip = ("", 0) if at == len(keys) - 1 and skip <= 0 else (keys[at], max(skip, 0))
 key("wheelup")(lambda: scroll(3))
 key("wheeldown")(lambda: scroll(-3))
 key("pageup")(lambda: scroll(me.room - 2))
@@ -170,6 +171,8 @@ BEHIND = re.compile(r'<pasted lines="(\d+)">\n|!\[([^\]\n]+)\]\(((?:[^()\n]|\([^
 IMAGE = re.compile(r"\.(png|jpe?g|gif|webp|bmp|tiff?|heic)$", re.I)
 NAMED = re.compile(r"(?<![\w@$/.~-])(?:@\"[^\"\n]+\"|@[\w.~/-]*[\w/]|\$[a-z][\w:-]{2,})(?![\w/-])")
 SIGN = 0xE000  # the first of the signs that stand for one thing each in a text: a paste, a picture or a file
+
+STANDS = re.compile(f"[{chr(SIGN)}-{chr(SIGN + 999)}]|{NAMED.pattern}")
 
 def titled(what):
   """What a pasted text is, in a few words."""
@@ -205,7 +208,7 @@ def dressed(node, things, key_):
     made_ = []
     for one_ in inside:
       made_.append(dressed(one_, things, key_))
-      for piece in one_[2] if one_[0] == "t" else ():
+      for piece in one_[2] if things and one_[0] == "t" else ():
         for n in [ord(sign) - SIGN for sign in piece[0] if SIGN <= ord(sign) < SIGN + len(things)]:
           if folds.get(f"pasted {n} {key_}"): made_.append(aired(text(things[n][1], role="code"), "quiet", edge="none", pad=2))
     return [kind, how, made_, *more]
@@ -214,7 +217,7 @@ def dressed(node, things, key_):
   made_ = []
   for said, look_, *on_ in inside:
     at = 0
-    for m in re.finditer(f"[{chr(SIGN)}-{chr(SIGN + 999)}]|{NAMED.pattern}", said) if not on_ else ():
+    for m in STANDS.finditer(said) if not on_ else ():
       n = ord(m[0][0]) - SIGN
       if 0 <= n < len(things): word_ = [label(*things[n]), f"chip-{things[n][0]}", f"pasted {n} {key_}" if things[n][0] == "paste" else f"file {things[n][1]}"]
       elif "/" in m[0] or "." in m[0] or m[0][0] == "$": word_ = [m[0], "chip-file" if m[0][0] == "@" else "chip-skill", f"file {m[0][1:].strip(chr(34))}"]

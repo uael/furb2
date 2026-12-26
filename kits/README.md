@@ -87,7 +87,7 @@ The docstring of the module, and the head and the docstring of each def and clas
 | `COMMANDS = {"watch": "Run a command .."}` | these defs are commands of people too, with the words that they read. `/watch ls` runs `watch("ls")` as a program of that person, and he sees its value or what it prints. It can be an `async def` |
 | `FIRST = ["watched()"]` | programs that run whenever the agent begins, before a model is asked: at its birth and after each compact. What they show stands in its past from there on, so show what is so now, and nothing when there is nothing |
 | `BEFORE` | a def with no argument. The text that it gives stands in the question by which the kit compact lets the agent choose what stays. `""` asks nothing |
-| a def with a name of `engine.py`, as `write` | takes its place for programs. `import furb` and `furb.write(..)` is the first one, and `raise Refused(why)` forbids |
+| a def with a name of `engine.py`, as `write` | takes its place for programs. `return below["write"](path, text)` goes on to the one before it, of another kit or of the engine, and `raise Refused(why)` forbids. A name of another kit is refused |
 
 The words of a person fill the arguments in their order, and the last one takes all that is left: `/remind 20 Call Ann` is `remind(20, 'Call Ann')`. A number is a number unless the argument says `str`, yes and no are True and False, and `every=5` at the end goes by its name.
 
@@ -240,6 +240,7 @@ A function that raises shows as one line with its place in your file, and what s
 | `work, wide` | rows of the side below the sessions, for what goes on, as a list of tasks. With nothing to tell give `below()` |
 | `session, s, wide` | the pieces behind the name of a session in each list |
 | `context, wide` | rows in `/context` under the bar |
+| `model` | the pieces behind the name of the model under his input: `[*below(), ("  plan", "accent", "plan")]` |
 | `question, q, n` | the card of a question that waits. What your agent gave as `form` is in `q.form` |
 | `call search, b` | all that a call of your kind `search` gave, once he opens it |
 | `fence chart, text, wide` | a fence of that name in any Markdown |

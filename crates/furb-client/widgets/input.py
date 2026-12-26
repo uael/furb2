@@ -387,6 +387,7 @@ class Input(View):
 for name_ in REACHES: key(f"shift+{name_}")(functools.partial(lambda n: one("Input").type(f"shift+{n}", ""), name_))
 on("edited")(lambda said: fills(said))
 
+draws("model")(lambda below: [])  # what a kit says behind the name of the model
 @draws("input")
 def typed(below):
   """What this person types, on the plate that his message will have, and under it where it goes."""
@@ -399,7 +400,7 @@ def typed(below):
   colors = {"code": [*([len(one_), look_] for one_, look_ in python(shown_[:20000])), [0, ""]]} if draft.python else {}
   mark = {"from": at[draft.start]} if picked() else {}
   way = lambda name, on_: (f"  {name}  ", "bold mark" if on_ else "dim", name.lower())
-  under = text(way("Prompt", not draft.python), way("Python", draft.python), (f" {keyed('ctrl+y')}   ", "faint", "key ctrl+y"), (s.get("model") or "no model", "dim" if s.get("model") else "warn", "view model"), *(show("filled") or [] if me.width == me.wide else []), right=quiet(), cut=True)
+  under = text(way("Prompt", not draft.python), way("Python", draft.python), (f" {keyed('ctrl+y')}   ", "faint", "key ctrl+y"), (s.get("model") or "no model", "dim" if s.get("model") else "warn", "view model"), *(show("model") or []), *(show("filled") or [] if me.width == me.wide else []), right=quiet(), cut=True)
   return column(show("list"), plate(column(edit(shown_, at[min(draft.caret, len(at) - 1)], hint=hint, rest=first + f" …+{more_.count(chr(10)) + 1}" * bool(more_), most=max(3, me.height // 3), inks=inks_, **colors, **mark), *["", under] * (me.height >= 16)), "fill", edge="bar", style="line" if not me.focused else "keyword" if draft.python else "warn" if asked_here() else "accent"))
 def quiet():
   """What he can bring back, at the end of the row under the input."""
@@ -522,7 +523,7 @@ def find_(words_=""):
 @command
 def clear():
   """Begin anew: the agent forgets what stands here, and you can still read it."""
-  run("history.clear(); forget()")
+  run("history[:] = [t for t in history if t[0] in asks]; forget()")
 @command
 def stop(name: "run" = ""):
   """Stop all that runs here, or one of it."""

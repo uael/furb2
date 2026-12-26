@@ -43,7 +43,7 @@ def doing(s):
   if s["does"] == "waits": return next((worded(a, 60) for a in running(talks.get(s["id"])) if shown(a)), "") if s["id"] in talks else short(s.get("why", ""), 60)
   return short(unmarked(s.get("question") or ""), 60) if s["does"] == "asks" else s["does"] if s["does"] in ("paused", "ended") else short(s.get("why", ""), 60) if s["does"] == "halted" else ""
 QUIET = 1200  # seconds with no row, from which on what works has a mark
-def since(s): return f"quiet {seconds(me.now - s['last'])}" if s["does"] in ("works", "waits") and me.now - s.get("last", me.now) > QUIET else "" if not s.get("since") else seconds(int(me.now - s["since"])) if s["does"] in ("works", "waits", "asks") and me.now - s["since"] < 86400 else clock(s.get("last") or s["since"])
+def since(s): return f"quiet {seconds(me.now - s['last'])}" if s["does"] in ("works", "waits") and me.now - s.get("last", me.now) > setting("quiet", QUIET) else "" if not s.get("since") else seconds(int(me.now - s["since"])) if s["does"] in ("works", "waits", "asks") and me.now - s["since"] < 86400 else clock(s.get("last") or s["since"])
 @draws("session")
 def _(below, s, wide, deep=0):
   """One row of the list of sessions: how it stands, its name, what it does and since when."""
@@ -206,8 +206,8 @@ was_full = types.SimpleNamespace(at=None)
 def filling():
   """What the model read last, as [its place, its name, its kind, its tokens, its first words], and how much each kind has. What the parts leave of the whole is what stands before them: the engine and the instructions."""
   now_ = view.id, view.talk.state.get("used"), view.talk.state.get("read")
-  parts = [[n, p["name"], kind_of(p["name"]), p["size"] / 4, p.get("head", "")] for n, p in enumerate(given("context", 60 if now_ == was_full.at else 0 if keys.on == "Context" else 9) or [])]
-  if keys.on == "Context": was_full.at = now_
+  parts = [[n, p["name"], kind_of(p["name"]), p["size"] / 4, p.get("head", "")] for n, p in enumerate(given("context", 1 << 30 if now_ == was_full.at else 0) or [])]
+  if me.linked: was_full.at = now_
   used, told_ = view.talk.state.get("used", 0), sum(p[3] for p in parts)
   if used and told_ > used: parts = [[*p[:3], p[3] * used / told_, p[4]] for p in parts]
   all_ = dict.fromkeys(KINDS, 0)

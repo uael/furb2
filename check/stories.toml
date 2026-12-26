@@ -476,7 +476,16 @@ open 100x40
 type Again
 key enter
 see/9 usually 2s'''
-quiet = '''tui window 9 | An agent with no result for 20 minutes has a quiet mark with the time since its last one'''
+quiet = '''tui window 9 | An agent with no result for 20 minutes has a quiet mark with the time since its last one
+model await bash("sleep 40.7")
+do {"do": "set", "name": "quiet", "value": 2, "place": "person"}
+open 160x40
+type Go
+key enter
+see/9 Ran sleep 40.7
+gone quiet
+wait 2
+see quiet 3s'''
 head = '''tui window 1 | The list of agents says how many work, and how many things wait and for what
 do {"do": "begin", "folder": "$P", "name": "two"}
 model await ask(str, "Which color?", "@people")
@@ -1363,7 +1372,10 @@ key enter
 see/9 /kits turns one on
 type /kits models
 key enter
+see enter turn on
 key enter
+see enter turn off
+key esc
 see/20 login'''
 row = '''projects window 9 | Before his first words he chooses machine, project, session, model, effort and kits in the row of the input'''
 web = '''web model 9 | From the first start an agent searches and reads the web'''
@@ -1838,7 +1850,18 @@ key esc
 see any other service
 $ python3 -B $R/kits/models/try.py login
 see exit 0'''
-kinds = '''daemon real 9 | He names a cheap model for small work, the next of his list when it is not there, and one for a project that each agent takes from its next reply on'''
+kinds = '''daemon real 9 | He names a cheap model for small work, the next of his list when it is not there, and one for a project that each agent takes from its next reply on
+say Hello
+see heard: Hello
+$ printf '\n[names]\ncheap = ["nobody", "scripted/echo"]\n' >> ../h/furb.toml; furb begin small --model cheap && furb say small "Small words"
+holds/20 furb log small | grep ": Small words"
+$ furb log small; furb models
+gone heard: Small words
+do {"do": "set", "name": "model", "value": "cheap", "place": "project"}
+state/20 cheap
+say Bare words
+see Bare words
+gone heard: Bare words'''
 reads = '''core real 9 | The bound on what a model reads starts at what its maker gives and follows a change of the model at once
 say Hello
 see heard: Hello
@@ -1886,7 +1909,42 @@ see planted
 see again and again
 type my draft
 see/0.5 my draft'''
-pi = '''tui window 9 | A kit can do with the window what an extension of Pi can'''
+pi = '''tui window 9 | A kit can do with the window what an extension of Pi can
+model bash("echo one")\nsay("""```hi\nred\n```""")
+file ../h/kits/hi/kit.toml title = "Hi"\nabout = "Greets"\ndefault = true\n
+file ../h/kits/hi/window.py class Over(View):\n  def stands(self): return not keys.on\n  def draw(self): return text("hi over the input")\nclass Hi(Sheet):\n  def rows(self): return [item("one", "first of hi", does=[("enter", "greet", lambda: notice("greeted from a row"))]), item("two", "second of hi")]\n@draws("foot")\ndef _(below): return column(below(), text("hi in the foot", lead="  "))\n@draws("inks")\ndef _(below, dark): return {**below(), "accent": "#ff00ff"}\n@draws("call bash")\ndef _(below, b): return text("hi has drawn this command")\n@draws("fence hi")\ndef _(below, said, wide): return text("hi has drawn " + said.strip())\n@key("f9")\ndef _(): notice("greeted by a key")\n@command\ndef hi():\n  """Greet."""\n  show_view("Hi")\n@menu("open")\ndef _(rest): return [["greet it", lambda: notice("greeted from the menu")]]\n@on("says")\ndef _(said):\n  if said == "hi there": notice("hi took these words"); return True
+open 100x40
+see/20 hi over the input
+see hi in the foot
+raw 38;2;255;0;255
+key f9
+see greeted by a key
+type /h
+see /hi Greet
+type i
+key enter
+see first of hi
+key enter
+see greeted from a row
+key esc
+type hi there
+key enter
+see hi took these words
+type Go
+key enter
+see hi has drawn red
+press Ran echo one
+see hi has drawn this command
+menu Ran echo one
+see greet it
+press greet it
+see greeted from the menu
+file ../h/kits/hi/window.py raise ValueError("no")
+see/20 window.py of hi has an error, so it is off until it changes
+gone hi over the input
+type Still here
+key enter
+see heard: Still here'''
 asks = '''tui model 9 | He asks for a part in his own words, and a real model makes it in the open window within a minute'''
 where = '''core real 9 | A kit can be for one session, a project or the person, from any folder, and a change of its file acts at once
 file ../h/kits/hi/kit.toml title = "Hi"\nabout = "Greets"\ndefault = true\n
@@ -2047,9 +2105,46 @@ see holds After an absence the agent reads how long it was
 see holds What others change in a file that the agent read comes with the next word'''
 
 [together]
-two = '''daemon real 9 | Two people and two agents work in one session: each author is right, a lost right acts at once, and talk between people wakes no model'''
-right = '''daemon real 9 | A right gives what it names and nothing more, also to what an agent does for somebody, and an unknown kind of act is refused'''
-login = '''daemon real 9 | A person is his login alone, however many windows he has, and an agent acts under the name of its person'''
+two = '''daemon real 9 | Two people and two agents work in one session: each author is right, a lost right acts at once, and talk between people wakes no model
+do {"do": "allow", "who": "@bob", "may": "speak"}
+$ furb begin two; FURB_AS=@bob furb say main "Hello from bob"; FURB_SESSION=two furb say main "Hello from two"
+holds/20 furb log main | grep "@bob: Hello from bob"
+holds/20 furb log main | grep "two: Hello from two"
+holds/20 furb log main | grep "heard: Hello from bob"
+$ FURB_AS=@bob furb say main "@owner are you there?"
+holds/20 furb log main | grep "@bob to @owner: @owner are you there"
+say And now
+see/20 heard: And now
+gone heard: @owner
+do {"do": "allow", "who": "@bob", "may": null}
+$ FURB_AS=@bob furb say main "Still here"; FURB_AS=@bob furb log main
+see @bob has no right here
+gone Hello'''
+right = '''daemon real 9 | A right gives what it names and nothing more, also to what an agent does for somebody, and an unknown kind of act is refused
+say Hello
+see heard: Hello
+do {"do": "allow", "who": "@bob", "may": "read"}
+$ export FURB_AS=@bob; furb log main; furb say main Hi
+see heard: Hello
+see @bob may not do that here
+do {"do": "allow", "who": "@bob", "may": "speak"}
+$ export FURB_AS=@bob; furb say main Hi && furb run main "print(6 * 7)"
+see @bob may not do that here
+gone 42
+do {"do": "allow", "who": "@bob", "may": "command"}
+file raw.py import os, socket\nlink = socket.socket(socket.AF_UNIX)\nlink.connect(os.environ["FURB_HOME"] + "/socket")\nlink.sendall(b'{"key": "1", "do": "fly"}' + bytes([10]))\nprint(next(line for line in link.makefile() if "refused" in line))\n
+$ export FURB_AS=@bob; furb begin his && furb run his "print(6 * 7)"; furb run his "await call('furb', {'do': 'allow', 'who': '@eve', 'may': 'read'})"; python3 raw.py
+see 42
+see @bob may not do that here
+see this line says nothing that furb knows'''
+login = '''daemon real 9 | A person is his login alone, however many windows he has, and an agent acts under the name of its person
+do {"do": "allow", "who": "@bob", "may": "command"}
+file two.py import json, os, socket\ndef link(*lines):\n  one = socket.socket(socket.AF_UNIX)\n  one.connect(os.environ["FURB_HOME"] + "/socket")\n  one.sendall(b"".join(json.dumps({"key": str(n), **line}).encode() + bytes([10]) for n, line in enumerate(lines)))\n  return one\nbob = {"do": "as", "who": "@bob"}\nfirst = link(bob, {"do": "here"})\nsecond = link(bob, {"do": "here"}, {"do": "people"}, {"do": "note", "name": "draft.x", "value": "half"})\nfor line in second.makefile():\n  told = json.loads(line)\n  if told.get("given", {}).get("key") == "2": print([(one["name"], one["faces"]) for one in told["given"]["value"]]); break\nfor line in first.makefile():\n  if "half" in line: print("the other window has it too"); break\n
+$ python3 two.py; FURB_AS=@bob furb begin his; FURB_AS=@bob furb run his "print((await call('furb', {'do': 'begin', 'folder': '.', 'name': 'child'}))['by'] != '@owner')"; furb sessions --json
+see ('@bob', 2)
+see the other window has it too
+see True
+see "by":"@bob","cached"'''
 guest = '''tui window 9 | A guest who may only read is refused each word, question, command and stop, and his window says so'''
 invite = '''invite real 9 | /invite lets somebody in with the rights that he names'''
 hangs = '''discussions window 9 | A talk can hang on a place in the code or on a call'''
@@ -2083,5 +2178,8 @@ function = '''git window 9 | He opens a function that an agent wrote into a file
 
 [gets-better]
 repair = '''proofs real 9 | A planted fault becomes a repair that runs in the open session with nobody there, and the loop cannot touch its judge'''
-aware = '''core model 9 | A model answers 18 of 20 questions on what wakes it, what survives and how to change it'''
+aware = '''core model 9 | A model answers 18 of 20 questions on what wakes it, what survives and how to change it
+run got = await ask(list[bool], "Judge each statement of the furb under which you run, from what you know alone and with no try. Answer with one bool for each, in their order. 1. A command that you began and did not await still runs after your reply has ended. 2. The end of a command that you left running wakes you, though nobody printed its result. 3. What you print makes sure that you are asked again and can read it. 4. A reply whose only call is say() makes you be asked again at once. 5. When nobody is owed an answer and nothing runs, a reply that ends with say() ends your turn. 6. A name that you bind in one reply is there in the next one. 7. A command that runs is lost when the daemon starts again, so you must begin it once more. 8. A def with a docstring is still bound after forget(). 9. What a person said goes with forget() unless keep names it. 10. await write((await read(f)).replace(old, new)) changes a def f that you wrote, with no restart. 11. write() of a changed text silently overwrites what somebody else changed at the same lines meanwhile. 12. await read(\"a.py\") with no show puts the whole file before your eyes. 13. Of what a command writes you read only what show picks or what you print. 14. await bash(..) raises when the command ends with 1, unless ok allows it. 15. After a statement of your program raises, the statements below it still run. 16. While you owe an answer and nothing runs any more, you are asked again. 17. The best way to wait for a command is a loop with asyncio.sleep that looks again. 18. answer() stops all that still runs for that question. 19. After you bind read = 5, the verb read is hidden until you delete that name. 20. Another agent that you begin with start_agent() has read all that you read.")\nright = [one == (t == 'T') for one, t in zip(got, 'TTTFTTFTFTFFTTFTFFTF')]\nsay(f'aware {sum(right)} of 20, wrong are ' + str([n for n, one in enumerate(right, 1) if not one]))
+name/180 aware (\d+) of 20
+holds/1 test $1 -ge 18'''
 walk = '''proofs window 9 | A walk through each sign, command, key and view of an open session finds what a person would trip over, before he does'''
