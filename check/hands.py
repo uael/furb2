@@ -477,6 +477,16 @@ def outruns(hand):
   h = hand(); h.gives["paths"] = ["src/notes.md"]; h.deaf = True; h.types("@not"); h.key("enter"); assert not h.did[-1][1].get("text") and "looking for not" in h.page, (h.did, h.page)
   h.deaf = False; h.step(*[["told", one] for kind, line, _ in h.did if kind == "send" for one in h.hears(line)]); assert h.draft.strip() == "@src/notes.md" and not h.said, (h.draft, h.said)
 
+@law((INPUT, "(named_so.rows if low else fit + 1) * unsure()", "0"))
+def held_open(hand):
+  """The list behind @ has its height before the files are there, so what he sees first stays in its row."""
+  h = hand(); h.gives["paths"] = [f"docs/{n}.md" for n in range(20)]
+  one = h.begins("reply"); h.writes(one, "await write('docs/a.md', '1')"); two = h.begins("write", "docs/a.md", "1", by=one, line=1); h.ends(two, lines=1); h.ends(one)
+  row = lambda: (rows := [r.strip() for r in h.page.split("\n")]).index("@") - max(n for n, r in enumerate(rows) if "≡ docs/a.md" in r)
+  h.deaf = True; h.types("@"); was = row(); assert "docs/0.md" not in h.page, h.page
+  h.deaf = False; h.step(*[["told", one] for kind, line, _ in h.did if kind == "send" for one in h.hears(line)]); h.rests()
+  assert row() == was and "docs/0.md" in h.page, (was, h.page)
+
 @law((INPUT, "key_for(name) or (command_of(name)", "(command_of(name)"), (INPUT, 'and not guess and', 'and'), (INPUT, 'return all(one_ in rest_ for one_ in low)', 'return False'))
 def guessed(hand):
   """A command tells its key, and letters that lie apart in its name find it: enter then only writes it, and runs it once he read it."""

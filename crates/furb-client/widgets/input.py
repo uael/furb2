@@ -291,10 +291,12 @@ def listed(below):
     return row(text(" ", w=2), text((sign, look_), *lettered(tailed(name, wide - 2 - len(sign)), low, look_, look_), w=wide - 2, cut=True), text(" ", w=2), text((says(about), "" if on_ else "dim"), grow=True, cut=True), *[text((f"  {key_}", "" if on_ else "faint"), w=len(key_) + 2)] * bool(key_), text(" ", w=2), **o)
   cut_ = lambda w: not sort(w[1]) and len(says(w[1])) > room_ - wide
   all_, seen_ = says(got[at][1]), got[lo:lo + fit]
-  named_so.rows, named_so.at, named_so.seen = len(seen_), me.now, got[:lo + fit]
+  held_ = (named_so.rows if low else fit + 1) * unsure()  # the names that still come move no row
+  rows_now = max(held_, len(seen_) + (len(got) > fit))
+  named_so.rows, named_so.at, named_so.seen = rows_now, me.now, got[:lo + fit]
   under = ["", text((short(all_, 2 * room_ - 16) * cut_(got[at]), ""), lead="  "), *[""] * (len(all_) <= room_ - 2 or not cut_(got[at]))] if 2 * sum(map(cut_, got)) >= len(got) and any(map(cut_, seen_)) else []
   many_ = " ".join([f"{len(got)} {'names' if sort(got[0][1]) else 'found'}"] * bool(low or sort(got[0][1])) + ["  type to find more"] * (not low))
-  return plate(column(*[drawn_(n, *w) for n, w in enumerate(seen_, lo)], *[text((many_, "faint"), lead="  ")] * (len(got) > fit), *under), "fill", pad=1)
+  return plate(column(*[drawn_(n, *w) for n, w in enumerate(seen_, lo)], *[text((many_, "faint"), lead="  ")] * (len(got) > fit), *[""] * (rows_now - len(seen_) - (len(got) > fit)), *under), "fill", pad=1)
 
 # What the agent asks him.
 
