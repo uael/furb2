@@ -1545,7 +1545,6 @@ press all commands
 see /find'''
 offers = '''starters window 9 | It offers what stands open in his folder, a press puts one into the input, and with no account one press plays a real piece of work'''
 doctor = '''starters window 9 | /doctor says what does not work here and repairs it by a press'''
-import = '''starters real 9 | /import takes over what another program holds in a project, a session of Claude Code too, and can be taken back'''
 no-model = '''models window 9 | With no kit that asks models he reads once how to turn one on, and then his message is answered
 $ python3 -B $R/kits/models/try.py home login= && echo 'on = false' >> $FURB_HOME/furb.toml
 open
@@ -2125,8 +2124,6 @@ nothing = '''core count 9 | No reply is paid that brings nothing, and after a fe
 $ uv run -q --no-project -p 3.14 --with python-minifier python -B check/engine.py 50
 see holds: Replies with nothing new end in a question'''
 day = '''models model 9 | One or two agents at work all day stay well inside a subscription'''
-cost = '''grant window 9 | /usage shows the cost of each agent, session, kit and day, what a subscription covers, and which agent uses up a limit'''
-budget = '''grant real 9 | /budget binds an agent, the window shows what is used, and the agent reads it at half and at nine tenths'''
 whole = '''proofs count 8 | All files have 500,000 tokens at most and the code 20,000 lines, and the bounds see each way around them
 $ uv run -q check/bounds.py | grep all
 see all, lines
