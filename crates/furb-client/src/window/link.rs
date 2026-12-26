@@ -14,7 +14,7 @@ const MOST: usize = 1000;
 /// So many bytes of the daemon go into one step, so that a key never waits for all that it has to say.
 const STEP: usize = 1 << 20;
 
-/// Lines go in at the first. The second one ends once all of them are written.
+/// Lines go in at the first. The second one ends once the daemon has read all of them and let go too.
 type Way = (SyncSender<String>, Receiver<()>);
 
 enum Heard {
@@ -146,11 +146,11 @@ impl Link {
     self.beside.clear();
   }
 
-  /// Waits a moment until all that was said is out.
+  /// Waits a moment until the daemon has read all that was said: a window that begins anew asks for the draft by another link, which can be read first.
   pub(super) fn end(&mut self) {
     if let Some((gives, ended)) = self.way.take() {
       drop(gives);
-      let _stuck = ended.recv_timeout(Duration::from_secs(1));
+      let _stuck = ended.recv_timeout(Duration::from_secs(3));
     }
   }
 }
@@ -163,11 +163,8 @@ fn holds(place: &Place, says: &Says) {
     let why = match join(&place.home, &place.program) {
       Err(why) => why.to_string(),
       Ok((mouth, mut ears)) => {
-        let ((gives, takes), (ends, ended)) = (sync_channel(MOST), channel::<()>());
-        thread::spawn(move || {
-          writes(mouth, &takes);
-          drop(ends);
-        });
+        let ((gives, takes), (_ends, ended)) = (sync_channel(MOST), channel::<()>());
+        thread::spawn(move || writes(mouth, &takes));
         if !says.say(Heard::Linked((gives, ended))) {
           return;
         }
@@ -188,8 +185,8 @@ fn holds(place: &Place, says: &Says) {
   }
 }
 
-/// Writes until the window lets go of the link or the daemon is gone, and ends the link then.
+/// Writes until the window lets go of the link or the daemon is gone. The daemon ends the link once it has read the last line.
 fn writes(mut mouth: Mouth, takes: &Receiver<String>) {
   while takes.recv().is_ok_and(|line| mouth.text(&line).is_ok()) {}
-  mouth.end();
+  drop(mouth.rests());
 }
