@@ -185,6 +185,20 @@ def _(*_):
   sight.hold, sight.to = "", False
   place.key, place.skip = ("", 0) if sight.ends and not me.skip else (sight.last, me.skip)
 
+lets = types.SimpleNamespace(at=0.0, every=10, most=3000, sessions=3)  # after how many seconds it looks again, how many things of a session stand here, and how many sessions where he was
+@on("rows", "sessions")
+def lets_go_of(*_):
+  """Let go of what is out of sight long before the memory of this window is full, since it stands open for weeks, beside a hundred agents. What he goes back to comes again from the daemon."""
+  if me.now - lets.at < lets.every: return
+  lets.at = me.now
+  near_ = {view.id, *(one_.id for those in (view.was, view.ahead) for one_ in those[-lets.sessions:])}
+  for t in [*talks.values()]:
+    if t.id not in near_ and t.come and t.state.get("does") != "asks" and not any(q["to"] in ("@people", me.who) for q in t.state.get("asks", ())): leaves(t.id)
+    elif (t.id != view.id or not place.key and sight.seek is None) and (gone := t.lets_go(lets.most)):
+      for key_ in gone if t.id == view.id else (): me.laid.pop(key_, None)
+      sight.drawn.clear()
+  for key_ in sorted((key_ for key_, had in seen.items() if not had["way"]), key=lambda key_: seen[key_].get("used", 0))[:-200]: del seen[key_]
+
 def scroll(rows):
   """Move by so many rows, up when it is above zero."""
   keys = page_keys()

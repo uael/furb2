@@ -577,6 +577,44 @@ def at_once(hand):
   row = h.makes("call", name="say#", kind="say", by="", line=None, words=["", "", "\n".join(f"- row {n} of it" for n in range(90))])
   h.tells(last=len(h.rows["main"]) - n); h.step(); assert f'"first": "{row}"' in json.dumps(h.tree), json.dumps(h.tree)[:3000]
 
+@law((PARTS, "leaves(t.id)", "0"), (PARTS, "[:-200]: del", "[:0]: del"), (WINDOW, "if len(self.log) + sum(bool(a.by) for a in self.acts.values()) <= most: return []", "return []"), (WINDOW, "self.here.difference_update(a.rows)", "None"), (WINDOW, 'case "rows" if x["in"] not in left', 'case "rows"'), (WINDOW, "size > most and", "0 and"), (WINDOW, "if len(a.acts) > most // 4 and not rests(a)]", "if 0]"))
+def lets(hand):
+  """Beside many agents and after many rows it holds what is near to where he looks, and all else comes again as he goes to it."""
+  h = hand(); own = h.own; own["lets"].most = 80; many_ = [f"kid{n}" for n in range(9)]
+  def works(n, to="main"): one = h.begins("reply", to=to); h.writes(one, f"x = {n}", to=to); two = h.begins("bash", f"make {n}", by=one, line=1, to=to); h.ends(two, value=f"built {n}", to=to); h.ends(one, to=to); h.says(f"Step {n} holds", to=to)
+  for name in many_:
+    h.stands(name, by="main"); works(0, name); h.asks(f"What of {name}?", to=name); h.knows(); h.rests()
+  assert len(own["talks"]) == 10, [*own["talks"]]
+  for name in many_: h.sessions[name] = h.sessions[name] | {"asks": [], "does": "rests"}; h.step(["told", {"state": h.sessions[name]}])
+  h.knows(); h.rests(12); h.knows(); assert [*own["talks"]] == ["main"], [*own["talks"]]
+  h.step(["told", {"rows": {"in": "kid3", "rows": h.rows["kid3"]}}]); assert [*own["talks"]] == ["main"], [*own["talks"]]
+  for n in range(60): works(n)
+  h.rests(12); h.says("Now"); t = own["view"].talk; assert len(t.log) <= 60 and "Step 59 holds" in h.page and "Step 2 holds" not in h.page, (len(t.log), h.page)
+  one = h.begins("reply"); h.writes(one, "while True: await bash('make')")
+  for n in range(90): h.ends(h.begins("bash", "make", by=one, line=1), value="built")
+  h.rests(12); h.says("Still"); assert len(t.acts) < 80 and h.own["running"](), len(t.acts)
+  h.ends(one)
+  for n in range(300): own["given"]("whole", 1e9, row=n)
+  h.rests(12); h.says("Then"); assert len(own["seen"]) < 230, len(own["seen"])
+  own["pages"]({"in": "main", "rows": h.rows["main"], "first": True}); acts = [a for a in t.acts.values() if a.kind == "bash"]
+  assert [a.value for a in sorted(acts, key=lambda a: a.row)] [:60] == [f"built {n}" for n in range(60)] and len(acts) == 150 and len(t.log) == len({one.key for one in t.log}) == 124, (len(acts), len(t.log))
+  for n in range(300): own["python"](f"x = {n}  # " + "word " * 300)
+  assert len(own["python"].had) < 160, len(own["python"].had)
+@law((WINDOW, "itertools.pairwise(t.log[max(t.ordered - 1, 0):])", "()"), (WINDOW, "itertools.pairwise(t.log[max(t.ordered - 1, 0):])", "[(t.log[-1], t.log[0])]"))
+def many_rows(hand):
+  """However many rows come at once, each is taken in without a look at all others, and an older page goes above them."""
+  h = hand(); h.says("Go", who="@ada"); old = h.rows["main"][-1:]
+  for n in range(300): h.makes("call", name="say#", kind="say", by="", line=None, words=["", "", f"Step {n}"])
+  asked, was, Said = [], h.own["Said"], h.own["Said"]
+  class Counts(Said):
+    @property
+    def row(self): asked.append(1); return self.at_
+    @row.setter
+    def row(self, n): self.at_ = n
+  h.own["Said"] = Counts; new = h.rows["main"][-300:]
+  h.step(*[["told", {"rows": {"in": "main", "rows": [row]}}] for row in new[150:]]); few = len(asked); assert few < 5000, few
+  h.step(["told", {"rows": {"in": "main", "rows": new[:150]}}]); t = h.own["view"].talk; assert [s.row for s in t.log] == sorted(s.row for s in t.log), h.page
+
 # What stands over it.
 
 @law((INPUT, "if slash and (why := refuses(said)):", "if 0:"), (INPUT, "difflib.get_close_matches(low, [w[0] for w in those], 2)", "()"), (INPUT, 'f". Did you mean', 'f"'), (INPUT, 'if said == slash[0] and command_of(slash[1]): fills(f"{said} ")', "pass"), (INPUT, "if names_ and said_ not in", "if 0 and said_ not in"))

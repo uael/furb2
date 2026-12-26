@@ -19,6 +19,22 @@ me = types.SimpleNamespace(heard=0.0, who="", at="", may="command", people=[], b
 out, made, doors, notices = [], [], {}, []
 loading, files = "furb", {"furb"}  # whose code is read now, and the names of the code that a fault can name
 
+def keeping(most):
+  """As functools.lru_cache, for what is made of a text. That takes some hundred times its room, so the bound is on the letters."""
+  def wraps(f):
+    had, size = {}, 0
+    @functools.wraps(f)
+    def kept_of(said, *x, **o):
+      nonlocal size
+      key_ = (said, *x, *o.items())
+      if key_ in had: had[key_] = got = had.pop(key_); return got
+      had[key_] = got = f(said, *x, **o); size += len(said)
+      while size > most and len(had) > 1: size -= len(next(iter(had))[0]); del had[next(iter(had))]
+      return got
+    kept_of.had = had
+    return kept_of
+  return wraps
+
 # What a widget is made of. Rust lays it out, and it alone knows how wide a text is.
 
 @functools.lru_cache(9)
@@ -216,7 +232,7 @@ def inline(line, base="", on=None):  # what stands in bold, leaning and struck w
       made.append([homed(said), ink, on or (f"link {said}" if how == "bare" else f"file {said}" if file else f"clip {said}" if name else None)])
   return [p if p[-1] else p[:2] for p in [*made, [homed(line[at:]), base, on]] if p[0]]
 PYTHON = re.compile(r"(#[^\n]*)|([rbf]{0,2}(?:'''[\s\S]*?(?:'''|$)|\"\"\"[\s\S]*?(?:\"\"\"|$)|'(?:\\.|[^'\\\n])*'?|\"(?:\\.|[^\"\\\n])*\"?))|\b(and|as|assert|async|await|break|case|class|continue|def|del|elif|else|except|finally|for|from|if|import|in|is|lambda|match|not|or|pass|raise|return|try|while|with|yield|None|True|False)\b|\b(\d[\w.]*)|(\w+)(?=\()")
-@functools.lru_cache(4000)
+@keeping(200_000)
 def python(code):
   """The pieces of a program, each in its color."""
   made, at = [], 0
@@ -249,7 +265,7 @@ def grammar(lang):
   heads = r"^#{1,6}[ \t][^\n]*" if lang == "markdown" else r"^[ \t]*\[[^\n\]]*\]+(?=[ \t]*(?:#|$))" if lang == "toml" else rf"\b(?:{'|'.join(words_.split())})\b" if words_ else r"(?!)"
   number, call = (r"(?!)", r"(?!)") if lang == "markdown" else (r"\b\d[\w.]*", r"[\w.-]+(?=:(?:\s|$))" if lang == "yaml" else r"\w+(?=\()" + r"|\w+!(?=[(\[{ ])" * (lang == "rust"))
   return re.compile(rf"(?P<faint>{comment})|(?P<string>{string})|(?P<plain>{other or '(?!)'})|(?P<keyword>{heads})|(?P<number>{number})|(?P<call>{call})", re.M)
-@functools.lru_cache(4000)
+@keeping(200_000)
 def code(said, lang=""):
   """The pieces of a text in the colors of its language, by the ending of a file or the word of a fence. Give it all lines at once."""
   lang = LANGUAGES.get(lang.lower())
@@ -315,7 +331,7 @@ def by_line(said):  # of a text that was colored as one, since a line inside of 
     first, *rest = part_.split("\n")
     made[-1].append([first, *look_]); made += [[[one, *look_]] for one in rest]
   return [[p for p in line if p[0]] for line in made]
-@functools.lru_cache(400)
+@keeping(200_000)
 def fenced(said, name, first=1, wide=0):  # a line that is too long goes on below its own indent, and the name stands where the first line leaves room
   made, rows = [], by_line(code(said, name or "py")); high = len(rows) > 1 and name.lower() in LANGUAGES and len(str(first + len(rows) - 1))
   for n, line in enumerate(rows, first):
@@ -353,7 +369,7 @@ def quoted(head, hue, body, wide=0, deep=0):  # a note has a head and its hue. E
   return ["b", {"before": [["▎ ", (hue or ("dim" if head else "faint")) + " aside"]]}, inside]
 REFERS = re.compile(r"^ {0,3}\[([^\]^\n]+)\]:[ \t]+<?(\S+?)>?(?:[ \t]+[\"'(].*)?(?:\n|\Z)", re.M)
 LINKS = re.compile(r"(^[ >]*(```+|~~~+)[\s\S]*?(?:^[ >]*\2|\Z)|`[^`\n]+`)|(?:^ {0,3}\[[^\]^\n]+\]:[ \t]+\S+(?:[ \t]+[\"'(].*)?(?:\n|\Z))+\n*|\[([^\[\]\n]+)\](?:\[([^\[\]\n]*)\])?(?![\[(:])", re.M)  # code stays as it is
-@functools.lru_cache(400)  # each frame shows each text again, and nearly all of them stand as they stood
+@keeping(200_000)  # each frame shows each text again, and nearly all of them stand as they stood
 def marked(said, base=""):
   if refs := dict(REFERS.findall(said)):  # a link whose address stands in a line of its own
     said = LINKS.sub(lambda m: m[0] if m[1] else "\n" * (m.string[max(m.start() - 2, 0):m.start()] not in ("", "\n\n")) if not m[3] else f"[{m[3]}]({refs[m[4] or m[3]]})" if (m[4] or m[3]) in refs else m[0], said)
@@ -838,6 +854,7 @@ class Act:
   known = lines = gone = cause = last = cut = upto = 0  # known: so many letters of its code stand in rows. upto: so many bytes of its output are here. last: the row of its end. cut: what is left out of its words, as left is of its value
   def __init__(self, talk, name, kind, by, line, words, at, row):
     self.talk, self.name, self.kind, self.by, self.line, self.words, self.at, self.row, self.key, self.acts, self.parts, self.runs = talk, name, kind, by, line or 0, words, at, row, name, [], [], {}
+    self.rows = [row]  # each row of the past that tells of it
   @property
   def stood(self):
     """How long it stood still, since somebody paused it."""
@@ -862,7 +879,7 @@ class Talk:
   """One session as this window follows it: how it stands, and the rows of its past that are here."""
   def __init__(self, id):
     self.id, self.state, self.log, self.acts, self.loose, self.here, self.away, self.open = id, stands.get(id, {}), [], {}, collections.defaultdict(list), set(), [], set()
-    self.first = self.last = 0
+    self.first = self.last = self.ordered = 0  # ordered: so many things of its log stand in their order
     self.whole = self.asking = self.come = False
     self.orders, self.holds = [], {}  # commands from before it knew any, and by its name each pause and resume of what runs
   @property
@@ -920,6 +937,7 @@ class Talk:
     for one_ in self.loose.pop(a.name, ()): self.goes(a, one_)
   def goes(self, a, r):
     """What came of a program or a call."""
+    a.rows.append(r["row"])
     match r["did"]:
       case "wrote":
         at, more, left = a.known, r["text"] or "", r.get("left", 0)
@@ -941,6 +959,22 @@ class Talk:
         if a.kind in ("reply", "run"): a.wrote = r["at"]
         else: a.end = r["at"]
         if a.kind in ("bash", "write", "look"): me.did = me.now
+  def lets_go(self, most):
+    """Once more than so many things are here, let go of the older half, for their keys. They come again as he goes up to them. What runs, or ended since, stays whole."""
+    if len(self.log) + sum(bool(a.by) for a in self.acts.values()) <= most: return []
+    at, gone = int(sorted([one_.row for one_ in self.log] + [a.row for a in self.acts.values() if a.by])[-most // 2]), []
+    rests = lambda a: a.end is not None and max(a.rows) < at and all(map(rests, a.acts))
+    def goes(a): gone.append(a); [*map(goes, a.acts)]
+    for a in [a for a in self.acts.values() if a.by not in self.acts and rests(a)]: goes(a)
+    for a in [a for a in self.acts.values() if len(a.acts) > most // 4 and not rests(a)]:  # a loop that runs for days
+      old = [b for b in a.acts[:-(most // 4)] if rests(b)]
+      a.acts = [b for b in a.acts if b not in old]; [*map(goes, old)]
+    for a in gone: self.acts.pop(a.name, None); self.here.difference_update(a.rows)
+    gone += (said := [one_ for one_ in self.log if isinstance(one_, Said) and one_.row < at])
+    self.here.difference_update(one_.row for one_ in said)
+    out_ = {id(one_) for one_ in gone}
+    self.log[:], self.first, self.whole, self.ordered = [one_ for one_ in self.log if id(one_) not in out_], at, False, 0
+    return [one_.key for one_ in gone]
   def past(self, row):
     """Whether a row is still a part of the past. Who goes back to a way back has again what that one took, as `Log::line` says it."""
     top = 1 << 60
@@ -970,6 +1004,7 @@ class Talk:
       if a.end is None and a.row <= self.state.get("row", 0): a.end = max([a.wrote or a.at, *[b.end or a.at for b in a.acts]])
       if a.end is not None: self.open.discard(a.name)
 
+left = set()  # the sessions that it follows no more
 talks, stands = {}, {}  # each session that this window follows, and how each one stands that a person has
 view = types.SimpleNamespace(id="", talk=None, was=[], ahead=[])  # the session in view, where he was before, and from where he went back, each by stood()
 view.talk = Talk("")
@@ -1005,6 +1040,7 @@ def run(code, to=None, then=None, **values):
 def given(do_, every=10, **words_):
   """What the daemon answers to a line that reads: the last answer, or None before the first. It is asked again after so many seconds while it shows."""
   had = seen.setdefault(json.dumps([do_, view.id, words_]), {"at": -99, "got": None, "way": False, "why": ""})
+  had["used"] = me.now
   def takes(got, why):
     had.update(got=got if got is not None else had["got"], why=why, way=False, came=True)
     me.seq += 1
@@ -1020,8 +1056,13 @@ def look(kit, name, *words_, every=10):
 def follows(id, most=200):
   """Hear all that comes of a session from here on."""
   t = talks.setdefault(id, Talk(id))
+  left.discard(id)
   send("open", id, after=t.last or None, most=most)
   return t
+def leaves(id):
+  """Hear no more of a session than how it stands."""
+  left.add(id); del talks[id]
+  send("close", id)
 def stood(**more):
   """Where he is, for the ways that lead back here: the session, the view over its talk with how it stands, the words that he seeks, and the row that he reads."""
   v = one(keys.on)
@@ -1056,7 +1097,8 @@ def pages(page_):
   t = talks.setdefault(page_["in"], Talk(page_["in"]))
   if not t.come: me.near = me.now  # what he opened shows at once
   for r in page_["rows"]: guarded("furb", "a row", t.hear, r); emit("row", t, r)
-  t.log.sort(key=lambda one_: one_.row)  # an older page comes after a newer one
+  if any(b.row < a.row for a, b in itertools.pairwise(t.log[max(t.ordered - 1, 0):])): t.log.sort(key=lambda one_: one_.row)  # an older page comes after a newer one
+  t.ordered = len(t.log)
   t.come, t.whole = True, t.whole or page_.get("first", False)
   t.stand()
 
@@ -1147,14 +1189,15 @@ def hears(said):
       me.own = me.own or me.root
       me.newer = me.root * (me.root != me.own)  # a newer furb was installed below this window
       me.folder = me.folder or me.home  # on another machine he begins at his home there
-      marked.cache_clear()
+      marked.had.clear()
     case "state":
       stands[x["id"]] = x
+      if x["id"] in left: return  # it was on its way
       t = talks.setdefault(x["id"], Talk(x["id"]))
       t.stand(x)
       if x["commands"] and x["id"] == view.id: those, t.orders = t.orders, []; [his(order, line) for line in those]
       if me.opens in (x["id"], x["name"]) and me.opens: me.opens = ""; goes_to(x["id"])
-    case "rows": pages(x)
+    case "rows" if x["in"] not in left: pages(x)
     case "grows" if x["in"] in talks: talks[x["in"]].grows(x["name"], x["from"], x["text"], x.get("thinks", False))
     case "sessions": lists(x)
     case "notes": me.notes.update(x | {s.line["name"]: s.line["value"] for s in sent.values() if s.line["do"] == "note"})  # what he wrote here since then is newer
