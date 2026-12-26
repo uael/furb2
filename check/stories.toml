@@ -2086,6 +2086,12 @@ say Go
 see made
 say Now
 see gives 2'''
+ends = '''daemon real 9 | It changes a file from Windows as any other, and each line keeps its end
+$ printf 'one\r\ntwo\r\n' > a.txt
+model t = await read("a.txt")\nawait write(t.replace("one" + chr(10) + "two", "one" + chr(10) + "more" + chr(10) + "two"))\nsay("it is written")
+say Go
+see it is written
+holds printf 'one\r\nmore\r\ntwo\r\n' | cmp - a.txt'''
 swap = '''core engine 9 | A def that is written anew counts from its next call on, also in a program that runs
 model def part(): return "the old one"\nfor n in range(30):\n  say(part())\n  await asyncio.sleep(0.5)
 say Go
