@@ -36,7 +36,7 @@ A kit in `kits/` is on for everybody, until a person turns it off. What is not o
 1. Find its story in `check/stories.toml`, or write it there first with its play, as something that a person does and sees: that one file each owner changes for his part. It is red until its play ran on the real program, and a play that never does what the story says is green for nothing.
 2. Read the contract of the part, which is the column above, and `docs/design.md` when you decide something. A weight there is out of 100 and stands beside the strongest other way, so bring a new fact before you weigh again.
 3. Change the files of the one owner. In a file of another owner you ask him: `await ask(str, "..", "core")`. A contract changes once both sides said yes, and in one commit with both sides. One that others wait for comes before all else.
-4. Play the story. What a person waits for goes in as soon as his own case is right on the screen, and its other cases come after it. Commit your own paths, and push: `git commit -m 'fix: What is so now' -- <paths>`. A new file needs `git add` first. While another commit holds `.git/index.lock`, wait some seconds, and never take that file away. All work stands in this folder on `main`: no branch, no worktree, no copy.
+4. Play the story. What a person waits for goes in as soon as his own case is right on the screen, and its other cases come after it. Read `git diff HEAD -- <paths>`, since others leave lines in your files too, commit these paths, and push: `git commit -m 'fix: What is so now' -- <paths>`. A new file needs `git add` first. While another commit holds `.git/index.lock`, or git says `cannot lock ref`, since one came first, try again after some seconds, and never take that file away. A file that is there and that `git status` calls deleted was committed by an index of its own: `git reset -q -- <it>`, or the next commit deletes it. All work stands in this folder on `main`: no branch, no worktree, no copy.
 
 A title says what is so now, in one plain sentence. `fix: ` in front means that it repairs what had been committed, and only that: the count of repairs reads it.
 
@@ -53,7 +53,7 @@ A title says what is so now, in one plain sentence. `fix: ` in front means that 
 | see whether each page names only what there is | `python3 -B docs/check.py` |
 | see what each part holds beside its bound | `uv run -q check/bounds.py` |
 | bring what is committed into the furb that you work in, once its first plays held | `uv run -q --no-project -p 3.14 --with pyte python -B release/ready.py` |
-| try furb without touching the one that you work in | `FURB_HOME=/tmp/fn-<your name>`, and end what you began |
+| try furb without touching the one that you work in, whatever you do there | `python3 -B check/door.py sh -c 'export FURB_HOME=$HOME/h; mkdir $FURB_HOME; printf "model = \"scripted/echo\"\nkits.scripted.from = \"$FURB_ROOT/check/scripted\"\n" > $FURB_HOME/furb.toml; target/debug/furb begin one; target/debug/furb run one "print(40 + 2)"'`. Never set a `HOME` by hand: behind this door nothing outside can be changed, and all that began there ends with it. `furb run` and `say` answer, `furb ask` never does |
 
 ## What no check can hold for you
 

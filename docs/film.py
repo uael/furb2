@@ -1,7 +1,8 @@
 """One real run of furb as docs/window.svg: records its window and draws each row for the time that it stood there, so the film is text and stays sharp.
 
-FURB_PLAYED=<furb> FURB_HOME=<its home> uv run -q --no-project -p 3.14 --with pyte python -B docs/film.py FOLDER 120x32 'what a person says' [OUT.svg]"""
-import collections, functools, html, os, pathlib, sys, time, types
+LENDS=docs FURB_ACCOUNTS=<a furb.toml with an account and a model> uv run -q --no-project -p 3.14 --with pyte python -B docs/film.py FOLDER 120x32 'what a person says' [OUT.svg]
+It plays on a copy of FOLDER behind the door of check/door.py, which lets it write into docs alone. FURB_PLAYED names another furb than that of the last build."""
+import collections, functools, html, pathlib, shutil, sys, time
 root = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(root / "check"))
 import play
@@ -28,8 +29,9 @@ def joined(cells):
 
 def record(folder, size, words, most=150):
   """Each second a few looks at the window, from before the words until the answer stands, as [(time, rows)]."""
-  env = {k: v for k, v in os.environ.items() if k not in ("FURB_SESSION", "FURB_BY")} | {"TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "en_US.UTF-8", "SHELL": "/bin/sh"}
-  face, looks = play.Window(types.SimpleNamespace(folder=pathlib.Path(folder), env=env, told=[]), size), []
+  world = play.World("model")
+  world.folder = pathlib.Path(shutil.copytree(folder, world.at / "u" / pathlib.Path(folder).resolve().name, symlinks=True))  # as ~/NAME, which the window shows
+  face, looks = play.Window(world, size), []
   time.sleep(5)
   begun, typed, sent, done = time.monotonic(), 0, False, 0
   while (now := time.monotonic() - begun) < most:  # each look more often than this doubles the file
@@ -38,7 +40,7 @@ def record(folder, size, words, most=150):
       face.put(words[typed:typed + 12])
       typed += 12
     elif not sent:
-      sent = now
+      sent = done = now
       face.put("\r")
     elif face.text().split("\n")[-1].strip()[:4] != "Done": done = now
     elif now > done + 2: break
