@@ -1192,6 +1192,15 @@ once w03
 once w04
 once w05
 once w06'''
+answered = '''core real 7 | Who links again and says a word again hears that it stands, also when the old link is read last
+say Hello
+see heard: Hello
+file links.py import json, os, socket\nclass Link:\n  def __init__(self):\n    self.link, self.got = socket.socket(socket.AF_UNIX), {}\n    self.link.connect(os.environ["FURB_HOME"] + "/socket")\n    self.link.settimeout(20)\n    self.lines = self.link.makefile()\n  def says(self, key, do, where="main", **words): self.link.sendall(json.dumps({"key": key, "in": where, "do": do, **words}).encode() + bytes([10]))\n  def hears(self, key):\n    while key not in self.got:\n      try: (kind, what), = json.loads(self.lines.readline()).items()\n      except OSError: return "nothing"\n      if kind in ("kept", "given", "refused"): self.got[what["key"]] = kind\n    return self.got[key]\n  def is_read(self, key):\n    self.says(key, "sessions", "", folder=os.getcwd())\n    self.hears(key)\nold = Link()\nold.is_read("one")\nnew = Link()\nnew.is_read("two")\nold.says("busy", "run", code="sum(i * i for i in range(4_000_000))")\nold.is_read("three")\nnew.says("word", "say", text="a red door")\nnew.is_read("four")\nold.says("word", "say", text="a red door")\nprint("the new link hears", new.hears("word"))\n
+$ python3 links.py
+see the new link hears kept
+say Go on
+see heard: Go on
+once a red door'''
 again = '''core real 7 | What is said again while the first one still waits is taken once, and all that came beside it arrives too
 say Hello
 see heard: Hello
