@@ -39,7 +39,7 @@ def BEFORE(): return f"These skills come back whole: {', '.join(me.skills)}. Tur
 async def _named(who, text, *_):
   named = re.findall(r"(?:^|\s)[$/]([\w:-]+)(?![\w/])", text)
   if who[0] != "@" or not named: return
-  running["first skills"] = asyncio.current_task()  # so no model is asked before it
+  running["first skills"] = asyncio.current_task()
   try:
     found = await _look("skills", me.cwd, folder)
     for name in named:

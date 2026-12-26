@@ -75,7 +75,7 @@ _again()
 
 ## What the agent reads of it
 
-The docstring of the module, and the head and the docstring of each def and class that has one. No body, no comment, no setting. A def without a docstring works unshown, and one that begins with `_` is yours alone. What is shown stands in front of the past of every agent, so write what it gives and what one cannot guess from the name, as `engine.py` does. A kit has 1,000 tokens for it at most, and a good one takes 100.
+The docstring of the module, and the head and docstring of each def and class that has one. A def without one works unshown, and one that begins with `_` is yours alone. What is shown stands in front of the past of every agent, so write what it gives and what one cannot guess from the name, as `engine.py` does. A kit has 1,000 tokens for it at most, and a good one takes 100.
 
 ## What `agent.py` may bind
 
@@ -98,13 +98,13 @@ You get `settings`, the values of now, and `folder`, the place of your kit. When
 | Do | For |
 |---|---|
 | `await bash(..)`, `read`, `write`, `ask` | as in a program. What a kit does wakes no agent, and its program does not see it |
-| `await call("look", "watch", "sizes", ["src"])` | the JSON that `sizes("src")` in your `look.py` returns, within 10 seconds. It runs on the `python3` of the person, 3.9 or newer, with nothing installed. A def that gives such a call back can hand on `made=Text` and `show=show`, as `read()` does. There and in each `bash()` `$FURB_PROJECT` is a folder of the person for this project: a kit keeps there what belongs to the project and no commit should hold |
+| `await call("look", "watch", "sizes", ["src"])` | the JSON that `sizes("src")` in your `look.py` returns, within 10 seconds. It runs on the `python3` of the person, 3.9 or newer, with nothing installed. A def that gives such a call back can hand on `made=Text` and `show=show`, as `read()` does. There and in each `bash()` `$FURB_PROJECT` is a folder of the person for this project: a kit keeps there, after a `mkdir -p`, what belongs to the project and no commit should hold |
 | `await call("furb", {"do": "begin", "name": "judge", "folder": "."})` | what a window can ask of furb, an agent can: `What` in [`furb-protocol`](../crates/furb-protocol/src/lib.rs) has each line, and `in` names another session |
 | `await call("ask", "@people", "str", "Which door?", {"options": ["red", "blue"]})` | asks a person with a card of your own: your `window.py` has that dict as `q.form` |
 | `tell("watch1", text)` | puts a text into the past under that name. With `"reply"` behind it, it wakes the agent |
 | `await ask(str, "Repair it", me.name)` | gives the agent work that it owes you until it answers |
 | `running["first watch"] = asyncio.current_task()` in an `@on("say")` | no model is asked until you `del` it in a `finally`: for what must stand there before the agent answers these words |
-| `start(f, *words)` | a job of yours, beside all else. `asyncio.sleep()` in it wakes only you |
+| `start(f, *words)` | a job of yours, beside all else. `asyncio.sleep()` in it wakes only you, and opens the memory of a session at rest: sleep only while something can come |
 | `kits["web"]["page"]`, `"web" in kits` | another kit, if it is on |
 | `loop.time()` | the time. The clock, chance and files of Python itself give nothing real |
 
@@ -119,13 +119,13 @@ You get `settings`, the values of now, and `folder`, the place of your kit. When
 
 ## Stop, pause and resume
 
-A name that you give to a job, such as `watch1`, is one that people and agents use: `/pause watch1`, `stop("watch1")`. The engine keeps what is paused in `held`, with `""` for the agent itself, and says each of the three to you by `"call"`. So a job looks into `held` before each step, and a stop is yours to act on: with `""` it means all that works now. What only waits for its hour, as a reminder, ends by its own name alone.
+People and agents use the name of a job: `/pause watch1`, `stop("watch1")`. What is paused stands in `held`, with `""` for the agent itself, so a job looks there before each step. A stop comes to you by `"call"`, with `""` for all that works now. What only waits for its hour, as a reminder, ends by its own name alone.
 
 ## What stays after a compact
 
 A compact, `/clear` and a new furb are one thing: the agent goes on in a new memory. `agent.py` runs there from its top, then comes what crossed, then `"begin"`.
 
-- A plain value on `me`, as `me.watch = {}`, crosses. Read it from `me` each time. While your text runs from its top it holds nothing of before yet, so go on by `on("begin")`.
+- A plain value on `me`, as `me.watch = {}`, crosses, and stands there from `"begin"` on, not yet while your text runs from its top. Read it from `me` each time.
 - A job ends, so begin it again, as `_again` above.
 - A command or a question that is open goes on, and `calls["ask12"]` is it. Keep its name on `me` to await it again. Nobody else waits for it, so the agent reads its end.
 
@@ -137,7 +137,7 @@ uv run -q --no-project -p 3.14 python -B check/kit.py kits/watch 'watch("date", 
 
 It runs the engine, your kit, its commands and its `look.py` for real in a new folder, and prints all that the agent reads. Each step is a program of the agent, `"forget()"` for a compact, `+60` for a minute that goes by, `/name(..)` for a command of a person, `@words` of his, or `=true` for his answer to a question.
 
-Your `check.py` holds the laws of your kit. Each one is a play, with a fault that you plant in `agent.py` or `look.py`, as (old, new). `prove` plays it on the kit as it stands, where it must hold, and with its fault, where it must break:
+Your `check.py` holds its laws. `prove` plays each one on the kit as it stands, where it must hold, and with a fault planted in `agent.py` or `look.py`, as (old, new), where it must break:
 
 ```python
 from kit import prove
@@ -257,7 +257,7 @@ Your names are those of [`window.py`](../crates/furb-client/widgets/window.py), 
 | `look("branch", "branches", folder)` | what that function in your `look.py` gives, asked anew each 10 seconds while it shows. `None` before the first answer |
 | `given("paths", word="src")` | the same for each line of the protocol that reads |
 | `run("stop({name})", name=x)` | a program in the session in his name, only from a key or a press. Each value stands there as Python writes it, and a tuple as a command line with each word quoted. Never build a program from a text yourself: the name of a branch or of a file can hold code |
-| `send("begin", "", folder=.., name=..)` | each other line. What your kit keeps for him: `send("note", name="branch.pins", value=[..])`, which every window then has in `me.notes` |
+| `send("begin", "", folder=.., name=..)` | each other line. What your kit keeps for him: `send("note", name="branch.pins", value=[..])`, which every window then has in `me.notes`. With `then=f`, `f(value, why)` gets the answer, and may speak for him when a press of his began it |
 | `Program("hear.py", heard, "word")` | a program of your kit where he sits, for what only that machine has, as a microphone. Each side writes one JSON to a line: `.say(at=1)`, `.end()`, and `heard(line)`, with `None` at its end and the reason in `.why` |
 | `state("mine", open=False)` | an object that stays with the view of this session, also after a restart |
 | `notice("copied")`, `copy(text)`, `again(1)` | a line for some seconds, his clipboard, and one more frame in a second |

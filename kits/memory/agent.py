@@ -30,8 +30,8 @@ def _reads(id, value, *_):
 
 @on("say")
 async def _changed(*_):
-  if "first" in running: return  # rules() reads them all now
-  running["first memory"] = asyncio.current_task()  # so no model is asked before it
+  if "first" in running: return
+  running["first memory"] = asyncio.current_task()
   away, me.last = loop.time() - me.last, loop.time()
   if away > 3600: tell("away", f"{away / 3600:.0f} h went by since somebody spoke")
   try:

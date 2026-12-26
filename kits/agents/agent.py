@@ -10,7 +10,7 @@ def _furb(do, who="", **words):
 
 async def models(find=""):
   """The models that start_agent() can take: the first ones of each account, or those that find names."""
-  rows = [one for one in reversed(await _furb("models")) if not one.get("why") and find in one["name"]]  # by name, so the newest is the last one
+  rows = [one for one in reversed(await _furb("models")) if not one.get("why") and find in one["name"]]  # the newest first
   few = rows[:60] if find else [one for _, those in itertools.groupby(rows, key=lambda one: one.get("by")) for one in itertools.islice(those, 3)]
   return f"You are {me.name}, by {me.model}. Models: {', '.join(one['name'] for one in few)}" + f". models('word') tells more of {len(rows)}" * (len(rows) > len(few))
 
@@ -65,7 +65,7 @@ def rename(name: str):
   return _furb("name", name=name)
 
 async def recap(since=""):
-  """What happened in all sessions since "2h", or since the last recap, and whether this one can be closed."""
+  """What happened in all sessions since "2h" or the last recap, and whether this one can be closed."""
   n = re.fullmatch(r"(\d+) ?([mhd])\w*", since)
   if since and not n: return await agents(since)
   at, me.looked = loop.time() - int(n[1]) * {"m": 60, "h": 3600, "d": 86400}[n[2]] if n else me.looked, loop.time()
@@ -89,16 +89,18 @@ def _with(kind, name="", *_):
     for one in me.began: _furb("run", one, code=f"{kind}()\n")
 
 async def _late():
-  """A command that runs long is told once, and an agent that nobody needs any more ends."""
-  told, sent, idle = [], me.sent, 0
-  while True:
-    await asyncio.sleep(900)
+  """A command that runs long is told once, and an agent that nobody needs any more ends. At rest it has no timer."""
+  told, sent, quiet, step = [], me.sent, 0, min(900, settings["rest"])
+  while await _more.wait():
+    await asyncio.sleep(step)
     runs = [a.id for a in calls.values() if a.program and a.id[:4] == "bash" and not a.done()]
-    idle = 0 if me.sent != sent or runs or asks else idle + 900
-    if me.sent == sent and (new := [id for id in runs if id not in told]):
+    quiet, sent = quiet + step if me.sent == sent else 0, me.sent
+    if quiet >= 900 and (new := [id for id in runs if id not in told]):
       told += new
-      tell("agents", f"{', '.join(new)} has run for 15 minutes or more. $TMPDIR/../jobs/{new[0]}/out holds what it wrote so far. Stop what will not come, and do what needs none of it", "reply")
-    if me.by and idle >= settings["rest"]: _furb("end")
-    sent = me.sent
+      tell("agents", f"{', '.join(new)} runs for 15 minutes or more. $TMPDIR/../jobs/{new[0]}/out holds what it wrote. Is that right?", "reply")
+    if over := me.by and quiet >= settings["rest"] and not runs and not asks: _furb("end")
+    if over or not me.by and not runs: _more.clear()
 
+_more = asyncio.Event()
+for kind in "say", "call": on(kind)(lambda *_: _more.set())
 start(_late)

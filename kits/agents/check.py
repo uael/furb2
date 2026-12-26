@@ -90,8 +90,11 @@ def rests(w):
   w.go("+9000")
   assert not w.furb.did("end")
   w.go("me.by = 'main'")
+  w.go("@Go on")
+  w.go("+3000")
+  assert not w.furb.did("end")
   w.go("+9000")
-  assert w.furb.did("end")
+  assert len(w.furb.did("end")) == 1
 
 @play
 def knows(w):
@@ -121,5 +124,5 @@ prove("kits/agents", {
   aside: ("say(await consult(str, question, fork()), \"@people\")", "return await consult(str, question, fork())"),
   gives: ("inspect.getsource(v) if inspect.isfunction(v) else ", ""),
   late: ("told += new", "pass"),
-  rests: ("if me.by and idle", "if idle"),
+  rests: ("over := me.by and quiet", "over := quiet"),
 })
