@@ -1,0 +1,43 @@
+"""commit.py 'TITLE' PATH[:FROM-TO] ..: commits these open files on the last commit, and of a file with lines only the open changes that touch FROM to TO as it stands now.
+
+What others have open stays open, and so does what they have in the index. The hook judges it as each other commit, and when somebody else commits meanwhile it begins again."""
+import difflib, os, pathlib, re, subprocess, sys, tempfile
+
+def git(*words, fails=False, **more):
+  got = subprocess.run(["git", *words], capture_output=True, **more)
+  if got.returncode and not fails: sys.exit((got.stderr or got.stdout).decode(errors="replace"))
+  return got if fails else got.stdout.decode().strip()
+
+def mine(head, path, first, last):
+  """The file as the last commit has it, with the open changes that touch these lines."""
+  old = subprocess.run(["git", "show", f"{head}:{path}"], capture_output=True, check=True).stdout.decode().splitlines(True)
+  new, out, took = pathlib.Path(path).read_text().splitlines(True), [], 0
+  for what, a, b, c, d in difflib.SequenceMatcher(None, old, new, False).get_opcodes():
+    is_mine = what != "equal" and (c < last and d >= first if d > c else first - 1 <= c <= last)
+    out += new[c:d] if is_mine else old[a:b]
+    took += is_mine
+  if not took: sys.exit(f"{path} has no open change at the lines {first} to {last}")
+  return "".join(out).encode()
+
+def main():
+  if len(sys.argv) < 3: sys.exit(__doc__)
+  title, those = sys.argv[1], [re.fullmatch(r"(.+?)(?::(\d+)-(\d+))?", one).groups() for one in sys.argv[2:]]
+  os.chdir(git("rev-parse", "--show-toplevel"))
+  hook = pathlib.Path(git("config", "core.hooksPath") or "check/hooks") / "pre-commit"
+  for _ in range(9):
+    with tempfile.TemporaryDirectory() as folder:
+      env, head = os.environ | {"GIT_INDEX_FILE": folder + "/index"}, git("rev-parse", "HEAD")
+      git("read-tree", head, env=env)
+      for path, first, last in those:
+        if first is None: git("add", "-A", "--", path, env=env); continue
+        mode, blob = git("ls-tree", head, "--", path).split()[0], git("hash-object", "-w", "--stdin", input=mine(head, path, int(first), int(last)))
+        git("update-index", "--cacheinfo", f"{mode},{blob},{path}", env=env)
+      if (tree := git("write-tree", env=env)) == git("rev-parse", head + "^{tree}"): sys.exit("nothing of this is open")
+      if hook.exists() and (got := subprocess.run([hook], env=env)).returncode: sys.exit(got.returncode)
+      new = git("commit-tree", tree, "-p", head, "-m", title)
+    if not git("update-ref", "-m", f"commit: {title}", "HEAD", new, head, fails=True).returncode:
+      git("reset", "-q", "--", *{path for path, *_ in those}, fails=True)  # the shared index alone: it ends with 1 when something else is open
+      return print(git("show", "--stat", "--format=%h %s", new))
+  sys.exit("others committed at each of nine tries: call it again")
+
+if __name__ == "__main__": main()

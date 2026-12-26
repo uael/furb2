@@ -1,0 +1,96 @@
+# check: what plays the stories, and the bounds
+
+A name behind `old:` is a file of the furb before this one, kept for its worked example: `git show 852188e4a:PATH` prints it.
+
+Load `testing` before you write a play or a law, `prove` before you repair a red, `design-work` before you change when one runs or what a commit waits for. The head of each program here says its words, and `check/play.py` each step of a play.
+
+## The loop is the product
+
+What counts is the time from a saved file to its verdict. When all waited for one check of everything it took a minute, whatever had changed, and with a verdict for each part some seconds. On 26 December 2026, at a load of 25:
+
+| Changed | Ask | It took | Bound |
+|---|---|---|---|
+| a text for people or agents | `docs/check.py` | 0.2 s | 2 s |
+| anything that git holds | `check/bounds.py`, as the hook does | 2.6 s | 3 s |
+| a kit | its `check.py` | 0.4 to 2.1 s | 10 s |
+| the engine | `check/engine.py 300` | 12 s | 10 s |
+| all | `check/wall.py`, at GitHub after a push | 30 to 45 minutes here | none yet |
+
+- **When the seconds of a check are far above those of its processor, it waits for something: find what.** One check waited 59 s for looks at files that come twice a second, since its client left unread bytes in a socket, and took 6 s of processor.
+- **Beside many agents the bound is the processor, and then the files that are written.** At a load of 150 one second of it takes 16 s by the clock. A folder of 661 copies, written and deleted, took 60 s with 5 of processor, and links to the folders 5 s. So count both for each step of what all wait for.
+- **A command that takes more than 60 s is a defect**: it is split, made faster or stopped, and nobody gives it more time. A bound for each part is none for the whole: 52 checks, each inside of its own, held the machine for 91 minutes.
+- **A slow check can show a slow product.** Profile it before you play less of it: a quarter of the walks was the signature of each verb, read anew at each event, and the engine did the same for each agent.
+
+To change a tool here, take first what costs most over a day: the seconds of a run times its runs. Play the new one beside the old one on the same tree, on a right tree and with a planted fault: the same verdicts. Put the numbers of before and after, with the load, into the table above. A program that others wait in keeps the text with which it began, so a rule that you change holds for all only once the older ones ended.
+
+## Write one
+
+- Each check has a control that must fail, planted at each run, and says that it saw it.
+- A fault that a session met gets the smallest play that shows it, in `check/stories.toml` or in the `check.py` of its kit, and its cause a line in `check/laws.toml`. What a person types or presses has a play in the window: a run through the socket says nothing of the window.
+- It starts what it needs with a `stdin` of its own, and drops `GIT_DIR` and each `FURB..` first. What ends a play in a `finally` raises nothing itself.
+- An exit code on which a program acts is one that Python never gives by itself, such as 3.
+- The path of a socket has 103 bytes at most, so a home for a play stands in `/tmp`, and never below `$TMPDIR`.
+- Who works at this machine keeps his pointer, his keys and the front of his screen. A program in `$TMPDIR` has no name of the standard library, or the next import takes it.
+- `python3` by hand is that of macOS, 3.9 with another SQLite: play what a person runs with it by `/usr/bin/python3` too.
+
+## What makes a verdict wrong
+
+- A word also stands in its opposite: `"landed" in said` took `not landed`. Compare the exit code or the whole first word, and let a law name what its own fault alone says. `| grep` ends with 1 where it finds nothing.
+- A bound on time breaks by the load: give each step 20 s to come at all, and hold the quickest of several to that of the same step without what is judged, played right before. One on memory stands midway between with the fault and without. The time from a key counts until the frame that shows what it changed.
+- What waits for the disk on a busy Mac finds all in memory on a quiet machine: play a new bound on the furb of now first, and one that it holds does not see the fault yet.
+- A law on what comes first compares the places of both in what was read, never whether the second is there yet at the moment of the look.
+- A `see` or a `gone` that holds before the act has ended goes by at once: wait first for what that act alone shows. A new play that holds without the repair too measured something else: read its page.
+- To see that something never comes, wait first for what stands beside it, and never for the good state that follows.
+- A killed process stands in the list for seconds: wait for its end with a bound.
+- A race that lasts under 0.3 s shows in no play at a load above 100. Prove what follows from it, or hold it open by `kill -STOP`.
+- A stand-in looks for its mark where a play puts it, sets what it does not play to nothing, answers in the form of `crates/furb-protocol/src/lib.rs`, and prints what it had no answer for. A short state is written down by the stand-in that makes it, or lasts until it was looked at. What must go on while a play looks goes on until the play ends, and not for a count of seconds.
+- A stand-in that must be found as a program is a copy of `sys.executable` with `PYTHONHOME`, and on Linux with `LD_LIBRARY_PATH`, or it ends at once: look that it lives after the step.
+- A stand-in that knows a late request of before knows it by what it names, and never by a count.
+- A planted fault names the state in which it acts, lasts as long as the check looks, and plays only the part whose law sees it. One that only the collector shows gets a scene with `gc.collect()`. One that needs a race makes what the race leaves. One that is slow waits by the clock and computes nothing, and one that shall cost work computes `sum(range(1000))` 4,000 times: `json.dumps` of one long text cost nothing that could be measured.
+- For a check that breaks by chance play its one law 12 times in one play, before and after, and print what it saw. One that holds alone and fails beside two others can be a fault of the window: give it two names more before you believe either.
+- A `Pool` whose process dies waits for ever.
+- After a change of what a helper gives play each check that `git grep` names, and plant numbers of the size of real ones. After a change of words look for the old ones: `git grep -lF 'the text' -- check kits`.
+
+## The window in a play
+
+- A press goes to the first place of its words, also in the code of a reply, in the first row and at the side: name the neighbor too. It goes to where the word stood a moment before, so in a list that moves press, look for what opens within two seconds, and press again.
+- What he types stands in its field at once, so `see` with that value holds also when the session refuses it: wait for what only the saved state shows. Behind keys that filter a list wait for words that the whole list lacks.
+- A key right before `size` is read after it: wait for what the key does.
+- A question has the keys once it stood for a second.
+- The pointer stays where the last press was, lights what stands there, and its tip takes the place of the keys in the foot: `point none` before `reads` or `moves`.
+- Two programs with no word between them fold into one row as soon as the later one ended, so a press on the first held in four plays and missed in the fifth. Let the last program end with a `say()`, and wait for its words before the press.
+- A kit with a `window.py` that goes on or off begins the window anew, and keys of the seconds after it are lost.
+- After a restart the page of before stands at once: wait for a word that only the new window can say.
+- The window of a guest, `open 120x40 @bob`, takes the kits of its own machine, and none of the session.
+- `pyte` knows no second screen: where the window leaves it and begins anew, the old page stands there still. A law on an empty or a wrong page reads what was written behind the last `\x1b[?1049l`, by `raw`. Windows that began are counted by `\x1b[>3u`.
+- The terminal of a program that ended gives `b""` on macOS and raises `OSError` on Linux.
+- What a window computed is the difference of `resource.getrusage(resource.RUSAGE_CHILDREN)` around its end.
+- Many rows come by one program that says them in a loop, as one step. A folder of 100,000 files stands in a second and writes none: `git update-index --index-info` with `100644 <40 digits>\t<path>` for each, then `--skip-worktree --stdin`, or git tells each as gone. What a slow link does shows only behind a program that passes one line each 0.05 s.
+- Play a view at 68x55 and at 198x66: each has faults that the other lacks. A verdict on time comes from a quiet moment alone: above a load of the number of cores a key took 4 s.
+
+## A session in a play
+
+- An end that nobody awaits, each `print` and each word of another agent ask a scripted model again: let its words act once for each message and else do nothing. Two replies that bring nothing end in a question to the people.
+- One reply is for all that an agent owes. So a scripted model that answers only the newest ask leaves the others open for ever.
+- What a program awaits is sought by a text that the command does not hold, as `echo a red door | tr a-z A-Z`, since the program stands in the log and in the window too.
+- A client that asks from the first row gets the whole past first: wait for the name of the ask that the play made.
+- Two lines on one link are answered in any order, and lines on several links get their rows in any order: send what must come after once the answer to the first, or its row, is here.
+- What a new daemon reads comes some seconds late at a load: try with `holds` until it is so, and rest for no count of seconds. One waited 2 s, so it held at a load of 40 and lost both messages at 100.
+- A child bears the words of its parent until its own `exec`, so a search by words finds both.
+- When a link closes, wait some seconds for the end of the process, and say its signal and its memory. End one by `shutdown`: on Linux `close` tells nobody while a thread still reads there.
+- What runs on after its session holds the end of a play: end it in a `finally`.
+
+## How a play does harm
+
+- `kill daemon` ends it at that moment, and `check/wall.py --kills` at moments of chance. To kill it while a command runs, wait first for what that command wrote.
+- A session that lives and does not answer: `$ kill -STOP $(lsof -t "$FURB_HOME/socket")`, then what he does, then `-CONT`. It is red each time, where a full machine shows the same fault once in ten plays.
+- What you write over a log while its `-wal` stands beside it can be healed from there, once in some runs: bring its last writes in first, by `pragma wal_checkpoint(truncate)`.
+- A disk that gives nothing is a named pipe in place of the file: what opens it waits.
+- To replace the folder of something that runs, rename it: `rmtree` meets what is written there meanwhile, `Directory not empty`.
+- To play the furb of now over an older one, or the way back, move the link to the program, as an install does. When the code of an old fault is gone, play the older furb by `FURB_PLAYED`: it has to be red.
+
+## Who judges the images
+
+- After the plays a bare agent judges some ten images of one kind of view, and gives rows of `image | the words there | what he would ask | what would answer it`: of ten faults that one named, no law sees eight. Tell it what was named before.
+- For a picture that a person sends, two bare judges of two makers name what is wrong, by region. Go over their rows with the skill `window-judge`, since a third of them asks for what was refused.
+- Look at the image of the first fault of each law before you believe the law, and at two of each round yourself.

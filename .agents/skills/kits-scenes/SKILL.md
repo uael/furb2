@@ -1,0 +1,75 @@
+---
+name: kits-scenes
+description: Use before you write, play or repair the check.py of a kit of furb, a law of the engine with its scene, or a planted fault of either, and when one is BLIND.
+---
+
+# The scenes of a kit
+
+A name behind `old:` is a file of the furb before this one, kept for its worked example: `git show 852188e4a:PATH` prints it.
+
+What a check is for stands in the skill `testing`, and how the first `check.py` of a kit is written in `kits/README.md`. This one says how those of a kit are played, and what fooled who wrote them.
+
+A law is a function with one sentence in the present. `kit.prove` plays it on the kit as it stands, where it must hold, and on a copy in which `new` stands for `old`, where it must break:
+
+```python
+def refuses(w):
+  """The first write in a folder is refused once, with the rules of that folder"""
+  got = w.go("await write('deep/b.txt', 'x')")
+  assert "Deep rule" in got and not (w.folder / "deep/b.txt").exists(), got
+
+prove("kits/memory", {refuses: ("old text", "new text")}, files={"deep/AGENTS.md": "Deep rule"})
+```
+
+## Play it with no wait
+
+| What | How |
+|---|---|
+| The laws of a kit with their planted faults, in seconds | `PYTHONPATH=check uv run -q --no-project -p 3.14 --with pyte python -B kits/NAME/check.py`, and the name of a story behind it plays that one alone |
+| What an agent reads of a kit | `uv run -q --no-project -p 3.14 python -B check/kit.py kits/NAME 'await verb()' +60 '/command' '@words of a person' '=true'`. Several kits stand in the first word, with a space between them |
+| One law of the engine, with its planted fault | `uv run -q --no-project -p 3.14 python -B .agents/skills/kits-scenes/one.py 'words of it'`, which plays no walk |
+| All laws of the engine, then walks of chance | `uv run -q --no-project -p 3.14 --with python-minifier==3.4.0 python -B check/engine.py 300`. When `engine.py` changed it writes `engine.min.py` anew and ends as a fault: commit both |
+| Any of these with your files alone, while others change the engine | `python3 -B .agents/skills/testing/trial.py PATH .. -- COMMAND` |
+| Whether a planted fault was seen for its own reason | Print what the law read, with the fault in a copy. A step waits 5 s for its words, so at a high load a play can break at a step before the fault, and proves nothing: `see/20 WORDS` gives it time |
+
+- What a time limit ends behind `| tail` shows nothing at all, and `python` keeps what it printed: write to a file with `PYTHONUNBUFFERED=1`, and read the end of that file. Eight plays told nothing until then.
+- Build a next step in a copy, `$TMPDIR/w/NAME`, so that the tree holds no half edit: `check/kit.py` and `prove` take the folder of a kit wherever it lies.
+
+## A law
+
+- `w.go(step)` gives what the agent reads of one step, `w.past()` all that it holds, `w.said` what it said, and `w.asked` what it asked others. What the kit does with files and commands is real, below `w.folder`.
+- A line to furb ends at the function that you give as `w.furb`, so that a refused one did nothing shows only on the real program, in a play. A function with the wrong number of arguments raises, which counts as a refusal of furb: a law was green for that alone. Let it note what it got, and assert that.
+- A hook that raises breaks no law by itself: it writes into the past of the agent. So a law also looks for `Error` in `w.past()`.
+- A command that goes on for 10 s is ended and stays open, as a long one does. Each law and each fault plays it again, and at a load of 200 a single `sh` with a temporary folder took over 30 s: begin none that the law does not need.
+- A name that you bind on `w` can be one of its own, such as `said`, `open`, `state` or `read`: `git grep -n 'self.NAME' -- check/engine.py check/kit.py`.
+- `=value` answers the first ask that is open, whoever asked it and whom. With two of them take `w.end(id, value)`, with an id of `w.open`.
+- An ask that comes while a reply is open stands in the past with the next one: give one more reply before you judge what a copy or a compact keeps. A person who speaks then gets a reply of his own beside it, and the program that you give goes to the last of them.
+- The clock stands until you move it. `+60` goes to each moment on the way at which something is due, and to no other. So hold a bound on time by both sides: nothing yet at `+89`, and there at `+2` more.
+- What a kit does at rest comes after the agent has answered: give a program that ends with `say()`, then `+60`. While words of a person wait, nothing rests.
+- A law on one kit knows nothing of the others. What an agent is told at a start or at a compact is played once with all: a play of the way `all` turns on each kit, those outside too.
+- Before the `default` of a kit goes off, or a command changes its name, seek who uses it: `git grep -n '/NAME' -- check/stories.toml 'kits/*/check.py'`. Three plays were red on `main` only after such a change.
+
+## A play on the real program
+
+`play.prove("kits/branch", {name: ("""branch window 2 | WORDS\nopen\nsee WORDS""", (old, new))})` plays a story of a kit as one of `check/stories.toml`, with that kit on. `check/play.py` says each step at its top.
+
+- Wait for what is so and never for the hint of a key: the foot names fewer keys once somebody makes it calmer, and eight scenes then waited 90 s each for one. `state rests` is an agent at rest.
+- `see` finds its words also in the code of the reply, which the window shows while it runs: wait for words that only the result holds, or let the code write them in two parts, `say("Two " + "doors")`.
+- The first line of the window names the session by the first message, so `once` counts those words there too: say something else first.
+- What moves by the clock, such as a film or a notice, lasts longer than a slow machine takes to look: frames of 0.2 s had ended before the scene saw the second one, at GitHub too, and it held once they stayed 0.5 s. A wait for its end grows with it.
+- With none left a model of a play says `heard: ` and the words. One that raised is asked again, so give it a next reply.
+- What a person changes in a kit while it runs is played from the kit with an older text of its command first, as `server` in `old:kits/voice/check.py`.
+- After one `child.stdout.readline()` read the rest by `child.stdout.read()`: `communicate()` loses the lines that came in the same moment as the first.
+- A stand-in of a server ends by itself: `python3` with no argument reads its stdin for ever. What holds much, such as a model of 2 GB or a simulator of 11, ends when its play is killed too, where no `finally` runs: give it a pipe as stdin that nobody writes to, and let it end at the end of that, as `leaves` in `old:kits/voice/fake_hearing.py`. Two models stood here for two hours.
+- What a kit really sent stands in the log: `furb log NAME`.
+- A probe by hand in a new `FURB_HOME` with no `furb.toml` asks a real model by the login of this machine, as soon as its agent has something to answer: one word cost two replies. Set the model to a script there, as `World` of `check/play.py` does.
+
+## A planted fault
+
+- `BLIND` says that the law holds with the fault too. First ask whether the law comes to that code at all: put a `raise` there.
+- A law that stands in no table is played by nobody, and its fault neither. A second `def` with the name of one further up replaces it: search `def NAME(` before you name one.
+- One that plants by a text that was written anew plants nothing. `prove` and `one.py` say so. When you plant by `replace` yourself, look for the old words first.
+- A second way that comes after some seconds, such as a timer, hides a planted fault: the law then has to bound the time, as `renames` in `old:kits/acp/try_editor.py`. So does a helper that presses a key again for a busy machine: let it act at the words of that one state alone, as `sends` in `lost` of `old:kits/dictation/try.py`.
+- Two ways that mend one fault hide the planted fault of each other: assert what a person sees in between too.
+- A def that you put before another by `replace("def x(", ..)` lands between it and its decorator. Put it before the line of the decorator.
+- A stand-in that answers in another form than the real one hides what it should show: one gave an ask as a list, where the session gives a table, and hid four faults.
+- A kit that a play writes beside an open window is read anew with each one behind it: its timers end, and by chance its key goes before or after that of another. Write all of them, then open the window.

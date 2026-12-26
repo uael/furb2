@@ -1,0 +1,18 @@
+# .github: the machines on which furb is proved
+
+A name behind `old:` is a file of the furb before this one, kept for its worked example: `git show 852188e4a:PATH` prints it.
+
+`prove.yml` plays all at each push, on Linux and on macOS, and `release.yml` builds a release and tries it. Load the skill `testing` before you repair what is red there.
+
+- **A workflow** plays only as `main` has it, so play it at once after its push, by `gh workflow run prove`. A step of a job finds only what that job installed before it, and `actions/cache` saves nothing when its job fails: restore and save apart, with `if: always()`. All programs of a person share 5,000 calls an hour of the API, so what asks often asks by one `git fetch`. Strangers read all that it writes.
+- **A machine at GitHub** has 4 cores on Linux and 3 slow ones on macOS, and on Linux no `say`, `sips`, ImageMagick, `cp -c`, login or count of instructions. macOS there keeps Go in `~/hostedtoolcache/go/*/*/bin` and none in the `PATH`: `go()` of `old:kits/tailnet/try.py` finds the newest. It has no `timeout`: bound a command there by `perl -e 'alarm 300; exec @ARGV' COMMAND`. Name the Python there, by `uv run -q --no-project --managed-python -p 3.14 python -B`: its own ones are of Homebrew, whose file begins another program than the one that a check copied. What needs Quartz plays there alone.
+- **How much a machine there holds**: with seven checks at once each second one met its bound of 240 s with 40 s of processor, and with three none took more than 216 s. `check/wall.py` plays as many at once as `WALL` says, else nine, which is right for 14 cores. One that uses 250 s of processor or more in 240 has no end, or compiles.
+- **Red at GitHub alone**: play the commit before it too, then let a step of `prove.yml` write down rows, bytes and seconds there. The plays of one job share a machine at the same time, so one that breaks something on purpose breaks it for all.
+- A play waits for a machine there while many run, and each job more in a run waits again, 100 to 550 s beside a build of 50. macOS has five of its own, which are often free: it had its verdict after 41 s while plays on Linux waited 15 minutes.
+- A play of hours counts its steps for each ten minutes before you believe it. It holds no machine here, and a fault that comes only with age shows there. `gh run view --log` refuses until all jobs of a run are over: `gh api repos/{owner}/{repo}/actions/jobs/ID/logs` gives that of one that ended.
+- **Rust**: two steps that install it at the same moment break each other, and a build of `furb` from nothing took 700 s of processor. A copy of `target` keeps the times of its files, by `cp -Rp`, or cargo compiles all of it anew.
+- **Many red at once with one text**, such as `list index out of range`, are one commit and not many faults: look in `git log` for its repair, and play two of them on the `main` of now before you tell their owners. A run that says `completed` some seconds after its push was cancelled: ask for its `conclusion`.
+- `ps -o cputime=` counts whole seconds on Linux, so a law on the processor reads 0.0 ms there and holds for ever: take the clock that the system keeps of a process, as `work()` of `old:xtask/check/judged.py`, since a sum over `/proc/PID/task/*/schedstat` loses what a thread did once it ended, and let a cost of zero be a fault.
+- The first session on a machine compiles the interpreter: let one do it alone first, as `FIRST` of `check/wall.py`.
+- A law that counts pixels hangs on the font, and the macOS at GitHub has Menlo alone, whose cell has an odd height.
+- On Linux the `close` of a socket tells the other side nothing while another thread still reads from it: `shutdown` first. Without it a case was red at GitHub alone.
