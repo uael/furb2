@@ -647,6 +647,7 @@ class Sheet(Page):
     while left > 0 and (lo > 0 or hi < len(those)):  # as many rows as there is room for around the one where he stands
       if hi == len(those) or lo > 0 and at - lo < hi - at: lo -= 1; left -= 2 - bool(those[lo].name)
       else: hi += 1; left -= 2 - bool(those[hi - 1].name)
+    if hi > at + 1 and not those[hi - 1].name: hi -= 1  # a heading with nothing below it
     for i in those[lo:hi]:
       drawn += [""] * (not i.name and bool(drawn)) + [text(*i.left, right=[("  ", ""), *i.right], cut=True, lead="  " if i.name else "", fill="mark" if i is one_ else "", on=f"sheet {i.name}" if i.name else "")]
       if i is one_ and under: drawn.append(box(column(*under, most=max(4, me.height // 2)), edge="none", left=4))

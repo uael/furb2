@@ -416,11 +416,11 @@ def stretch():
   """When the work of this view began, and when it ended or None: its programs with less than two seconds between them."""
   those = [a for a in view.talk.log if isinstance(a, Act)]
   if not those: return None, None
-  begun = those[-1].at
-  for a, b in zip(those[-2::-1], those[:0:-1]):
-    if (a.end or me.now) + 2 < b.at: break
-    begun = a.at
-  return begun, None if at_work() else those[-1].end
+  begun, end = those[-1].at, 0
+  for a in reversed(those):
+    if (a.end or me.now) + 2 < begun: break
+    begun, end = min(begun, a.at), max(end, a.end or me.now)
+  return begun, None if at_work() else end
 @draws("standing")
 def standing(below):
   """In one word how the agent stands, and since when."""

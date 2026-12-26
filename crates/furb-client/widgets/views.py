@@ -169,7 +169,7 @@ class Sessions(Sheet):
     words_ = doing(s) or (s.get("first", "") if s.get("name") else "") or said
     place_ = [top.rpartition("/")[2]] * away_ + [s["folder"].rstrip("/").rpartition("/")[2]] * (s["folder"] != top)
     return item(s["id"], [icon("ticked") if s in chosen else sign(s), (called(s), "bold" if s["id"] == view.id else ""), *[(" ", ""), icon("pinned")] * (s["id"] in (me.notes.get("pins") or [])), (f"  of {called(stands[s['by']])}" if s["by"] in stands else "", "faint"), ("  " + "/".join(place_) if place_ else "", "faint"), *show("session", s), (f"  {short(unmarked(words_), 120)}", "dim")],
-      [(f"{size(s.get('used', 0))}  ", "faint"), (since(s), "warn" if since(s)[:5] == "quiet" else "dim")],
+      [(f"{size(s['used'])}  " if s.get("used") else "", "faint"), (since(s), "warn" if since(s)[:5] == "quiet" else "dim")],
       [*acts_on(s, chosen), ("tab", "choose", lambda: self.chooses(s["id"])), ("ctrl+n", "new session there", lambda: begins_in(top))], lambda: self.told(s), find=f"{s.get('first', '')} {said} {s['folder']} {s['does']}")
   def told(self, s):
     """Who began it and for what, and where it works on which model."""
@@ -335,7 +335,8 @@ def part_named(name, head):
   if of_ := re.match(r'"""(\w+): ?(.*)', head): return f"the kit {of_[1]}", of_[2].rstrip('"')
   return (head, "") if re.fullmatch(r"\S*/\S+", head) else ("at the start", head)
 class Context(Sheet):
-  kind, empty, heads, opens = "", "Nothing yet: the model reads this at its first reply", 9, -1
+  kind, empty, opens = "", "Nothing yet: the model reads this at its first reply", -1
+  heads = property(lambda self: 9 if me.height > 34 else 3)
   def head(self):
     s, (parts, all_) = view.talk.state, filling()
     used, whole_, cached = s.get("used") or sum(all_.values()), most_(), s.get("cached", 0)
