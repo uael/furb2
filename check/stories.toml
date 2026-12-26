@@ -908,6 +908,12 @@ gone Your answer
 press Which color?
 see It is calm
 see red holds'''
+within = '''choose window 9 | When nobody answers in the time that a question gives him its best holds, and the card says before which one and when
+model v = await choose("Which color?", {"red": [60, "It is bold"], "blue": [55, "It is calm"]}, within=8)\nsay("so " + v)
+open 120x40
+send Go
+see red is taken in
+see/20 so red'''
 shows = '''choose window 1 | It can hold an image, a change in its colors, a file that scrolls whole in the card, or several parts one after another
 $ python3 -c "print(chr(10).join(f'line {n}' for n in range(60)))" > plan.md
 model t = await read("plan.md")\nd = """```diff\n-a door\n+a red door\n```"""\nv = await choose("Which plan?", {"old": [60, "It is short", d], "new": [55, "It is long", t]})\nsay("so " + v)

@@ -2,7 +2,7 @@
 
 uv run -q --no-project -p 3.14 python -B check/hands.py [LAW ..]
 
-A law acts as he does, `h.key("ctrl+p")`, `h.types("go")`, `h.press("Send")` for a text that he sees, and looks at `h.page`, `h.draft` and `h.said`. It holds on the widgets as they are, and is
+A law acts as he does, `h.key("ctrl+p")`, `h.types("go")`, `h.press("Send")` for a text that he sees, and looks at `h.page`, `h.draft` and `h.said`. What `h.gives` holds is asked once and kept for its time: after a change of it `h.rests(70)`. It holds on the widgets as they are, and is
 played again with each fault that stands over it, as `@law((FILE, old, new))`: one that is green then proves nothing. A story of check/stories.toml says that the whole furb does a thing, and a law
 here that a key at a wrong moment does no harm. A kit outside plays its own by `hands.prove(LAWS)` in its check.py."""
 import ast, builtins, dis, functools, itertools, json, os, pathlib, sys, time, tomllib, types

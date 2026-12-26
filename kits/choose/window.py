@@ -103,11 +103,11 @@ def _(below, q):
   hidden[:] = [way_name(one_[0]), "\n\n".join(filter(None, [f"**{way_name(one_[0])}**" * (longer > 0), one_[0].get("said"), shown_])), ("preview" if shown_ else "more") * low] if one_ else []
   def way(n, o):
     ticked = [icon("ticked" if n in (now_.marks or []) and now_.of == q.key else "unticked")] * several
-    head = text(*map(tuple, inline(way_name(o), "bold")), ("  recommended" * (not n and not final), "accent"), lead=[(f"{n + 1}  ", "bold warn" if n == at else "faint"), *ticked], right=[*[(f"  {word_}", "accent", "preview") for word_ in hidden[2:] if word_ and n == at], (f"  {o['weight']:g}", "dim", *["preview"] * bool(low and n == at))], cut=n != at or longer > own)
+    head = text(*map(tuple, inline(way_name(o), "bold")), ("  recommended" * (not n and not final), "accent"), lead=[numbered(n, n == at), *ticked], right=[*[(f"  {word_}", "accent", "preview") for word_ in hidden[2:] if word_ and n == at], (f"  {o['weight']:g}", "dim", *["preview"] * bool(low and n == at))], cut=n != at or longer > own)
     said = closed(o.get("said", ""))
-    return column(head, box(column(markdown(re.sub(r"(?<!`)`([^`\n]+)`(?!`)", r"\1", said) if n == at else said, 0, "dim"), **{"most": own - longer} if low else {}), edge="none", **{"fill": "mark", "on": "preview"} if low else {}, left=3 + 4 * several) if said and (n == at and own - longer > 1 or not few) else None, fill="mark" if n == at else "", on=f"answer {q.key} {n + 1}")
+    return column(head, box(column(markdown(re.sub(r"(?<!`)`([^`\n]+)`(?!`)", r"\1", said) if n == at else said, 0, "dim"), **{"most": own - longer} if low else {}), edge="none", **{"fill": "mark", "on": "preview"} if low else {}, left=5 + 4 * several) if said and (n == at and own - longer > 1 or not few) else None, fill="mark" if n == at else "", on=f"answer {q.key} {n + 1}")
   parts_ = [node for n, o in enumerate(those) for node in ([""] * bool(n and not few and any(o_.get("said") for o_ in those)) + [way(n, o)])]
-  rows = [text((final, "warn"), lead=icon("notice", "warn")) if final else None, *parts_, *[""] * (len(parts_) > len(those)), text(("or write your own words below", "faint"), left=3) if q.form.get("free") and not low else None]
+  rows = [text((final, "warn"), lead=icon("notice", "warn")) if final else None, text("", right=("weight of 100 ", "faint")) if not low else None, *parts_, *[""] * (len(parts_) > len(those)), own_words(q, len(those)) if not low else None]
   if low and own < 0:  # not even all the names fit: those around the one where he stands, and a press on what is left turns to the next ones
     size = max(2, room_ - 1)
     lo = max(0, min(at - size // 2, len(those) - size))
@@ -119,14 +119,14 @@ def _(below, q):
   alike.high = 0
   if beside_: return row(column(*rows, w=wide * 2 // 5), text(" ", w=2), column(image, grow=True))
   return column(image, *rows)
-@draws("question")
+@draws("tabs")
 def _(below, q, n):
-  """The other questions stand by their numbers over the card: one message can answer several, as 1 red, 2 blue."""
+  """The other questions stand by their numbers in the head of the card: one message can answer several, as 1 red, 2 blue."""
   those = numbers()
   if len(those) < 2: return below()
   tabs, at = [[(f"{k}  ", "warn" if one_.key == q.key else "faint", f"turns {one_.key}"), (short(unmarked(one_.text), 24) + "    ", "bold" if one_.key == q.key else "dim", f"turns {one_.key}")] for k, one_ in those.items()], [*those.values()].index(q)
   while at and sum(map(measured, tabs[:at + 1])) > me.width - 2 * edge() - 6: tabs, at = tabs[1:], at - 1  # the one that he sees always has its place
-  return column(text(*sum(tabs, []), cut=True), "", below())
+  return column(text(*sum(tabs, []), cut=True), "")
 def turns(to):
   card.key, card.read, state("came")[to] = to, 0, [0, False]  # what he does next is meant for it
   if (q := next((q for q in questions() if q.key == to), None)) and q.talk.id != view.id: goes_to(q.talk.id)

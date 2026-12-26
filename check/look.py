@@ -137,7 +137,7 @@ def judged(film, path):
   came = {next((n for n, one in enumerate(frames) if one.at >= at), 0): (word, at) for at, word in reversed(acts)}
   took = sorted(((frames[n].at - at, n, word) for n, (word, at) in came.items() if n), reverse=True)
   print(f"-- a film of {len(frames)} frames in {frames[-1].at - frames[0].at:.1f} s: {len(jumped)} move rows, {len(flashed)} flash" + (f", and what he did shows after {1000 * took[len(took) // 2][0]:.0f} ms in the middle and {1000 * took[0][0]:.0f} at most, on {took[0][2]}" if took else ""))
-  for n, made in [*jumped.items()][:12]: print(f"   {since(n)}: {', '.join(f'{len(those)} rows go {abs(by)} {chr(100) if by > 0 else chr(117)}{chr(111) + chr(119) + chr(110) if by > 0 else chr(112)}, as {those[0].strip()[:40]!r}' for by, those in made.items())}" + f"  after {came[n][0]}" * (n in came))
+  for n, made in [*jumped.items()][:12]: print(f"   {since(n)}: {', '.join(f'{len(those)} rows go {abs(by)} {chr(100) if by > 0 else chr(117)}{chr(111) + chr(119) + chr(110) if by > 0 else chr(112)}, as {those[0].strip()[:40]!r}' for by, those in made.items())}" + (f"  after {came[n][0]}" if n in came else ""))
   for n, (cells, row) in flashed.items(): print(f"   {since(n)}: FLASH of {cells} cells at {row!r}")
   for ago, n, word in took:
     if ago > LATE: print(f"   {since(n)}: LATE by {1000 * ago:.0f} ms after {word}")

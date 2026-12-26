@@ -36,4 +36,17 @@ def away(w):
   w.go(CLOSE)
   assert w.asked
 
-prove("kits/choose", {clear: ('top - rest[0] >= settings["lead"]', "False"), close: ("not (many or his) and", "True or"), his: ("not (many or his)", "not many"), back: ('in ("?", ', 'in ("!", '), away: ("me.away, took = \"\", me.took", "took = []")})
+def silent(w):
+  """With within= the best holds once nobody answered in that time, and what nobody can undo waits for ever"""
+  assert "so red" not in w.go(CLOSE.replace("})", "}, within=60)")) and w.asked[-1][3]["until"]
+  assert "so red" in w.go("+61") + w.go("1 + 1")
+  assert "leave out within" in w.go(CLOSE.replace("})", "}, within=9, his='It is gone')"))
+
+def beside(w):
+  """An answer turns to work after 3 seconds, also when its program waits for something slow beside it"""
+  w.do_bash = lambda *x: None  # it stays open
+  w.go("""v, _ = await asyncio.gather(choose("Which color?", {"blue": [80, "calm"], "red": [90, "bold"]}), bash("sleep 600"))""")
+  w.go('="blue"')
+  assert "He answered: blue" in w.go("+5") + w.go("1 + 1")
+
+prove("kits/choose", {clear: ('top - rest[0] >= settings["lead"]', "False"), close: ("not (many or his) and", "True or"), his: ("not (many or his)", "not many"), back: ('in ("?", ', 'in ("!", '), silent: ("  a.set_result(best)", "  pass"), beside: ("await asyncio.sleep(3)", "return"), away: ("me.away, took = \"\", me.took", "took = []")})
