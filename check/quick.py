@@ -59,7 +59,7 @@ def planned(files, to):
     those += [(one.name, python + ["check/play.py", one.name]) for one in [*ours, *near[:8]]]
     left.append(f"{len(stories) - len(ours) - 8} other stories")
     if newer: left.append(f"what a red story means while target/debug/furb is older than {newer[0]}: `cargo build`, then once more")
-  return those, left + ["the planted faults of the laws"] * bool(guard or engine) + ["`cargo test`"] * bool(rust)
+  return those, left + ["the planted faults of the laws"] * bool(guard or engine) + ["`python3 -B check/door.py cargo test`"] * bool(rust)
 
 def fault(name, said, to):
   """The first fault with its line, and a little of what stood there."""

@@ -143,6 +143,6 @@ jobs:
       - run: |
           uv run -q --with python-minifier==3.4.0 python check/year.py --disk 100 & year=$!
           cargo clippy --workspace --all-targets || red=1
-          cargo test --workspace || red=1
+          python3 -B check/door.py cargo test --workspace || red=1
           wait $year && exit ${red:-0}
       - *keeps

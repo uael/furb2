@@ -9,7 +9,7 @@ import contextlib, ctypes, os, pathlib, re, shutil, subprocess, sys, tempfile, t
 ROOT, HOME, MAC = pathlib.Path(__file__).resolve().parents[1], pathlib.Path.home(), sys.platform == "darwin"
 TAKES = r"PATH|USER|LOGNAME|TERM|LANG|LC_\w+|CI|SDKROOT|CPATH|LIBRARY_PATH|VIRTUAL_ENV|(CARGO|RUST|UV|PYTHON|GITHUB|RUNNER|TIKTOKEN)\w*|GH_TOKEN|GIT_INDEX_FILE|CLAIMS|WALL|STILL|FURB_PLAYED|FURB_ACCOUNTS"
 WRITES = ".cache/uv", ".cache/furb/made", ".cache/furb-voice", ".cargo/registry", ".cargo/git", ".npm"
-LENT = ".cache/furb/interpreter", ".cache/furb-tiktoken", ".cargo", ".rustup", ".local/share/uv", ".local/share/mise", ".config/mise", "Library/Caches/ms-playwright", ".Trash", *WRITES
+LENT = ".cache/furb/interpreter", ".cache/furb-tiktoken", ".local/share/uv", ".local/share/mise", ".config/mise", "Library/Caches/ms-playwright", ".Trash", *WRITES
 CLEARS = """for one in "$0"/*/h2; do [ ! -d "$one" ] || hdiutil detach -force "$one" || sudo -n umount "$one"; done
 find "$0/.cache/furb/made/" -type f -mtime +2 -delete; chmod -R u+w "$0"; rm -rf "$0" """  # a play had shut a folder or made a disk, and each text of a day leaves 18 MB
 
@@ -69,7 +69,8 @@ def enters(*command):
   for one in LENT:
     if (HOME / one).exists() and not (to := pathlib.Path(at, one)).exists(): to.parent.mkdir(parents=True, exist_ok=True); to.symlink_to(HOME / one)
   subprocess.Popen([sys.executable, "-B", __file__, "--closes", at, str(os.getpid())], cwd="/", stdin=-3, stdout=-3, stderr=-3, start_new_session=True)
-  env = {name: os.path.expanduser(value) for name, value in os.environ.items() if re.fullmatch(TAKES, name)}
+  env = {"CARGO_HOME": str(HOME / ".cargo"), "RUSTUP_HOME": str(HOME / ".rustup")}  # by another path all that is compiled would be old
+  env.update({name: os.path.expanduser(value) for name, value in os.environ.items() if re.fullmatch(TAKES, name)})
   words = behind(at, *command, lends=[os.path.expanduser(one) for one in os.environ.get("LENDS", "").split(":") if one])
   os.execvpe(words[0], words, {**env, "DOOR": at, "HOME": at, "TMPDIR": at, "FURB_ROOT": os.environ.get("STILL", str(ROOT)), "GIT_OPTIONAL_LOCKS": "0"})
 
