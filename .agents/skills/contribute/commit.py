@@ -6,7 +6,7 @@ import difflib, os, pathlib, re, subprocess, sys, tempfile
 
 def git(*words, fails=False, **more):
   got = subprocess.run(["git", *words], capture_output=True, **more)
-  if got.returncode and not fails: sys.exit((got.stderr or got.stdout).decode(errors="replace"))
+  if got.returncode and not fails: sys.exit((got.stderr or got.stdout).decode(errors="replace") or f"git {' '.join(words)} ended with {got.returncode}")
   return got if fails else got.stdout.decode().strip()
 
 def mine(path, first, last, env):
@@ -39,7 +39,7 @@ def main():
   if len(sys.argv) < 3: sys.exit(__doc__)
   title, those = sys.argv[1], [re.fullmatch(r"(.+?)(?::(?:(\d+)-(\d+)|([A-Za-z_][\w.-]*)))?", one).groups() for one in sys.argv[2:]]
   os.chdir(git("rev-parse", "--show-toplevel"))
-  hook = pathlib.Path(git("config", "core.hooksPath") or "check/hooks") / "pre-commit"
+  hook = pathlib.Path(git("config", "--default", "check/hooks", "core.hooksPath")) / "pre-commit"
   for _ in range(9):
     with tempfile.TemporaryDirectory() as folder:
       env, head = os.environ | {"GIT_INDEX_FILE": folder + "/index"}, git("rev-parse", "HEAD")
