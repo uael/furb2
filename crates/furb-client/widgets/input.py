@@ -385,6 +385,7 @@ def question(below, q, n):
   """The card of a question: its words whole, and each choice as a row that takes a press. That of this session stands on the input, which answers it."""
   again(1 - me.now % 1)
   here_, those = q.talk.id == view.id, picks(q)
+  if here_: hasty(q)  # its time begins with its first frame
   head = text((q.talk.name or "furb", "bold warn"), (" asks", "dim"), right=[("  click to go there   " * (not here_), "faint"), waited(q)], cut=True, on="" if here_ else f"goes {q.talk.id}")
   send_ = text(("  Submit  ", "bold mark", "submits"), (f"  {keyed('enter')}", "faint"), lead="  ") if here_ and not draft.text and (q.form.get("kind") == "many" or weighed(q)) else None
   return column(plate(column(head, show("tabs", q, n), show("asked", q), *["", show("choices", q)] * bool(those), *["", send_] * bool(send_), *[""] * here_), "fill", edge="bar", style="warn"), None if here_ else "")
