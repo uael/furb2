@@ -31,7 +31,7 @@ CASES = [  # what it is, the commits as files, and a word of the refusal of the 
   ("a kit that says too much", [kit(words(1100))], "kit web"),
   ("a kit whose bodies are long", [kit("Read.", words(1100))], ""),
   ("files of nobody", [{"more/a.md": words(160000)}], "reserve, tokens"),
-  ("lines of kits", [{"kits/web/agent.py": "a = 1\n" * 3051}], "reserve, lines"),
+  ("lines of kits", [{"kits/web/agent.py": "a = 1\n" * 8051}], "reserve, lines"),
   ("what main gave", [{"check/given.toml": "[daemon]\nlines = 100\nwhy = 'a'\n"}, {RUST: rows(9100)}], ""),
   ("more than main has", [{"more/a.md": words(150000)}, {"check/given.toml": "[daemon]\ntokens = 9000\n"}], "reserve, tokens"),
   ("a gift beside other files", [{"check/given.toml": "[daemon]\nlines = 100\n", RUST: rows(9100)}], "only by itself"),
@@ -40,13 +40,25 @@ CASES = [  # what it is, the commits as files, and a word of the refusal of the 
   ("more, and above before", [{"force": "", ENGINE: doc(6000)}, {ENGINE: doc(6001)}], "engine whole"),
 ]
 
+KITS = [  # a kit in a repository of its own: what it is, its files, and a word of what is wrong
+  ("a kit outside with a long license", {"kit.toml": "title = 'a'\n", "a.md": words(9000), "LICENSE": words(9000)}, ""),
+  ("a kit outside that holds too much", {"kit.toml": "title = 'a'\n", "a.md": words(10001)}, "of 10,000 tokens"),
+  ("one that says why it needs more", {"kit.toml": "size = { tokens = 11000, why = 'a' }\n", "a.md": words(10001)}, ""),
+  ("one that says no why", {"kit.toml": "size = { tokens = 11000 }\n", "a.md": words(10001)}, "says no why"),
+  ("one that says too much to an agent", {"kit.toml": "", "agent.py": kit(words(1100))["kits/web/agent.py"]}, "an agent reads"),
+  ("a folder with no kit", {"a.md": "a"}, "holds no kit"),
+]
+
 def main():
   missed = 0
   with tempfile.TemporaryDirectory() as folder:
     at = pathlib.Path(folder)
     def git(*words): return subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a@b", *words], cwd=at, capture_output=True, text=True, start_new_session=True)
     git("init", "-qb", "main")
-    git("commit", "-qm", "0", "--allow-empty")
+    (at / "check").mkdir()
+    (at / "check/builds.py").write_text("")  # what the hook asks of Rust is no matter of a bound
+    git("add", "-A")
+    git("commit", "-qm", "0")
     git("config", "core.hooksPath", "check/hooks")
     shutil.copytree(here / "hooks", at / "check/hooks")
     shutil.copy(here / "bounds.py", at / "check")
@@ -64,6 +76,15 @@ def main():
           one.write_text(text)
           path[:5] == "open:" or git("add", path)
         got = git("commit", "-qm", name, *["--no-verify"] * ("force" in files))
+      right = want in got.stderr and bool(got.returncode) == bool(want)
+      missed += not right
+      print("holds:" if right else "BLIND:", name, "" if right else got.stderr[-400:])
+    for name, files, want in KITS:
+      shutil.rmtree(at / "furb-web", ignore_errors=True)
+      (at / "furb-web").mkdir()
+      for path, text in files.items(): (at / "furb-web" / path).write_text(text)
+      subprocess.run(["git", "init", "-q", at / "furb-web"], check=True)
+      got = subprocess.run(["uv", "run", "-q", here / "bounds.py", "--kits", at / "furb-web"], capture_output=True, text=True)
       right = want in got.stderr and bool(got.returncode) == bool(want)
       missed += not right
       print("holds:" if right else "BLIND:", name, "" if right else got.stderr[-400:])
