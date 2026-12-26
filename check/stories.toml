@@ -3108,6 +3108,11 @@ see two
 see heard: Which color?'''
 
 [strong-hands]
+traceback = '''engine real 3 | A test that fails is read with the file and the line where it failed
+file t.py def f():\n  assert 1 == 2\nf()\n
+model await bash('python3 "$PWD/t.py"')
+say Go
+read /t.py", line 2, in f'''
 same = '''engine real 9 | What a person can do an agent can do, and the other way round
 model one = await call("furb", {"do": "begin", "folder": me.cwd, "name": "helper"})\nawait call("furb", {"do": "name", "in": one["name"], "name": "red-door"})\nsay("it is " + (await call("furb", {"do": "sessions"}))[-1]["name"])
 say Go

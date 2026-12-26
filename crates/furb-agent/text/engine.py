@@ -290,4 +290,4 @@ async def run(a, his=""):
   del running[a.id]
 
 def fault(x):
-  return re.sub(r'  File "(furb"|kernel|[/<]).*\n(    .*\n)*', "", "".join(traceback.format_exception(x)))
+  return "".join(t for t in traceback.format_exception(x) if not re.match(r'  File "(furb"|kernel|[/<])', t))

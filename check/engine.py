@@ -358,6 +358,13 @@ def _():
   w.reply("Here is prose.\n")
   assert "SyntaxError" in w.past()
 
+@law("The words of what failed stay whole, also a traceback that a command wrote", "in traceback.format_exception(x)", 'in "".join(traceback.format_exception(x)).splitlines(True)')
+def _():
+  w, id = start()
+  w.part(id, "await bash('test')\n")
+  w.step("done", next(k for k, one in w.open.items() if one[0] == "bash"), None, 'exit 1: test\n  File "/t.py", line 3, in f\n    assert 0\n')
+  assert 'File "/t.py", line 3' in w.past() and 'File "furb"' not in w.past()
+
 @law("Replies with nothing new end in a question", "me.idle % 4 == 0", "0")
 def _():
   w, _ = start()

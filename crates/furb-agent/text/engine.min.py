@@ -153,4 +153,4 @@ async def run(a,his=''):
 			for one in[*calls.values()][before:]:one.cancel()
 		tell(a.id,fault(x))
 	a.cancel();del running[a.id]
-def fault(x):return re.sub('  File "(furb"|kernel|[/<]).*\\n(    .*\\n)*','',''.join(traceback.format_exception(x)))
+def fault(x):return''.join(t for t in traceback.format_exception(x)if not re.match('  File "(furb"|kernel|[/<])',t))
