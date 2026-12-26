@@ -186,7 +186,7 @@ def told_of_session(name):
   s = next((s for s in stands.values() if name in (s["id"], s["name"])), None)
   if not s: return "click to go there"
   who = "you" if s["by"] == me.who else called(stands[s["by"]]) if s["by"] in stands else s["by"]
-  said = [called(s), s.get("model") or "no model", f"{s['used'] / s['window']:.0%} full" if s.get("window") and s.get("used") else "", f"${s['cost']:,.2f}" if s.get("cost") else "", f"{who} began it"]
+  said = [called(s), s.get("model") or "no model", f"{s['used'] / s['window']:.0%} full" if s.get("window") and s.get("used", 0) * 100 >= s["window"] else "", f"${s['cost']:,.2f}" if s.get("cost") else "", f"{who} began it"]
   told_ = "   ".join(filter(None, said))
   room_ = me.width - 2 * edge() - len(told_) - 7
   for_ = " ".join(unmarked(s.get("first") or "").split())

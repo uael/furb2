@@ -9,7 +9,7 @@ import ast, builtins, dis, functools, itertools, json, os, pathlib, re, sys, tim
 
 ROOT = pathlib.Path(os.environ.get("STILL") or pathlib.Path(__file__).resolve().parents[1])
 WIDGETS = "crates/furb-client/widgets"
-INPUT, VIEWS, PARTS, WINDOW, WORK, SIDE = (f"{WIDGETS}/{name}.py" for name in ("input", "views", "widgets", "window", "work", "side"))
+INPUT, VIEWS, PARTS, WINDOW, WORK, SIDE, NEWS = (f"{WIDGETS}/{name}.py" for name in ("input", "views", "widgets", "window", "work", "side", "news"))
 CHOOSE, CONTEXT, WAYS, TIPS = "kits/choose/window.py", f"{WIDGETS}/context.py", f"{WIDGETS}/ways.py", f"{WIDGETS}/tips.py"
 LAWS, compiles = [], builtins.compile
 kept = functools.lru_cache(None)(compiles)  # each hand reads the same texts, but for the one that a fault changed
@@ -505,7 +505,8 @@ def blank(hand):
   """A path with a blank is one word of a command, and what stands behind it is the next one."""
   h = hand(); h.state(commands=[{"name": "film", "about": "Film", "words": [{"name": "path", "type": "path", "must": True}, {"name": "times", "type": "int"}], "kit": "x"}])
   h.sends('/film @"a day.png" 3'); h.rests(); assert h.of("run")[-1]["code"] == "__builtins__['film']('a day.png', 3)", h.said
-  h.sends('/cd @"my room"'); assert h.of("run")[-1]["code"] == "me.cwd = 'my room'", h.said
+  h.sends('/cd @"my room"'); assert h.of("run")[-1]["code"] == "await bash(\"cd 'my room'\"); me.cwd = 'my room'", h.said
+  h.sends("/cd ~/room"); assert "cd ~/'room'" in h.of("run")[-1]["code"], h.said
 @law((INPUT, "return [path for path in named_so.got if not low or places_of(low, path)] if named_so.of == view.id else []", "return []"), (INPUT, 'if not got and at and at[1] and unsure(): return waits_for("enter")', "if 0: return"))
 def outruns(hand):
   """The list of files stays open while the session looks for his next letter, and an enter before its answer takes the name and sends nothing."""
@@ -529,6 +530,7 @@ def held_open(hand):
 def guessed(hand):
   """A command tells its key, and letters that lie apart in its name find it: enter then only writes it, and runs it once he read it."""
   h = hand(); h.types("/mod"); assert "f2" in next(row for row in h.page.split("\n") if "/model" in row), h.page
+  h.key("ctrl+u"); h.types("/cg"); assert "/config" in h.page, h.page
   h.key("ctrl+u"); h.types("/mdl"); assert "/model" in h.page, h.page
   h.key("enter"); assert h.draft.strip() == "/model" and not h.said and "type to filter" not in h.page.lower(), (h.draft, h.page)
   h.key("enter"); assert "type to filter" in h.page.lower() and "swift" in h.page, h.page
@@ -554,9 +556,39 @@ def seen_still(hand):
   h = hand(); h.gives["paths"] = ["src/notes.md"]; h.types("@not"); h.rests(); h.gives["paths"] = []; h.rests(24); h.rests()
   assert "notes.md" in h.page, h.page
   h.key("enter"); assert h.draft.strip() == "@src/notes.md" and not h.said, (h.draft, h.said)
+@law((INPUT, "(short(model, max(8, room_ - measured(who_)))", "(model"), (INPUT, 'model = model.rpartition("/")[2]', "pass"), (INPUT, "fresh() and not elsewhere_: who_ = []", "0: who_ = []"))
+def all_six(hand):
+  """The row in which he chooses where a new session works and with what shows each of them, however long the name of its model is."""
+  for wide in (150, 100, 70):
+    h = hand(wide=wide); h.state(model="acp/opencode/opencode/deepseek-v4.1-flash-free-of-charge"); h.rests(); under = next(row for row in h.page.split("\n") if "Python" in row)
+    assert "deepseek" in under and "kits ▾" in under and "room ▾" in under and len(under.rstrip()) <= min(wide, 84) - 8, h.page
+@law((INPUT, 'dict.__setitem__(draft, "beside", other_)', 'draft["beside"] = other_'))
+def both_drafts(hand):
+  """What he writes in another window of the session is one key up from here, and this window does not put its own draft over it."""
+  h = hand(); h.types("first"); h.rests(); h.notes["window.main"] = {"draft": {"text": "second"}}; h.step(["told", {"notes": h.notes}]); h.rests(); h.rests()
+  assert h.notes["window.main"] == {"draft": {"text": "second"}} and h.draft == "first", h.notes
+  h.key("up"); assert h.draft == "second", h.page
+@law((NEWS, "place.seen = place.seen or 1", "pass"))
+def at_once(hand):
+  """An answer that comes whole in one step begins at its top where it is taller than the screen, also in a session that had no word yet."""
+  h = hand(); h.sends("Go"); n = len(h.rows.get("main", [])); h.makes("said", who="@ada", about="", text="Go", ask="")
+  row = h.makes("call", name="say#", kind="say", by="", line=None, words=["", "", "\n".join(f"- row {n} of it" for n in range(90))])
+  h.tells(last=len(h.rows["main"]) - n); h.step(); assert f'"first": "{row}"' in json.dumps(h.tree), json.dumps(h.tree)[:3000]
 
 # What stands over it.
 
+@law((INPUT, "if slash and (why := refuses(said)):", "if 0:"), (INPUT, "difflib.get_close_matches(low, [w[0] for w in those], 2)", "()"), (INPUT, 'f". Did you mean', 'f"'), (INPUT, 'if said == slash[0] and command_of(slash[1]): fills(f"{said} ")', "pass"), (INPUT, "if names_ and said_ not in", "if 0 and said_ not in"))
+def refused(hand):
+  """A command that cannot run as he wrote it stays in the input and says why, or opens the list of what it needs. One that he mistyped names the one that is near."""
+  h = hand(); h.state(commands=[{"name": "allow", "kit": "people", "about": "Give a person a right", "words": [{"name": "who", "type": "str", "must": True}, {"name": "may", "type": "", "must": True, "choices": ["read", "write"]}]}])
+  def kept(said, why):
+    h.sends(said); assert h.draft.rstrip() == said and why in h.page, (h.draft, h.page)
+    h.key("ctrl+c"); h.rests(9)
+  kept("/effort", "medium"); kept("/effort hihg", "hihg is no level: default, low, medium, high, max"); kept("/cd", "/cd needs folder: Work in another folder"); kept("/modle opus", "Did you mean /model?")
+  kept("/allow", "/allow needs who and may: Give a person a right"); kept("/allow bob", "/allow needs may"); kept("/allow bob reed", "reed is no may: read, write"); assert not h.said, h.said
+  h.types("/modle"); assert "Change the model" in h.page and "nothing is named" not in h.page, h.page
+  h.key("enter"); assert h.draft == "/model ", h.draft
+  h.key("ctrl+c"); h.sends("/allow bob read"); assert "allow" in h.said[-1]["code"] and not h.draft, h.said
 @law((TIPS, "return in_one(when(float(at))", "return in_one(clock(float(at))"), (WINDOW, "stands_off() or rooted(), me.home", "'', me.home"), (WINDOW, '*(map(opened, x) if kind == "open" else x)', "*x"), (INPUT, "tip=lambda url: f\"{homed(opened(url))}   ", "tip=lambda url: f\""), (TIPS, "because_of(b) if b.error or failing(b) else", ""), (TIPS, "why[2]).strip() if why", "why[2]).strip() if 0"), (TIPS, "short(first, max(20, me.width - 40))", '""'), (TIPS, "if room_ - len(does) < (len(fact) if path else min(len(fact), 40))", "if 0"), (TIPS, 'known.get("by") and', "0 and"))
 def tells(hand):
   """What the pointer rests on says in the foot what it is before what a press does: a file its whole path, a link its address, an hour its date, work when it ran, by whom and why, a line what came of it, a paste its first line and the model who pays for it."""

@@ -123,7 +123,7 @@ def status(below):
 # The place where he reads.
 place = state("place", key="", skip=0, seen=0)  # the last row that he sees and how many of its own are below, or no key at the end, and the row up to which he saw all
 sight = types.SimpleNamespace(hold="", drawn={}, folds={}, last="", ends=True, seek=None, hit=None, to=False, none="", left=0.0)  # hold: the row that he pressed
-OWN = ((r"me\.model = ('[^']*')(?:; resume\(\))?", "model"), (r"me\.cwd = ('[^']*')", "cd"))  # what a command of the window runs
+OWN = ((r"me\.model = ('[^']*')(?:; resume\(\))?", "model"), (r"(?:await bash\(.*\); )?me\.cwd = ('[^']*'|\"[^\"]*\")", "cd"))  # what a command of the window runs
 def typed_as(code_):
   """A program of a person as he wrote it: /name with its words where it is one command."""
   code_ = re.sub(r"\A\s*__builtins__\['(\w+)'\]\(", r"\1(", code_)

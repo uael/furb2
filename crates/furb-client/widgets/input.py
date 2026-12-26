@@ -224,7 +224,7 @@ def found(whole_=False):
     for w in got: at_.setdefault(file_(w), len(at_))
     got.sort(key=lambda w: (at_[file_(w)], w[0].count("/")))
   if sign == "/" and low: got += [[OLDER[w], f"/{w} is this one here"] for w in OLDER if w.startswith(low) and command_of(OLDER[w]) and OLDER[w] not in [g[0] for g in got] and OLDER[w] != low][:2]
-  got = got or [w for w in those if apart(low, w[0].lower())] * (sign == "/" and len(low) > 1)
+  if sign == "/" and len(low) > 1: got = got or [w for w in those if apart(low, w[0].lower())] or [w for name in difflib.get_close_matches(low, [w[0] for w in those], 2) for w in those if w[0] == name]
   if named_so.word != (view.id, sign, at[1]) or me.now - named_so.since < 0.3: return got
   names_ = {tuple(w[:2]) for w in named_so.seen}
   return [*named_so.seen, *(w for w in got if tuple(w[:2]) not in names_)]  # what he sees stays under his finger, and enter takes it, also when the list was read anew meanwhile
@@ -434,7 +434,9 @@ def sends():
     return notice(f"The question for which you wrote this is over. {keyed('enter')} again {'answers the one that waits now' if q else f'sends it to {view.talk.name}'}", "warn")
   if emit("says", said): keeps(said); return empties()  # a kit had a use for it, as one message for several questions
   slash = re.match(r"/([\w:-]+)(\s|$)", said)
-  if slash and commands() and not command_of(slash[1]): return None if nobody() else notice(f"no command is named {slash[0].strip()}", "warn")  # and his words stay
+  if slash and (why := refuses(said)):  # and his words stay
+    if said == slash[0] and command_of(slash[1]): fills(f"{said} ")
+    return None if nobody() or found() else notice(why, "warn")
   if q and said[0] != "/":
     try: value = meant(q, said)
     except ValueError as why: return notice(f"not taken: {why}", "bad", 60)
@@ -446,6 +448,16 @@ def sends():
   to_end()  # what he sent stands at the end, and so does its answer
   if slash: order(said)
   else: send("say", text=said)
+def refuses(line):
+  """Why a line that begins with a slash cannot run as it stands, or nothing."""
+  name, _, rest = line[1:].partition(" ")
+  if not (c := command_of(name)):
+    near_ = next(iter(difflib.get_close_matches(name, [c["name"] for c in all_commands()], 1)), "")
+    return (f"no command is named /{name}" + f". Did you mean /{near_}?" * bool(near_)) if commands() else ""  # those of the session are not here yet
+  if needs := as_call(c, rest)[1]: return f"/{name} needs {' and '.join(needs)}: {c['about']}"
+  for w, said_ in zip(c["words"], rest.split()):
+    names_ = [one_ for one_, _ in values(w, "")] if w.get("choices") or w.get("type") == "effort" else []
+    if names_ and said_ not in (*names_, "yes", "no", "on", "off") and "=" not in said_: return f"{said_} is no {w['name']}: {', '.join(names_)}"
 def runs_it():
   """Run the Python of the draft. What is not whole yet gets a new line, as at any prompt of Python."""
   said = whole()
@@ -569,12 +581,16 @@ def typed(below):
   else: under = text(way("Prompt", not draft.python), way("Python", draft.python), (f" {keyed('ctrl+y')}", "faint", "key ctrl+y"), *([] if draft.python else goes_out(name)), right=quiet() or pays(), cut=True)
   return column(plate(column(edit(shown_, at[min(draft.caret, len(at) - 1)], hint=hint, rest=first + f" …+{more_.count(chr(10)) + 1}" * bool(more_), most=max(3, me.height // 3), inks=inks_, **colors, **mark), *["", under] * (me.height >= 16)), "fill", edge="bar", style="line" if not me.focused else "keyword" if draft.python else "warn" if asked_here() else "accent"))
 def goes_out(name):
-  """Who reads what he types, its model and how much that thinks. Each is a press away from another."""
+  """Who reads what he types, its model and how much that thinks. Each is a press away from another. All of them stay in sight: where they do not fit, the name of the model gives way first."""
   to, (model, level) = addressed(draft.text)[0] if draft.text[:1] == "@" else None, model_now()
   elsewhere_ = to and to["id"] != view.id
   level = level or ("default effort" if me.width >= 80 else "effort") * bool(efforts())
-  return [(" " * (6 if me.width >= 90 else 3), ""), ("to ", "dim", "writes @"), (to["name"] if elsewhere_ else name, "bold accent" if elsewhere_ else "dim", "writes @"), ("   ", ""),
-    (model or "no model" * me.linked, "" if model else "warn", "view model"), *show("model"), *[("  ", ""), (level, "dim", "key f3")] * bool(level), *show("place")]
+  who_ = [("to ", "dim", "writes @"), (to["name"] if elsewhere_ else name, "bold accent" if elsewhere_ else "dim", "writes @"), ("   ", "")]
+  behind_ = [*show("model"), *[("  ", ""), (level, "dim", "key f3")] * bool(level), *show("place")]
+  room_ = me.width - 2 * edge() - 29 - (6 if me.width >= 90 else 3) - measured(pieces(behind_)) - measured(pieces(quiet() or pays()))
+  if len(model) + measured(who_) > room_: model = model.rpartition("/")[2]
+  if len(model) + measured(who_) > room_ and fresh() and not elsewhere_: who_ = []
+  return [(" " * (6 if me.width >= 90 else 3), ""), *who_, (short(model, max(8, room_ - measured(who_))) or "no model" * me.linked, "" if model else "warn", "view model"), *behind_]
 def pays():
   """The account that serves the model, at the end of that row while no side tells it."""
   name = known_now().get("by")
@@ -743,7 +759,8 @@ def _():
 @command
 def cd(folder: "folder"):
   """Work in another folder, from here on."""
-  run("me.cwd = {folder}", folder=folder)
+  home_, rest_ = re.match("(~/?)?(.*)", folder, re.S).groups()
+  run("await bash({look}); me.cwd = {folder}", look="cd " + (home_ or "") + ("'" + rest_.replace("'", "'\\''") + "'") * bool(rest_), folder=folder)  # the shell says why it cannot go there, and he stays where he was
 @command
 def effort(level: "effort"):
   """Change how much it thinks, from the next reply on."""

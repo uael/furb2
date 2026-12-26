@@ -276,6 +276,7 @@ class World:
     verb, _, rest = line.partition(" ")
     verb, _, seconds = verb.partition("/")
     if verb in ("see", "gone", "state"): rest = " ".join(rest.split())  # as the text in which it is sought
+    if self.windows and not isinstance(self.face, Window) and verb in ("type", "send", "paste", "key", "press", "menu", "drag", "point", "wheel", "size"): self.face = self.windows[-1]  # what he does he does in a window, also behind a step by another face
     seconds, shows = float(seconds or 5), lambda: " ".join(self.face.text().split())
     match verb:
       case "model":

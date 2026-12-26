@@ -43,6 +43,7 @@ Load `window-widget` before you write a widget, and `window`, `window-feel` and 
 - `wrote` of a reply is the end of its writing, and `end` that of its program. Which line made a call says its `line`.
 - The rows of the page stand by `place`: what runs last, what ended by its last act, so one moves. `at` is when it began.
 - `view.was` and `view.ahead` hold places, each by `stood()`: the side button of a mouse goes through all of them by `goes_back()`, and `esc` past those of this session, by `goes_before()`.
+- `drawn_row()` gives a row of the talk as the frame before had it, until the session says something or `folds` change. A row that depends on anything else asks for its frame by `again()`, or is changed behind `drawn_row()`, as `with_line()` and `lit_row()` do: else a press shows nothing until the next word comes, and a law sees it only with `h.deaf = True`.
 - A row that stands for a call inside of a program folds under `PROGRAM|LINE`, or under `PROGRAM|CALL` where one line made several.
 - What a word of a command can be stands by `@completes`, and the type of its argument names it.
 - `kits/choose` is on by default and draws the card of a question over `question`, `asked` and `choices`: play these with it and without.
