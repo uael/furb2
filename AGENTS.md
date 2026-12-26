@@ -23,7 +23,7 @@ So the log is what is true. Every process may die between two steps, and the sam
 | `crates/furb-client/src/`, `crates/furb-tui/` | what lays the views out, and the terminal that draws them | `src/lib.rs` | tui |
 | `kits/` | one power in each folder. The core names none | `kits/README.md`, and `kits/PROVIDER.md` for a model | `models/` and `scripted/` providers, `choose/` and each `window.py` client, all else engine |
 | `clients/` | one file for each of Python, TypeScript and Rust, which a person copies beside his program | `docs/drive.md` | apps |
-| `check/` | the bounds, the stories, and what plays them | `check/stories.toml` | dx |
+| `check/`, `.github/` | the bounds, the stories, what plays them, and the runs at GitHub | `check/stories.toml` | dx |
 | `release/` | the archives, the line that installs one, and what tries both | `.github/workflows/release.yml` | knowledge |
 | `docs/`, `.agents/skills/`, each `AGENTS.md` | why furb is as it is, and how its parts are made | `docs/design.md` | knowledge |
 
@@ -56,7 +56,7 @@ A title says what is so now, in one plain sentence. `fix: ` in front means that 
 
 - **A second special case for one idea means that the idea is wrong.** Replace it, and let the cases go with it.
 - **A repair and a text take out at least what they add**, and a new power takes out what it replaces. What nobody uses any more goes in the same commit: code, setting, test and text.
-- **A bound says how large a part is allowed to be, and no owner moves his own.** That holds for its number, for what is counted and for where the counted things stand. When a power does not fit, say which one and what it costs. Never drop it in silence, and never pack code tighter: a line that nobody can read is no cut.
+- **A bound says how large a part is allowed to be, and no owner moves his own.** That holds for its number, for what is counted and for where the counted things stand. When a power does not fit, tell `main` which one and what it costs: `say("..", "main")` reaches the session of all projects from here, and its id of `furb sessions` does while a session here bears that name. Never drop it in silence, and never pack code tighter: a line that nobody can read is no cut.
 - **When you cannot do all of what was asked, say so at once**, with what does not fit. Several orders that exclude each other go back to who gave them.
 - **It holds when the real program showed it**, and not a stand-in or a word of an agent. A check that never failed on a planted fault has proved nothing.
 - **A failure says what is wrong and what one can do.** Nothing waits, drops or repairs in silence.
