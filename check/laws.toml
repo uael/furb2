@@ -56,6 +56,8 @@
 "Each law of the engine and of a kit has a planted fault that it must see" = "shape: law() and prove() take none without one"
 "A play is red on a furb with nobody in it" = "shape: check/wall.py --deaf"
 "A bound counts every file, and moves alone, never in the commit that needs it" = "bounds"
+"Rust that does not compile never comes onto main" = "story: gets-better.compiles"
+"What a stopped or killed check began ends with it" = "story: gets-better.leaves"
 "A red play is played again before it counts, so load makes none" = "shape: check/wall.py plays it once more"
 "Others get a furb only once its daemon, its window and an answer came" = ""
 "What runs only on Linux is built and played there with each push" = ""
