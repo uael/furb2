@@ -54,6 +54,9 @@ def changes(w):
   w.go("later = 1")
   assert (w.folder / "deep/er/a.txt").read_text() == "one\n3\n"
   assert "It changed" not in w.go("@And now"), w.past()
+  w.put("home/notes.md", "one\n")  # one file by two names
+  w.go(f"t = await read({str(w.folder / 'home/notes.md')!r}, span())\nawait write((await read('~/notes.md')).replace('one', 'two'))")
+  assert "It changed" not in w.go("@Hello again"), w.past()
 
 def few(w):
   """What a turn shows of changes has 4,000 letters, the smallest first, and names the rest"""
@@ -158,7 +161,7 @@ prove("kits/memory", {
   begins: ("if not text or text in seen", "if not text"),
   holds: ("    pause(a.id)\n", ""),
   stays: ("*wrote, *rules]", "*rules]"),
-  changes: ("path := _full(value[0])", "path := value[0]"),
+  changes: [("path := _full(value[0])", "path := value[0]"), ('re.sub("^~(?=/)", me.places[0], path)', "path")],
   beside: ("if value[2:]", "if 0"),
   rule: ("async with _one:", "if 1:"),
   waits: ('running[own := f"first memory{next(_count)}"] =', '_, own ='),

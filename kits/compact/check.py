@@ -12,7 +12,7 @@ def used(w, n):
   w.go("print('work', 'done')")
 
 def begins(w):
-  """At the limit the agent is asked once, and what it chose stands in the place of its past"""
+  """At the limit the agent is asked once, one that somebody stopped comes again only once the past grew by a sixth, and what it chose stands in the place of its past"""
   w.go("print('all', 'gone')")
   for one in "abc": w.go(f"print('{one}' * 30000)")
   used(w, 100)
@@ -20,8 +20,13 @@ def begins(w):
   used(w, 260000)
   assert len(w.state["asks"]) == 1
   used(w, 270000)
-  assert len(w.state["asks"]) == 1
+  [id] = w.state["asks"]
+  w.step("run", f"stop({id!r})")
+  used(w, 270000)
+  assert not w.state["asks"]
+  used(w, 310000)
   chosen(w)
+  w.go("later = 1")
   past = w.past()
   assert "The number is 42" in past and "all gone" not in past and not w.state["asks"] and w.log.count(None) == 2, past
 
@@ -38,33 +43,22 @@ def once(w):
   assert "The door is blue" in w.past() and "work done" in w.past() and w.log.count(None) == 1, w.past()
 
 def goes_on(w):
-  """What came beside the question is asked again after the cut"""
+  """What came beside the question is asked again after the cut, and a first try to answer it that broke stands in no past"""
   used(w, 260000)
   w.go("print('again', 'more')")
-  chosen(w)
-  assert w.replies() and "again more" in w.read and "a person a word" in w.read
-
-def closed(w):
-  """A first try to answer the question that broke stands in no past, and wakes nobody for it"""
-  used(w, 260000)
-  [id] = w.state["asks"]
-  w.go(f"answer(42, {id!r})")
+  w.go(f"answer(42, {w.state['asks'][0]!r})")
   assert "is no answer" in w.past()
   chosen(w)
-  assert "is no answer" not in w.past() and "work done" in w.past(), w.past()
-
-def anew(w):
-  """After /clear nothing of before is in the past, and the agent knows that there was a talk and how to find it"""
-  w.go("@Blue it is")
-  w.go("/clear()")
-  assert "Blue" not in w.past() and "past('words') finds it" in w.past("past"), w.past()
+  assert w.replies() and "again more" in w.read and "a person a word" in w.read and "is no answer" not in w.past(), w.past()
 
 def finds(w):
-  """What it seeks from before a cut is not hidden by the question about it, nor by its own search"""
+  """After /clear nothing of before is in the past, and what it seeks there is not hidden by the question about it, nor by its own search"""
   asked = []
+  w.go("@Blue it is")
   w.do_furb = lambda id, line: asked.append(line["before"])
   w.go("past('Blue')")
   w.go("/clear()")
+  assert "Blue" not in w.past() and "past('words') finds it" in w.past("past"), w.past()
   w.go("@Which color?")
   w.go("later = 1")
   row = w.heap.loop.row
@@ -72,9 +66,9 @@ def finds(w):
   assert asked[0] is None and 0 < (asked[-1] or 0) <= row, (asked, row)
 
 def heavy(w):
-  """Large names are told after a compact"""
-  w.go("big = 'x' * 1200000\nforget()")
-  assert "largest first: [('big', 1" in w.past("past"), w.past("past")
+  """The names that cross are told after a compact, the newest first, and large ones with their size"""
+  w.go("price = 4\nbig = 'x' * 1200000\nforget()")
+  assert "Bound still: big, price" in w.past("past") and "largest first: [('big', 1" in w.past("past"), w.past("past")
 
 def keeps(w):
   """A part that it names stays word for word, and what a person said must stay is in the question"""
@@ -98,11 +92,13 @@ def lost(w):
   assert f"These found no room, and past('words') finds them: {part}" in w.past("past") and "abab" not in w.past(), w.past("past")
 
 def people(w):
-  """Of the words of people the newest stay, and a year of them fills no past"""
+  """Of the words of people the newest stay, and a year of them fills no past. Of their images the newest six stay, and of an older one its name"""
   for n in range(40): w.go(f"@Word {n} " + "x" * 2000)
+  for n in range(8): w.go(f"@[image a{n}.png]")
   w.go("/compact()")
   chosen(w)
-  assert "Word 39" in w.past() and "Word 1 " not in w.past() and len(w.past("@ada")) < 25000, len(w.past("@ada"))
+  his = w.past("@ada")
+  assert "Word 39" in his and "Word 1 " not in his and len(his) < 25000 and his.count("[image ") == 6 and "(image a0.png)" in his, his[-300:]
 
 def long(w):
   """A past that the model refuses as too long is cut without a question"""
@@ -113,36 +109,35 @@ def long(w):
   assert w.log.count(None) == 2 and "a" * 300 not in w.past() and "l" * 300 in w.past(), len(w.past())
 
 def rests(w):
-  """One at rest is asked shortly before its past leaves the cache, as its maker says when, and never where he says nothing"""
-  w.step("set", "me.used, me.window = 160000, 1000000")
-  for lasts, more in ((None, "+4000"), (800, "+15")):
+  """One at rest is asked shortly before its past leaves the cache, as its maker says when, and never where he says nothing or the past is small"""
+  for used, lasts, more in ((160000, None, "+4000"), (90000, 800, "+100"), (160000, 800, "+15")):
+    w.step("set", f"me.used, me.window = {used}, 1000000")
     w.go("@Go on")
     w.step("wrote", w.last(), "say('so')\n")
     w.end(w.last(), {"lasts": lasts})
     w.go("+760")
     assert not w.state["asks"], lasts
     w.go(more)
-    assert bool(w.state["asks"]) == bool(lasts), lasts
+    assert bool(w.state["asks"]) == (more == "+15"), (used, lasts)
 
 def newest(w):
-  """The newest work stays word for word, whatever is named, a program beside what it printed, and the question about it never"""
-  w.go("print('fresh', 'work')")
+  """The newest work stays word for word but for a key, whatever is named, a program beside what it printed, and the question about it never"""
+  w.go("print('fresh', 'work', 'sk-" "ant-1234567890abcdef')")
   w.go("/compact()")
-  chosen(w)
+  chosen(w, text="The key is sk-" "ant-1234567890abcdef")
+  assert "[a key]" in w.past("past") and "1234567890abcdef" not in w.past()
   rows = [who for who, text in w.heap.furb.history if "fresh" in text]
   assert "fresh work" in w.past() and rows and not any(who.startswith("program") for who in rows) and "is cut now" not in w.past(), rows
 
 def small(w):
-  """For a model that reads little a past begins with half of what it may have, and the longest name in the limits counts"""
-  w.load("compact", engine.KITS["compact"], limits={"scripted": 300000, "scripted/echo": 40000})
-  used(w, 41000)
-  assert "newest 4,444 tokens" in w.past("ask"), w.past("ask")
-
-def reads_less(w):
-  """A model that reads less than the limit is asked at 0.6 of what it reads"""
+  """A model that reads less than the limit is asked at 0.6 of that, a past begins with half of what it may have, and the longest name in the limits counts"""
   w.step("set", "me.used, me.window = 40000, 60000")
   w.go("print('work', 'done')")
-  assert len(w.state["asks"]) == 1
+  chosen(w)
+  w.go("later = 1")
+  w.load("compact", engine.KITS["compact"], limits={"scripted": 300000, "scripted/echo": 40000})
+  used(w, 41000)
+  assert "newest 4,444 tokens" in w.past("ask")
 
 def loads(w):
   """A past that is too long is asked for also when this kit loads, and one at rest when it loads meanwhile"""
@@ -161,41 +156,11 @@ def loads(w):
   w.load("compact", engine.KITS["compact"])
   assert w.state["asks"]
 
-def again(w):
-  """One that somebody stopped comes again only once the past grew by a sixth"""
-  used(w, 260000)
-  [id] = w.state["asks"]
-  w.step("run", f"stop({id!r})")
-  used(w, 270000)
-  assert not w.state["asks"]
-  used(w, 310000)
-  assert w.state["asks"]
-
 def fails(w):
   """A kit that fails in what it asks before is told, and stops no compact"""
   w.step("set", "load('bad', 'def BEFORE(): return 1/0')")
   w.go("/compact()")
   assert w.state["asks"] and "ZeroDivisionError" in w.past("kit bad"), w.past()
-
-def images(w):
-  """The newest six images stay, and of an older one its name"""
-  for n in range(8): w.go(f"@[image a{n}.png]")
-  w.go("/compact()")
-  chosen(w)
-  assert w.past("@ada").count("[image ") == 6 and "(image a0.png)" in w.past("@ada"), w.past("@ada")
-
-def bound(w):
-  """The names that cross are told, the newest first"""
-  w.go("price = 4\ncolor = 'red'")
-  w.go("forget()")
-  assert "Bound still: color, price" in w.past("past"), w.past("past")
-
-def key(w):
-  """No key goes into what it keeps"""
-  w.go("print('sk-" "ant-1234567890abcdef')")
-  w.go("/compact()")
-  chosen(w, text="The key is sk-" "ant-1234567890abcdef")
-  assert "[a key]" in w.past("past") and "1234567890abcdef" not in w.past()
 
 def off(w):
   """A skill that it names as off is gone after the cut, and one that is on stands there once"""
@@ -242,27 +207,20 @@ def walks(w):
   assert seen > 7, seen
 
 prove("kits/compact", {
-  begins: ("me.used > _most()", "me.used > 9 * _most()"),
+  begins: [("me.used > _most()", "me.used > 9 * _most()"), ("me.tried * 7 / 6", "0")],
   once: ("int(id[5:]) < me.anew", "me.anew"),
-  goes_on: ("news.update(", "set("),
-  closed: (' and a.id not in source(who))', ")"),
-  anew: ("history[:] = [t for t in history if t[0] in asks]", "pass"),
-  finds: ("if state: me.cut", "if 0: me.cut"),
-  heavy: ("> 1000000", "> 10000000"),
+  goes_on: [("news.update(", "set("), (' and a.id not in source(who))', ")")],
+  finds: [("if state: me.cut", "if 0: me.cut"), ("history[:] = [t for t in history if t[0] in asks]", "pass")],
+  heavy: [("> 1000000", "> 10000000"), ("if bound :=", "if 0 and")],
   keeps: ("stay.append(name)", "pass"),
-  people: ("if said < 0: history.remove(t)", "pass"),
+  people: [("if said < 0: history.remove(t)", "pass"), ("next(six) < 6", "1")],
   long: ('[:8] == "too long"', '[:8] == "too"'),
-  rests: ("lasts - 30", "lasts + 30"),
-  key: ('_KEY.sub("[a key]", re.sub', '(lambda _, text: text)("", re.sub'),
-  newest: ("work > 0 and", "0 and"),
-  small: ("key=len, ", "key=lambda one: -len(one), "),
+  rests: [("lasts - 30", "lasts + 30"), ('me.used > settings["rest"]', "me.used > 0")],
+  newest: [("work > 0 and", "0 and"), ('_KEY.sub("[a key]", re.sub', '(lambda _, text: text)("", re.sub')],
+  small: [("key=len, ", "key=lambda one: -len(one), "), ("0.6 * (me.window or 1e9)", "1e9")],
   lost: ("if name in sizes and", "if 0 and"),
-  reads_less: ("0.6 * (me.window or 1e9)", "1e9"),
   loads: ("\nstart(_due)\n", "\n"),
-  again: ("me.tried * 7 / 6", "0"),
   fails: ("except Exception as x: tell(f", "except KeyError as x: tell(f"),
-  images: ("next(six) < 6", "1"),
-  bound: ("if bound :=", "if 0 and"),
 })
 skill = lambda name, text: f"---\nname: {name}\ndescription: How\n---\n{text}\n"
 prove("kits/compact kits/skills kits/memory", {

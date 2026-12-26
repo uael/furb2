@@ -38,9 +38,9 @@ async def fork(name="", model="", first=""):
 async def consult(answer_type, message, who=""):
   """The answer of one agent that ends then: a new one, fork() or start_agent("judge", "cheap")."""
   who = await who if inspect.iscoroutine(who) else who or await start_agent(f"{me.name}-asks-{len(me.began) + 2}")
-  mine = me.name
+  of = vars(me).get("of")  # the one of which this is a copy, and no name, since that can change meanwhile
   try: return await ask(answer_type, message, who)
-  finally: me.name == mine and retire(who)  # a copy stops this program of its source, who still waits
+  finally: vars(me).get("of") == of and retire(who)  # a copy stops this program of its source, who still waits
 
 def retire(name):
   """End an agent that you began. A word opens it again, with all that it knew."""

@@ -3540,6 +3540,30 @@ unread Hello
 read past('words') finds it'''
 
 [many-agents]
+renamed = '''engine real 9 | One that was asked once ends with its answer also when the session that asked got another name meanwhile, and a copy of that one ends nobody
+model v = await consult(str, "Which color?", start_agent("judge"))\nsay("It is " + v)
+model await bash("until test -e go; do sleep 0.2; done")\nanswer("blue", [*asks][-1])
+say Go
+holds/20 furb log judge | grep -F "until test -e go"
+run await start_agent("twin", copy=True)
+run await rename("red door")
+wait 1
+holds furb sessions | grep judge
+$ touch go
+holds/20 furb log 'red door' | grep -F "It is blue"
+holds/9 ! furb sessions | grep judge'''
+renamed = '''engine real 9 | One that was asked once ends with its answer also when the session that asked got another name meanwhile, and a copy of that one ends nobody
+model v = await consult(str, "Which color?", start_agent("judge"))\nsay("It is " + v)
+model await bash("until test -e go; do sleep 0.2; done")\nanswer("blue", [*asks][-1])
+say Go
+holds/20 furb log judge | grep -F "until test -e go"
+run await start_agent("twin", copy=True)
+run await rename("red door")
+wait 1
+holds furb sessions | grep judge
+$ touch go
+holds/20 furb log 'red door' | grep -F "It is blue"
+holds/9 ! furb sessions | grep judge'''
 crowd = '''client window 5 | Of many agents one row counts those at rest and opens them in place, and the wheel turns the list
 model [await call("furb", {"do": "begin", "name": f"kid-{n:02}", "folder": me.cwd}) for n in range(40)]\nsay("all are there")
 open 150x40

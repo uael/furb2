@@ -18,6 +18,7 @@ def consults(w):
   w.go("print(await consult(bool, 'Is it red?', fork()))")
   [begun] = w.furb.did("begin")
   assert begun["copy"] == ["main", None] and w.asked[0][2] == "Is it red?" and not w.furb.did("end")
+  w.step("set", "me.name = 'red-door'")
   assert "True" in w.go("=true") and w.furb.did("end")[0]["in"] == begun["name"] and not w.heap.furb.me.began
 
 def fails(w):
@@ -118,17 +119,16 @@ def waits(w):
 def copied(w):
   """A copy ends no agent that its source asked"""
   w.go("await consult(bool, 'Is it red?', 'judge')")
-  w.step("set", "me.name = 'main-2'")
-  w.step("run", "stop()")
+  w.step("set", "me.name, me.of = 'main-2', 'main'; [t.cancel() for t in running.values()]")
   w.settle()
   assert not w.furb.did("end"), w.furb.lines
 
 prove("kits/agents", {
   waits: ('kind in ("pause", "stop")', 'kind == "pause"'),
-  copied: ("me.name == mine and ", ""),
+  copied: ('vars(me).get("of") == of and ', ""),
   knows: ("itertools.islice(those, 3)", "those"),
   told: ('if "" in held else', 'if "" not in held else'),
-  consults: ("and retire(who)", ""),
+  consults: [("and retire(who)", ""), ('vars(me).get("of") == of', 'me.name == "main"')],
   bounds: ("me.began.append(name)", "pass"),
   fails: ("if first and", "if not first and"),
   pauses: ("and not name:", "and name:"),
