@@ -153,14 +153,3 @@ A fault told from the inside, then to a person:
 
 What is cut is what he can guess: a path at its front and between two folders, since its end names the file, a command at its end. A path below his home begins with `~` everywhere, and a file of an agent bears its true path. No row, head or program shows a temporary folder: what is in it is named by what it is. Only the prose of an agent stays as it was written. The answers of a question, a price, the reason of a failure, the state of the work, a label, a title and the name of an agent are never cut, from 60 to 200 columns. Names in one list differ in the part that shows, and a list wraps or cuts its rows the same way at each width. What is cut shows whole under the pointer. How much is hidden stands at the end of the same row, as `…+12`, and never on a row of its own. A cut falls between two words where one ends near, each cut row ends at the edge of the others with its count reckoned in, and its mark has a line below it, so it looks like a thing to press.
 
-## Work on it
-
-1. Say in one sentence what he wants at that moment, then his story in `check/stories.toml`.
-2. Look at what stands there, in a long real session with failures, questions and several agents. A tidy scene hides what is wrong.
-3. Draw it by hand at 140 and at 60 columns, in two ways that differ in kind, before any code. Look at how the best programs solve it: opencode, Crush and Claude Code in a terminal, and the graphical ones.
-4. Build it whole and rough, and look within seconds, by the step `png` of `check/look.py`. **Only an image tells how it looks**, at full size, and a detail at double size. Write down all faults before you repair the first. For what moves take frames 0.1 s apart, since two good images hide what happened between them.
-5. Leave the path: act in the middle of another act, press twice, resize, lose the link, paste a name of 80 letters, and hold a draft through all of it.
-
-Ask of each image, and say where: do the three things that pull the eye matter now? Does he see what runs, what it waits for and whether he must act? Is each word true at this moment? Does something stand twice? Is an edge, a gap or a hue unlike its neighbours? Would somebody who never saw it name each thing and what it does? A no is a fault with a place, and "it came out so" is no reason.
-
-The one who built it never says that it is good. One who did not gets the images and the words of who asked, and says which of them can be seen. Whether it is beautiful says the person whose window it is.

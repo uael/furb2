@@ -1,0 +1,41 @@
+---
+name: contribute
+description: Use before you commit, build or play a long check in the folder of furb, where others edit too, when another has open lines in your file, and before a change that stays half done, goes through many files, or renames or moves some.
+---
+
+# A change of furb beside the open work of others
+
+All owners edit one folder on `main`, so what you change is open for all at once, and a half edit of yours stops their builds. The root `AGENTS.md` says the way of a change and who owns what, `testing` which check answers what, `where-it-stands` what to tell a person.
+
+## Commit
+
+- Never stash, reset, check out or format there: each takes open edits of others.
+- `git commit -m '<title>' -- <path>..` commits these paths alone, as they stand at that moment, with the open lines of others in them. Read `git diff HEAD -- <path>` first: he may build the very same thing. No build stands behind it, so see that yours holds before.
+- **When another has open lines in your file**, commit yours alone: `python3 -B .agents/skills/contribute/commit.py '<title>' <path>:<from>-<to> <path>`. It has an index of its own and tries again when somebody was first. Put a new row three unchanged lines away from his, leave out each cut that you do not need, and look for the other half of his change: a key that he renamed in a list broke the program that reads it. When both changed the same lines, he commits first and leaves the file closed until he sees your commit.
+- What no build reads, as a kit, the engine, a widget, a check or a text, is committed apart from Rust. A story of `check/stories.toml` goes right after the Rust that it speaks of. What the work taught, as a line in an `AGENTS.md` or a skill, goes with your next commit.
+- When nobody can commit, `lsof .git/index.lock` names who holds the lock. One that was cut can stand in `main` all the same: `git log -3 main`.
+- Above a bound the hook refuses a commit that adds, and never one that takes away. Ask before a long proof: `uv run -q check/bounds.py`, or for some paths `export GIT_INDEX_FILE=$TMPDIR/idx; git read-tree HEAD; git add -- <paths>; sh check/hooks/pre-commit`. Free lines are gone within minutes, so let one program play the proof, ask the hook and commit.
+- Write what others write too by `write()` right after a read, and never by a script that holds an older text. Tell another agent of a change after the write.
+
+## Try it
+
+- Make no clone, branch or worktree to work in. `python3 -B .agents/skills/testing/trial.py PATH .. -- COMMAND` plays your files alone on the last commit, with `--build` when the open edit of another does not build.
+- **A program that all run**, such as `check/play.py` or `check/bounds.py`, is changed and tried in a copy and written here whole, in one step.
+- One build of Rust runs at a time, in the one `target`, and a second waits for its lock. Keep a program to play with by `rm -f KEPT/furb; cp target/debug/furb KEPT/furb`, since macOS kills one that was written over, and name it in `FURB_PLAYED`. Its file bears the name `furb`.
+- All walls share nine places of the machine, so split a long check by the names of its stories. Play here what needs only your change: GitHub plays all, on both systems, while you go on. What plays for minutes, such as a planted fault, goes beside the short play that lets the change in.
+- What you would start one after the other goes behind one wait: one command, a file for the output of each part, and an end at the first failure. One job of several GB at a time. End what you started by the pid that you noted: `pkill furb` also ends the daemon of the person.
+- When others need a signature of yours, commit it first with its text and a `todo!()` or the old behavior behind it. Prove your crate by `cargo test -p <crate>`, then build the whole once.
+
+## After the push
+
+- Read the run of yours, `gh run list --workflow prove.yml --limit 5`, and repair what it turned red before you go on. One that is red there and holds here on the same commit is a fault of the check, and `dx` has it.
+- A fault in the folder of another: read `git log -5 origin/main -- <file>` after a fetch and say one word to its owner, both before the first edit. Else two repair the same line.
+- One that raises in each agent costs all of them until its repair is in the furb that they run in. A kit `$FURB_HOME/kits/mend-x` with `default = true`, whose `agent.py` binds the broken name anew, reaches each open session within seconds. Take its folder away once `release/ready.py` brought the repair.
+- Every session runs in the furb that `release/ready.py` installed, with the texts of its commit. What is red there says why and reaches nobody.
+
+## What stays half done for long
+
+- Keep it in `$TMPDIR` as pairs of an old and a new text, and not open in the tree. A replace on the text of now needs no merge, and says by itself which pair no longer fits. One that holds whole texts keeps the `git rev-parse HEAD:FILE` of each, and refuses when one differs.
+- When both changed the same lines: `git merge-file -p MINE BASE THEIRS`, with the text at the commit from which yours came as BASE. Commit nothing before `git grep -nE '^(<<<<<<<|>>>>>>>) '` finds nothing.
+- **One change in many files** is a program of such pairs. Commit the function first, then a few kits at a time, and look for the old word after each part, by `git grep WORD` and in the kits outside: an option that nobody knows does nothing and says nothing.
+- **A rename or a move** is a program too, alone in its commit, and comes last. Ask each owner first for what no search shows, such as a path that a program builds or a file that git ignores. Play it by `trial.py` with no path, then ask those with open lines there to commit them or to wait for your word, so that they wait for seconds. List what moved by `git diff --no-renames --name-status`: a kit was once committed without its code. `check/bounds.py` counts a file where it lands.

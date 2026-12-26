@@ -4,9 +4,6 @@ description: Use before you design, change or judge any part of furb, name somet
 ---
 # The design of furb
 
-A session is one agent: one past, one log, one name. People and other agents talk to it and work beside it in one project. An agent is a model with a living Python: each of its replies is a
-program, and the names that it binds stay. One daemon owns every session, and each client reads and speaks through one door.
-
 **What it is for.** Elsewhere an agent is a text that hopes for the right next step. Here the harness is code: loops, tests, work side by side and
 functions, with `ask()` as the one place where a model judges, for a value of a stated type. A habit becomes a function that is the same each time,
 and judgment is paid only where code cannot decide. So when a choice is open, take the way that lets an agent turn more of its work into such code.
@@ -43,7 +40,7 @@ What several folders share stands in a skill. Load it before you change that par
 | Which Python runs the programs, and how it is built | `crates/furb-agent/interpreter/AGENTS.md` |
 | One kit | `kits/<name>/AGENTS.md`, where it has one |
 
-How to write the thing stands in the skill of its craft, such as `rust`, `window`, `kits`, `prove` or `testing`.
+How to write the thing stands in the skill of its craft, such as `rust`, `window`, `kits`, `repair` or `testing`.
 
 ## How a decision is taken
 
@@ -157,9 +154,3 @@ A law is held at the first of these steps that can hold it:
 | A command runs once, and its stop reaches it | Kills at random moments by `check/wall.py --kills`, and each order that once broke it in the tests of `crates/furb-machine` | 5 |
 | A loss of power loses no committed event | A full sync of each commit. No check cuts the power, so this rests on SQLite and the disk | none |
 
-## Walls
-
-- `check/bounds.py` holds the number of the whole, of each part, of the engine and of what an agent reads of a kit, and its hook refuses a commit that goes above one. Only the owner of furb moves it. A wall of 12,000 lines of Rust would once have cost most of 30 powers that people use, so correct code is never cut to meet a count: only what is dead, stands twice or is wrong goes. A comment counts, a blank line and a test do not, and a line of more than 140 characters counts as often as it fills 140.
-- One command plays everything, `check/wall.py`.
-
-`python3 -B docs/check.py` says when a name in one of these texts is gone.

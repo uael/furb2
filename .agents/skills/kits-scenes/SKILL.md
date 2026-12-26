@@ -36,7 +36,11 @@ prove("kits/memory", {refuses: ("old text", "new text")}, files={"deep/AGENTS.md
 
 ## A law
 
-- `w.go(step)` gives what the agent reads of one step, `w.past()` all that it holds, `w.said` what it said, and `w.asked` what it asked others. What the kit does with files and commands is real, below `w.folder`.
+- `w` is the agent under the real engine, with a clock and an outside that you hold. `w.go(step)` does one step and gives what the agent reads of it: a program, `"/green('x')"` as a person, `"+60"` a minute. `w.say("Hi")` lets a person speak, `w.step(*event)` sends an event, `w.end(id, value, error)` ends a call of `w.open`, `w.replies()` counts the replies that a model is asked for, `w.past()` is all that it holds, `w.said` what it said, `w.asked` what it asked others. Commands, files and `look.py` are real, below `w.folder`. `w.do_bash = lambda *_: None` leaves each command open, for two that meet.
+- What a `write()` shows wakes the model once more, awaited or not, and so does a printed value: end that reply by `pass` before you judge who wakes, as `_writes` of the kit `green` in the skill `kits`.
+- An agent that is asked four times with nothing new counts as stuck, and a person is asked. So let each reply say something, or call `w.say("")` between them.
+- A new memory begins with the kits of `engine.KITS`: a law that turned a kit off before `forget()` takes it out there too.
+- Give a law two of each thing that a name can mix up: a folder with one file hid that a change was noted for its neighbor. Judge what leaves the agent, such as a reply that is asked, and not the value that the call before it wrote.
 - A line to furb ends at the function that you give as `w.furb`, so that a refused one did nothing shows only on the real program, in a play. A function with the wrong number of arguments raises, which counts as a refusal of furb: a law was green for that alone. Let it note what it got, and assert that.
 - A hook that raises breaks no law by itself: it writes into the past of the agent. So a law also looks for `Error` in `w.past()`.
 - A command that goes on for 10 s is ended and stays open, as a long one does. Each law and each fault plays it again, and at a load of 200 a single `sh` with a temporary folder took over 30 s: begin none that the law does not need.
@@ -52,7 +56,7 @@ prove("kits/memory", {refuses: ("old text", "new text")}, files={"deep/AGENTS.md
 
 `play.prove("kits/branch", {name: ("""branch window 2 | WORDS\nopen\nsee WORDS""", (old, new))})` plays a story of a kit as one of `check/stories.toml`, with that kit on. `check/play.py` says each step at its top.
 
-- Wait for what is so and never for the hint of a key: the foot names fewer keys once somebody makes it calmer, and eight scenes then waited 90 s each for one. `state rests` is an agent at rest.
+- Wait for what is so and never for the hint of a key: the foot names fewer keys once somebody makes it calmer, and eight scenes then waited 90 s each for one. `state rests` is an agent at rest, in a play with no window: once one is open a play reads the screen, so wait for words there.
 - `see` finds its words also in the code of the reply, which the window shows while it runs: wait for words that only the result holds, or let the code write them in two parts, `say("Two " + "doors")`.
 - The first line of the window names the session by the first message, so `once` counts those words there too: say something else first.
 - What moves by the clock, such as a film or a notice, lasts longer than a slow machine takes to look: frames of 0.2 s had ended before the scene saw the second one, at GitHub too, and it held once they stayed 0.5 s. A wait for its end grows with it.

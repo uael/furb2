@@ -34,13 +34,14 @@ Begin from a copy of `green`: `kit.toml`, `agent.py` and `check.py`. A name has 
 - `look.py` changes nothing of the person. The daemon runs it, so it works for a guest too. The kit `git` has one. Neither it nor a program that a window starts by `Program()` needs a `chmod`: each runs by `python3 -B`.
 - Before a `window.py` load the skill `window-widget` for its code, and `window` for how it looks.
 
-Beside what runs stand three files for who works on the kit:
+Beside what runs stand these files:
 
 | File | What it is |
 |---|---|
 | `check.py` | laws and planted faults, with no model, and the stories of the kit on the real furb by `play.prove`. `check/wall.py` counts each line `holds: NAME` of it, when it is called with no word |
 | `try.py` | the real program of the kit against a stand-in server |
 | `AGENTS.md` | what only who changes the kit needs: its decisions with their weights, and its traps |
+| `README.md` | of a kit in a repository of its own, for a stranger: first what it does for him, then how it is installed, then what it needs and sets, last how `check.py` is played |
 
 `default = true` costs each agent the text of your verbs at each start and after each compact, and its past is read at each reply, so it is for what most work uses. A kit that needs an account, a server or a habit starts with `false`.
 A setting is for what two people want differently. What one right value answers is a constant.
@@ -151,16 +152,10 @@ A request that ran out of time may have been done there: before a verb tries aga
 
 ## 10. The check
 
-A law plays steps on the kit and asserts what must be so. `w` is the agent under the real engine, with a clock and an outside that you hold: `w.go(step)` does one step and gives what the agent reads of it, `w.say("Hi")` lets a person speak, `w.step(*event)` sends an event, `w.end(id, value, error)` ends a call, `w.open` holds the calls that run, `w.replies()` counts the replies that a model is asked for, `w.go("/green('x')")` is a person, `w.go("+60")` a minute, and `w.heap.furb.history` is what the model reads. Commands, files and `look.py` are real. `w.do_bash = lambda *_: None` leaves each command open, for two that meet.
+Load `kits-scenes` before you write it: it holds what a law can do and what fooled others.
 
-- Write one law for each row of the table above that touches your kit, and for each refusal.
-- What a `write()` shows wakes the model once more, awaited or not, and so does a printed value. End that reply by `pass` before you judge who wakes, as `_writes` of `green`, or the law proves another thing.
-- `prove` takes for each law its planted fault, `(old, new)`: a real mistake put into your text, whose `old` stands there once. It says `BLIND` when the law holds with the fault too. Then the law is missing something or looks at the wrong thing, so repair the law and never drop the planted fault. And see that the law fails by its own words: a fault that makes a `NameError` breaks each law.
+- Write one law for each row of the table above that touches your kit, and for each refusal. What must never be, such as two runs of one command at once, is a law of its own, over the orders that you can think of.
 - Plant the mistakes that you could make next month: the check of the person dropped, the old run believed, the setting read once.
-- What must never be, such as two runs of one command at once, is a law of its own, over the orders that you can think of. No check plays random orders over the verbs of a kit now: `check/engine.py` does it for the engine alone.
-- An agent that is asked four times with nothing new counts as stuck, and a person is asked. So a law with several replies lets each one say something, or calls `w.say("")` between them.
-- A new memory begins with the kits of `engine.KITS`: a law that turned a kit off before `forget()` takes it out there too.
-- `prove(.., files={"a.txt": "one"})` lays files there first, `furb=f` answers what the kit asks of furb, and `w.asked` holds what it asked a person.
 - A story in the window is a play: `play.prove("kits/NAME", {"key": (steps, (old, new))})`, whose first line has its size, its worth and the words of the story. `check.py key` plays that one alone, when `check.py` hands on its words as the ten kits outside do. The head of `check/play.py` says each step.
 - `check/wall.py` calls `check.py` with no word and counts its lines `holds: NAME | WORDS`. All laws run before the stories, so one law that breaks makes each story behind it unseen.
 
