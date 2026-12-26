@@ -81,7 +81,7 @@ Decided before, and not here yet. Bring one back by its reason:
 
 ## See and prove it
 
-- `FURB_ROOT=<your tree> target/debug/furb` shows the widgets of your tree with no build. An open window begins anew with each saved file within 3 s, and goes on where you were. Leave none open so on the session of a person: it would start the next daemon with that `FURB_ROOT`.
+- `FURB_ROOT=<your tree> target/debug/furb` shows the widgets of your tree with no build. An open window keeps the widgets with which it began until `f7`, which takes the changed ones and goes on where you were. Leave none open so on the session of a person: it would start the next daemon with that `FURB_ROOT`.
 - Play while nobody saves a widget, a kit or a text: each one begins every open window anew and turns a play red. `FURB_PLAYED` and `STILL` name a program and its texts that stand still. Copy a program after an `rm`, as macOS kills one written over.
 - `uv run -q --no-project -p 3.14 python -B check/hands.py` plays keys, presses and drafts on these widgets alone, in 10 s: before each commit, since a play of what you changed does not meet what it broke beside it, and for a fault that needs an odd moment, as a key right as a question comes. A law there holds with its planted fault, so one whose line you changed says so by `LookupError`.
 - After a change of `page()`, `news.py` or the feed of the painter run `check/motion.py ends reads streams`, with the environment of a play: it films each frame, and no play sees a row that jumps or a count that is gone for one.

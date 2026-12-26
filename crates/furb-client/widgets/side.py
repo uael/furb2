@@ -66,11 +66,12 @@ def held_back(s):
   if wait > 0: again(wait)
   return wait <= 0
 def cannot(s): return held_back(s) and not s.get("until")  # what goes on by itself at an hour needs nobody
-def needs(s): return s["does"] == "asks" or cannot(s)
+def asks_now(s): return asks_him(s) and not cannot(s)  # also while it works on or is paused
+def needs(s): return asks_him(s) or cannot(s)
 def busy(s): return does(s) in ("works", "opens", "waits")
 def sign(s):
   """How a session stands, as one sign. That of the one in view turns, and any other holds still: ten that turn are nothing to read beside."""
-  match does(s):
+  match "asks" if asks_now(s) else does(s):
     case "asks" | "paused" as how_: return icon(how_)
     case "halted": return icon("stuck")
     case "works" | "opens" if s["id"] == view.id: return f"{spin()} ", "accent turns aside"
@@ -79,8 +80,9 @@ def sign(s):
 def doing(s):
   """What a session does, in a few words."""
   if s["does"] == "opens": return f"opens {s.get('why', '')}"
+  if asks_now(s): return "paused: " * (s["does"] == "paused") + short(unmarked(s["question"]), 60)
   if held_back(s) and not cannot(s): return f"until {clock(s['until'])}"
-  return short(unmarked(s.get("question") or ""), 60) if s["does"] == "asks" else s["does"] if s["does"] in ("paused", "ended") else short(bared(s.get("why", "")), 60) if cannot(s) or s["does"] == "waits" else ""
+  return s["does"] if s["does"] in ("paused", "ended") else short(bared(s.get("why", "")), 60) if cannot(s) or s["does"] == "waits" else ""
 QUIET = 1200  # seconds with no row, from which on what works has a mark
 def since(s): return f"quiet {seconds(me.now - s['last'])}" if s["does"] in ("works", "waits") and me.now - s.get("last", me.now) > setting("quiet", QUIET) else "" if not s.get("since") or s["does"] == "opens" else seconds(int(me.now - s["since"])) if s["does"] in ("works", "waits", "asks") and me.now - s["since"] < 86400 else clock(s["since"])
 def aged(s):
@@ -89,10 +91,12 @@ def aged(s):
   past = max(0, me.now - (s.get("since") or me.now))
   if s["does"] != "rests" or past < 3600: again(1 - past % 1 if past < 60 and s["does"] != "rests" else 60 - past % 60)
   return ("now" if s["does"] == "rests" else f"{past:.0f}s" if past >= 1 else "") if past < 59.5 else f"{past // 60:.0f}m" if past < 3600 else f"{past // 3600:.0f}h" if past < 86400 else f"{past // 86400:.0f}d"
+def alive(): return [s for s in stands.values() if awake(s) and (asks_him(s) or s["does"] != "paused")]
 def counted(those):
   """How many ask him, work and are held, for the head of a list. One that waits for its own command works, since he has nothing to do there."""
+  asks_, new, those = sum(map(asks_now, those)), sum(map(unread, those)), [s for s in those if not asks_now(s)]
   some = lambda *of: sum(s["does"] in of for s in those)
-  asks_, new, stuck_, held_ = some("asks"), sum(map(unread, those)), sum(map(cannot, those)), some("paused")
+  stuck_, held_ = sum(map(cannot, those)), some("paused")
   late_ = sum(map(held_back, those)) - stuck_
   work_ = some("works", "opens", "waits", "halted") - stuck_ - late_
   return [(f"  {asks_} ask{'s' * (asks_ == 1)} you" * bool(asks_), "warn"), (f"  {stuck_} stuck" * bool(stuck_), "warn"), (f"  {new} unread" * bool(new), "accent"), *([("  ", ""), *shine(f"{work_} working")] if work_ else []), (f"  {late_} waiting" * bool(late_), "dim"), (f"  {held_} paused" * bool(held_), "warn")]
@@ -144,13 +148,11 @@ def rest_row(those, of, open_):
   full, works_ = sum(busy(s) and "limit" in s.get("why", "") for s, _ in those), sum(busy(s) and "limit" not in s.get("why", "") for s, _ in those)
   return text((f"{len(those)} more", "dim"), (", " * bool(full), "faint"), (f"{full} at a limit" * bool(full), "warn"), (f", {works_} working" * bool(works_), "faint"), icon(" open" if open_ else " folded"), lead="    ", cut=True, on=f"agents {of}")
 def list_rows(wide):
-  """The rows of the list as (row, its session, whether he has to see it), and how many of his other projects are paused."""
-  shut, opened, all_, made, held_ = me.notes.get("shut") or [], me.notes.get("opened") or [], places(), [], 0
+  """The rows of the list as (row, its session), those of each project together."""
+  shut, opened, all_, made = me.notes.get("shut") or [], me.notes.get("opened") or [], places(), []
   own = begun(stands[view.id]) if view.id in stands else {}
   names = min(max((len(called(s)) + 2 for heads in all_.values() for s in heads), default=0) + 2, 14 if wide < 44 else 18)
   for key_, heads in all_.items():
-    if own not in heads: held_ += sum(s["does"] == "paused" for s in heads); heads = [s for s in heads if s["does"] != "paused" or any(needs(k) for k, _ in below_of(s))]
-    if not heads: continue
     rows, closed = [], key_ in shut
     for s in heads:
       those = below_of(s)
@@ -165,23 +167,21 @@ def list_rows(wide):
         rows.append((rest_row(left, s["id"], s["id"] in opened), None))
         if s["id"] in opened: rows += [(session_row(k, wide, names, 2), k) for k, _ in left]
     made.append([*([] if len(heads) == 1 and own not in heads and key_ == heads[0]["project"] else [(heading(key_, heads, closed), None)]), *rows])
-  return made, held_
+  return made
 @draws("sessions")
 def _(below, wide, high=0):
   """His sessions under their projects, in an order that holds while they work. What does not fit turns under the wheel."""
   high = max(5, high or me.height - 22) - 1
-  parts, held_ = list_rows(wide)
-  live = [s for s in stands.values() if awake(s) and s["does"] != "paused"]
-  head = text(("Sessions", "bold"), *counted(live), right=(keyed("ctrl+b"), "faint", "key ctrl+b"), cut=True, on="view sessions")
+  parts = list_rows(wide)
+  head = text(("Sessions", "bold"), *counted(alive()), right=(keyed("ctrl+b"), "faint", "key ctrl+b"), cut=True, on="view sessions")
   gaps = [n > 0 and (len(part) > 1 or len(parts[n - 1]) > 1) for n, part in enumerate(parts)]
-  airy = sum(map(len, parts)) + sum(gaps) + bool(held_) <= high
+  airy = sum(map(len, parts)) + sum(gaps) <= high
   rows = [x for gap, part in zip(gaps, parts) for x in ([("", None)] * (gap and airy) + part)]
-  if held_: rows.append((text((f"{held_} paused", "dim"), lead=icon("paused"), on="view sessions"), None))
   if len(rows) <= high: aside.first = aside.under = 0; aside.seen = view.id; return column(head, *[node for node, _ in rows])
   high -= 1
   if aside.seen != view.id and (at := next((n for n, (_, s) in enumerate(rows) if s and s["id"] == view.id), None)) is not None: aside.seen, aside.first = view.id, at - high + 2 if at >= aside.first + high else min(aside.first, max(0, at - 1))
   aside.first = max(0, min(aside.first, len(rows) - high))
-  seen_, out_ = rows[aside.first:aside.first + high], [s for _, s in [*rows[:aside.first], *rows[aside.first + high:]] if s and s["does"] == "asks"]
+  seen_, out_ = rows[aside.first:aside.first + high], [s for _, s in [*rows[:aside.first], *rows[aside.first + high:]] if s and asks_now(s)]
   aside.under = len(rows) - aside.first - high
   end = text(icon("more") if aside.under else ("↑ ", "faint aside"), (f"{aside.under or aside.first} more", "faint"), (f"  {len(out_)} ask{'s' * (len(out_) == 1)} you" * bool(out_), "warn", f"near {out_[0]['id']}" if out_ else ""), on="tell side")
   return column(head, *[node for node, _ in seen_], end)
@@ -287,7 +287,7 @@ class Beside(Sheet):
     if breadth(): keys.on = ""; return None
     inner = me.width - 2 * edge() - 2
     way = lambda name: (name, "bold" if name == self.about else "dim", f"about {name}")
-    head = text(way("Sessions"), "   ", way("Usage"), right=way_out(*(counted([s for s in stands.values() if awake(s) and s["does"] != "paused"]) if self.about == "Sessions" else ())), cut=True)
+    head = text(way("Sessions"), "   ", way("Usage"), right=way_out(*(counted(alive()) if self.about == "Sessions" else ())), cut=True)
     if self.about == "Usage":
       made = [show("accounts", inner), show("filling", inner, True)]
       if sum(tall(x, inner) for x in made if x) > me.height - 9: made[1] = show("filling", inner)

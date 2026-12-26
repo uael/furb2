@@ -103,6 +103,7 @@ class Hand:
   def brief(self, name): return {k: v for k, v in self.sessions[name].items() if k not in ("cwd", "runs", "asks", "owes", "held", "clock", "commands", "row", "read", "unread", "cuts")}
   def state(self, name="main", **words):
     """How a session stands from now on."""
+    if "asks" in words: words["question"] = "".join(q["text"] for q in words["asks"][:1])
     self.sessions[name].update(words, row=self.row)
     self.step(["told", {"state": self.sessions[name]}], ["told", {"sessions": [self.brief(name)]}])
   def makes(self, did, to="main", **words):
@@ -672,7 +673,7 @@ def lets(hand):
   for name in many_:
     h.stands(name, by="main"); works(0, name); h.asks(f"What of {name}?", to=name); h.knows(); h.rests()
   assert len(own["talks"]) == 10, [*own["talks"]]
-  for name in many_: h.sessions[name] = h.sessions[name] | {"asks": [], "does": "rests"}; h.step(["told", {"state": h.sessions[name]}])
+  for name in many_: h.state(name, asks=[], does="rests")
   h.knows(); h.rests(12); h.knows(); assert [*own["talks"]] == ["main"], [*own["talks"]]
   h.step(["told", {"rows": {"in": "kid3", "rows": h.rows["kid3"]}}]); assert [*own["talks"]] == ["main"], [*own["talks"]]
   for n in range(60): works(n)

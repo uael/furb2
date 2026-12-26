@@ -509,7 +509,7 @@ model v = await ask(str, "Which color?", "two")
 say Go
 read/30 paused'''
 key = '''client window 3 | One key holds the agent that he looks at and lets it go on, and a row beside the input names what that key brings back
-model await bash("sleep 2.1")\nsay("went on")
+model await bash("sleep 2.1")\nsay("went " + "on")
 open
 send Go
 see sleep 2.1
@@ -517,7 +517,7 @@ key ctrl+z
 see paused
 see go on
 wait 2.5
-gone went on
+holds/1 ! furb log main | grep "went on"
 key ctrl+z
 see went on'''
 
@@ -1023,6 +1023,11 @@ send /rename blue moon
 raw \x1b\][02];[^\x07\x1b]*blue moon'''
 
 [asks-me]
+after-open = '''client window 9 | A question from any project stands over the input as soon as the window opens
+$ mkdir ../far && cd ../far && furb begin core && furb run core "ask(str, 'Which port?', '@people')"
+open 100x30
+see Which port?
+'''
 names = '''choose window 2 | A number that he types lights the answer that it names, and what he alone may decide shows its reasons before he chose
 model v = await choose("Which door?", {"red": [50, "It is warm", "a red door"], "green": [40, "It is calm", "a green door"]})\nsay("so " + v)
 model v = await choose("Which one goes?", {"blue": [50, "It is old", "a blue door"], "pink": [40, "It is new", "a pink door"]}, his="It is gone for good")\nsay("then " + v)
@@ -2279,16 +2284,12 @@ do {"do": "end", "in": "old one"}
 begin two
 in two: say Hi
 say Hi
-$ mkdir -p ../far && cd ../far && furb begin far-one && furb begin far-two && furb run far-two 'pause()'
+$ mkdir -p ../far && cd ../far && furb begin far-one && furb begin far-two && furb run far-two "ask(str, 'Which?', '@people')" && furb run far-two 'pause()'
 open 160x40
-see Sessions
-see two
+see 1 asks you
 see far-one
-see 1 paused
-gone far-two
-gone old one
-press 1 paused
-see far-two'''
+see paused: Which?
+gone old one'''
 narrow = '''client window 6 | In a narrow window each panel has the look and the order of the one at the side of a wide one
 file ../h/kits/more/kit.toml title = "More"\nabout = "Two more hints"\n
 file ../h/kits/more/window.py @draws("hints")\ndef _(below): return [*below(), ("ctrl+space", "dictates"), ("alt+enter", "after the work")]

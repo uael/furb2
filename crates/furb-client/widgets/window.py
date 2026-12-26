@@ -1164,6 +1164,9 @@ HALTED = re.compile(r"(Refused: )?(it was )?stopped").match
 def unwritten(a):
   """Why the model wrote nothing for a program, or nothing where it wrote or was stopped."""
   return "" if a.code or HALTED(a.error or "") else a.error or ""
+def asks_him(s):
+  """Whether a question to people is open in a session. A pause does not end it."""
+  return bool(s.get("question")) and s["does"] != "ended"
 def questions():
   """Each question to this person in the sessions that he follows, that of the session in view first."""
   those = [types.SimpleNamespace(talk=t, key=f"{t.id} {q['name']}", **q) for t in talks.values() for q in t.state.get("asks", ()) if q["to"] in ("@people", me.who)]
@@ -1284,11 +1287,11 @@ def answered(key_, value, why=""):
   if s.then: his(s.then, value, why) if s.acted else s.then(value, why)
   elif why: emit("not taken", s.line, why); notice(f"not done: {why}", "bad", 30)
 def lists(those):
-  """How sessions stand that changed. One that asks this person is followed, so that its question stands here whole."""
+  """How sessions stand that changed. One that asks him is followed, whatever project is open, so that its question stands here whole."""
   for x in those:
     if x["id"] not in talks or x["id"] not in stands: stands[x["id"]] = x
     else: stands[x["id"]] = {**stands[x["id"]], **x}
-    if x["does"] == "asks" and x["id"] not in talks and x["project"] == stands.get(view.id, {}).get("project"): follows(x["id"], 0)
+    if x["id"] not in talks and asks_him(stands[x["id"]]): follows(x["id"], 0)
   me.seq += 1
 def links():
   """The link stands, for the first time or again: follow each session after the last row that is here, and say again what has no answer."""
