@@ -500,12 +500,14 @@ fn opens(on: On<'_>, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<
       return Ok(body);
     }
     let of = &info.by;
-    // It is made before it hears what came sooner, and its chance is its own.
-    queue.push_front(Came::new(json!(["run", format!("# furb\nasks.clear()\n__import__('random').seed()\nprint({})", json!(format!("You are {}, a copy of {} from here on, made by {of}. What ran there goes on there", info.name, stand.name)))])));
+    // It hears what it is before what came sooner, and nothing of that asks for a reply: it has nothing to do yet. Its chance is its own.
+    let by = if of.starts_with('@') { of } else { &stand.name };
+    queue.push_front(Came::set(format!("tell('furb', {})", json!(format!("You are {}, a copy of {} from here on, made by {by}. What ran there goes on there", info.name, stand.name)))));
     for (row, open) in stand.open.iter().rev() {
       queue.push_front(Came::new(json!(["done", format!("{}{row}", open.kind), null, format!("it runs in {} alone, of which you are a copy", stand.name)])));
     }
-    queue.push_front(Came::set(format!("me.name, me.model = {}, {}", json!(info.name), json!(if info.model.is_empty() { &stand.model } else { &info.model }))));
+    let quiet = "asks.clear(); __import__('random').seed(); [setattr(a, 'heard', True) for a in calls.values()]; [t.cancel() for t in running.values()]";
+    queue.push_front(Came::set(format!("me.name, me.model = {}, {}; {quiet}", json!(info.name), json!(if info.model.is_empty() { &stand.model } else { &info.model }))));
     gives.stand = Stand { name: info.name.clone(), was: Vec::new(), first: String::new(), said: None, spoke: Default::default(), ..stand };
     return Ok(body);
   }
