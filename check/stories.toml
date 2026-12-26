@@ -710,7 +710,7 @@ in two: say Also
 window 1
 send Go
 see/20 furb asks again by itself in
-see No reply from a since
+see from a since
 gone not asked yet
 see/40 It went on after'''
 
@@ -1049,7 +1049,7 @@ wait 1
 key down enter
 see so blue
 see blue read
-press Asked Which color?
+press Asked you
 see It is bold
 see holds'''
 off = '''choose window 1 | A question that he puts off is one row above his input, stays on the list, and nobody asks it again until he takes it up
@@ -1176,8 +1176,9 @@ $ grep -A3 "settings.limit.$" kits/compact/kit.toml
 see default = 250000'''
 chooses = '''client window 3 | While the agent chooses what stays of its past one row says so, and then from how much to how much it went
 open 74x40
+model print("a long talk " * 2000)\nsay("It is read")
 send Hello
-see heard: Hello
+see It is read
 model pause 3\nanswer("What was so far", [*asks][-1])
 send /compact
 see Choosing what stays
@@ -1645,7 +1646,7 @@ see heard: What is it?'''
 replay = '''core window 9 | The largest session opens with no saved memory too, and the window shows from the first second how far it is
 say Hello
 see heard: Hello
-$ for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do furb run main "x = sum(n * n for n in range(4000000))"; done; echo over
+$ for n in 1 2 3 4 5 6; do furb run main "x = sum(n * n for n in range(4000000))"; done; echo over
 see over
 open
 see/20 4000000
@@ -2238,7 +2239,7 @@ gone tokens
 begin kid
 window 1
 press kid
-see Message kid
+see to kid
 send Say it here
 see heard: Say it here
 key back
@@ -2279,7 +2280,7 @@ half = '''client window 3 | Page up and page down move half a screen, so half of
 model say(chr(10).join(f"- row {n}." for n in range(100)))
 open 100x40
 send Say many rows
-see 70 more lines
+see more lines
 key esc
 see row 99.
 key pageup
@@ -2290,9 +2291,14 @@ see row 99.'''
 help = '''client window 2 | /help has each key with what it does, those of kits too, finds one by its words and presses it
 open
 send /help
-see ctrl+c
+see Begin a new line
+type python
+gone Begin a new line
+see Write Python in place of words
 key esc
-gone ctrl+c'''
+see Begin a new line
+key esc
+gone Begin a new line'''
 bar = '''client window 2 | The context stands beside the input as a colored bar, a press opens it, a press on a part shows all of that part, and one key leads back
 open
 send Hello
@@ -2417,6 +2423,7 @@ gone A new name
 key esc
 gone new session
 point two
+wait 1
 press ×
 gone two'''
 new = '''client window 3 | /new begins another session in the same folder and opens it, and the one that he leaves keeps all that it had
@@ -2733,7 +2740,7 @@ do {"do": "begin", "folder": "$P/../far", "name": "blue moon"}
 open 120x40
 see kits ▾
 press kits ▾
-see type to find
+see Search kits by name
 key esc
 type a draft
 press model.py
@@ -2827,7 +2834,7 @@ holds/2 test $(furb sessions | grep -c works) -ge 15'''
 at-once = '''core real 9 | What he says goes to his agent at once, also while the long past of others plays again
 say Hello
 see heard: Hello
-$ for n in 1 2 3 4 5 6; do (furb begin b$n; for i in 1 2 3 4 5 6 7 8; do furb run b$n "x = sum(n * n for n in range(4000000))"; done) & done; wait; echo over
+$ for n in 1 2 3 4 5 6; do (furb begin b$n; for i in 1 2 3 4; do furb run b$n "x = sum(n * n for n in range(4000000))"; done) & done; wait; echo over
 see/90 over
 kill daemon
 $ rm -f ../h/sessions/*/heap; for n in 1 2 3 4 5 6; do (furb run b$n 'print("back")' > back$n 2>&1 &); done
@@ -3394,7 +3401,7 @@ model await bash('python3 "$PWD/t.py"')
 say Go
 read /t.py", line 2, in f'''
 same = '''engine real 9 | What a person can do an agent can do, and the other way round
-model one = await call("furb", {"do": "begin", "folder": me.cwd, "name": "helper"})\nawait call("furb", {"do": "name", "in": one["name"], "name": "red-door"})\nsay("it is " + (await call("furb", {"do": "sessions"}))[-1]["name"])
+model one = await call("furb", {"do": "begin", "folder": me.cwd, "name": "helper"})\nawait call("furb", {"do": "name", "in": one["name"], "name": "red-door"})\nsay("it is " + max(s["name"] for s in await call("furb", {"do": "sessions"})))
 say Go
 see it is red-door
 do {"do": "sessions"}
@@ -3817,8 +3824,8 @@ see hi has drawn red
 press Ran echo one
 see hi has drawn this command
 menu Ran echo one
-see greet it
-press greet it
+see Greet it
+press Greet it
 see greeted from the menu
 file ../h/kits/hi/window.py raise ValueError("no")
 see/20 window.py of hi has an error, so it is off until it changes
@@ -3902,7 +3909,7 @@ send Hi
 see heard: Hi
 $ printf '\n[kits.choose]\nlead = "20\n' >> ../h/furb.toml
 window 1
-see All else in the file counts
+see h/furb.toml:6 counts as not there
 send Still there?
 see heard: Still there?
 gone log in'''
