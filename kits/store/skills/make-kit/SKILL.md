@@ -69,7 +69,7 @@ press("errands", tip="click to see them")(lambda _: show_view("Errands"))
 |---|---|
 | something after each command, message or call | `@on("done")`, `@on("say")` or `@on("call")` over a def in `agent.py`, which ends its words with `*_` |
 | something by the clock | a job, `start(_go)`, which sleeps by `asyncio.sleep()`. Begin it anew in an `@on("begin")` too, since a compact ends it |
-| that each agent knows something from its start | `FIRST = ["known()"]` in `agent.py`, whose value opens the past |
+| that each agent knows something from its start | `FIRST = {"known": lambda: known()}` in `agent.py`: its value opens the past under that name |
 | that something stays after a compact | a plain value on `me`, as `me.errands`. A name of the module is gone then |
 | a row above or below, or a text beside a session | another part for `@draws`: `top`, `foot`, `work`, `session` |
 | a value that he can change | `[settings.every]` in `kit.toml` with `title` and `default`, and `settings["every"]` in the code |

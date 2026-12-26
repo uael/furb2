@@ -3,7 +3,7 @@
 scripted/echo    runs what stands between two lines ``` in the newest words to the agent, and says words without them back
 scripted//x.py   asks reply(ask) of that file: a str that it yields is text, a number a pause in seconds, a dict a line as it stands
 """
-import hashlib, json, os, re, runpy, sys, time
+import ast, hashlib, json, os, re, runpy, sys, time
 
 
 def say(**line): print(json.dumps(line), flush=True)
@@ -13,6 +13,12 @@ def echo(ask):
   turns = [n for n, (name, _) in enumerate(ask["history"]) if name == "turn"]
   words = [text for name, text in ask["history"][turns[-2] if turns[1:] else 0:] if re.match(r"@|ask\d", name)]
   yield "".join("".join(re.findall(r"(?ms)^```\w*\n(.*?)^```", text)) or "say(%r)\n" % text for text in words) or "pass\n"
+
+
+def words(line):
+  """What a line puts before the model, or the line itself when it is a program."""
+  try: return ast.literal_eval(line[15:-1])[1] if line.startswith("history.append(") else line
+  except (ValueError, SyntaxError): return line
 
 
 def cached(ask):
@@ -32,6 +38,7 @@ def main():
   with open("ask.json") as file: ask = json.load(file)
   name = ask["model"].partition("/")[2]
   read, written = cached(ask)
+  ask["history"] = [[name, words(line)] for name, line in ask["history"]]
   used = {"read": read, "written": written, "new": 0, "out": 0, "kept": 0, "usd": 0, "plan": True, "by": "scripted", "model": ask["model"], "reads": 200000, "limits": {}}
   say(used=used)
   for one in (echo if name == "echo" else runpy.run_path(name)["reply"])(ask):

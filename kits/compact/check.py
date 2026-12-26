@@ -67,9 +67,9 @@ def finds(w):
   assert asked[0] is None and 0 < (asked[-1] or 0) <= row, (asked, row)
 
 def heavy(w):
-  """The names that cross are told after a compact, the newest first, and large ones with their size"""
+  """The names that cross stand in the past after a compact, and large ones are told with their size"""
   w.go("price = 4\nbig = 'x' * 1200000\nforget()")
-  assert "Bound still: big, price" in w.past("past") and "largest first: [('big', 1" in w.past("past"), w.past("past")
+  assert "price = 4\nbig: str  # 1200000 long" in w.past("names") and "largest first: [('big', 1" in w.past("past"), w.past("past")
 
 def keeps(w):
   """A part that it names stays word for word, what a person said must stay is in the question, and a kit that fails there is told"""
@@ -191,7 +191,7 @@ def walks(w):
     if w.heap.furb.me.anew: w.go("later = 2")  # a cut comes once what runs is over
     now, starts = starts, w.log.count(None)
     if starts > now and did in ("compact", "clear", "forget"):  # what it read between a cut and the start behind it can stand there twice
-      seen, rows = seen + 1, w.heap.furb.history
+      seen, rows = seen + 1, w.rows()
       long = [text for who, text in rows if len(text) > 1000 and who[-5:] != "first"]
       past = w.past()
       holds = {"bound": sum(map(len, past)) / 2.5 < 99000, "twice": len(long) == len({*long}), "skill": past.count("Red is warm") == 1800, "rule": past.count("Root rule") == 200, "word": word in past, "owed": "judge.ask7" in w.state["asks"] and "Tell me the color" in past}
@@ -202,10 +202,10 @@ prove("kits/compact", {
   begins: [("me.used > _most()", "me.used > 9 * _most()"), ("me.tried * 7 / 6", "0")],
   once: [("int(id[5:]) < me.anew", "me.anew"), ("me.tried = -1\n", "me.tried = 0\n")],
   goes_on: [("news.update(", "set("), (' and a.id not in source(who))', ")")],
-  finds: [("if state: me.cut", "if 0: me.cut"), ("history[:] = [t for t in history if t[0] in asks]", "pass")],
-  heavy: [("> 1000000", "> 10000000"), ("if bound :=", "if 0 and")],
+  finds: [("if state: me.cut", "if 0: me.cut"), ("rerun([t for t in transcript if t[0] in asks])", "pass")],
+  heavy: ("> 1000000", "> 10000000"),
   keeps: [("stay.append(name)", "pass"), ("except Exception as x: tell(f", "except KeyError as x: tell(f")],
-  people: [("if said < 0: history.remove(t)", "pass"), ("next(six) < 6", "1")],
+  people: [("if said < 0: rows.remove(t)", "pass"), ("next(six) < 6", "1")],
   long: ('[:8] == "too long"', '[:8] == "too"'),
   rests: [("lasts - 30", "lasts + 30"), ('me.used > settings["rest"]', "me.used > 0")],
   newest: [("work > 0 and", "0 and"), ('_KEY.sub("[a key]", re.sub', '(lambda _, text: text)("", re.sub')],

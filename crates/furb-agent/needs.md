@@ -28,11 +28,11 @@ The builder runs `kernel.py` as the module `kernel`, imports what each heap shal
 | `["write", by, path, text, cwd, before]` | `[path, text]` as it stands then. With what somebody else changed at other lines since `before` it is `[path, both, null, text]`. The same lines are an error. For `furb://__main__/name` it sends `["set", "define(path, text, names)"]` first, for `furb://web/name` it writes the file of the kit and loads it, for `furb://furb/name` the file of the engine |
 | `["ask", by, to, type, text]` | the value |
 | `["kit", by, name]` | a line such as `web is on`, after its `load` |
-| `["run", by, code]`, `["reply", by, model, same, rows]` | null, or what the reply used, after the text. A reply keeps the first `same` rows of the request before and adds `rows`, each a name and a text |
+| `["run", by, code]`, `["reply", by, model, same, rows]` | null, or what the reply used, after the text. A reply keeps the first `same` rows of the request before and adds `rows`, each a name and the Python that ran under it |
 | `["answer", by, id, value]`, `["answer", by, id, null, why]` | none: who asked gets the value, or why as the error |
 | `["say", by, to, about, text]` | none. With no `to` it goes to the project: the sessions whose agents work in one folder |
 | `["stop", by, name]`, `["pause", ..]`, `["resume", ..]` | none. A name of the agent itself is done already. Of a call, the process and its clock end or stand. Of an ask, who owes it runs `stop(id)`, or who asked gets an error. No name is all |
-| `["told", by, who, text]` | none: what came into the past, for the window at once. `past` bears the text that `forget()` left for all before |
+| `["told", by, who, text]` | none: what came into the past, for the window at once. `first` bears each line of a start, `names` what the agent alone has, and `past` the text that `forget()` left for all before |
 | `["commands", by, kits]` | none: for each kit `{name: [parameters, about]}`, each parameter as Python writes it, `"show=None"` |
 | `["begin", by, state, names]` | none: the heap ends, and a new one gets both words |
 | `["furb", by, line]` | `line` is one of `furb-protocol` without its key. It has the rights of the agent, whose session stands in for an empty `in`. The value is that of `Given`, or the row of `Kept`. `Refused` is the error. An `ask` or a `run` of another session waits for its end |

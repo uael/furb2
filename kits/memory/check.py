@@ -28,7 +28,7 @@ def holds(w):
   look, looks, there = w.do_look, [], lambda: {one.parent.name for one in w.folder.rglob("x")}
   w.do_look = lambda *words: looks.append(1) or look(*words)
   got = w.go("for at in '.', 'deep': await write(at + '/x', 'x')\nawait asyncio.gather(*[write(at + '/x', 'x') for at in ('deep/er', *(f'own/p{n}/a/b/c' for n in range(100, 120)))])\nprint('written', 'now')")
-  assert there() == {w.folder.name, "deep"} and "Rule 119." in got and "Deeper rule" in got and "own" not in w.past("first") and len(looks) == 2 and w.replies(), (there(), looks, got)
+  assert there() == {w.folder.name, "deep"} and "Rule 119." in got and "Deeper rule" in got and "own/" not in w.past("first") and len(looks) == 2 and w.replies(), (there(), looks, got)
   w.go("later = 1")
   assert "written now" in w.past()
   w.go("await write('own/p119/a/x', 'x')\nme.cwd = 'own/p000'\nawait write('x', 'x')")

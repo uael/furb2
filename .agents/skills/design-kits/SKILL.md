@@ -70,7 +70,7 @@ No check shows a finished sign-in, since only a person can sign in: the `check.p
 
 ## What proved false
 
-- **A kit can remember what the model has read.** Random orders broke it after a copy, after a compaction, and when a change was told whose base was gone. `FIRST` gives what is so now into each new memory, and a kit that asks whether something was read looks into `history` itself.
+- **A kit can remember what the model has read.** Random orders broke it after a copy, after a compaction, and when a change was told whose base was gone. `FIRST` gives what is so now into each new memory, and a kit that asks whether something was read looks into `transcript` itself, which has each line that the model reads.
 - **Each look of a kit at files is two rows, a commit and a step.** In one hour 8,441 of them, 4.5 for each reply, were 27% of all that a session wrote, and 85 of 100 had the same answer as before. Take names and texts in one look, and look at the event that can change them. To remember an answer for 60 s saves a quarter alone.
 - **A script can stand in the command of a kit.** Each run then writes all of it into the log of its agent, and each window that opens reads it again: 9 kB of the kit `rewind` stood in some 50 of the last 400 rows. A script of more than a line is a file beside `agent.py`, best a def of `look.py`, else run by `folder`.
 - **A verb of the engine can go into a kit to save its lines.** `members()` and `allow()` went for an hour: the session took a command by itself and the window named it, so the core spelled a verb of a kit, and with the kit off the window called the command unknown. Seek the word in `crates/` first.

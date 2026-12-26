@@ -5,6 +5,7 @@ uv run -q --no-project -p 3.14 python -B check/year.py [--disk] [days] [seed]
 --disk plays it in the closed Python of furb, with its log on the disk, and kills it each ten days: 40 days take two minutes."""
 import collections, contextlib, ctypes, gc, json, os, pathlib, random, re, resource, sqlite3, subprocess, sys, tempfile, time, tomllib, types
 import door, engine
+from scripted import scripted
 
 DAY, KIT = 86400, engine.HOME.parent.parent / "kits/compact"
 SETTINGS = {name: one["default"] for name, one in tomllib.loads((KIT / "kit.toml").read_text())["settings"].items()}
@@ -49,7 +50,7 @@ class Year(engine.World):
     super().born(*state)
     if state: self.sees("past after a compact, characters", self.long())
     gc.collect()  # the heap before: that of the closed box goes whole
-  def long(self): return sum(len(text) for _, text in self.heap.furb.history)
+  def long(self): return sum(len(text) for _, text in self.heap.furb.transcript)
   def end(self, id, value=None, error=None):
     kind, what, *_ = self.open[id]
     if value is None and not error:
@@ -63,7 +64,7 @@ class Year(engine.World):
     n = self.count
     self.step("set", f"me.used, me.window = {self.long() * 2 // 5}, 1000000")  # as the daemon tells it with each reply
     text = f"Until day {self.day}: {'what was decided. ' * 200}"
-    told = " ".join(text for who, text in self.heap.furb.history if who == "past")
+    told = " ".join(scripted.words(text) for who, text in self.heap.furb.transcript if who == "past")
     owed = "".join(f"names.pop({name!r}, None) and None\n" for name in re.findall(r"\('(\w+)', \d+\)", told.rpartition("largest first: ")[2]))
     owed += "".join(f"answer({text if 'str' in str(self.heap.furb.asks[id]) else True!r}, {id!r})\n" for id in self.state["asks"])
     return owed + self.chance.choice([
@@ -133,7 +134,7 @@ class Disk(Year):
       exec(compile(path.read_text(), str(path), "exec"), vars(one))
       del sys.path[0]
     super().__init__(seed)
-  def born(self): self.heap = types.SimpleNamespace(furb=types.SimpleNamespace(history=[], asks={}))
+  def born(self): self.heap = types.SimpleNamespace(furb=types.SimpleNamespace(transcript=[], asks={}))
   def starts(self):
     if self.child: self.child.kill(), self.child.wait()
     os.environ |= {"FURB_INTERPRETER": str(pathlib.Path.home() / ".cache/furb/interpreter")} | os.environ | {"FURB_HOME": str(self.home), "FURB_ROOT": str(self.root), "FURB_KITS": str(self.home / "kits/watch")}  # for each look.py too, which plays in here
@@ -159,7 +160,7 @@ class Disk(Year):
     for row, (kind, *words) in calls:
       if str(row) in stand["open"]: self.open[f"{kind}{row}"] = [kind, *words]
       if kind == "ask": self.heap.furb.asks[f"ask{row}"] = words
-      if kind == "reply": self.heap.furb.history[words[1]:] = words[2]
+      if kind == "reply": self.heap.furb.transcript[words[1]:] = words[2]
     for id in [id for id in self.open if re.search(r"\d+", id)[0] not in stand["open"]]: del self.open[id]
     for id, (kind, *words) in [*self.open.items()]:
       if kind == "look" and id in self.open: self.step("done", id, getattr(self.looks[words[0]], words[1])(*words[2]), None)

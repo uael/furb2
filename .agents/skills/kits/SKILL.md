@@ -115,12 +115,12 @@ Ask three things at each hook:
 | Off | hooks, verbs, jobs and the calls that they await go. `me` stays | nothing to do |
 | On again | `agent.py` runs again, over the state that is there | the last line tells what is still kept |
 | A copy of the session | state comes along, and jobs begin there too. What only one of both may do goes by `@on("run")`, for the program `# furb .. a copy of ..`, as in the kit `schedule` | what is kept runs again after the next write of each |
-| A compaction | the agent goes on in a new memory: turns go, and with them all that you told. A value on `me` crosses, a job ends, and `"begin"` comes | `FIRST` tells what is kept |
+| A compaction | the agent goes on in a new memory: turns go, and with them all that you told. A value on `me` crosses, a job ends, and `"begin"` comes | `FIRST` binds what is kept |
 | A stop | the program and its calls end by `CancelledError` | `_again` catches `Refused` alone |
 | A step back of the talk | what came after the moment goes from `me` too, and `"went"` comes | `_wrote` begins anew at the next event |
 | Another setting | `agent.py` runs again from its top, and its jobs end | `_runs` reads it at each run |
 
-Judge what a compaction left by the turns: `any(now in t[1] for t in history)`. A flag such as `told = True` in `me` outlives the text that it speaks of, and the agent then loses its list in silence.
+Judge what a compaction left by the lines of the past: `any(now in line for _, line in transcript)`. A flag such as `told = True` in `me` outlives the text that it speaks of, and the agent then loses its list in silence.
 Never catch `BaseException` or a bare `except`: it eats the stop.
 
 ## 8. Another kit

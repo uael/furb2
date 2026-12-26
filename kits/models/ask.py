@@ -13,18 +13,16 @@
 One that another kit brings comes in by brings(). It has OWN too, where the settings of its kit stand."""
 import copy, sys
 sys.dont_write_bytecode = True
-import base64, fcntl, fnmatch, hashlib, importlib, json, os, queue, re, threading, time, types, urllib.error
+import base64, fcntl, fnmatch, hashlib, importlib, io, json, os, queue, re, threading, time, tokenize, types, urllib.error
 import chatgpt, openai
 from common import HOME, LOST, Account, Fault, changes, far, listed, load, save, say, seat, stands, tidy, touched
 
 FINAL = "too long", "too much", "refused"  # what the same ask would only meet again
 EFFORTS = "none minimal low medium high xhigh max ultra persistent".split()
 START = "%d %f" % (os.getpid(), time.time())  # by which an agent knows its newest reply
-HEAD = re.compile(r"^#(?=@|(?:turn|past|fault|start)$|(?:kit|program|by the hand of) |[\w.-]*[a-z]\d+$)", re.M)  # a line of a text that would stand there as a row of its own
-IMAGE = re.compile(r"^\[image ([\w-]+\.(?:png|jpeg|jpg|gif|webp))\]$", re.M)
-MADE_UP = re.compile(r"#(?:(?:bash|read|write|ask|run|reply)\d+|turn|program \w+)\s*$|</?(?:antml:)?(?:function|tool)_(?:result|output)|(<(?:antml:)?invoke name=)")
+IMAGE = re.compile(r'''(?:^|["'])\[image ([\w-]+\.(?:png|jpeg|jpg|gif|webp))\](?=$|["'])''', re.M)
+MADE_UP = re.compile(r"history\.append\(\[|# by the hand of |</?(?:antml:)?(?:function|tool)_(?:result|output)|(<(?:antml:)?invoke name=)")
 PROSE = re.compile(r"([A-Z][\w']*,? [\w'`].*[.:!])\s*$|([A-Z][\w']*,? [\w'`].*?[.:!`])(?=(?:await|async|import|from|for|if|with|def|pass)\b|[A-Za-z_]\w* ?=|[A-Za-z_][\w.]*\()")  # 40 of 66,000 replies had a sentence above the program and no line end behind it
-TEXTS = re.compile(r"""#[^\n]*|(\"\"\"|\'\'\')(?:\\.|(?!\1).)*(\1|\Z)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*\'""", re.S)  # a comment, or a text of a program: the second group of a long one is empty while it is open
 CLOCK = lambda at: time.strftime("%H:%M" if at < time.time() + 43200 else "%a %H:%M", time.localtime(at))
 
 
@@ -74,15 +72,19 @@ def ways(models, settings):
 
 
 def turns(history):
-  """The past as [what the model wrote, what it read then], a pair for each row `turn`. The same rows give the same pairs for ever. What a cut left of its programs stands behind `first`, with which each agent of a folder begins."""
+  """The past as [what the model wrote, what it read then], a pair for each row `turn`. The same rows give the same pairs for ever. What a cut left of its programs stands behind all that it begins with."""
   made, words, read = [], {}, []
-  for at, (name, text) in enumerate(history):
-    if name.startswith("program "): words[name] = words.get(name, "") + (text if text.endswith("\n") else text + "\n")  # two can be written side by side
-    else: read.append((name, text))
-    if name == "turn" or name == "first" and next(row[0] for row in history[at + 1:] if row[0].startswith(("turn", "first", "program ")))[0] == "p":
+  for name, code in history:
+    wrote = name.startswith("program ")
+    if not wrote: read.append((name, code))
+    if name == "turn" or wrote and read and not made:
       made.append(("".join(words.values()) or "pass\n" * bool(made), read))
       words, read = {}, []
+    if wrote: words[name] = words.get(name, "") + (code if code.endswith("\n") else code + "\n")  # two can be written side by side
   return made
+
+
+def named_in(turns): return dict.fromkeys(name for _, read in turns for _, code in read for name in IMAGE.findall(code))
 
 
 def digest(*said): return hashlib.sha256(json.dumps(said).encode()).hexdigest()[:32]
@@ -93,7 +95,7 @@ class Try:
   def __init__(self, ask, way):
     self.way, self.maker, self.account, self.name, self.effort = way, way.maker, way.account, way.name, way.effort
     self.system, self.settings, self.agent, self.turns = ask["system"], ask["settings"], ask["agent"], turns(ask["history"])
-    self.places, sofar = [], digest(2, way.service, way.name, ask["system"])  # 2 is the form in which makers get a past: with another one no thought holds
+    self.places, sofar = [], digest(3, way.service, way.name, ask["system"])  # 3 is the form in which makers get a past: with another no thought holds
     alike = [row for row in self.turns[0][1] if row[0] == "first"]
     self.start = alike and stands("said", digest(self.account.name, sofar, self.turns[0][0], alike))
     for pair in self.turns:
@@ -105,16 +107,18 @@ class Try:
     self.used, self.thought, self.kept, self.since, self.heard, self.first, self.shown, self.stop = {}, [], 0, time.time(), False, None, set(), lambda: None
     self.blind = stands("unseen", "%s %s" % (way.service, way.name))
     self.unseen = dict(load(self.blind), **way.unseen)
-    self.read, self.pictures, total, most = self.since, {}, 0, 20 << 20
-    for name in dict.fromkeys(name for _, read in self.turns for _, text in read for name in IMAGE.findall(text)):
+    self.read, self.pictures, self.left, total, most = self.since, {}, {}, 0, 20 << 20
+    for name in named_in(self.turns):
       path = os.path.join(ask["images"], name)
-      if name not in self.unseen and os.path.exists(path):
+      if name in self.unseen: self.left[name] = "it was refused"
+      elif os.path.exists(path):
         with open(path, "rb") as file: self.pictures[name] = base64.b64encode(file.read()).decode()
         total += len(self.pictures[name])
       while total > most:  # a request holds 32 MB. The oldest go 10 MB at once, so the cache is lost seldom
         for old in [*self.pictures]:
           if total <= most - (10 << 20): break
           total -= len(self.pictures.pop(old))
+          self.left[old] = "a request holds only the newest"
 
   def warm(self):
     """The newest reply on this past that the maker still has in its cache."""
@@ -162,26 +166,26 @@ class Try:
     return [(end, -1), *[(end - 1, -1)] * bool(end), *[(0, 0)] * bool(self.start)]
 
   def beside(self, n, *more):
-    names = dict.fromkeys(name for _, read in self.turns[:n] for _, text in read for name in IMAGE.findall(text) if name in self.pictures)
-    return digest([*names], *more)
+    return digest([name for name in named_in(self.turns[:n]) if name in self.pictures], *more)
 
   def pieces(self, rows):
-    """What the model reads, as texts and (kind, base64) of the images that they name, each where it is named first: a maker asks once for each row. The row `first` is a piece of its own, so that a mark can stand at its end."""
-    told = ["#%s\n%s" % (name, HEAD.sub(" #", IMAGE.sub(lambda it: it[0] if it[1] not in self.unseen else "[image %s, which you cannot see: it was refused]" % it[1], text))) for name, text in rows]
-    text, at = "\n\n".join(told), len("\n\n".join(told[:sum(name == "first" for name, _ in rows)]))
-    if at: yield text[:at]
-    for line in IMAGE.finditer(text, at):
-      if line[1] in self.pictures and line[1] not in self.shown:
-        self.shown.add(line[1])
-        yield text[at:line.end()]
-        data = self.pictures[line[1]]
+    """What the model reads, as Python and (kind, base64) of each image, right behind the row that names it first: a maker asks once for each row. What all agents of a folder begin with ends a piece, where a mark can stand."""
+    text, first = "", sum(name == "first" for name, _ in rows)
+    for at, (_, code) in enumerate(rows):
+      names = dict.fromkeys(IMAGE.findall(code))
+      shows = [one for one in names if one in self.pictures and one not in self.shown]
+      text += "\n" * bool(at) + code + "".join("\n# You do not see %s: %s" % (one, self.left[one]) for one in names if one in self.left)
+      if shows or at + 1 in (first, len(rows)):
+        yield text
+        text = ""
+      for one in shows:
+        self.shown.add(one)
+        data = self.pictures[one]
         yield {"iVBO": "png", "/9j/": "jpeg", "R0lG": "gif", "UklG": "webp"}.get(data[:4], "png"), data
-        at = line.end()
-    if text[at:].strip(): yield text[at:]
 
   def unsees(self, why):
     """Whether an image was refused. Those that came last go no more to this model, since it took the ones before them, and at the next refusal none does."""
-    names = [name for _, text in self.turns[-1][1] for name in IMAGE.findall(text) if name in self.pictures] or [*self.pictures]
+    names = [name for name in named_in(self.turns[-1:]) if name in self.pictures] or [*self.pictures]
     if not names or not re.search("image", why, re.I): return False
     self.way.unseen.update(dict.fromkeys(names, why))
     with changes(self.blind, {}) as known: known.update(self.way.unseen)
@@ -213,6 +217,11 @@ class Program:
       said, self.words = "\n".join(self.words), []
       self.line("say(%r)\n" % said)
 
+  def quotes(self):
+    """Whether the next line stands in a long text of the program."""
+    try: return not [*tokenize.generate_tokens(io.StringIO(self.text).readline)]  # an older ast takes no new syntax
+    except (tokenize.TokenError, SyntaxError) as no: return re.search("line string|triple", str(no))
+
   def line(self, line):
     if not self.begun:
       if line.startswith("```"): self.fenced = True
@@ -224,14 +233,11 @@ class Program:
       self.begun = line[0] != "#"
       line = re.sub(r"^\s*(?=[=,])", "_ ", line)  # Haiku began 1 of 24 programs with `= await read(..)`
       if self.begun: line = "".join("# %s\n" % one for one in self.words) + line
-    if line[0] in "#<`" and not any(one[1] and not one[2] for one in TEXTS.finditer(self.text)):
-      if self.fenced and line.strip() == "```":
-        self.over = "fence"
-        return
-      found = MADE_UP.match(line)
-      if found and not (line.startswith(("#reply", "#program")) and not self.text):
-        self.over = "made up"
-        line = "raise Refused('You have no tools: write Python, such as await bash(command)')\n" if found[1] else "# furb ended this reply here: results come from the world alone\n" if self.text else "raise Refused('This reply began with a result, which the world alone gives: write a program')\n"
+    found, fence = MADE_UP.match(line), self.fenced and line.strip() == "```"
+    if (found or fence) and not self.quotes():
+      self.over = "fence" if fence else "made up"
+      if fence: return
+      line = "raise Refused('You have no tools: write Python, such as await bash(command)')\n" if found[1] else "# furb ended this reply here: results come from the world alone\n" if self.text else "raise Refused('This reply began with a result, which the world alone gives: write a program')\n"
     self.text += line
     say(text=line)
     if self.text.count("\n") % 40 == 0 and re.search(r"(.{20,400}?)\1{15}\Z", self.text[-7000:], re.S):

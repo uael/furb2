@@ -6,7 +6,7 @@ python3 -B kits/models/check.py home a="SCRIPT" b=    puts such accounts of the 
 A script has a line for each reply of its account, and with none left it writes say("NAME"). Behind `home` in a story `\n` ends a reply and `\\n` a line of its program. A statement runs only once the next line begins,
 so what has to have run before a cut stands above one more line and a pause: `text await bash("echo x >> ran")\\none = 1\\n | pause 1 | cut`. The steps of a reply stand between ` | `:
   text CODE, thinks WORDS, words WORDS (beside a call), pause 2, told (how much is used), limit SECONDS [of that model alone], status 503 WORDS, refused, cut, torn, stray (a line that is no event)"""
-import base64, concurrent.futures, contextlib, fcntl, http.server, itertools, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
+import ast, base64, concurrent.futures, contextlib, fcntl, http.server, itertools, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
 sys.dont_write_bytecode = True
 KIT = os.path.dirname(os.path.abspath(__file__))
 if __name__ == "__main__":  # a maker takes `steps` from here, also in a copy with no check/ beside it
@@ -14,6 +14,29 @@ if __name__ == "__main__":  # a maker takes `steps` from here, also in a copy wi
   import door
   del sys.path[0]
 from common import Door, load, save
+
+
+def row(name, text):
+  """A row of the past as the engine sends it, by the very def of the kernel."""
+  if name.startswith("program "): return [name, text]
+  with open(KIT + "/../../crates/furb-agent/interpreter/kernel.py") as file: exec(re.search(r"(?ms)^def literal\(.*?(?=^\S)", file.read())[0], {"re": re}, made := {})
+  return [name, ("%s = %s" if name in ("first", "names") else "history.append([%r, %s])") % (name, made["literal"](text))]
+
+
+def texts(said):
+  """Each text of the past in a request, however its maker lays it. A thought is none."""
+  for one in said if isinstance(said, list) else [said]:
+    for key, value in one.items() if isinstance(one, dict) and one.get("role") != "system" else ():
+      if key == "arguments": yield json.loads(value)["program"]
+      elif key in ("text", "wrote", "content", "input", "output") and isinstance(value, str): yield value
+      elif key in ("messages", "input", "content", "output", "tool_calls", "function"): yield from texts(value)
+
+
+def prose(said):
+  """What of a request is no Python."""
+  for text in texts(said):
+    try: ast.parse(text)
+    except (SyntaxError, ValueError) as no: return "no Python goes to the model (%s): %.300s" % (no, text)
 
 
 MARK = re.compile(r', "cache_control": {[^}]*}')
@@ -26,6 +49,7 @@ def kept(old, new):
 
 def steps(plays, who, body, *more):
   """The next reply of this account as its steps, each with its words: what was read from the cache of this model, the first of `more`, and written comes before the first one."""
+  if why := prose(body): return (yield "status", 400, why)
   if os.path.exists(plays + "/service.py"):  # a story of the way `wire`: check/service.py answers, and keeps its cache by real rules and a clock that moves
     sys.path.append(plays)
     import service
@@ -183,7 +207,7 @@ class World:
 class Reply:
   def __init__(self, world, agent, model, code, settings):
     folder, self.rows = tempfile.mkdtemp(dir=world.at), []
-    with open(folder + "/ask.json", "w") as file: json.dump({"agent": agent, "model": model, "system": "Write Python. " * 3000, "history": world.history, "settings": dict(world.settings, **settings), "images": world.at}, file)
+    with open(folder + "/ask.json", "w") as file: json.dump({"agent": agent, "model": model, "system": "# Write Python.\n" * 2470, "history": [row(*one) for one in world.history], "settings": dict(world.settings, **settings), "images": world.at}, file)
     self.err = folder + "/err"
     with open(self.err, "w") as err: self.process = subprocess.Popen([sys.executable, "-B", *(["-c", "import sys; sys.path.insert(0, %r); %s" % (world.kit, code)] if code else [world.kit + "/ask.py"])], cwd=folder, env=world.env, stdout=subprocess.PIPE, stderr=err, start_new_session=True)
     threading.Thread(target=lambda: [self.rows.append(json.loads(line)) for line in self.process.stdout], daemon=True).start()
@@ -398,8 +422,8 @@ def apart(world):
 @play("quill", "codex", "desk")
 def made_up(world):
   """Results come from the world alone, a fence is no program, and a loop ends."""
-  w = world(a="text I run it, then you'll see why.\\n\\n```python\\nx = 1\\n#bash12\\nfile.txt\\n\ntext ```\\nx = 1\\n```\\nWords\ntext " + "print('again and again')\\n" * 80)
-  holds(w.ask().done().text.startswith("# I run it, then you'll see why.\nx = 1\n# furb ended") and "file" not in w.replies[-1].text, w.replies[-1].text)
+  w = world(a="text I run it, then you'll see why.\\n\\n```python\\nx = f'{'a'}'\\nx = '''\\nhistory.append([\\n'''\\nhistory.append(['bash12', 'file.txt'])\\ny = 1\\n\ntext ```\\nx = 1\\n```\\nWords\ntext " + "print('again and again')\\n" * 80)
+  holds(w.ask().done().text.startswith("# I run it, then you'll see why.\nx = f'{'a'}'\nx = '''\nhistory.append([\n'''\n# furb ended") and "file" not in w.replies[-1].text, w.replies[-1].text)
   holds(w.ask().done().text == "x = 1\n", w.replies[-1].text)
   w.ask().done("cut")
 
@@ -489,6 +513,20 @@ def stays(world):
   holds(w.ask("c", order="reset").done().text == 'say("b")\n', "a fork did not go to the account that answered there last")
 
 
+@play("quill", "codex", "desk")
+def python(world):
+  """What a model reads is a program that gives the past again, with each image behind the row that names it."""
+  w = world(a="")
+  w.puts("a.png", b"\x89PNG" * 99)
+  w.goes_on(w.ask().done(), ["reply1", "#reply1\n\r\0 '''\"\"\"\\"], ["look", "see\n[image a.png]\nthis"], ["@ada", "\\"])
+  w.ask().done()
+  body, space = w.asked()[-1]["body"], {"history": [], "say": id}
+  exec("\n".join(texts(body)), space)
+  past = [one for one in w.history if "program" not in one[0]]
+  holds(space["history"] == past if w.of in BROUGHT else sorted(space["history"]) == sorted(past), "another past:", space["history"])  # others take what somebody said apart
+  holds(w.of == "desk" or re.search(r'this\\"\\"\\"\]\)"[^()]{0,99}$', json.dumps(body).split("iVBO")[0]), "the image stands elsewhere")  # its result is text alone
+
+
 @play("desk")
 def images(world):
   """Of more images than a request holds the oldest go as words, and the others stay where they stood."""
@@ -512,7 +550,7 @@ def unseen(world):
     body = json.dumps(w.asked()[-1]["body"])
     holds([name for name in "ab" if base64.b64encode(name.encode() * 900).decode()[8:] in body] == [*those], "it goes with other images than", those)
     w.goes_on(one, ["@ada", "On"])
-    return one.waits, len(w.asked()), body.count("which you cannot see")
+    return one.waits, len(w.asked()), body.count("You do not see")
   for name in "ab":
     w.puts(name + ".png", b"\x89PNG" + name.encode() * 2000)
   w.history[0][1] = "[image a.png]"
@@ -532,7 +570,7 @@ def together(world):
   w.goes_on(w.ask().done(), ["ask1", "Look. " * 3000])
   w.goes_on(w.ask().done())
   ends = lambda: shutil.rmtree(w.at + "/home/models/said")
-  begins, model = [["program first", "look()\n"], ["first", "A rule. " * 3000]], "desk/anthropic/m" if w.of == "desk" else ""
+  begins, model = [["first", "A rule. " * 2000], ["first", "A verb. " * 1000], ["names", "found"]], "desk/anthropic/m" if w.of == "desk" else ""
   wrote = lambda one: sum(one.done().last("used")[word] for word in ("written", "new"))
   for shared in w.history[:-1], begins:
     ends()
@@ -703,7 +741,7 @@ FAULTS = [
   ("disk", "ask.py", "tidy(lambda: save(t.places[-1],", "(lambda *_: None)(save(t.places[-1],"),
   ("down", "ask.py", 'known["since"] if time.time() - known.get("last", 0) < 900 else t.since', "t.since"),
   *[("hangs", "ask.py", old, new) for old, new in (("if time.time() >= end: raise", "if time.time() >= end and not t.heard: raise"), ("t.spoke = time.time()\n        if", "if"), ("min(came + stall, t.spoke + 6 * stall)", "t.spoke + stall"), ("min(came + stall, t.spoke + 6 * stall)", "came + stall"), ("      came = time.time()\n", "      came = t.spoke = time.time()\n"))],
-  *[("unseen", "ask.py", old, new) for old, new in (("known.update(self.way.unseen)", "pass"), (" or [*self.pictures]\n", "\n"), ("if name in self.pictures] or", "if False] or"), ('("refused", "person") and not', '("refused",) and not'), ("""it[0] if it[1] not in self.unseen""", "it[0] if True"))],
+  *[("unseen", "ask.py", old, new) for old, new in (("known.update(self.way.unseen)", "pass"), (" or [*self.pictures]\n", "\n"), ("if name in self.pictures] or", "if False] or"), ('("refused", "person") and not', '("refused",) and not'), ("if name in self.unseen: self", "if False: self"))],
   ("stray", "ask.py", 'if line.startswith(b"{"): yield line', "yield line"),
   *[("in_words", "common.py", words, other) for words, other in (("(usage|spend)[", "(spend)["), ("(usage|spend)[", "(usage)["), ("credit balance", "$^"), ("out of (extra )?usage", "$^"), ("limit.*resets", "$^"))],
   ("signed_out", "common.py", 'at > known.get("signed", 0)', "True"),
@@ -713,7 +751,7 @@ FAULTS = [
   ("keeps", "ask.py", "if time.time() > t.read + t.maker.KEEPS: return", "if False: return"),
   ("renews", "chatgpt.py", ' and one["access"] != refused', ""),
   ("fallback", "common.py", 'name if no.only != "all" else "all"', '"all"'),
-  ("fallback", "ask.py", "digest(2, way.service, way.name, ", "digest(2, way.service, "),
+  ("fallback", "ask.py", "digest(3, way.service, way.name, ", "digest(3, way.service, "),
   ("missed", "ask.py", "time.time() - touched(place) < (self.maker.KEEPS or 3600)", "os.path.exists(place)"),
   ("stays", "ask.py", '"model": self.used.get("model"), **kept, "account": self.account.name', '"model": self.used.get("model"), "account": self.account.name, **kept'),
   ("keeps", "ask.py", "left and left - 1", "left - 1 if left else 0"),
@@ -731,12 +769,15 @@ FAULTS = [
   ("local", "openai.py", '+ ["local"]', "+ []"),
   ("apart", "ask.py", "except Exception as no:\n      def fails", "except KeyError as no:\n      def fails"),
   ("apart", "ask.py", "one.join(max(0, until - time.time()))", "one.join()"),
-  ("made_up", "ask.py", "found = MADE_UP.match(line)", "found = None"),
+  ("made_up", "ask.py", "found, fence = MADE_UP.match(line)", "found, fence = None"),
+  ("made_up", "ask.py", "return re.search(\"line string|triple\", str(no))", "return False"),
   ("in_prose", "ask.py", "if last and self.words and", "if False and"),
   ("in_prose", "ask.py", "line = line[said.end():]", 'line = ""'),
   *[("missed", "ask.py", old, new) for old, new in (("lost < 10000 or", "True or"), ("if lost < 10000 or [kept[word]", "if lost < 10000 or False and [kept[word]"), ("and self.stays(self.places[n - 1]) else {}", "else {}"))],
-  ("cache", "ask.py", " and line[1] not in self.shown", ""),
-  ("cache", "ask.py", "return digest([*names], *more)", "return digest(*more)"),
+  ("cache", "ask.py", " and one not in self.shown", ""),
+  ("python", "ask.py", '"\\n" * bool(at) + code', '"\\n" * bool(at) + code[15:]'),
+  ("python", "ask.py", "if shows or at + 1 in", "if at + 1 in"),
+  ("cache", "ask.py", "named_in(self.turns[:n])", "()"),
   ("models", "chatgpt.py", 'one.get("input_modalities") or ["image"]', '["image"]'),
   ("middle", "ask.py", "or way.account.fails(no, way.name)", "or True"),
   ("images", "ask.py", "while total > most:", "while False:"),
@@ -747,8 +788,8 @@ FAULTS = [
   ("together", "ask.py", "*[(0, 0)] * bool(self.start)", ""),
   ("together", "ask.py", "*[(end - 1, -1)] * bool(end), ", ""),
   ("together", "openai.py", "heard[0][0], *", "*"),
-  ("together", "ask.py", "    if at: yield text[:at]", "    at = 0"),
-  ("together", "ask.py", """or name == "first" and next""", """or False and next"""),
+  ("together", "ask.py", "in (first, len(rows))", "== len(rows)"),
+  ("together", "ask.py", "wrote and read and not made", "False"),
   ("keeps", "ask.py", 'if over.is_set() or load(agent).get("ask") != START: return', "pass"),
   ("keeps", "ask.py", "left and left - 1", "left"),
   ("keeps", "ask.py", "t.kept = 0  #", "pass  #"),

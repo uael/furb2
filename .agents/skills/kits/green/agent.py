@@ -1,6 +1,6 @@
 """green: a command that must stay true while you work."""
 COMMANDS = {"green": "Keep a command true. It runs after each change"}
-FIRST = ["kept()"]  # it goes on after a compact, so it is told again then
+FIRST = {"kept_state": lambda: kept()}  # it goes on after a compact, so it is told again then
 vars(me).update({"green": {}} | vars(me))  # each command, with why it broke, or "" while it holds
 
 async def green(command: str, keep: bool = True) -> str:
@@ -35,4 +35,4 @@ async def _again(command, by):
   if why: tell("green", f"`{command}` breaks since your last write: {why}", by)  # by is reply12 or, for a command that a person typed, run12, so no model wakes for him
   else: tell("green", f"`{command}` holds again.")
 
-if me.green and not any(kept() in t[1] for t in history): tell("green", kept())  # this file runs again when the kit comes back and at each new setting. The past says whether it still holds it, and no note beside it
+if me.green and not any(kept() in t[1] for t in transcript): tell("green", kept())  # this file runs again when the kit comes back and at each new setting. The past says whether it still holds it, and no note beside it

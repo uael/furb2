@@ -15,7 +15,7 @@ if sys.argv[1:] == ["models"]: print(json.dumps({"first": None, "names": {}, "mo
 elif sys.argv[1:]: print(json.dumps({"done": "the demo needs no sign-in"}))
 else:
   with open("ask.json") as file: ask = json.load(file)
-  told = "".join(text for name, text in ask["history"] if name[:8] == "program ")
+  told = "".join(text for _, text in ask["history"])
   for line in next((step for step in STEPS if step not in told), STEPS[-1]).splitlines(True):
     time.sleep(0.6)  # as fast as a model writes, so that a person can follow
     print(json.dumps({"text": line}), flush=True)

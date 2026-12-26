@@ -1,6 +1,6 @@
 """agents: others beside you, each a session that people see. Do your own part yourself, and take one for a judgment, a large reading, or work that would hold you up. A new one knows only what you tell it, so it judges well. A copy knows all that you know. A long list goes to a few, each with a share: await asyncio.gather(*[consult(bool, q, fork()) for q in questions])."""
 COMMANDS = {"agents": "Who works here, on what and since when", "rename": "Give this session another name", "recap": "What happened since 2h, or who has a work, by words of it", "btw": "Ask something aside, while the work goes on"}
-FIRST = ["await bash('uname -srm; pwd')", "await models()"]
+FIRST = {"machine": lambda: _machine(), "known_models": lambda: models()}
 vars(me).update({"began": [], "deep": 0, "by": "", "looked": 0, "wish": "unknown"} | vars(me))
 
 def _furb(do, who="", **words):
@@ -14,8 +14,7 @@ async def models(find=""):
   few = rows[:60] if find else [one for _, those in itertools.groupby(rows, key=lambda one: one.get("by")) for one in itertools.islice(those, 3)]
   return f"Models: {', '.join(one['name'] for one in few)}" + f". models('word') tells more of {len(rows)}" * (len(rows) > len(few))
 
-@on("begin")
-def _named(*_): tell("agents", f"You are {me.name}, by {me.model}")  # behind what all agents here read first, so its maker bills that once
+async def _machine(): return (await bash("uname -srm")).strip()
 
 async def start_agent(name, model="", first="", copy=False):
   """Begin an agent, for its name: await ask(str, brief, await start_agent("judge", "cheap")). first is a program that runs there before, such as "me.cwd = 'crates/log'". It stays for more until retire(name)."""
@@ -84,7 +83,7 @@ async def recap(since=""):
 
 async def btw(question: str):
   """Answer a person aside: a copy of you does it, and nothing of it stays here."""
-  history[me.sent:] = [t for t in history[me.sent:] if program.get() not in t[0]]
+  transcript[me.sent:] = [t for t in transcript[me.sent:] if program.get() not in t[0]]
   say(await consult(str, question, fork()), "@people")
 
 @on("say")

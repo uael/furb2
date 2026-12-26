@@ -71,7 +71,7 @@ def lasts(w):
   w.do_bash, engine.KITS = type(w).do_bash.__get__(w), {}  # else the new memory begins with it
   assert "Kept true" not in w.go("forget()"), "the kit is off, and its agent reads of it after a compact"
   for _ in range(2): w.step("set", w.loads("green", code))
-  assert sum("Kept true" in text for _, text in w.heap.furb.history) == 1, "the kit is back, and its agent does not read once what is kept"
+  assert sum("Kept true" in text for _, text in w.heap.furb.transcript) == 1, "the kit is back, and its agent does not read once what is kept"
   _stands(w)
   _writes(w, "b")
   assert _open(w), "a kit that came back runs nothing"
@@ -91,5 +91,5 @@ if __name__ == "__main__":
     once: (": old.cancel()", ": pass"),
     apart: ("{why}\", by)", "{why}\", 'reply1')"),
     itself: ("not (by := calls[id].program)", "(by := calls[id].program) is None"),
-    lasts: ('FIRST = ["kept()"]', "FIRST = []"),
+    lasts: ('FIRST = {"kept_state": lambda: kept()}', "FIRST = {}"),
     bounded: ('settings["minutes"]', "10")})

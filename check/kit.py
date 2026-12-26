@@ -70,7 +70,7 @@ class Kit(engine.World):
     while ids := [id for id in self.open if id[:5] != "reply" and id not in self.waits and id not in self.state["held"]]: self.end(ids[0])
   def go(self, step):
     """One step, for what the agent reads of it."""
-    before, heap = len(self.heap.furb.history), self.heap
+    before, heap = len(self.heap.furb.transcript), self.heap
     if re.fullmatch(r"\+\d+", step):
       until = self.now + int(step)
       while self.state["clock"] and self.state["clock"] <= until: self.now = max(self.now, self.state["clock"]); self.step("clock"); self.settle()
@@ -82,7 +82,7 @@ class Kit(engine.World):
       if not self.replies(): self.say("Go on"); self.settle()
       self.reply(step + "\n")
     self.settle()
-    return self.plain("\n\n".join(f"#{who}\n{text}" for who, text in self.heap.furb.history[before * (heap is self.heap):]))
+    return self.plain("\n\n".join(f"#{who}\n{text}" for who, text in self.rows()[before * (heap is self.heap):]))
 
 def prove(kits, laws, **words):
   """Each law holds on the kit as it stands, and breaks with its planted fault: (old, new) in a file of that kit, or with each of a list. Neither the engine nor another kit of furb keeps a thing under the same name of `me`."""
@@ -100,6 +100,6 @@ def prove(kits, laws, **words):
 
 if __name__ == "__main__":
   w = Kit(*sys.argv[1].split())
-  print(f"In {w.folder}\n\n" + "\n\n".join(f"#{who}\n{text}" for who, text in w.heap.furb.history))
+  print(f"In {w.folder}\n\n" + "\n\n".join(f"#{who}\n{text}" for who, text in w.rows()))
   for step in sys.argv[2:]: print(f"\n===== {step}\n{w.go(step)}")
   if w.said: print("\n===== said\n" + "\n".join(w.said))

@@ -2,7 +2,6 @@
 
 It makes a heap a pure function of its events: the time comes with them, and a call is named by its row."""
 import ast, asyncio, base64, builtins, collections, contextvars, difflib, gc, importlib, inspect, io, itertools, json, linecache, pickle, re, sys, time, traceback, types, typing
-from posixpath import join, normpath
 
 out, verbs, turns = [], {}, itertools.count()
 main = sys.modules["__main__"] = types.ModuleType("__main__")
@@ -56,39 +55,70 @@ def loaded(data): return pickle.loads(base64.b64decode(data))
 
 def pack():
   """The past, and each name in its order, as code and data."""
-  rows = {"me.history": ("history[:] = _", furb.history)}  # plain, so that a face can read what stays
+  rows = {"me.history": ("transcript[:] = _", [t for t in furb.transcript if t[0] not in ("first", "names")])}  # plain, so that a face can read what stays
   for k, v in [*names.items(), *((f"me.{k}", v) for k, v in vars(furb.me).items())]:
     if k[:2] == "__" or k == "_" or isinstance(v, furb.Call) and v.done() and k == v.id: continue
     mine = getattr(v, "__module__", "") == "__main__" and getattr(v, "__qualname__", "") == k
-    try: rows[k] = (inspect.getsource(v), "") if mine else (f"{k} = loaded(_)", dump(v))
+    try: rows[k] = (inspect.getsource(v) if mine else f"{k} = {literal(v)}", "") if mine or small(v) else (f"{k} = loaded(_)", dump(v))
     except BaseException: rows[k] = "raise", ""
   return dump({k: vars(furb)[k] for k in ("asks", "news", "held", "calls")}), rows
 
+def small(v):
+  """Whether a value stands in the past whole, so that its line there is the one that binds it."""
+  try: return len(text := repr(v)) < 300 and ast.literal_eval(text) == v
+  except Exception: return False
+
 def unpack(state="", rows={}):
-  """Take it in, for the names that are lost."""
+  """Take it in, for a line of the past on each name of the agent."""
   if state: vars(furb).update(loaded(state))
   share()
-  lost = []
+  told, lost = {}, []
   for k, (code, names["_"]) in rows.items():
-    try: define(f"furb://__main__/{k}", code, names, Sure("_") if names["_"] else None)
+    mine = re.match("@|def |async def |class ", code)
+    try:
+      define(f"furb://__main__/{k}", code, names, None if mine else Sure("_"))
+      if k[:3] == "me." or isinstance(v := names[k], furb.Call): continue
+      told[k] = ast.unparse(shown(ast.parse(code).body[0])) if mine else f"{k}: {type(v).__name__}" + (f"  # {len(v)} long" if hasattr(type(v), "__len__") else "") if names["_"] else code
     except Exception: lost.append(k)
-  return lost
+  if furb.history: furb.transcript[:] = [[t[0], python(t[1]) if t[0][:8] == "program " else furb.line(*t)] for t in furb.history if t[0][-5:] != "first"]  # an older furb kept these alone
+  old = [*told][:-60]
+  return [f"# {len(old)} older names are bound too: {', '.join(old[-300:])}"] * bool(old) + [*told.values()][-60:] + [f"# These could not cross: {', '.join(lost)}"] * bool(lost)
 
-def face(space, pad=""):
-  """A module or a class, by the heads of what has a docstring."""
-  text = f'{pad}"""{space["__doc__"]}"""\n' if space.get("__doc__") else ""
-  for k, v in space.items():
-    if k[0] != "_" and isinstance(v, (type, types.FunctionType)) and v.__doc__ and v.__module__ == space.get("__module__", space.get("__name__")):
-      kind = "class" if isinstance(v, type) else "async " * inspect.iscoroutinefunction(v) + "def"
-      try: head = str(inspect.signature(v))
-      except Exception: head = ""  # a class on Exception or str has none
-      text += f"{pad}{kind} {k}{head}:\n" + face({**vars(v), "__doc__": v.__doc__}, pad + "  ")
+def literal(v):  # the check of a provider calls it with no furb, so it reads nothing of one
+  """A value as Python writes it. A text of some lines stands between three quotes, raw where that can hold it."""
+  if not isinstance(v, str): return repr(v)
+  text = str(v)
+  if repr(text)[1:-1] == text: return repr(text)
+  q = "'''" if '"""' in text or text[-1:] == '"' else '"""'
+  if "\\" in text and not re.search(rf"[\0\r\ud800-\udfff]|{q}|[\\{q[0]}]\Z", text): return f"r{q}{text}{q}"
+  text = text.replace("\\", "\\\\").replace("\r", "\\r").replace("\0", "\\x00")
+  return q + re.sub(rf"{q}|{q[0]}\Z|[\ud800-\udfff]", lambda m: "".join("\\" + c if c == q[0] else f"\\u{ord(c):04x}" for c in m[0]), text) + q
+
+def bound(k, v):
+  """The lines that give a value its name, one for each key of a dict."""
+  show = lambda v: literal(furb.shorten(v) if isinstance(v, str) else v)
+  return [f"{k} = {{}}", *(f"{k}[{at!r}] = {show(one)}" for at, one in v.items())] if type(v) is dict else [f"{k} = {show(v)}"]
+
+def python(text):
+  """A program as it stands in the past. What does not parse never ran, so it is a comment there."""
+  try: ast.parse(text)
+  except Exception: return "".join(f"# {one}\n" for one in re.split(r"[\0\r\n]+", text) if one)
   return text
+
+def face(name):
+  """What a model reads of a kit: its words, then each verb by its name."""
+  return {getattr(one, "name", ""): ast.unparse(ast.Module([one], [])) for one in shown(ast.parse(source(name))).body}
+
+def shown(node):
+  """A kit, a class or a def with its words, and all in it that has some."""
+  words = node.body[:ast.get_docstring(node) is not None]
+  node.body = words or [ast.Expr(ast.Constant(...))] if "args" in node._fields else words + [shown(one) for one in node.body if hasattr(one, "decorator_list") and one.name[0] != "_" and ast.get_docstring(one)]
+  return node
 
 def share():
   """Where Python looks for each name that a program or a kit does not bind."""
   verbs.clear()
-  verbs.update(vars(builtins) | vars(furb) | {"call": own, "came ": came})  # with a space no program can bind it
+  verbs.update(vars(builtins) | vars(furb) | {"call": own, "came ": came, "loaded": loaded})  # with a space no program can bind it
   for kit in furb.kits.values():
     kit["below"] = {**verbs}
     verbs.update(kit)
@@ -112,11 +142,11 @@ def written(a, text):
   """Give a program its text up to the last line that begins a statement, once that parses. "" is its end, None that it broke off."""
   a.rest = "" if text is None else a.rest + text
   at = max((m.start() for m in re.finditer(r"(?m)^(?!(?:else|elif|except|finally)\b)(?:\w+\W|[\"'(\[{@*])", a.rest)), default=0) if text else len(a.rest)
-  try: text and ast.parse(a.rest[:at])
-  except SyntaxError: return
+  part = python(a.rest[:at])
+  if text and part != a.rest[:at]: return
   if at:
     a.parts.put_nowait(a.rest[:at])
-    a.id[:3] == "run" or furb.history.append([f"program {a.id}", a.rest[:at]])
+    a.id[:3] == "run" or furb.transcript.append([f"program {a.id}", part])
   if not text: a.parts.put_nowait("")
   a.rest = a.rest[at:]
 
@@ -186,7 +216,7 @@ def begin(engine, kits=(), *_):
   sys.displayhook = lambda value: isinstance(value, (furb.Call, types.NoneType)) or furb.tell(furb.program.get(), value)
   share()
   for code in kits: exec(code, names)  # me has no name, model and cwd yet, so a kit that reads one raises
-  assert len(out) < 2 * len(kits) + 2  # each says its face and the commands. A call would have no row
+  assert {json.loads(one)[0] for one in out} <= {"told", "commands"}  # a call would have no row
   out.clear()
 
 def seal():

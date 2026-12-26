@@ -11,7 +11,7 @@ def compact(keep=""):
   if len(_must) == 1: start(_shrink)
 
 def clear():
-  history[:] = [t for t in history if t[0] in asks]
+  rerun([t for t in transcript if t[0] in asks])
   forget((), "A person began anew here by /clear. What was said before stands no more in your past, and await past('words') finds it: look there before you say that something is not here.")
 
 def past(words, most=5):
@@ -23,9 +23,11 @@ def _most():
   name = max((one for one in settings["limits"] if me.model.startswith(one)), key=len, default="")
   return min(settings["limits"].get(name, settings["limit"]), 0.6 * (me.window or 1e9))
 
-def _sizes():
+def _rows(): return [[who, ast.literal_eval(one[15:-1])[1] if one[:15] == "history.append(" else one] for who, one in transcript]  # their words, or what ran
+
+def _sizes(rows=None):
   sizes = collections.Counter()
-  for who, text in history: sizes[who.split()[-1]] += len(text) / 2.5 + 1200 * len(_IMAGE.findall(text))
+  for who, text in rows or _rows(): sizes[who.split()[-1]] += len(text) / 2.5 + 1200 * len(_IMAGE.findall(text))
   return sizes
 
 def _rooms(sizes):
@@ -36,22 +38,25 @@ def _rooms(sizes):
 def _parts(names, mine="none"):
   """What stays: the newest work, whatever is named, and the named parts that fit. Of the words of people some 8,000 tokens, and the newest six images."""
   back = [text for text in vars(me).get("rules", {}).values() if text[500:]]
-  for t in history:
+  rows = _rows()
+  for t in rows:
     if t[1][:10] == "The skill " or t[0][0] != "@" and any(text in t[1] for text in back): t[0] = "first"  # until the next start, which brings them anew
-  sizes, stay, said, six = _sizes(), [], 24000, itertools.count()
+  sizes, stay, said, six = _sizes(rows), [], 24000, itertools.count()
   work, room = _rooms(sizes)
-  for name in dict.fromkeys(t[0].split()[-1] for t in history[::-1] if t[0][0] != "@"):
+  for name in dict.fromkeys(t[0].split()[-1] for t in rows[::-1] if t[0][0] != "@"):
     if name not in (*asks, mine) and mine not in source(name) and (work > 0 and re.search(r"(?<!ask)(?<=[a-z])\d+$", name) or name in names and sizes[name] <= room):
       stay.append(name)
       work, room = work - sizes[name], room - sizes[name]
-  for t in history[::-1]:
+  for t in rows[::-1]:
     if t[0][0] == "@":
       t[1] = shorten(t[1], 8000)
       said -= len(t[1])
-      if said < 0: history.remove(t)
+      if said < 0: rows.remove(t)
     elif (name := t[0].split()[-1]) in stay: t[:] = re.sub(r"^program|^(?=\S*ask\d+$)", lambda m: "you ran" if m[0] else "answered ", t[0]), _KEY.sub("[a key]", t[1] if name in names else shorten(t[1], 20000 if sizes[name] < 8000 else 3000))
     else: continue
     t[1] = _IMAGE.sub(lambda m: m[0] if next(six) < 6 else f"({m[1]})", t[1])
+  there = {*map(tuple, transcript)}
+  rerun([t if tuple(t) in there else [t[0], line(*t)] for t in rows])
   return stay
 
 async def _shrink():
@@ -101,5 +106,4 @@ start(_due)
 def _large(state="", rows={}, *_):
   if state: me.cut, me.used, me.tried = loop.row, 0, -1
   sizes = collections.Counter({k: len(data) for k, (_, data) in rows.items() if k[:3] != "me."})
-  if bound := [k for k in sizes if not re.fullmatch(r"[a-z]+\d+", k)]: tell("past", shorten(f"Bound still: {', '.join(bound[::-1])}", 3000))
   if sizes.total() > 1000000: tell("past", f"Each compact carries your names. del what is over, largest first: {sizes.most_common(20)}")

@@ -68,11 +68,11 @@ Say what is, and let who reads it judge: "is refused" when it was refused, and n
 
 ## 5. The note in a turn
 
-It says what happened, to what, since when, and what can be done now:
+All that a model reads is Python that ran, so furb writes a text as `history.append([who, text])` and a value of a kit under its name, as `known_skills = ..`: give the value, and no prose around it. A note says what happened, to what, since when, and what can be done now:
 
 > ask9 has waited 15 minutes on bash12 (15 min: cargo test). Is that right? Do now what needs none of it, stop what will not come, or write pass to wait on.
 
-- Tell each thing once. What did not change is not told again.
+- Tell each thing once.
 - Decide apart whether it wakes: a note that waits for the next turn costs its words, and one that wakes costs a whole reply.
 - A past is only added to. A text that changes at the start, such as a clock, a count or a list in another order, makes the provider read all of it anew at the full price. What changes comes at the end.
 - A note goes with a compaction. When it must stay known, tell it again from what is true then.

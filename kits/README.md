@@ -13,7 +13,7 @@ One of your own stands in `$FURB_HOME/kits/<name>`, for all projects. It is on a
 
 # The side of the agent
 
-First read all of [`engine.py`](../crates/furb-agent/text/engine.py): each name there is yours too, as is each module that [`kernel.py`](../crates/furb-agent/interpreter/kernel.py) imports.
+First read all of [`engine.py`](../crates/furb-agent/text/engine.py): each name there is yours too, as is each module that it imports.
 
 ## A whole kit
 
@@ -37,7 +37,6 @@ about = "How long a watch waits before its next run"
 ```python
 """watch: runs a command again and again, and wakes you when it says something else."""
 COMMANDS = {"watch": "Hear when a command says something else"}
-FIRST = ["watched()"]
 vars(me).update({"watch": {}, "watches": 0} | vars(me))
 
 def watch(command: str, every: int = 0):
@@ -51,6 +50,7 @@ def watch(command: str, every: int = 0):
 def watched():
   """What you watch now."""
   return me.watch or None
+FIRST = {"watched_now": watched}
 
 async def _go(name):
   last = None
@@ -84,7 +84,7 @@ The docstring of the module, and the head and docstring of each def and class th
 |---|---|
 | a def | a verb of the agent and of every other kit |
 | `COMMANDS = {"watch": "Run a command .."}` | these defs, `async` or not, are commands of people too, with the words that they read. `/watch ls` runs `watch("ls")` as a program of that person, and he sees its value or what it prints. One that only changes the window stands in `window.py`, where no agent pays for it |
-| `FIRST = ["watched()"]` | expressions whose values open the past at each birth and after each compact: what is so now, or None. They run side by side with those of other kits, before a model is asked |
+| `FIRST = {"watched_now": watched}` | plain values that open the past at each birth and after each compact, each by the def that gives it: furb binds the name for every program by a line that the agent reads, and each key of a dict by one of its own. What is empty stands nowhere. The defs run side by side with those of other kits, before a model is asked |
 | `BEFORE` | a def with no argument, whose text stands in the question of the kit compact on what stays. `""` asks nothing |
 | a def with a name of `engine.py`, as `write` | takes its place for programs. `return below["write"](path, text)` goes on to the one before it, and `raise Refused(why)` forbids. A def `call(kind, *words, **k)` stands before all that begins, `bash()` and a reply too. A name of another kit is refused |
 

@@ -1,6 +1,6 @@
 """skills: texts for the tasks that need them. Turn one on before the work that it fits."""
 COMMANDS = {"skills": "What each skill is for, and which are on"}
-FIRST = ["await skills()", "await _on_again()"]
+FIRST = {"known_skills": lambda: skills(), "skills_on": lambda: _on_again()}
 vars(me).update({"skills": [], "trusts": {}} | vars(me))
 _one, _count = asyncio.Lock(), itertools.count()
 
@@ -35,10 +35,11 @@ async def skill(name: "skill", on=True):
   return f"The skill {name}, {path}{f', is broken: {wrong}' * bool(wrong)}\n{text}"
 
 async def _on_again():
-  room = 75000  # letters, some 30,000 tokens
+  room, on_ = 75000, {}  # letters, some 30,000 tokens
   for name, text in sorted([(name, await skill(name)) for name in me.skills], key=lambda one: len(one[1])):
     room -= len(text)
-    print(text if room > 0 else f"{await skill(name, False)}, since those that were on had over 30,000 tokens. skill({name!r}) reads it again")
+    on_[name] = text if room > 0 else f"{await skill(name, False)}, since those that were on had over 30,000 tokens. skill({name!r}) reads it again"
+  return on_
 
 def BEFORE(): return f"These skills come back whole: {', '.join(me.skills)}." * bool(me.skills)
 

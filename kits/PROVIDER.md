@@ -17,9 +17,9 @@ The host makes a folder for the reply, writes `ask.json` there, and begins the p
 | `agent` | the id of the session, the same for its whole life |
 | `model` | what `me.model` holds, whole, as `codex/gpt-6.3-astra/high`: the program alone knows its efforts |
 | `system` | the engine and the instructions |
-| `history` | the whole past, `[[name, text], ..]`: the first `same` rows of the call `reply` before, then its new ones. The last row is a `turn` |
+| `history` | the whole past, `[[name, python], ..]`: the first `same` rows of the call `reply` before, then its new ones. The last row is a `turn` |
 | `settings` | the table `kits.<name>` as it is now, with the defaults of `kit.toml` |
-| `images` | the folder in which a line `[image NAME]` of the past finds its picture |
+| `images` | the folder with the picture of each `[image NAME]` in a row |
 
 `FURB_HOME` stands in its environment, and what it keeps is in `$FURB_HOME/<name of the kit>`.
 
@@ -47,7 +47,7 @@ What the host holds:
 
 ## Rows to messages
 
-Between two rows `turn` all rows `program ..` are the words of the model, joined, and all others are what it reads next, each as `#name` and its text. The same rows give the same bytes for ever, or nothing comes from the cache: the host changes no row that it sent, and adds none.
+A model reads one Python program: each row is Python, and you add no word. Between two rows `turn` all rows `program ..` are the words of the model, joined, and all others are what it reads next, with a line end between them. A picture goes right behind the row that names it. Every agent of a folder begins with the same rows `first`: set a mark for the cache behind the last one. The same rows give the same bytes for ever, or nothing comes from the cache: the host changes no row that it sent.
 
 ## What there is
 

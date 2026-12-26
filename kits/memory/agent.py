@@ -1,15 +1,18 @@
 """memory: the AGENTS.md and CLAUDE.md of your folder and those above, and what others change in the files that you read."""
 import hashlib, posixpath
-FIRST = ["await rules()"]
+FIRST = {"known_rules": lambda: _rules()}
 vars(me).update({"rules": {}, "files": {}, "near": {}, "told": {}, "waits": {}, "places": ["~", "."], "checked": 0, "last": 1e12} | vars(me))
 _one, _count = asyncio.Lock(), itertools.count()
 
 async def rules():
   """The rules that hold in me.cwd. Those of another folder come with your first write there, which waits until you read them."""
+  for path, text in (await _rules()).items(): print(f"{path}\n{text}")
+
+async def _rules():
   me.near = dict([*me.near.items()][-6:])  # the rules of the last ones come with these after a cut
   me.rules = {path: text for path, (text, _) in (await _look({}))[0].items()}
   me.told = dict.fromkeys(me.rules, 0)
-  for path, text in me.rules.items(): print(f"{_short(path)}\n{text}")
+  return {_short(path): text for path, text in me.rules.items()}
 
 async def _look(rules):
   digests = lambda those: {path: hashlib.sha256(text.encode()).hexdigest() for path, text in those.items()}
@@ -73,17 +76,17 @@ async def _tells(at=""):
   if "first" in running: return  # that one reads all rules
   async with _one:  # of two looks at once the older one would have the last word
     if me.near.get(at) is not None: return  # the look for another write took it along
-    there = {who.split()[-1] for who, _ in history}
+    there = {who.split()[-1] for who, _ in transcript}
     me.files = {path: one for path, one in me.files.items() if one[1] in there}  # what a cut took away is no news
     had = {**me.files}
     new, changed = await _look(me.rules)
     for path, (text, own) in new.items():
       old, me.rules[path] = me.rules.get(path), text
-      known = own if path in me.told else any(text in said for _, said in history[:me.sent])
+      known = own if path in me.told else any(text in said for _, said in transcript[:me.sent])
       me.told.setdefault(path, 0 if known else loop.row)
       if not known: tell(_short(path), _rows(old, text) if old and text else text or "It is gone, and what it said holds no more")
     me.rules = {path: text for path, text in me.rules.items() if text}
-    rest, room = [], 4000 - sum(len(text) for _, text in history[me.sent:] if text[:11] == "It changed:")  # letters for one turn
+    rest, room = [], 4000 - sum(len(text) for _, text in transcript[me.sent:] if "It changed:\n" in text)  # letters for one turn
     for rows, path in sorted(((_rows(had[path][0], text), path) for path, text in changed.items() if me.files.get(path) is had[path]), key=lambda one: len(one[0])):
       room -= len(rows)
       if room < 0: rest.append(_short(path))

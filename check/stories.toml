@@ -1387,7 +1387,7 @@ see heard: Again
 $ python3 cut.py
 see now False before True wrote True'''
 shows-the-cut = '''core real 3 | Right after a cut the context lists what stayed, which is what the next request sends, and no more what the last one sent
-file cut.py import json, os, socket, subprocess\nmine = json.loads(subprocess.run(["furb", "sessions", "--json"], capture_output=True, text=True).stdout)[0]\none = socket.socket(socket.AF_UNIX)\none.connect(os.environ["FURB_HOME"] + "/socket")\none.sendall(json.dumps({"key": "1", "in": mine["id"], "do": "context"}).encode() + bytes([10]))\nfor row in one.makefile():\n  told = json.loads(row).get("given", {})\n  if told.get("key") == "1":\n    parts = told["value"]\n    print(*[(sum(part["name"] == "furb" for part in parts), sum("skills: texts" in part["head"] for part in parts), sum(part["head"] == "Remember it" for part in parts), sum("a blue door" in part["head"] for part in parts), sum(part["head"] == "What stays" for part in parts))])\n    break\n
+file cut.py import json, os, socket, subprocess\nmine = json.loads(subprocess.run(["furb", "sessions", "--json"], capture_output=True, text=True).stdout)[0]\none = socket.socket(socket.AF_UNIX)\none.connect(os.environ["FURB_HOME"] + "/socket")\none.sendall(json.dumps({"key": "1", "in": mine["id"], "do": "context"}).encode() + bytes([10]))\nfor row in one.makefile():\n  told = json.loads(row).get("given", {})\n  if told.get("key") == "1":\n    parts = told["value"]\n    print(*[(sum(part["name"] == "furb" for part in parts), sum("skills: texts" in part["head"] for part in parts), sum("'Remember it'" in part["head"] for part in parts), sum("a blue door" in part["head"] for part in parts), sum("'What stays'" in part["head"] for part in parts))])\n    break\n
 run print("a blue", "door")
 say Remember it
 see heard: Remember it
@@ -3832,7 +3832,7 @@ say Hello
 see heard: Hello
 in two: say Hello
 holds/20 furb log two | grep "heard: Hello"
-holds python3 -c 'import glob, json; a, b = [json.load(open(p)) for p in sorted(glob.glob("../m/ask*.json"))[-2:]]; n = next(n for n, (x, y) in enumerate(zip(a["history"], b["history"])) if x != y); print("they part at", n, a["history"][n], b["history"][n]); assert a["system"] == b["system"] and "You are " in a["history"][n][1] and len(json.dumps(a["history"][n])) < 200''''
+holds python3 -c 'import glob, json; a, b = [json.load(open(p)) for p in sorted(glob.glob("../m/ask*.json"))[-2:]]; n = next(n for n, (x, y) in enumerate(zip(a["history"], b["history"])) if x != y); print("they part at", n, a["history"][n], b["history"][n]); assert a["system"] == b["system"] and "me.name, me.model = " in a["history"][n][1] and len(json.dumps(a["history"][n])) < 200''''
 free = '''engine real 5 | Long work goes to another agent, and the one that he talks with stays free
 model bash("sleep 0")\nv = await ask(str, "A long work", await start_agent("long"))\nsay("it came: " + v)
 model pause 3\nanswer("a door", [*asks][0])
@@ -4878,7 +4878,7 @@ see/30 Shut it softly.
 say Again
 see/30 heard: Again
 read Shut it softly.
-read - def opens'''
+read del opens'''
 offers = '''engine real 9 | The skills, commands, prompts, plugins and rules that he has in Claude Code and Codex are offered
 file ../u/.claude/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it softly.\n
 say $tone Hello

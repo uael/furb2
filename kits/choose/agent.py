@@ -1,7 +1,7 @@
 """choose: a person decides on a card with your weights."""
 import furb
 COMMANDS = {"away": "Work on and ask me nothing: each choice takes its best answer until I write again"}
-FIRST = ["f'{me.away} wants to be asked nothing now' if me.away else None"]
+FIRST = {"away_now": lambda: me.away and f"{me.away} wants to be asked nothing now"}
 vars(me).update({"away": "", "took": []} | vars(me))
 
 def choose(question, options: dict, many=False, his="", within=0, to="@people"):
