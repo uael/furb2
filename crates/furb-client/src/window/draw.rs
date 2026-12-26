@@ -829,7 +829,7 @@ impl<'a> Frame<'_, 'a> {
   fn feed(&mut self, node: Tree<'a>, wide: usize, high: Option<usize>) -> Rows<'a> {
     let opts = node.at(1);
     let (skip, high) = (opts.get("skip").size(), high.unwrap_or(usize::MAX / 4));
-    let (hit, to, full) = (opts.get("hit"), opts.get("to").yes(), opts.get("full").yes());
+    let (hit, to) = (opts.get("hit"), opts.get("to").yes());
     let top = if let top @ Tree::Number(_) = opts.get("top") { Some(top.size().cast_signed()) } else { None };
     self.seek = self.all(opts.get("seek").text().chars().flat_map(char::to_lowercase));
     let (mut parts, mut tall, mut met) = (self.list(), 0, false);
@@ -872,8 +872,6 @@ impl<'a> Frame<'_, 'a> {
       let place = |id: &Id| id.0 == held;
       let whole = ids.iter().rposition(place).map_or(0, |end| ids.len() - end - 1).cast_signed().max(most - ids.iter().position(place).unwrap_or(0).cast_signed());
       stays(&place).map_or(hidden, |below| below.min(whole))
-    } else if full && skip == 0 {
-      0
     } else if skip == 0 && !opts.get("stay").yes() {
       any.unwrap_or(0).clamp(-free.max(rows / 3), 0)
     } else if opts.get("stay").yes() && rest.stood == (last, skip) {
@@ -1192,10 +1190,10 @@ mod tests {
 
   #[test]
   fn an_end_that_gets_much_shorter_leaves_a_third_empty_at_most() {
-    let feed = |full: bool, many: usize| json!(["f", {"full": full}, [["a", ["t", {}, [["a1\na2\na3\na4\na5\na6\na7\na8\na9", ""]]]], ["b", ["t", {}, [[vec!["b"; many].join("\n"), ""]]]]]]);
+    let feed = |page: bool, many: usize| json!(["f", if page { json!({"top": 1}) } else { json!({}) }, [["a", ["t", {}, [["a1\na2\na3\na4\na5\na6\na7\na8\na9", ""]]]], ["b", ["t", {}, [[vec!["b"; many].join("\n"), ""]]]]]]);
     let mut painter = Painter::default();
-    let mut free = |full, many| {
-      framed(&mut painter, &feed(full, many), 9, 9);
+    let mut free = |page, many| {
+      framed(&mut painter, &feed(page, many), 9, 9);
       let news: Value = serde_json::from_slice(&painter.news).unwrap();
       (shown(&painter).iter().rev().take_while(|row| row.is_empty()).count(), news[5].clone())
     };
