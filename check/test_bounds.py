@@ -1,12 +1,15 @@
 """The bounds see each way around them that was gone before: git itself commits planted changes in a repository of its own.
 uv run -q --no-project -p 3.14 python -B check/test_bounds.py"""
-import pathlib, shutil, subprocess, sys, tempfile
+import pathlib, re, shutil, subprocess, sys, tempfile
 
 here = pathlib.Path(__file__).resolve().parent
 words, rows = lambda n: "#" + " word" * (n - 1), lambda n: "let a = 1;\n" * n
 doc = lambda n: "'word" + " word" * (n - 3) + "'"  # Python that no minifier makes smaller
 ENGINE, MIN, KERNEL, RUST, TESTS = "crates/furb-agent/text/engine.py", "crates/furb-agent/text/engine.min.py", "crates/furb-agent/interpreter/kernel.py", "crates/furb-daemon/src/a.rs", "#[cfg(test)]\nmod tests {\n  fn a() {}\n}\n"
-loose = (here / "bounds.py").read_text().replace("4_000, 2_300", "9_000, 9_000")
+loose = (here / "bounds.py").read_text().replace("4_000, 2_300", "6_000, 9_000")
+def gives(area, why="why = 'a'", **sizes): return {"check/given.toml": f"[{area}]\n" + "".join(f"{name} = {n}\n" for name, n in sizes.items()) + why + "\n"}
+MAIN = {"main": ""}  # main reads the refusal, sets its word and commits again
+BOUNDS = (here / "bounds.py").read_text()
 def kit(says, body="pass"): return {"kits/web/agent.py": f"'web'\ndef page():\n  '{says}'\n  {body}\n"}
 CASES = [  # what it is, the commits as files, and a word of the refusal of the last one: "" is for one that passes
   ("an engine at its bound", [{ENGINE: doc(4000)}], ""),
@@ -15,13 +18,18 @@ CASES = [  # what it is, the commits as files, and a word of the refusal of the 
   ("a kernel in two files", [{KERNEL: doc(1500), "crates/furb-agent/interpreter/more.py": doc(900)}], "kernel whole"),
   ("a kernel that moves beside its folder", [{"crates/furb-agent/src/more.py": doc(2400)}], "kernel whole"),
   ("another number beside other files", [{"check/bounds.py": loose, ENGINE: doc(5000)}], "only by itself"),
-  ("another number by itself", [{"check/bounds.py": loose}], ""),
+  ("another number by itself", [{"check/bounds.py": loose}], "only main changes"),
+  ("another number by the word of main", [{"check/bounds.py": loose} | MAIN], ""),
+  ("larger wholes", [{"check/bounds.py": BOUNDS.replace("1_000_000, 25_000", "3_000_000, 90_000")}], "all, tokens: 1,000,000 to 3,000,000; all, lines: 25,000 to 90,000"),
+  ("an owner who gives himself of the reserve", [gives("daemon", tokens=10000)], "daemon, tokens: 160,000 to 170,000"),
+  ("an area that counts less", [{"docs/a.md": words(5000)}, {"check/bounds.py": BOUNDS.replace("docs/|", "")}], "texts, tokens: 5,000 less are counted"),
+  ("a word of main for another change", [gives("daemon", tokens=100) | MAIN, gives("daemon", tokens=200)], "only main changes"),
   ("an open edit of the bounds", [{ENGINE: doc(5000), "open:check/bounds.py": loose}], "engine whole"),
   ("an engine with many comments", [{ENGINE: doc(3900) + "\n" + words(900)}], ""),
   ("an engine beside what is made of it", [{ENGINE: doc(3900) + "\n" + words(90), MIN: doc(3900)}], ""),
   ("what is made of an older engine", [{ENGINE: doc(3900), MIN: doc(3800)}], "engine whole"),
   ("the notes beside an engine", [{ENGINE: doc(4000), "crates/furb-agent/text/AGENTS.md": words(900)}], ""),
-  ("a size that main weighed again", [{"check/given.toml": "[sizes]\nkernel = 2500\nwhy = 'a'\n"}, {KERNEL: doc(2450)}], ""),
+  ("a size that main weighed again", [gives("sizes", kernel=2500) | MAIN, {KERNEL: doc(2450)}], ""),
   ("a size with no reason", [{"check/given.toml": "[sizes]\nkernel = 2500\n"}], "says why"),
   ("an engine above the word of the owner", [{"check/given.toml": "[sizes]\nengine = 6001\nwhy = 'a'\n"}], "at most 6,000"),
   ("Rust at its bound, with tests", [{RUST: rows(9000) + TESTS, "crates/furb-daemon/tests/b.rs": rows(500)}], ""),
@@ -32,7 +40,7 @@ CASES = [  # what it is, the commits as files, and a word of the refusal of the 
   ("a kit whose bodies are long", [kit("Read.", words(1100))], ""),
   ("files of nobody", [{"more/a.md": words(160000)}], "reserve, tokens"),
   ("lines of kits", [{"kits/web/agent.py": "a = 1\n" * 8051}], "reserve, lines"),
-  ("what main gave", [{"check/given.toml": "[daemon]\nlines = 100\nwhy = 'a'\n"}, {RUST: rows(9100)}], ""),
+  ("what main gave", [gives("daemon", lines=100) | MAIN, {RUST: rows(9100)}], ""),
   ("more than main has", [{"more/a.md": words(150000)}, {"check/given.toml": "[daemon]\ntokens = 9000\n"}], "reserve, tokens"),
   ("a gift beside other files", [{"check/given.toml": "[daemon]\nlines = 100\n", RUST: rows(9100)}], "only by itself"),
   ("less, though still above", [{"force": "", ENGINE: doc(6000)}, {ENGINE: doc(5000)}], ""),
@@ -68,17 +76,28 @@ def main():
     for name, commits, want in CASES:
       git("reset", "-q", "--hard", "base")
       git("clean", "-qfd")
+      git("config", "--unset", "furb.bounds")
       for files in commits:
         for path, text in files.items():
-          if path == "force": continue
+          if path in ("force", "main"): continue
           one = at / path.removeprefix("open:")
           one.parent.mkdir(parents=True, exist_ok=True)
           one.write_text(text)
           path[:5] == "open:" or git("add", path)
         got = git("commit", "-qm", name, *["--no-verify"] * ("force" in files))
+        if "main" in files and (said := re.search(r"git config furb\.bounds \w+", got.stderr)): git(*said[0].split()[1:]), (got := git("commit", "-qm", name))
       right = want in got.stderr and bool(got.returncode) == bool(want)
       missed += not right
       print("holds:" if right else "BLIND:", name, "" if right else got.stderr[-400:])
+    git("reset", "-q", "--hard", "base")
+    for path, text in {"check/bounds.py": BOUNDS.replace("1_000_000, 25_000", "3_000_000, 90_000"), **gives("daemon", tokens=10000), "check/hooks/pre-commit": "#!/bin/sh\n"}.items():
+      (at / path).write_text(text)
+      git("add", path)
+      git("commit", "-qm", f"A change of {path}", "--no-verify")
+    told = subprocess.run(["uv", "run", "-q", here / "bounds.py", "--range", "base..HEAD"], cwd=at, capture_output=True, text=True).stdout
+    for want in "all, tokens: 1,000,000 to 3,000,000", "daemon, tokens: 160,000 to 170,000", "pre-commit is another one":
+      missed += want not in told
+      print("holds:" if want in told else "BLIND:", "GitHub names what went past the hook:", want, "" if want in told else told[-400:])
     for name, files, want in KITS:
       shutil.rmtree(at / "furb-web", ignore_errors=True)
       (at / "furb-web").mkdir()
