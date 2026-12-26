@@ -966,7 +966,7 @@ class Talk:
     elif did == "back": self.away.append((r["to"], row)); self.log.append(Said(self, row, at, "", "Went back, and what stood here since then is no part of the past any more", sort="note", sign="back"))
     elif a := self.acts.get(r["name"]): self.goes(a, r)
     elif did != "told" or re.match(r"(reply|run)\d+$", r["name"]): self.loose[r["name"]].append(r)
-    elif r["name"] not in ("first", "past") and r["name"][:4] != "kit " and r["name"][:1] != "@": self.tells(row, at, r["name"], r["text"], r.get("left", 0))
+    elif r["name"] not in ("first", "past", "names") and r["name"][:4] != "kit " and r["name"][:1] != "@": self.tells(row, at, r["name"], r["text"], r.get("left", 0))
   def tells(self, row, at, name, said, left):
     """What furb or a kit tells the agent is for it alone. He reads what failed, and which files and skills it read. A kit whose words are for him too draws them, by draws("told")."""
     had = self.log[-1] if self.log else None

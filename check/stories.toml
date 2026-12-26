@@ -1423,7 +1423,7 @@ press Everything
 key ctrl+f
 type two-words
 see The kit two-words'''
-hand = '''client window 3 | /context names a program that he ran himself as his, and not as one of the agent
+hand = '''client window 3 | /context shows each part as the Python that the model gets, and a program that he ran himself as his
 open 120x40
 send Hello
 see heard: Hello
@@ -1436,8 +1436,9 @@ send More
 see heard: More
 send /context
 press Talk
+see history.append(['@owner', 'Hello'])
 see @owner ran
-gone by the hand of'''
+see print(6 * 7)'''
 full = '''client window 3 | /context says how full the past is and which parts fill it, in tokens, each file once, and how much came from the cache
 open
 send Hello

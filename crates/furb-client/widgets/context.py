@@ -33,28 +33,45 @@ def text_at(n, size_):
   return texts[key_] if isinstance(texts[key_], str) else None
 
 FILE = re.compile(r"(?!\$ |https?:)([^\s,]*[./][^\s,]*), (\d+ of )?\d+ lines")
+ROW = re.compile(r'''(history\.append\(\[(?:'.*?'|".*?"), |[\w.]+(?:\[.*?\])? = )(r?("""|\'\'\'|"|'))(.*)''', re.S)  # a row of the past as the Python that it is: what stands before its words, the quotes, and they
+def says_in(head): return row_[4] if (row_ := ROW.match(head)) else head  # the words of a row, out of its Python
 def told_as(name, head):
-  """Of what kind a part is, under a name that a person would say, what it did and how its text is drawn."""
+  """Of what kind a part is, under a name that a person would say, what it did and in which language the words of its row are. None stands for a program."""
   first, at = name.split(" ")[0], lambda one_: f"  {clock(view.talk.acts[one_].at)}" if one_ in view.talk.acts else ""
-  if name == "first" and (of_ := re.match(r'"""([\w-]+):', head)): return "Engine", f"The kit {of_[1]}", "", "program"
-  if name == "first" and re.fullmatch(r"\S*/\S+", head): return "Memory files", homed(head), "", "prose"
-  if first == "kit": return "Engine", f"The kit {name[4:]}", "", "program"
-  if first in ("skill", "skills"): return "Skills", f"The skill {name[6:]}", "", "prose"
-  if by_ := re.match(r"by the hand of (\S+), not yours", name): return "Talk", f"{by_[1]} ran", "", "program"
-  if first == "program": return "Talk", "Ran at the start" if name == "program first" else "Program", at(name[8:]), "program"
-  if first[:1] == "@" or first in (s["name"] for s in stands.values()): return "Talk", first, "", "person"
-  if name in ("turn", "past"): return "Talk", {"turn": "Whose turn it is", "past": "Summary of the earlier past"}[name], "", "prose"
-  if re.fullmatch(r"[a-z_]+\d+", first): return ("Files", FILE.match(head)[1], at(first), "file") if FILE.match(head) else ("Results", "Output of a program", at(first), "plain")
-  if "/" in name or re.search(r"\.\w+$", name): return "Memory files" if name.endswith(".md") else "Files", homed(inside(name)), "", "prose" if name.endswith(".md") else "file"
-  return "Engine", name, "", "plain"
+  if name == "first" and (of_ := re.match(r'"""([\w-]+):', head)) or first == "kit": return "Engine", f"The kit {of_[1] if name == 'first' else name[4:]}", "", None
+  if name == "first":  # what a kit bound at the start: a name, or one thing in it
+    what, key_ = re.match(r"([\w., ]*)(?:\[['\"](.*?)['\"]\])?", head).groups()
+    if "/" in (path := key_ or what or head.partition("\n")[0]): return "Memory files", homed(path), "", "md"
+    return "Skills" if "skill" in what else "Engine", f"The skill {key_}" if key_ else "Where it works" if what[:3] == "me." else what.strip().replace("_", " ").capitalize(), "", "md"
+  if first in ("skill", "skills"): return "Skills", f"The skill {name[6:]}", "", "md"
+  if by_ := re.match(r"by the hand of (\S+), not yours", name): return "Talk", f"{by_[1]} ran", "", None
+  if first == "program": return "Talk", "Program", at(name[8:]), None
+  if first[:1] == "@" or first in (s["name"] for s in stands.values()): return "Talk", first, "", "md"
+  if name in ("turn", "past", "names"): return "Talk", {"turn": "Whose turn it is", "past": "Summary of the earlier past", "names": "Its own names"}[name], "", "md"
+  if re.fullmatch(r"[a-z_]+\d+", first): return ("Files", file_[1], at(first), file_[1].rpartition(".")[2]) if (file_ := FILE.match(says_in(head))) else ("Results", "Output of a program", at(first), "")
+  if "/" in name or re.search(r"\.\w+$", name): return "Memory files" if name.endswith(".md") else "Files", homed(inside(name)), "", name.rpartition(".")[2]
+  return "Engine", name, "", ""
+def python_row(who, said):
+  """What somebody said as the row that the model gets of it, with its lines as they stand where three quotes can hold them."""
+  whole_ = '"""' not in said and said[-1:] not in ('"', "\\") and not re.search(r"[\0\r]", said)
+  return f"history.append([{who!r}, " + ("r" * ("\\" in said) + f'"""{said}"""' if whole_ else repr(said)) + "])"
+@functools.lru_cache(60)
+def inked(texts_, lang):
+  """The lines of these texts in their inks: the Python that the model gets, with the words of a row in the colors of their own language."""
+  made_ = []
+  for said in (plain(said).strip("\n") for said in texts_):
+    if lang is not None and (row_ := ROW.match(said)): words_, *end = row_[4].rpartition(row_[3]); inks_ = [*code(row_[1], "py"), [row_[2], "string"], *code(words_, lang), [end[0], "string"], [end[1], ""]]
+    else: inks_ = code(said, "py")
+    made_ += [[[one_[0][:2000], *one_[1:]] for one_ in line] for line in by_line(inks_)]  # each a list, so a path stands there as it was written
+  return made_
 
-def part_of(kind, title, how, look_, said=None, size_=0, nums=(), name="", late=False, first=""):
-  return types.SimpleNamespace(first=first, kind=kind, title=title, how=how, look=look_, said=said, size=size_ or len(said or ""), nums=[*nums], name=name, late=late, tokens=0.0, at=0)
+def part_of(kind, title, how, lang, said=None, size_=0, nums=(), name="", late=False, first=""):
+  return types.SimpleNamespace(first=first, kind=kind, title=title, how=how, lang=lang, said=said, texts=(said,), size=size_ or len(said or ""), nums=[*nums], name=name, late=late, tokens=0.0, at=0)
 def said_of(p):
   """All that a part says, or None while a piece of it is on its way."""
   if p.said is None:
     those = [text_at(*one_) for one_ in p.nums]
-    if None not in those: p.said = "\n".join(those)
+    if None not in those: p.texts, p.said = (*those,), "\n".join(those)
   return p.said
 def parts_read():
   """Each part of what the model reads, in that order: what the last reply read, and then what comes with the next one. A cut leaves what stays."""
@@ -66,28 +83,28 @@ def parts_read():
   how_ = (text_at(0, got[0]["size"]) or "").partition("\n")[0] if got else ""  # the first part holds the instructions and the engine
   of = view.id, past_, len(view.talk.log), s.get("used"), s.get("read"), cut_.row if cut_ else 0, len(how_)
   if known.got is got and known.of == of: return known.parts
-  made_, met = [], collections.Counter()
+  made_, met, empty_ = [], collections.Counter(), []
   for n, one_ in enumerate(got):
     name, head, size_ = one_["name"], one_.get("head", ""), one_["size"]
     if name == "furb":
       own_ = "" if n else how_  # in the first seconds of a session something else is the first part
-      if own_: made_.append(part_of("Instructions", "How to work in furb", "", "prose", ast.literal_eval(own_) if own_[:1] in "'\"" else own_))
-      made_.append(part_of("Engine", "The engine", "", "program", text_at(n, size_).partition("\n")[2] if own_ else None, size_ - len(own_), [(n, size_)]))
+      if own_: made_.append(part_of("Instructions", "How to work in furb", "", None, '"""%s"""' % ast.literal_eval(own_) if own_[:1] in "'\"" else own_))
+      made_.append(part_of("Engine", "The engine", "", None, text_at(n, size_).partition("\n")[2] if own_ else None, size_ - len(own_), [(n, size_)]))
       continue
-    kind, title, how, look_ = told_as(name, head)
+    if re.fullmatch(r"\w+ = \{\}", head): empty_ = [(n, size_)]; continue  # it stands with the first thing that comes into it
+    kind, title, how, lang = told_as(name, head)
     last = made_[-1] if made_ and made_[-1].name == name else None
-    if last and kind == "Files" == last.kind and last.title == title and not FILE.match(head)[2]: continue  # the name of the file again, with no line of it
-    if last and kind == "Results" == last.kind: last.nums.append((n, size_)); last.size += size_; continue
+    if last and (kind == "Results" == last.kind or kind == "Files" == last.kind and last.title == title and not FILE.match(says_in(head))[2]): last.nums.append((n, size_)); last.size += size_; continue
     if kind == "Files" and name in view.talk.acts:
       acts_ = [b.kind for b in view.talk.acts[name].acts if b.kind in ("read", "write") and str(b.words[0]).endswith(title)]
       how = ("  changed" if "write" in acts_[met[name, title]:met[name, title] + 1] else "  read") + how; met[name, title] += 1
-    made_.append(part_of(kind, title, how, look_, None, size_, [(n, size_)], name, first=head.partition("\\n")[0].partition("\n")[0]))
+    made_.append(part_of(kind, title, how, lang, None, size_, [*empty_, (n, size_)], name, first=says_in(head).partition("\n")[0])); empty_ = []
   used, whole_ = 0 if cut_ else s.get("used", 0), sum(p.size for p in made_)
   if used and whole_: known.rate = used / whole_
   for x in view.talk.log if not past_ else ():
     if x.row <= (cut_.row if cut_ else s.get("read", 0)): continue
-    if isinstance(x, Act): made_ += [part_of("Talk", "Program", f"  {clock(x.at)}", "program", x.code, late=True)] + [part_of("Results", "Output of a program", f"  {clock(x.at)}", "plain", x.printed.rstrip(), late=True)] * bool(x.printed)
-    elif x.sort == "talk" and not x.own: made_.append(part_of("Talk", x.who, "", "person", x.text, late=True))
+    if isinstance(x, Act): made_ += [part_of("Talk", "Program", f"  {clock(x.at)}", None, x.code, late=True)] + [part_of("Results", "Output of a program", f"  {clock(x.at)}", "", python_row(x.name, x.printed.rstrip()), late=True)] * bool(x.printed)
+    elif x.sort == "talk" and not x.own: made_.append(part_of("Talk", x.who, "", "md", python_row(x.who, x.text), late=True))
   for n, p in enumerate(made_): p.at, p.tokens = n, p.size * (used / whole_ if used and whole_ and not past_ else known.rate)  # all of them together are what the panel says
   known.got, known.of, known.parts = got, of, made_
   return made_
@@ -198,8 +215,6 @@ def _(below, wide, whole=False):
 # The page: each part with its text.
 
 ROWS, MOST = 60, 40  # a long part that is open alone is cut into pieces of so many rows, and among others only so many of its rows show
-@functools.lru_cache(60)
-def lined(said, name): return by_line(code(said, name))
 class Context(Page):
   """What the model reads, all of it, one kind or one part. Only the parts near the screen are asked for and drawn. He goes on writing below it, and what he sends brings the talk back."""
   writes, finds = True, False  # finds: what he types is what he seeks here
@@ -235,29 +250,14 @@ class Context(Page):
       asks_ = max(at for n_ in p.nums if isinstance(at := texts[view.id, past_of(), *n_], (int, float)))
       if (left := asks_ + 0.4 - me.now) > 0: again(left)  # most come at once, and a word that stands for a moment is a blink
       return column(*head, text(*(shine("loading", "dim") if left <= 0 else [""]), lead="  "), "")
-    return once((p.at, k, late, alone_), lambda: self.written(p, k, said, head))
-  def written(self, p, k, said, head):
-    """The same once its text is there."""
-    alone_ = self.part is not None
-    said = plain(said).strip("\n")
-    rows, lo = said.split("\n"), k * ROWS
+    return once((p.at, k, late, alone_), lambda: self.written(p, k, head))
+  def written(self, p, k, head):
+    """The same once its text is there: its Python, with the number of each line."""
+    alone_, rows = self.part is not None, inked(p.texts, p.lang)
+    lo = k * ROWS
     hi = lo + (ROWS if alone_ else MOST)
     more_ = [text((f"{many(len(rows) - hi, 'more line')}", "accent"), lead="  ", on=f"reading {p.at}")] if not alone_ and len(rows) > hi else []
-    end = [""] if hi >= len(rows) or not alone_ else []
-    if p.look == "person":
-      words_, things = parted_in(said)
-      return column(*head, plate(dressed(markdown(words_), things, f"context {p.at}"), "fill", edge="bar", style="you" if p.title == me.who else "dim"), "")
-    if p.look == "prose": body = [box(markdown("\n".join(rows[lo:hi])), edge="none", left=2)]
-    elif p.look == "plain": body = [text((line[:2000], "dim" if line[:2] == "$ " else ""), lead="  ") for line in rows[lo:hi]]
-    else:
-      first, name = p.look == "file", p.title.rpartition(".")[2] if p.look == "file" else "py"
-      body, n = [], 0
-      for line, inks_ in [*zip(rows, lined(said, name))][lo:hi]:
-        if first and FILE.match(line): body.append(text((line, "faint"), lead="  ")); n = 0; continue
-        if first and (at := re.fullmatch(r"@(\d+)", line)): n = int(at[1]) - 1; body.append(text(("⋯", "faint"), lead="     ")); continue
-        n += 1
-        body.append(text(*inks_, lead=(f"{n + lo * (not first):>5}  ", "faint aside"), fill="quiet"))
-    return column(*head, *body, *more_, *end)
+    return column(*head, *[text(*inks_, lead=(f"{n:>5}  ", "faint aside"), fill="quiet") for n, inks_ in enumerate(rows[lo:hi], lo + 1)], *more_, *[""] * (hi >= len(rows) or not alone_))
   def head(self):
     those = self.those()
     name = those[0].title if self.part is not None and those else self.kind or "Everything"

@@ -905,19 +905,29 @@ def beside(hand):
 
 # What fills the context.
 
+def part_in(name, text): return {"name": name, "text": text, "head": text[:120], "size": len(text)}
 def filled(hand, wide=150):
   """A window on a session that read some files, whose context stands open: at the side, or as a page where there is no side."""
   h = hand(wide=wide, high=60)
-  read_ = lambda n, path, code: {"name": f"read{n}", "text": f"{path}, 2 of 2 lines\n{code}"}
-  parts = [{"name": "furb", "text": json.dumps("Work in small steps.") + "\nclass Engine: pass"}, {"name": "first", "text": "/home/ada/room/AGENTS.md\nEach price is in cents."}, {"name": "@ada", "text": "Repair the total"}, {"name": "program reply1", "text": "await read(\"src/cart.py\")"},
-    *(read_(n, "src/cart.py", f"def total{n}(items):\n  return {n}") for n in (2, 3, 4)), read_(5, "src/tax.py", "def tax(price):\n  return 7" + " # by country" * 20), {"name": "bash6", "text": "$ pytest\n12 passed"}]
-  h.gives["context"] = [{"head": one["text"].split("\n")[0][:120], "size": len(one["text"])} | one for one in parts]
+  row = lambda who, said: (who, f'history.append([{who!r}, r"""{said}"""])')
+  read_ = lambda n, path, code: row(f"read{n}", f"{path}, 2 of 2 lines\n{code}")
+  h.gives["context"] = [part_in(*one) for one in [("furb", json.dumps("Work in small steps.") + "\nclass Engine: pass"), ("first", 'me.cwd, me.zone = "/home/ada/room", 3600'), ("first", '"""agents: others beside you."""\ndef fork(): ...'), ("first", 'known_skills = """tone: how to sound\nlook: how to look"""'),
+    ("first", "known_rules = {}"), ("first", 'known_rules[\'/home/ada/room/AGENTS.md\'] = r"""Each price is in cents."""'), ("names", 'me.name = "main"'), row("@ada", "Repair the total"), ("program reply1", "await read(\"src/cart.py\")"),
+    *(read_(n, "src/cart.py", f"def total{n}(items):\n  return {n}") for n in (2, 3, 4)), read_(5, "src/tax.py", "def tax(price):\n  return 7" + " # by country" * 20), row("bash6", "$ pytest\n12 passed")]]
   h.state(used=20000, cached=15000); h.key("f4"); h.rests()
   return h
 @law((CONTEXT, 'if wide >= 20 and 0 < (at', 'if 0 and 0 < (at'), ("kits/compact/window.py", "0.6 * (holds", "0.3 * (holds"), kits=("compact",))
 def shrinks(hand):
   """The bar of the context bears a mark where the agent makes its past shorter by itself: at its setting, or at 0.6 of what its model reads."""
   h = filled(hand); row = next(row for row in h.page.split("\n") if "┿" in row or "━" in row).strip(); assert abs(row.find("┿") / len(row) - 0.6) < 0.03, row
+
+@law((CONTEXT, 'if re.fullmatch(r"\\w+ = \\{\\}", head)', "if 0"), (CONTEXT, '"r" * ("\\\\" in said) + ', ""), (CONTEXT, "whole_ = '\"\"\"' not in said and", "whole_ ="), (CONTEXT, "[[one_[0][:2000], *one_[1:]] for one_", "[(one_[0][:2000], *one_[1:]) for one_"))
+def shows_python(hand):
+  """Each part of the context stands there as the Python that the model gets, under the name of what it is, and so does what comes with the next reply."""
+  h = filled(hand); said_ = 'It is """so""" still', "a\\nd"; [h.says(one, who="@ada") for one in said_]; h.state(read=0); h.rests(); own = h.own; parts = own["parts_read"](); [own["said_of"](p) for p in parts]; h.rests()
+  for p in parts: ast.parse(own["said_of"](p)); assert own["said_of"](p).split() == " ".join("".join(piece[0] for piece in line) for line in own["inked"](p.texts, p.lang)).split(), p
+  assert [p.title for p in parts][:7] == ["How to work in furb", "The engine", "Where it works", "The kit agents", "Known skills", "~/room/AGENTS.md", "Its own names"], [p.title for p in parts]
+  h.press("Everything"); h.rests(); assert "known_rules = {}" in h.page and 'history.append([\'@ada\', r"""Repair the total"""])' in h.page and "/home/ada/room" in h.page and [ast.parse(p.said).body[0].value.args[0].elts[1].value for p in parts[-2:]] == [*said_], h.page
 
 def looks_of(h, on): return [look for row in drawn(h.tree) for _, word, look in row if word == on]
 
@@ -949,7 +959,7 @@ def one_file(hand):
 @law((CONTEXT, "if self.low: self.at, self.hid, rows = last, high(last), 0", "if self.low: self.at, self.hid, rows = last, 0, 0"), (CONTEXT, "if rows <= -1 << 20: self.at = self.hid = rows = 0", "if rows <= -1 << 20: rows = 0"))
 def far(hand):
   """In a long context one key goes to its last row and one to its first, with the page full of rows at once, and only the parts near the screen are drawn."""
-  h = filled(hand); h.gives["context"] += [{"name": f"bash{n}", "head": f"$ echo part {n}", "size": 20, "text": f"$ echo part {n}\nso it says"} for n in range(10, 400)]; h.gives["context"][-1]["text"] += "\n" * 90 + "the end"
+  h = filled(hand); h.gives["context"] += [part_in(f"bash{n}", f"history.append(['bash{n}', '$ echo part {n}'])") for n in range(10, 400)]; h.gives["context"][-1]["text"] += "\n" * 90 + "'the end'"
   h.state(used=30000); h.rests(30); h.press("Everything"); h.rests(); assert "Repair the total" in h.page and "part 399" not in h.page, h.page
   h.key("end"); h.rests(); v = h.own["one"]("Context"); assert "part 399" in h.page and "Repair the total" not in h.page and v.at == len(v.shown) - 1 and v.hid > 0, (v.at, len(v.shown), v.hid)
   h.key("home"); h.rests(); assert "Repair the total" in h.page and "part 399" not in h.page, h.page
@@ -963,7 +973,7 @@ def of_no_limit(hand):
 @law((CONTEXT, 'own_ = "" if n else how_', "own_ = how_"))
 def in_its_first_seconds(hand):
   """In the first seconds of a session the engine is not the first thing that the model reads, and its text is not here yet: the side says what there is."""
-  h = filled(hand); h.gives["context"] = [{"name": "@ada", "head": "Hi", "size": 2, "text": "Hi"}, {"name": "furb", "head": "", "size": 90, "text": "How to\nclass Engine: pass"}]
+  h = filled(hand); h.gives["context"] = [part_in("@ada", "history.append(['@ada', 'Hi'])"), {"name": "furb", "head": "", "size": 90, "text": "How to\nclass Engine: pass"}]
   h.state(used=40000); h.rests(30); h.rests(); assert "Engine" in h.page and "Talk" in h.page, h.page
 
 @law((VIEWS, "  name, _ = model_now()\n  return next((m for m in given(\"models\", 60) or [] if m[\"name\"] == name), {})", "  return next((m for m in given(\"models\", 60) or [] if m[\"name\"] == model_now()[0]), {})"))
@@ -976,7 +986,7 @@ def many_models(hand):
 @law((CONTEXT, "row_ - 1} if row_", "row_} if row_"), (CONTEXT, 'part=n, **up_to(past_of()))', "part=n)"), (CONTEXT, "if row_ != self.past: self.past = row_;", "if row_ != self.past:"), (CONTEXT, "0 if past_of() == int(row_) else int(row_)", "int(row_)"), (CONTEXT, '"Added to it": added', '"Added to it": 0'), (CONTEXT, 'if lasts > me.now else f"The cache ended', 'if 1 else f"The cache ended'))
 def earlier_ones(hand):
   """What the model read before a compact opens whole from its row, left and right go from one past to the next, and a second press leads back. The cache says what it took and until when it holds."""
-  h = filled(hand); h.gives["context 4"], h.gives["context 8"] = [{"name": "@ada", "head": said, "size": 90, "text": said} for said in ["Paint it green"]], [{"name": "@ada", "head": said, "size": 90, "text": said} for said in ["Paint it blue"]]
+  h = filled(hand); h.gives["context 4"], h.gives["context 8"] = [part_in("@ada", "history.append(['@ada', 'Paint it green'])")], [part_in("@ada", "history.append(['@ada', 'Paint it blue'])")]
   h.state(used=30000, cached=20000, written=6000, lasts=h.now + 600, cuts=[[5, h.now - 7200], [9, h.now - 3600]]); h.rests()
   h.step(["click", "past 9", 1, 1]); h.rests(); assert "Paint it blue" in h.page and "Repair the total" not in h.page and "as it stood from" in h.page and "Cache" not in h.page, h.page
   h.key("left"); h.rests(); assert "Paint it green" in h.page and "Paint it blue" not in h.page and "as it stood until" in h.page, h.page
@@ -989,7 +999,7 @@ def earlier_ones(hand):
 def after_a_cut(hand):
   """Right after a compact the context shows what stayed, as the next reply will read it, and nothing of what went."""
   h = filled(hand); h.says("It holds"); h.state(used=30000, read=h.row); h.rests(); h.press("Everything"); h.rests(); assert "Repair the total" in h.page, h.page
-  h.gives["context"] = [h.gives["context"][0], {"name": "past", "head": "Paint it blue", "size": 90, "text": "Paint it blue"}, {"name": "@ada", "head": "Keep the door", "size": 90, "text": "Keep the door"}]
+  h.gives["context"] = [h.gives["context"][0], part_in("past", "history.append(['past', 'Paint it blue'])"), part_in("@ada", "history.append(['@ada', 'Keep the door'])")]
   h.makes("cut", text="Paint it blue"); h.tells(); h.state(); h.rests(); h.rests()
   assert h.page.count("Summary of the earlier past") == 2 and "Keep the door" in h.page and "Repair the total" not in h.page, h.page
 
