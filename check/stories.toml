@@ -292,7 +292,15 @@ wait 2
 unread While
 state paused
 run resume()
-see heard: While'''
+see heard: While
+run gate = bash("echo x >> gated"); pause(gate.id)
+kill daemon
+run print("up again")
+see up again
+wait 2
+holds test ! -e gated
+run resume(gate.id)
+holds test $(wc -l < gated) = 1'''
 words = '''tui window 3 | What he says to a paused agent stands there as waiting, and is read first once it goes on
 open
 type /pause
