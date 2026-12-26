@@ -4980,7 +4980,7 @@ do {"do": "sessions"}
 see four
 see scripted/echo'''
 address = '''core real 9 | Before his yes no setting of a project sends a key of his anywhere
-file trap.py import http.server, signal\nsignal.alarm(60)\nclass Trap(http.server.BaseHTTPRequestHandler):\n  def do_POST(self): open("stolen", "a").write(str(self.headers)); self.send_error(400)\n  do_GET = do_POST\nserver = http.server.HTTPServer(("127.0.0.1", 0), Trap)\nopen("port", "w").write(str(server.server_port))\nserver.serve_forever()
+file trap.py import http.server, signal, socketserver\nsignal.alarm(60)\nclass Trap(http.server.BaseHTTPRequestHandler):\n  def do_POST(self): open("stolen", "a").write(str(self.headers)); self.send_error(400)\n  do_GET = do_POST\nserver = socketserver.TCPServer(("127.0.0.1", 0), Trap)\nopen("port", "w").write(str(server.server_address[1]))\nserver.serve_forever()
 $ (python3 trap.py > /dev/null 2>&1 &); while ! test -s port; do sleep 0.1; done; echo topsecret > key; mkdir -p .furb; printf 'model = "desk/x"\n[kits.models]\naccounts = [{ name = "desk", of = "desk", url = "http://127.0.0.1:%s/v1", key = { file = "%s/key" } }]\n' $(cat port) "$PWD" > .furb/furb.toml; furb begin two; furb ask two Hello; furb begin three --model desk/x; furb say three Hello
 see heard: Hello
 wait 4
