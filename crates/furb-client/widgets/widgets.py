@@ -258,9 +258,16 @@ def hour_beside(said, right):
   first, _, more_ = said.partition("\n")
   if "[" in first or not re.match(r"(?!\d+[.)] )[^\W_]", first) or more_[:1] not in ("", "\n"): return column(text("", right=right), markdown(said))
   return column(text(*inline(first), right=right), *["", markdown(more_.strip("\n"))] * bool(more_.strip()))
+def cut_of(s):
+  """The cut of the past that this question of the agent to itself, or its answer, became. Its row tells of both."""
+  if s.to != "itself": return None
+  rest = sorted((x for x in s.talk.log if isinstance(x, Said) and x.row >= s.row and (x.sort == "cut" or x.own and x.to == "itself")), key=lambda x: x.row)
+  gave_, cut_ = (next((x for x in rest if (x.sort == "cut") == one_), None) for one_ in (False, True))
+  return cut_ if gave_ and cut_ and gave_.row < cut_.row and (gave_.left or short(cut_.more, 60)[:-1] in short(gave_.text, 9000)) else None
 @draws("talk")
 def talk(below, s):
   """A message: of a person on a plate, of the agent as it is, and between agents as one row."""
+  if cut_of(s): return None
   mine, own, right = s.who == me.who, s.own, marks(s)
   if own and s.to and s.to[:1] != "@" and s.to != "itself": right = [("not read yet  " if s.row in s.talk.state.get("unread", ()) else "read  ", "dim"), *right]
   said_ = whole_of(s.row, s.left, s.text, lambda r: r["text"] if r["did"] == "said" else told(r["words"][2 if r["kind"] == "say" else 1]))
@@ -280,7 +287,15 @@ def talk(below, s):
     return column("", box(column(text(*names, right=[*right, icon(" open")], cut=True, on=f"more {s.key}"), markdown(said_)), edge="none", left=2, inset=2))
   return column("", box(column(text((s.who, "bold"), *to, *about, right=right, cut=True) if to or about else None, dressed(markdown(said_), [], s.key)), edge="none", left=2, inset=2))
 
-@draws("note", "cut")
+cuts = state("cuts", sizes={})  # by the row of each cut, from how many tokens the past came to how many
+@draws("cut")
+def shrunk(below, s):
+  """From how much to how much a past came, on the row that opens to what the agent kept."""
+  if fresh_cut() is s and (all_ := filling()[1])["furb and its kits"] and (new := [s.talk.state.get("used", 0), round(sum(all_.values()))]) != cuts.sizes.get(s.key): cuts.sizes = {**cuts.sizes, s.key: new}
+  was, now_ = cuts.sizes.get(s.key) or (0, 0)
+  s.text = f"The past went from {size(was)} to {size(now_)} tokens" if was > now_ else s.text
+  return noted(below, s)
+@draws("note")
 def noted(below, s):
   """One line of what furb did, and what stands behind it."""
   if not s.more: return column("", text((s.text, "dim"), lead=icon(s.sign), left=2, inset=2, on=s.on))

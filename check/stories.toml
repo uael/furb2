@@ -754,6 +754,20 @@ see green past after a compact'''
 when = '''engine count 9 | An agent whose model reads a million tokens compacts between 200,000 and 300,000, and the limit can be set for a model and a session
 $ grep -A3 "settings.limit.$" kits/compact/kit.toml
 see default = 250000'''
+chooses = '''client window 3 | While the agent chooses what stays of its past one row says so, and then from how much to how much it went
+open 74x40
+send Hello
+see heard: Hello
+model pause 3\nanswer({"keep": [], "text": "What was so far"}, [*asks][-1])
+send /compact
+see Choosing what stays
+see The past went from
+gone itself
+press The past went from
+see What was so far
+send After
+see heard: After
+see The past went from'''
 kept = '''client window 3 | Each compact shows what it kept, and the past that it closed can still be read
 open
 send Hello
