@@ -1365,7 +1365,7 @@ $ echo 'import sys; sys.exit("nobody is home")' > ../m/model.py
 say Hello
 holds/20 furb log main --json | grep -q '"error":"the program stopped. nobody is home"''''
 folder-gone = '''core real 8 | When the folder of a session is gone, a command there says which one it is and what he can do
-$ mkdir ../q && furb begin far --in ../q && rm -rf ../q && furb run far 'print(await bash("echo hi"))'; furb log far
+$ mkdir ../q && furb begin far --in ../q && rm -rf ../q && furb run far@q 'print(await bash("echo hi"))'; furb log far@q
 see the folder in which it works is gone
 see /q. Make it again'''
 own-root = '''core real 6 | An agent reads what furb is made of where nobody named the place of that, and a newer furb that it begins takes its own
@@ -2457,7 +2457,7 @@ see blue moon
 kill daemon
 holds/9 furb sessions | grep "blue moon"'''
 no-folder = '''core real 7 | A session begun with no folder has a place of its own for its files, and he can open it
-$ furb begin loose --no-folder && furb run loose "await write('a.txt', 'kept')" && furb restart; furb sessions --json > ../all; python3 -c "import json; [print('it works in', one['folder'], 'and its project is', one['top']) for one in json.load(open('../all')) if one['name'] == 'loose']"
+$ furb begin loose --no-folder && furb run loose@no-folder "await write('a.txt', 'kept')" && furb restart; furb sessions --json > ../all; python3 -c "import json; [print('it works in', one['folder'], 'and its project is', one['top']) for one in json.load(open('../all')) if one['name'] == 'loose']"
 see /no-folder and its project is
 name it works in (\S+/no-folder) and
 holds test "$(cat $1/a.txt)" = kept

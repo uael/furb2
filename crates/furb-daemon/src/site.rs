@@ -702,9 +702,13 @@ impl Index {
   /// Takes the session of a log into the list, when the log can say which one it is.
   fn takes(&self, log: &Path) -> Result<bool> {
     let said = || serde_json::from_str::<Info>(&Log::reads(log).ok()?.named().ok()??).ok();
-    let Some(info) = said() else { return Ok(false) };
+    let Some(mut info) = said() else { return Ok(false) };
+    let top = shared(&info.folder);
+    self.0.execute("insert or ignore into project(id, folder) values(?, ?)", params![info.project, top.to_string_lossy()])?;
+    // A folder is one project. After the disk of all went it can have a new one already, and then the session goes there.
+    let it = "select id from project where id = ?1 or folder = ?2 order by id != ?1";
+    info.project = self.0.query_row(it, params![info.project, top.to_string_lossy()], |r| r.get(0))?;
     self.put(&info)?;
-    self.0.execute("insert or ignore into project(id, folder) values(?, ?)", params![info.project, shared(&info.folder).to_string_lossy()])?;
     Ok(true)
   }
 
