@@ -3141,6 +3141,17 @@ model say('![two.gif](two.gif)')
 open 120x40 kitty(0.41.1)
 send Show it
 raw/20 (?s)\x1b_Ga=T[^;]*i=(\d+),.*\x1b_Ga=T[^;]*i=(?!\1)'''
+dropped = '''apps window 2 | An image that a terminal hands over as a path, in quotes or with its blanks marked, shows above his words, and the model sees it
+$ mkdir "a b" && echo iVBORw0KGgoAAAANSUhEUgAAAAoAAAAKCAIAAAACUFjqAAAAEklEQVR4nGP8z4APMOGVHbHSAEEsAROxCnMTAAAAAElFTkSuQmCC | base64 -d > "a b/one two.png" && cp "a b/one two.png" "a b/three four.png"
+open 120x40 kitty(0.41.1)
+wait 1
+paste '$P/a b/one two.png'
+see ⊡ image-1.png
+paste $P/a\ b/three\ four.png
+see ⊡ image-2.png
+type red errors here
+key enter
+holds test $(cat ../m/ask*.json | grep -oE 'image-[12][.]png|images/[0-9]+[.]png: [0-9x]*.n.image [0-9a-f]{64}' | sort -u | wc -l) -ge 2'''
 
 [never-lags]
 key = '''tui window 1 | A key shows in the next frame and each turn of the wheel counts, in a session of any length, a folder of 100,000 files and a draft of 5,000 words
@@ -4265,6 +4276,21 @@ see/20 Each has 2000 rows
 say And doors?
 see/20 There are 9 doors
 spends at most 45000'''
+long-reply = '''providers wire 9 | A reply that is written for longer than the service keeps a past pays for none of it again
+service first
+answers run seq -f 'row %g of the stock' 2000
+answers says It counts 2000 rows.
+say How many rows are there?
+see/20 It counts 2000 rows
+answers slow 14 min says There are 90 shelves.
+say And shelves?
+wait 1
+passes 14 min
+see/60 There are 90 shelves
+answers says There are 9 doors.
+say And doors?
+see/20 There are 9 doors
+grows'''
 once = '''providers wire 9 | One message asks the model once, also when the daemon dies in the middle of its answer
 service first
 answers slow 20 s run seq 3 then says There are three.
