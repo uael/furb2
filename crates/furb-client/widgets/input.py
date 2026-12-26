@@ -289,7 +289,7 @@ def sends():
   if said[0] == "@" and (to := next((s["id"] for s in stands.values() if s["name"] == said[1:]), None)): fills(""); return goes_to(to)
   if emit("says", said): keeps(said); return empties()  # a kit had a use for it, as one message for several questions
   slash = re.match(r"/([\w:-]+)(\s|$)", said)
-  if slash and not command_of(slash[1]): return None if nobody() else notice(f"no command is named {slash[0].strip()}", "warn")  # and his words stay
+  if slash and commands() and not command_of(slash[1]): return None if nobody() else notice(f"no command is named {slash[0].strip()}", "warn")  # and his words stay
   if q and said[0] != "/":
     try: value = meant(q, said)
     except ValueError as why: return notice(f"not taken: {why}", "bad", 60)

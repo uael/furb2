@@ -794,7 +794,7 @@ class Talk:
     if kind in ("reply", "run"):
       self.log.append(a)
       a.acts = sorted([b for b in self.acts.values() if b.by == a.name], key=lambda b: b.row)
-    elif by in self.acts: self.acts[by].acts = sorted([*self.acts[by].acts, a], key=lambda b: b.row)
+    elif by in self.acts: self.acts[by].acts = sorted([*[b for b in self.acts[by].acts if b.name != a.name], a], key=lambda b: b.row)
     for one_ in self.loose.pop(a.name, ()): self.goes(a, one_)
   def goes(self, a, r):
     """What came of a program or a call."""
@@ -836,12 +836,12 @@ class Talk:
   def stand(self, now_=None):
     """Take what the daemon says of it: what runs is what it names, and all else that is as old has ended."""
     was, self.state = self.state, now_ or self.state
-    runs = {r["name"]: r for r in self.state.get("runs", ())}
+    runs = {r["name"]: r for r in self.state.get("runs", ())}  # one that is here before its row, and has no text, waits for that row
     for r in was.get("runs", ()):  # what held a reply up, and holds it no more
       went = r["name"] in runs or (a := self.acts.get(r["name"])) and a.code and not a.error  # it can be over already
       if r.get("stuck") and went and not runs.get(r["name"], {}).get("stuck"): self.log.append(Said(self, self.last + 0.5, me.now, "", f"It goes on after {seconds(me.now - r['since'])}. What held it: {r['stuck']['why']}", sort="note", sign="done"))
     for name, r in runs.items():
-      if name not in self.acts and self.come: a = self.acts[name] = Act(self, name, re.match(r"[a-z_]*", name)[0], r["by"], r.get("line"), [r.get("to"), "", r["text"]] if r.get("to") else [r["text"]], r["since"], int(re.search(r"\d+$", name)[0])); self.open.add(name)
+      if name not in self.acts and self.come and r["text"]: a = self.acts[name] = Act(self, name, re.match(r"[a-z_]*", name)[0], r["by"], r.get("line"), [r.get("to"), "", r["text"]] if r.get("to") else [r["text"]], r["since"], int(re.search(r"\d+$", name)[0])); self.open.add(name)
       if name in self.acts and self.acts[name].last <= self.state.get("row", 0): self.acts[name].runs, self.acts[name].end = r, None  # a row can have come since that says its end
     for a in [self.acts[name] for name in self.open if name not in runs]:
       if a.end is None and a.row <= self.state.get("row", 0): a.end = max([a.wrote or a.at, *[b.end or a.at for b in a.acts]])
