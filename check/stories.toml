@@ -473,6 +473,32 @@ key ctrl+z
 see went on'''
 
 [stops]
+hidden = '''engine real 9 | A person who stops an agent finds the verb, also when the agent bound that name to a value, and no name of it hides its rules or its past
+file AGENTS.md The door is blue.
+model stop = rules = came = loaded = names = me = True\nawait bash("sleep 63.4")
+say Go
+state sleep 63.4
+run stop()
+holds ! pgrep -f "sleep 6[3].4"
+model say("so")
+run forget((), "short")
+say And now?
+read short
+read The door is blue.'''
+owes = '''engine real 9 | An agent that a person stopped begins nothing until he speaks there, and who asked it reads why he waits
+begin two
+model v = await ask(str, "Which color?", "two")\nsay("It is " + v)
+model await bash("sleep 64.5")
+say Go
+holds pgrep -f "sleep 6[4].5"
+in two: run stop()
+holds/9 ! pgrep -f "sleep 6[4].5"
+holds/9 furb log main | grep -F 'was stopped by a person'
+wait 2
+holds test $(furb log two | grep -c "began reply") = 1
+model answer("blue", [*asks][-1])
+in two: say Go on
+holds/20 furb log main | grep -F "It is blue"'''
 only = '''core real 3 | A stop ends what he meant and nothing else, also when a kill comes in between
 model a, b = bash("sleep 71.3"), bash("sleep 3")\nawait b\nsay("b over")
 say Go
@@ -1525,6 +1551,23 @@ see none is blue
 see a green door'''
 
 [arrives-once]
+no-answer = '''engine real 9 | A script that asks an agent which answers nothing ends with a fault that says so, and waits for nobody
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+model say("so")
+$ furb begin one; furb ask one "What is it?" < /dev/null
+see nobody is there to answer
+see exit 1
+holds test $(furb log one | grep -c "began reply") -lt 6'''
 pipe = '''core real 7 | A long text by a pipe arrives whole, and who waits for an answer gets it however often the daemon begins anew
 $ python3 -c "print('a' * 200000, 'the', 'end')" > long; furb begin one && furb ask one - < long
 see the end'''

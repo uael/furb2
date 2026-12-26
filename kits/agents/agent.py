@@ -38,8 +38,9 @@ async def fork(name="", model="", first=""):
 async def consult(answer_type, message, who=""):
   """The answer of one agent that ends then: a new one, fork() or start_agent("judge", "cheap")."""
   who = await who if inspect.iscoroutine(who) else who or await start_agent(f"{me.name}-asks-{len(me.began) + 2}")
+  mine = me.name
   try: return await ask(answer_type, message, who)
-  finally: retire(who)
+  finally: me.name == mine and retire(who)  # a copy stops this program of its source, who still waits
 
 def retire(name):
   """End an agent that you began. A word opens it again, with all that it knew."""
@@ -87,12 +88,22 @@ async def btw(question: str):
   say(await consult(str, question, fork()), "@people")
 
 @on("say")
-def _held(who, text, *wants):  # who asks reads it, and it costs him no reply
+def _held(who, text, *wants):
   if who[0] == "@": me.wish = text
-  if wants and who[0] != "@" and "." in who and "" in held: _furb("run", who.rpartition(".")[0], code=f"tell({me.name!r}, 'It is paused, so your question waits until somebody resumes it')\n")
+  elif wants: _waits(who)
+
+_said = set()
+
+def _waits(who):  # who asked reads it once, and it costs him no reply
+  why = "is paused, so your question waits until somebody resumes it" if "" in held else "was stopped by a person, so your question waits until one speaks there" if "@" in held else ""
+  if why and "." in who and (who, why) not in _said:
+    _said.add((who, why))
+    _furb("run", who.rpartition(".")[0], code=f"tell({me.name!r}, 'It {why}')\n")
 
 @on("call")
 def _with(kind, name="", *_):
+  if kind in ("pause", "stop"):
+    for who in asks: _waits(who)
   if kind in ("pause", "resume") and not name:
     for one in me.began: _furb("run", one, code=f"{kind}()\n")
 

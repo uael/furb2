@@ -23,7 +23,15 @@ def source(name, code=None):
   if code is not None: linecache.cache[name] = len(code), None, code.splitlines(True), name
   return "".join(linecache.getlines(name))
 
-def define(name, code, space): exec(compile(source(name, code), name, "exec"), space)
+def define(name, code, space, own=None): exec(compile(source(name, code), name, "exec"), space, own)
+
+class Sure(set):
+  """The names of a program that a person or furb runs: what it bound itself, then the verbs, then what the agent bound."""
+  def __getitem__(self, k): return (names if k in self or k not in verbs else verbs)[k]
+  def __setitem__(self, k, v):
+    self.add(k)
+    names[k] = v
+  def __delitem__(self, k): del names[k]
 
 class Pickler(pickle.Pickler):
   """How a value crosses into a new heap: a call that is open stays open."""
@@ -62,7 +70,7 @@ def unpack(state, rows):
   share()
   lost = []
   for k, (code, names["_"]) in rows.items():
-    try: define(f"furb://__main__/{k}", code, names)
+    try: define(f"furb://__main__/{k}", code, names, Sure("_") if names["_"] else None)
     except Exception: lost.append(k)
   return lost
 
@@ -78,7 +86,7 @@ def face(space, pad=""):
 def share():
   """Where Python looks for each name that a program or a kit does not bind."""
   verbs.clear()
-  verbs.update(vars(builtins) | vars(furb) | {"call": own})
+  verbs.update(vars(builtins) | vars(furb) | {"call": own, "came ": came})  # with a space no program can bind it
   for kit in furb.kits.values():
     kit["below"] = {**verbs}
     verbs.update(kit)
@@ -115,7 +123,7 @@ async def came(value): return await value if inspect.iscoroutine(value) else val
 def statements(text, id):
   """Its statements. A bare coroutine is awaited, as that of a command."""
   for node in ast.parse(text, id).body:
-    if isinstance(node, ast.Expr): node.value = ast.Await(ast.Call(ast.Name("came", ast.Load()), [node.value], []))
+    if isinstance(node, ast.Expr): node.value = ast.Await(ast.Call(ast.Name("came ", ast.Load()), [node.value], []))
     yield ast.fix_missing_locations(node)
 
 def turn(self):
@@ -162,7 +170,7 @@ def sleeps():
 def step(data):
   """One event in, its effects out."""
   loop.now, loop.row, event = json.loads(data)
-  exec(event[1], names) if event[0] == "set" else furb.receive(*event)
+  exec(event[1], names, Sure()) if event[0] == "set" else furb.receive(*event)
   loop.drain(); furb.ask_model(); loop.drain()
   text = f'{{"calls": [{", ".join(out)}], ' + json.dumps({"clock": loop._scheduled[0]._when if loop._scheduled else None, "me": {k: vars(furb.me)[k] for k in ("name", "model", "cwd")}} | {k: sorted(vars(furb)[k]) for k in ("running", "asks", "held", "news")})[1:]
   out.clear()

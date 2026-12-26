@@ -1,6 +1,6 @@
 """skills: texts for the tasks that need them. Turn one on before the work that it fits."""
 COMMANDS = {"skills": "What each skill is for, and which are on"}
-FIRST = ["await skills()", "any([print(await skill(_)) for _ in me.skills])"]
+FIRST = ["await skills()", "await _on_again()"]
 vars(me).update({"skills": [], "trusts": {}} | vars(me))
 
 def _found(): return call("look", "skills", "skills", [me.cwd, folder])
@@ -33,7 +33,13 @@ async def skill(name: "skill", on=True):
   if name not in me.skills: me.skills.append(name)
   return f"The skill {name}, {path}{f', is broken: {wrong}' * bool(wrong)}\n{text}"
 
-def BEFORE(): return f"These skills come back whole: {', '.join(me.skills)}. Turn off by skill(name, False) what your next work does not need." * bool(me.skills)
+async def _on_again():
+  room = 75000  # letters, some 30,000 tokens
+  for name, text in sorted([(name, await skill(name)) for name in me.skills], key=lambda one: len(one[1])):
+    room -= len(text)
+    print(text if room > 0 else f"{await skill(name, False)}, since those that were on had over 30,000 tokens. skill({name!r}) reads it again")
+
+def BEFORE(): return f"These skills come back whole: {', '.join(me.skills)}." * bool(me.skills)
 
 @on("say")
 async def _named(who, text, *_):

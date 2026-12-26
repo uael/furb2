@@ -20,7 +20,7 @@ Each line here is paid at each reply of each agent of everybody who uses furb. L
 - It names no kit of `kits/`: `KITS` at the head holds small ones of its own, and the one of `kits/README.md`.
 - It reads `w.past()` and `w.read`. A printed text also stands in the program that prints it, so seek one that only the output holds, as `print('all', 'done')`.
 - `print` drops digits before it asks whether something is new, so a scene of more than three replies prints other words in each.
-- Look before you give the next event: each one ends in `ask_model()`, which begins the reply that waits.
+- Look before you give the next event: each one ends in `ask_model()`, which begins the reply that waits. A person who spoke in a scene is owed a word until a `say()`, so a program that only answers an ask is followed by one more reply, and a cut waits for that: let it speak too. The same comes when a reply that began before a question answers it: let one program go between.
 - While a program waits for an `asyncio.Event` alone the agent is asked again at once: let a `bash()` that the scene ends stand beside it.
 - What a walk takes out of the engine or puts there stands in `heap()`, since it plays all its events once more in a new one.
 - What the collector does at one line is luck: let the function that the engine calls there do it.

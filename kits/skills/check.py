@@ -34,6 +34,14 @@ def ends(w):
   w.go("forget()")
   assert "Speak high" not in w.past() and "def low" not in w.past(), w.past()
 
+def heavy(w):
+  """Skills that take over 30,000 tokens together go off at the next start, the largest first, and the agent reads which"""
+  for name, size in ("one", 60000), ("two", 30000), ("three", 100): w.put(f"home/.claude/skills/{name}/SKILL.md", skill(name, "Long", f"{name} " * (size // len(name))))
+  for name in "one", "two", "three": w.go(f"_ = await skill('{name}')")
+  w.go("forget()")
+  past = w.past("first")
+  assert w.heap.furb.me.skills == ["two", "three"] and "one is off, since" in past and "two two" in past and "one one" not in past, w.heap.furb.me.skills
+
 def says(w):
   """One that a person names stands there before the model is asked"""
   w.go("@Take $red for it, and /usr/bin/tone")
@@ -63,4 +71,5 @@ prove("kits/skills", {
   turns: ("and foreign and", "and not foreign and"),
   ends: ("me.skills.remove(name)", "pass"),
   says: ('running["first skills"] =', "_ ="),
+  heavy: ("if room > 0 else f", "if 1 else f"),
 }, files=FILES)

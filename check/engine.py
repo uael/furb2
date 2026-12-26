@@ -227,7 +227,17 @@ def _():
   w.end(w.last("ask"), None, "He left")
   assert "Refused: He left" in w.past()
 
-@law("A person is answered beside a reply, and what came of it is read at once", '"@|reply"', '"@"')
+@law("What a program prints while a later reply is written waits for its end, so no two go on side by side for ever", ' and "@" in str(me.why)', "")
+def _():
+  w, old = start("print(await bash('long'))\n")
+  w.say("Go on", "judge")
+  w.part(w.last(), "say('So')\n")
+  w.done()
+  assert w.replies() == 1
+  w.wrote(w.last(), "later = 1\n")
+  assert w.replies() == 1 and "long" in w.read, w.read
+
+@law("A person is answered beside a reply, and what came of it is read at once", '"reply" in str(new) and "@" in str(me.why) or owes', "owes")
 def _():
   w, old = start()
   w.part(old, "a = bash('long')\n")
@@ -418,6 +428,35 @@ def _():
   told = w.past("kit door")
   assert told.count("ways in") == 1 and "softly" in told and "def unlocks" in told and "- def opens" in told
 
+@law("What a person or furb runs finds the verbs, whatever names a program bound", "k in self or k not in verbs", "k in names")
+def _():
+  w, _ = start("stop = came = loaded = names = kits = me = history = True\nkept = 5\nbash('long')\n")
+  w.step("run", "# @ada\nstop('" + w.last("bash") + "')\nkept += 1\nnames = 7\nprint('his', names, kept)\ndel stop")
+  assert not w.all("bash") and "his 7 6" in w.past(), w.past("run")
+  w.step("run", "# @ada\nforget()")
+  w.done()
+  assert "rules ran" in w.past("first") and "could not cross" not in w.past(), w.past("past")
+  w.say("Go on")
+  w.reply("print('now', kept, names, loaded)\n")
+  assert "now 6 7 True" in w.past()
+
+@law("After a person stopped it no reply is asked before one speaks, also while it owes an answer, but for what is asked of it by his hand", 'held.add("@")', "pass")
+def _():
+  w, _ = start()
+  w.reply("bash('long')\n")
+  w.say("Good?", "judge.ask7", "bool")
+  w.reply("await bash('slow')\n")
+  w.step("run", "# @ada\nstop('" + w.last("bash") + "')")
+  assert w.replies()  # one command alone
+  w.step("run", "# @ada\nstop()")
+  w.say("Still there?", "judge")
+  assert not w.replies() and not w.all("bash") and w.state["asks"] == ["judge.ask7"]
+  w.step("run", "# @ada\nask(str, 'What stays?')")
+  w.reply(f"answer('all', {w.last('ask')!r})\n")
+  assert not w.replies()
+  w.say("Go on")
+  assert w.replies() == 1 and "judge.ask7" in w.past("turn").splitlines()[-1]
+
 @law("Replies with nothing new end in a question", "me.idle >= 4", "0")
 def _():
   w, _ = start()
@@ -481,6 +520,15 @@ def _():
   w, _ = start("x = 1\nawait bash('one')\nsay('through')\n")
   w.say("How far?")
   assert "(goes on from line 2), bash" in w.past("turn"), w.past("turn")
+
+@law("An answer to an agent takes no debt to a person", "news.discard(program.get())", "settled()")
+def _():
+  w, _ = start("x = 1\n")
+  w.say("How far?")
+  w.say("Good?", "judge.ask7", "bool")
+  w.reply("answer(True, 'judge.ask7')\n")
+  turn = w.past("turn").splitlines()[-1]
+  assert w.replies() and "You owe: a person a word." in turn, turn
 
 @law("Each name of the engine is bound there, by the kernel or by Python", "from kernel import *\n", "")
 def _(): assert start()[1]

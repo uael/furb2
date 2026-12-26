@@ -2,7 +2,7 @@
 from kernel import*
 class Me(types.SimpleNamespace):
 	def __setattr__(self,name,value):vars(self)[name]=normpath(join(getattr(self,name,''),value))if name=='cwd'and value[:1]not in'~$'else value
-me=Me(zone=0,sent=0,idle=0,anew=False)
+me=Me(zone=0,sent=0,idle=0,anew=0)
 history,seen=[],set()
 calls,asks,running,kits={},{},{},{}
 news,held,hooks=set(),set(),collections.defaultdict(list)
@@ -55,7 +55,7 @@ def ask(answer_type,message,to=''):'Ask yourself, a person by to="@people" or an
 def answer(value,id):
 	'End an ask that you owe, and no work: what runs goes on.'
 	if id not in asks or not fits(value,asks[id]):raise Refused(f"You owe {asks}, and {value!r:.200} is no answer to {id}")
-	del asks[id];settled();send('answer',id,value)
+	del asks[id];news.discard(program.get());send('answer',id,value)
 def say(text,to='',about=''):'To your project, or to one, about a call or a place like "src/log.rs:12". say("/copy words", about="/") commands their windows. Only what you print later asks you again.';settled();send('say',to,about,str(text))
 def settled():news.difference_update({(who:=program.get()),'@'+who})
 def stop(name=''):
@@ -65,18 +65,19 @@ def stop(name=''):
 			held.discard(k)
 			if k in running and running[k].cancelling():running.pop(k).cancel();held.add(k)
 			running.get(k,a).cancel(f"by {program.get()}")
+	if name[:5]in('','reply')and source(program.get())[:3]=='# @':held.add('@')
 	send('stop',name)
 def pause(name=''):'Hold a program, a call, an ask or yourself until resume(name).';held.add(str(name));send('pause',str(name))
 def resume(name=''):held.remove(str(name));send('resume',str(name))
-def forget(keep=(),text=''):'Cut your past: text stands for what goes. Words of people, what you owe or have not read, what runs and the parts that keep names stay. Once no program runs you begin anew with your calls, defs, plain values and Texts, and see your defs with a docstring.';stay={'first',*keep,*asks,*news,*running}-{program.get()};history[:]=[t for t in history if t[0][0]=='@'or t[0].split()[-1]in stay];tell('past',text);me.sent,me.anew=0,True
+def forget(keep=(),text=''):'Cut your past: text stands for what goes. Words of people, what you owe or have not read, what runs and the parts that keep names stay. Once no program runs you begin anew with your calls, defs, plain values and Texts.';stay={'first',*keep,*asks,*news,*running}-{program.get()};history[:]=[t for t in history if t[0][0]=='@'or t[0].split()[-1]in stay];tell('past',text);me.sent,me.anew=0,loop.row
 async def begin(lost):
-	me.sent,me.anew=0,False;history[:]=[t for t in history if t[0][-5:]!='first']
+	me.sent=me.anew=0;history[:]=[t for t in history if t[0][-5:]!='first']
 	if lost:tell('past',f"These names could not cross: {", ".join(lost)}")
 	written((a:=Call('first')),'for _ in await asyncio.gather(*map(starts, (*kits.values(), names))): _\n');written(a,'');await run(a);history.sort(key=lambda t:t[0][-5:]!='first')
 async def starts(kit):
 	told=[shorten(face(kit),8000)]
 	for code in kit.get('FIRST',()):
-		try:told.append(await came(eval(compile(code,'FIRST','eval',ast.PyCF_ALLOW_TOP_LEVEL_AWAIT),names)))
+		try:told.append(await came(eval(compile(code,'FIRST','eval',ast.PyCF_ALLOW_TOP_LEVEL_AWAIT),names,Sure())))
 		except Exception as x:told.append(fault(x))
 	return'\n'.join(map(str,filter(None,told)))or None
 def shorten(text,most=40000):half=most//2;return text if len(text)<=most else f"[The first and last {half} of {len(text)} characters]\n{text[:half]}\n[..]\n{text[-half:]}"
@@ -106,6 +107,7 @@ def receive(kind,*words):
 		case'begin',*state:history.clear();loop.create_task(begin(unpack(*(state or('',{})))))
 		case'say',who,text,*wants:
 			me.idle=0
+			if who[0]=='@':held.discard('@')
 			if wants:asks[who]=wants[0]
 			if text[40000:]:names[(it:=f"text{loop.row}")]=text;text=f"{it} holds it whole\n{text}"
 			tell(who,text,''if' to @'in who else'reply')
@@ -127,17 +129,17 @@ def ask_model():
 		if not a.heard and(got:=a.exception()or a.result())is not None:tell(a.id,got,a.program)
 	if me.anew and not running:return send('begin',*pack())
 	new={who for who in news if who.strip('@')not in running};owes='@'in str(new);outside={a.id:a for a in calls.values()if a.program and not a.done()and a.id not in asks};replies=[id for id in outside if id[:5]=='reply'];thinks=[id for id in replies if not source(id)]
-	if''in held or'first'in''.join(running)or len(replies)>any(re.match('@|reply',who)for who in new)or thinks and not owes or not new and(outside or sleeps()or not{*asks,*running}-held):return
+	if''in held or'@'in held and not asks.keys()&calls or'first'in''.join(running)or len(replies)>('reply'in str(new)and'@'in str(me.why)or owes)or thinks and not owes or not new and(outside or sleeps()or not{*asks,*running}-held):return
 	for id in thinks:running[id].cancel()
 	news.intersection_update({'@'+id for id in running});me.why=new
 	for a in outside.values():a.program=='reply'and a.cancel()
 	who,last=history[-1];mute=who[:5]=='reply'and not source(who)and last[:3]not in'cut too refused';me.idle+=last[:3]!='cut'or .2
-	if mute or me.idle>=4:me.idle=0;ask(str,f"No model answers: {last}. Try again?"if mute else f"My last replies brought nothing new: {last[-300:]}. What now?",'@people').program='reply';return
+	if mute or me.idle>=4:me.idle=0;program.set('reply');ask(str,f"No model answers: {last}. Try again?"if mute else f"My last replies brought nothing new: {last[-300:]}. What now?",'@people');program.set('');return
 	history.append(['turn',f"{time.strftime("%c %z",time.localtime(loop.time()))}, in {me.cwd}. You owe: {", ".join([*asks,*["a person a word"]*owes])or"nothing"}. What runs: {", ".join(k+f" (goes on from line {calls[k].line})"*(k in running)for k in running|outside if k not in thinks)or"nothing"}"]);loop.create_task(run((a:=call('reply',me.model,me.sent,history[me.sent:]))))
 	if owes:news.add('@'+a.id)
 	me.sent=len(history)
 async def run(a,his=''):
-	program.set(a.id);running[a.id],a.program,code,five=asyncio.current_task(),a.id,source(a.id),[]
+	program.set(a.id);running[a.id],a.program,code,five,own=asyncio.current_task(),a.id,source(a.id),[],None if a.id[:5]=='reply'else Sure()
 	if his:history.append([f"by the hand of {(*his.split(),"furb")[1]}, not yours: {a.id}",his])
 	try:
 		while(part:=await a.parts.get()):
@@ -145,7 +147,7 @@ async def run(a,his=''):
 			for node in statements('\n'*line+part,a.id):
 				a.line,five=node.lineno,[ast.dump(node),*five[:19]]
 				if any(five[:5*n]==five[:n]*5 for n in range(1,5)):raise Refused(f"Line {a.line} came five times")
-				row,before=loop.row,len(calls);got=eval(compile(ast.Interactive([node]),a.id,'single',ast.PyCF_ALLOW_TOP_LEVEL_AWAIT),names)
+				row,before=loop.row,len(calls);got=eval(compile(ast.Interactive([node]),a.id,'single',ast.PyCF_ALLOW_TOP_LEVEL_AWAIT),names,own)
 				if got:await got
 	except asyncio.CancelledError as x:
 		code and tell(a.id,f"stopped at line {a.line} {x}")

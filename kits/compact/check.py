@@ -1,9 +1,11 @@
 """The laws of the kit compact, each with its planted fault"""
+import random
+import engine
 from kit import prove
 
 def chosen(w, keep="", text="The number is 42"):
   [id] = w.state["asks"]
-  w.go(f"answer({f'keep: {keep}{chr(10)}{text}'!r}, {id!r})")
+  w.go(f"say('so')\nanswer({f'keep: {keep}{chr(10)}{text}'!r}, {id!r})")
 
 def used(w, n):
   w.step("set", f"me.used, me.window = {n}, 1000000")
@@ -12,6 +14,7 @@ def used(w, n):
 def begins(w):
   """At the limit the agent is asked once, and what it chose stands in the place of its past"""
   w.go("print('all', 'gone')")
+  for one in "abc": w.go(f"print('{one}' * 30000)")
   used(w, 100)
   assert not w.state["asks"]
   used(w, 260000)
@@ -23,14 +26,16 @@ def begins(w):
   assert "The number is 42" in past and "all gone" not in past and not w.state["asks"] and w.log.count(None) == 2, past
 
 def once(w):
-  """While another program holds the cut back, nobody is asked a second time"""
+  """While a program waits for hours its past is cut each time that it grew too long, and what was asked before a cut counts for nothing"""
   w.do_bash = lambda *_: None
   w.go("await bash('sleep 9000')")
   used(w, 260000)
   chosen(w)
   w.go("@Go on")
-  w.go("print('more', 'work')")
-  assert not w.state["asks"] and w.log.count(None) == 1, w.past()
+  assert not w.state["asks"]
+  used(w, 260000)
+  chosen(w, text="The door is blue")
+  assert "The door is blue" in w.past() and "work done" in w.past() and w.log.count(None) == 1, w.past()
 
 def goes_on(w):
   """What came beside the question is asked again after the cut"""
@@ -109,23 +114,123 @@ def rests(w):
     w.go(more)
     assert bool(w.state["asks"]) == bool(lasts), lasts
 
+def newest(w):
+  """The newest work stays word for word, whatever is named, a program beside what it printed, and the question about it never"""
+  w.go("print('fresh', 'work')")
+  w.go("/compact()")
+  chosen(w)
+  rows = [who for who, text in w.heap.furb.history if "fresh" in text]
+  assert "fresh work" in w.past() and rows and not any(who.startswith("program") for who in rows) and "is cut now" not in w.past(), rows
+
+def small(w):
+  """For a model that reads little a past begins with half of what it may have, and the longest name in the limits counts"""
+  w.load("compact", engine.KITS["compact"], limits={"scripted": 300000, "scripted/echo": 40000})
+  used(w, 41000)
+  assert "newest 4,444 tokens" in w.past("ask"), w.past("ask")
+
+def again(w):
+  """One that somebody stopped comes again only once the past grew by a sixth"""
+  used(w, 260000)
+  [id] = w.state["asks"]
+  w.step("run", f"stop({id!r})")
+  used(w, 270000)
+  assert not w.state["asks"]
+  used(w, 310000)
+  assert w.state["asks"]
+
+def fails(w):
+  """A kit that fails in what it asks before is told, and stops no compact"""
+  w.step("set", "load('bad', 'def BEFORE(): return 1/0')")
+  w.go("/compact()")
+  assert w.state["asks"] and "ZeroDivisionError" in w.past("kit bad"), w.past()
+
+def images(w):
+  """The newest six images stay, and of an older one its name"""
+  for n in range(8): w.go(f"@[image a{n}.png]")
+  w.go("/compact()")
+  chosen(w)
+  assert w.past("@ada").count("[image ") == 6 and "(image a0.png)" in w.past("@ada"), w.past("@ada")
+
+def bound(w):
+  """The names that cross are told, the newest first"""
+  w.go("price = 4\ncolor = 'red'")
+  w.go("forget()")
+  assert "Bound still: color, price" in w.past("past"), w.past("past")
+
 def key(w):
   """No key goes into what it keeps"""
+  w.go("print('sk-" "ant-1234567890abcdef')")
   w.go("/compact()")
-  chosen(w, text="The key is sk-ant-1234567890abcdef")
-  assert "[a key]" in w.past("past") and "1234567890abcdef" not in w.past("past")
+  chosen(w, text="The key is sk-" "ant-1234567890abcdef")
+  assert "[a key]" in w.past("past") and "1234567890abcdef" not in w.past()
+
+def off(w):
+  """A skill that it names as off is gone after the cut, and one that is on stands there once"""
+  for name in "tone", "red": w.go(f"print(await skill({name!r}))")
+  w.go("/compact()")
+  w.go("later = 1")
+  [id] = w.state["asks"]
+  w.go(f"say('so')\nanswer('keep: none\\noff: tone\\nGo on', {id!r})")
+  assert "Speak low" not in w.past() and w.past().count("Red is warm") == 1800, w.past().count("Red is warm")
+
+def stays(w):
+  """While a program holds the new start back, the rules and the skills that come with it stay as they stand"""
+  w.do_bash = lambda *_: None
+  w.go("await bash('sleep 9000')")
+  w.go("print(await skill('red'))")
+  used(w, 260000)
+  chosen(w)
+  assert w.past().count("Red is warm") == 1800 and w.past().count("Root rule") == 200 and w.log.count(None) == 1, w.past().count("Red is warm")
+
+def walks(w):
+  """However compacts, /clear and work follow each other, a start is under its bound, holds no long text twice, and loses no word of a person and no debt"""
+  dice, starts, word, seen = random.Random(5), w.log.count(None), "", 0
+  w.go("print(await skill('red'))")
+  w.say("Tell me the color", "judge.ask7", "str")
+  for n in range(60):
+    match did := "compact" if n == 0 else dice.choice(["work", "work", "say", "compact", "clear", "forget", "rules"]):
+      case "work": w.go(f"print('{chr(97 + n % 26)}' * {dice.randrange(60000)})")
+      case "say": word = f"Word {n} of his"; w.go("@" + word)
+      case "compact":
+        w.go("/compact()")
+        w.go("later = 1")
+        if id := next((id for id in w.state["asks"] if id[:3] == "ask"), None): w.go(f"say('so')\nanswer('keep: first turn{chr(92)}nIt goes on', {id!r})")
+      case "clear": w.go("/clear()"); word = ""
+      case "forget": w.go("forget()")
+      case "rules": w.go("await read('AGENTS.md', span())\nprint(await skill('red'))")
+    if w.heap.furb.me.anew: w.go("later = 2")  # a cut comes once what runs is over
+    now, starts = starts, w.log.count(None)
+    if starts > now and did in ("compact", "clear", "forget"):  # what it read between a cut and the start behind it can stand there twice
+      seen, rows = seen + 1, w.heap.furb.history
+      long = [text for who, text in rows if len(text) > 1000 and who[-5:] != "first"]
+      past = w.past()
+      holds = {"bound": sum(map(len, past)) / 2.5 < 99000, "twice": len(long) == len({*long}), "skill": past.count("Red is warm") == 1800, "rule": past.count("Root rule") == 200, "word": word in past, "owed": "judge.ask7" in w.state["asks"] and "Tell me the color" in past}
+      assert all(holds.values()), (n, word, holds, past.count("Red is warm"), past.count("Root rule"), [who for who, _ in rows])
+  assert seen > 7, seen
 
 prove("kits/compact", {
-  begins: ("> min(", "> 9 * min("),
-  once: ("or me.anew", ""),
+  begins: ("me.used > _most()", "me.used > 9 * _most()"),
+  once: ("int(id[5:]) < me.anew", "me.anew"),
   goes_on: ("news.update(", "set("),
-  closed: (' and a.id not in source(who.strip("@"))', ""),
+  closed: (' and a.id not in source(who))', ")"),
   anew: ("history[:] = [t for t in history if t[0] in asks]", "pass"),
-  finds: ("me.cut = loop.row", "pass"),
+  finds: ("if state: me.cut", "if 0: me.cut"),
   heavy: ("> 1000000", "> 10000000"),
   keeps: ("stay.append(name)", "pass"),
   people: ("if said < 0: history.remove(t)", "pass"),
   long: ('[:8] == "too long"', '[:8] == "too"'),
   rests: ("lasts - 30", "lasts + 30"),
-  key: ("_KEY.sub", '(lambda _, text: text)'),
+  key: ('_KEY.sub("[a key]", re.sub', '(lambda _, text: text)("", re.sub'),
+  newest: ("work > 0 and", "0 and"),
+  small: ("key=len, ", "key=lambda one: -len(one), "),
+  again: ("me.tried * 7 / 6", "0"),
+  fails: ("except Exception as x: tell(f", "except KeyError as x: tell(f"),
+  images: ("next(six) < 6", "1"),
+  bound: ("if bound :=", "if 0 and"),
 })
+skill = lambda name, text: f"---\nname: {name}\ndescription: How\n---\n{text}\n"
+prove("kits/compact kits/skills kits/memory", {
+  off: ("()): await skill(name, False)", "()): pass"),
+  stays: ('t[0] = "first"  #', 't[0] = "past"  #'),
+  walks: ('t[1][:10] == "The skill " or', ""),
+}, files={".git/HEAD": "", "AGENTS.md": "Root rule\n" * 200, ".agents/skills/tone/SKILL.md": skill("tone", "Speak low"), ".agents/skills/red/SKILL.md": skill("red", "Red is warm\n" * 1800)})

@@ -1,8 +1,9 @@
 """compact: you choose what stays of a past that grew too long. me.used says how many tokens it had at your last reply."""
 COMMANDS = {"compact": "Make the past of the agent shorter, and say what must stay", "clear": "Begin anew: the agent forgets what stands here, and you can still read it"}
-vars(me).update({"used": 0, "window": 0, "cut": None} | vars(me))  # cut: the row at which this past began anew
+vars(me).update({"used": 0, "window": 0, "cut": None, "tried": 0} | vars(me))  # cut: the row at which this past began anew. tried: its size when it was asked last
 _must, _why = [], set()  # what must stay, and what woke the agent, while it is asked
 _KEY = re.compile(r"\b(?:sk|pk|hf|npm|glpat|gh[pousr]|github_pat|xox[abprs])[-_](?=[\w-]*\d)[\w-]{12,}|\b(?:AKIA|AIza|eyJ)[\w.-]{12,}")
+_IMAGE = re.compile(r"(?m)^\[(image [\w-]+\.\w+)\]$")
 
 def compact(keep=""):
   """Make your past shorter: you are asked what stays, and keep says what must. It begins by itself near the limit."""
@@ -15,45 +16,73 @@ def clear():
 
 def past(words, most=5):
   """The newest rows with these words from before your past was cut."""
-  return call("furb", {"do": "find", "text": words, "most": most, "before": me.cut})
+  return call("furb", {"do": "find", "text": words, "most": most, "before": me.anew or me.cut})
 
-def _parts(names, room):
-  """The newest of these parts that fit. Of the words of people some 8,000 tokens stay."""
-  stay, said = [], 24000
+def _most():
+  """How many tokens a past may have for this model."""
+  name = max((one for one in settings["limits"] if me.model.startswith(one)), key=len, default="")
+  return min(settings["limits"].get(name, settings["limit"]), 0.6 * (me.window or 1e9))
+
+def _sizes():
+  sizes = collections.Counter()
+  for who, text in history: sizes[who.split()[-1]] += len(text) / 2.5 + 1200 * len(_IMAGE.findall(text))
+  return sizes
+
+def _rooms(sizes):
+  """The tokens for the newest work and for the parts that are named, of what a past may begin with."""
+  start = min(settings["start"], _most() / 2)
+  return start / 4.5, max(start / 4.5, start * 0.8 - sum(sizes[name] for name in ("first", *asks)))
+
+def _parts(names, mine="none"):
+  """What stays: the newest work, whatever is named, and the named parts that fit. Of the words of people some 8,000 tokens, and the newest six images."""
+  back = [text for text in vars(me).get("rules", {}).values() if text[500:]]
+  for t in history:
+    if t[1][:10] == "The skill " or t[0][0] != "@" and any(text in t[1] for text in back): t[0] = "first"  # until the next start, which brings them anew
+  sizes, stay, said, six = _sizes(), [], 24000, itertools.count()
+  work, room = _rooms(sizes)
+  for name in dict.fromkeys(t[0].split()[-1] for t in history[::-1] if t[0][0] != "@"):
+    if name not in (*asks, mine) and mine not in source(name) and (work > 0 and re.search(r"(?<!ask)(?<=[a-z])\d+$", name) or name in names and sizes[name] <= room):
+      stay.append(name)
+      work, room = work - sizes[name], room - sizes[name]
   for t in history[::-1]:
-    name = t[0].split()[-1]
     if t[0][0] == "@":
       t[1] = shorten(t[1], 8000)
       said -= len(t[1])
       if said < 0: history.remove(t)
-    elif name in names:
-      room -= len(t[1]) / 2.5
-      if room > 0: stay.append(name)
+    elif (name := t[0].split()[-1]) in stay: t[:] = re.sub(r"^program|^(?=\S*ask\d+$)", lambda m: "you ran" if m[0] else "answered ", t[0]), _KEY.sub("[a key]", t[1] if name in names else shorten(t[1], 20000 if sizes[name] < 8000 else 3000))
+    else: continue
+    t[1] = _IMAGE.sub(lambda m: m[0] if next(six) < 6 else f"({m[1]})", t[1])
   return stay
 
 async def _shrink():
+  me.tried = me.used
   try:
-    more, sizes = [text for kit in kits.values() if (text := kit.get("BEFORE", str)())], collections.Counter()
-    for who, text in history: sizes[who.split()[-1]] += len(text) // 2.5
-    room = settings["start"] - 20000 - sum(sizes[name] for name in ("first", *asks))
-    a = ask(str, f"""Your past has {me.used:,} tokens and is cut now.{" This must stay: " * any(_must)}{"; ".join(filter(None, _must))}
-Answer with one text. Its first line names the parts that you need word for word, as "keep: reply12 bash7", {room:,.0f} tokens at most. The largest: {", ".join(f"{name} {size:,.0f}" for name, size in sizes.most_common(12))}
-Below it stands what you must know of all else: what is under way and its next step, each rule that somebody gave, exact paths, numbers and errors, what is not proved yet and what failed. Later past("words") finds the rest.
-By themselves stay what you owe, the last words of people, and your defs, plain values and Texts.
-""" + "\n".join(more), me.name)
+    more, sizes = [], _sizes()
+    for name, kit in [*kits.items()]:
+      try: more.append(kit.get("BEFORE", str)())
+      except Exception as x: tell(f"kit {name}", fault(x))
+    work, room = _rooms(sizes)
+    a = ask(str, f"""Your past has {me.used or sizes.total():,.0f} tokens and is cut now.{" This must stay: " * any(_must)}{"; ".join(filter(None, _must))}
+{"".join(f"{one}{chr(10)}" for one in more if one)}Do no other work before that, and answer with one text. Its first line names the parts that you need word for word, as "keep: reply12 bash7", {room:,.0f} tokens at most, and a line such as "off: NAME" the skills that your next work does not need. The largest: {", ".join(f"{name} {size:,.0f}" for name, size in sizes.most_common(12))}
+Below it stands what you must know of all else: what is under way and its next step, which words of people are still open, each rule that somebody gave, exact paths, numbers and errors, what is not proved yet and what failed. Later past("words") finds the rest.
+By themselves stay the newest {work:,.0f} tokens of work, what you owe, the last words of people, and your defs, plain values and Texts.
+""", me.name)
     got, late = await a, _must[1:]
-    news.update(who for who in _why | me.why if who[:3] != "ask" and a.id not in source(who.strip("@")))  # a try to answer this wakes nobody
-    keep = re.findall(r"[\w-]+", " ".join(re.findall(r"(?m)^\W*keep:(.*)", got)))
-    forget(_parts(keep, room), _KEY.sub("[a key]", re.sub(r"(?m)^\W*keep:.*\n?", "", got)) + "".join(f"\nSaid after that: {one}" for one in late))
+    news.update(who for who in _why | me.why if not re.match("ask|@", who) and a.id not in source(who))  # a try to answer this wakes nobody
+    keep, off = (re.findall(r"[\w:-]+", " ".join(re.findall(rf"(?m)^\W*{word}:(.*)", got))) for word in ("keep", "off"))
+    for name in off:
+      if name in vars(me).get("skills", ()): await skill(name, False)
+    forget(_parts(keep, a.id), "What people said above is done, but for what is open here.\n" + _KEY.sub("[a key]", re.sub(r"(?m)^\W*(keep|off):.*\n?", "", got)) + "".join(f"\nSaid after that: {one}" for one in late))
+    me.tried = 0
   finally: _must.clear(), _why.clear()
 
 @on("done")
 async def _full(id, value, error, *_):
-  if id[:5] != "reply" or me.anew: return
+  if id[:5] != "reply" or int(id[5:]) < me.anew: return  # asked before the cut
   if _must: _why.update(me.why)
-  most = next((most for name, most in settings["limits"].items() if me.model.startswith(name)), settings["limit"])
-  if str(error)[:8] == "too long": forget(_parts([t[0].split()[-1] for t in history], settings["start"] / 2), "Your past was too long for your model, so its older half is gone: past('words') finds it.")
-  elif me.used > min(most, 0.6 * (me.window or 1e9)): compact()
+  if str(error)[:8] == "too long": forget(_parts(_sizes()), "Your past was too long for your model, so its older part is gone: past('words') finds it.")
+  elif me.used <= me.tried * 7 / 6: return
+  elif me.used > _most(): compact()
   elif me.used > settings["rest"] and (lasts := (value or {}).get("lasts")):  # as its maker says how long the past stays in the cache
     sent = me.sent
     await asyncio.sleep(max(0, lasts - 30))
@@ -61,6 +90,7 @@ async def _full(id, value, error, *_):
 
 @on("begin")
 def _large(state="", rows={}, *_):
-  if state: me.cut = loop.row
+  if state: me.cut, me.used, me.tried = loop.row, 0, 0
   sizes = collections.Counter({k: len(data) for k, (_, data) in rows.items() if k[:3] != "me."})
+  if bound := [k for k in sizes if not re.fullmatch(r"[a-z]+\d+", k)]: tell("past", shorten(f"Bound still: {', '.join(bound[::-1])}", 3000))
   if sizes.total() > 1000000: tell("past", f"Each compact carries your names. del what is over, largest first: {sizes.most_common(20)}")

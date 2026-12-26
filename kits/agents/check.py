@@ -103,10 +103,32 @@ def told(w):
   [line] = w.furb.did("run")
   assert line["in"] == "main" and "paused" in line["code"], line
 
+def waits(w):
+  """Who asked an agent reads that a person stopped it or that it is paused, also when he asked before"""
+  w.say("Which?", "judge.ask7", "str")
+  w.step("run", "# @ada\nstop()")
+  w.settle()
+  w.step("run", "pause()")
+  w.settle()
+  w.say("And this?", "judge.ask9", "str")
+  w.settle()
+  told = [line["code"] for line in w.furb.did("run") if line["in"] == "judge"]
+  assert [("stopped by a person" in one, "is paused" in one) for one in told] == [(True, False), (False, True), (False, True)], told
+
+def copied(w):
+  """A copy ends no agent that its source asked"""
+  w.go("await consult(bool, 'Is it red?', 'judge')")
+  w.step("set", "me.name = 'main-2'")
+  w.step("run", "stop()")
+  w.settle()
+  assert not w.furb.did("end"), w.furb.lines
+
 prove("kits/agents", {
+  waits: ('kind in ("pause", "stop")', 'kind == "pause"'),
+  copied: ("me.name == mine and ", ""),
   knows: ("itertools.islice(those, 3)", "those"),
-  told: ('and "" in held', 'and "" not in held'),
-  consults: ("finally: retire(who)", "finally: pass"),
+  told: ('if "" in held else', 'if "" not in held else'),
+  consults: ("and retire(who)", ""),
   bounds: ("me.began.append(name)", "pass"),
   fails: ("if first and", "if not first and"),
   pauses: ("and not name:", "and name:"),
