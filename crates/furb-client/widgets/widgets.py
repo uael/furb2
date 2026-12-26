@@ -506,6 +506,7 @@ def because(a):
   ends_ = [b for b in acts_ if shown(b) and since_ < b.last]
   if ends_: came.append(f"the end of {many(len(ends_), 'call') if ends_[1:] else worded(ends_[0], 40)}")
   came += ["what the last one printed"] * any(b.printed and b.kind in ("reply", "run") and since_ <= b.row for b in acts_)
+  came = came or [f"what {'the kit ' * (s.who in me.kits)}{s.who} told it" for s in a.talk.log if isinstance(s, Said) and s.sort == "told" and since_ < s.row < a.row]
   still_ = [worded(b, 40) for b in acts_ if shown(b) and (b.end is None or b.last > a.row)]
   some = lambda those_: ", ".join(those_[:3]) + f" and {len(those_) - 3} more" * (len(those_) > 3)
   return text(*[("asked for ", "faint"), (some(came), "dim")] if came else (), ("   still open: " if came else "still open: ", "faint") if still_ else "", (some(still_), "dim"), lead="  ") if came or still_ else None

@@ -266,6 +266,18 @@ see This is the code that runs under you
 key esc
 press program reply
 see inner note'''
+alone = '''client window 9 | What furb and its kits tell the agent alone is no row: he sees which file and skills it read, and at its program what woke it
+file .agents/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it softly.\n
+file .agents/skills/look/SKILL.md ---\nname: look\ndescription: How to look\n---\nLook twice.\n
+model tell("agents", "You " + "rest, so end_task()", "reply")\nsay("It is one")
+model v = await bash("echo here")\nsay("It is two")
+open
+send $tone $look Go
+see It is two
+see Read the skills tone and look
+gone You rest
+press Ran echo here
+see asked for what the kit agents told it'''
 grey = '''client window 9 | After a program failed or was stopped, its lines that never ran are grey
 model x = 1\nraise ValueError("bad")\nsay("never")
 open

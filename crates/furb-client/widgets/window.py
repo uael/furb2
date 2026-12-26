@@ -842,11 +842,19 @@ class Talk:
     elif did == "back": self.away.append((r["to"], row)); self.log.append(Said(self, row, at, "", "Went back, and what stood here since then is no part of the past any more", sort="note", sign="back"))
     elif a := self.acts.get(r["name"]): self.goes(a, r)
     elif did != "told" or re.match(r"(reply|run)\d+$", r["name"]): self.loose[r["name"]].append(r)
-    elif r["name"] not in ("first", "past") and r["name"][:4] != "kit " and r["name"][:1] != "@":
-      file, fault_ = r["name"][:1] == "/", r["name"] == "fault"  # of a file its name says enough, and a press shows it
-      by_ = next((name for name in reversed(re.findall(r'File "([\w-]+)", line', r["text"])) if name in me.kits), "")
-      said = f"Read {inside(r['name'])}" if file else f"{f'The kit {by_}' if by_ else 'furb'} failed: {short(r['text'].strip().rpartition(chr(10))[2], 160)}" if fault_ else r["name"] if r.get("left") else f"{r['name']}: {short(r['text'], 160)}"  # of a long one only its end is here
-      self.log.append(Said(self, row, at, "", said, sort="note", sign="failed" if fault_ else "came", more=r["text"] if file or fault_ or len(r["text"]) > 160 else "", left=r.get("left", 0)))
+    elif r["name"] not in ("first", "past") and r["name"][:4] != "kit " and r["name"][:1] != "@": self.tells(row, at, r["name"], r["text"], r.get("left", 0))
+  def tells(self, row, at, name, said, left):
+    """What furb or a kit tells the agent is for it alone. He reads what failed, and which files and skills it read. A kit whose words are for him too draws them, by draws("told")."""
+    had = self.log[-1] if self.log else None
+    if name[:6] == "skill " and isinstance(had, Said) and had.sort == "note" and had.names and 0 < row - had.row < 20:  # he named several, which come one after the other
+      had.names += name[6:],
+      had.text, had.more = f"Read the skills {', '.join(had.names[:-1])} and {had.names[-1]}", ""
+    elif name == "fault":
+      by_ = next((kit_ for kit_ in reversed(re.findall(r'File "([\w-]+)", line', said)) if kit_ in me.kits), "")
+      self.log.append(Said(self, row, at, "", f"{f'The kit {by_}' if by_ else 'furb'} failed: {short(said.strip().rpartition(chr(10))[2], 160)}", sort="note", sign="failed", more=said, left=left))
+    elif name[:6] == "skill ": self.log.append(Said(self, row, at, "", f"Read the skill {name[6:]}", sort="note", sign="came", more=said, left=left, names=(name[6:],)))
+    elif "/" in name: self.log.append(Said(self, row, at, "", f"{inside(name)} changed" if said[:11] == "It changed:" else f"Read {inside(name)}", sort="note", sign="came", more=said, left=left))
+    else: self.log.append(Said(self, row, at, name, said, sort="told"))
   def calls(self, r):
     kind, w, row, at, by = r["kind"], r["words"], r["row"], r["at"], r["by"]
     if kind == "say" and w[1] == "/":  # an agent gives a command to the window that is open on it. What only a person can do is refused there
