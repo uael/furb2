@@ -370,6 +370,7 @@ def play(story, kills=0, tell=lambda line: None, kits=()):
     for line in story.steps:
       tell(line)
       world.step(line)
+      if (fell := re.search(r"[A-Za-z]\S* of [a-z]\S* failed: .*", world.face.text() if isinstance(world.face, Window) else "")) and not any(one[:3] == "see" and "failed" in one for one in story.steps): raise Red(f"a part of the window raised: {fell[0]}")
   except (Red, SystemExit, OSError, subprocess.TimeoutExpired, AttributeError, IndexError) as fault:
     shown = getattr(world.face, "brief", getattr(world.face, "text", str))()  # few tokens: the whole of it cost 20,000 for ten plays
     faults = (world.home / "faults").read_text()[-600:] if (world.home / "faults").exists() else ""
