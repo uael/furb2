@@ -17,7 +17,7 @@ ENGINE, KERNEL, KIT, OUTER = 4_000, 2_300, 1_000, 6_000  # tokens: crates/furb-a
 AREAS = {  # tokens of all files with their tests, lines that ship, and whose files these are: the first pattern that fits takes a file
   "texts": (300_000, 0, r"(.*/)?(AGENTS|CLAUDE)\.md$|README\.md$|docs/|\.agents/|kits/[^/]+/skills/"),
   "proofs": (200_000, 0, r"check/|\.github/"),
-  "models": (30_000, 0, r"kits/(models|claude|codex|openai)/|kits/PROVIDER\.md$"),
+  "models": (30_000, 0, r"kits/(providers|claude|codex|openai)/|kits/PROVIDER\.md$"),
   "tui": (130_000, 7_500, r"crates/furb-(client|tui)/|kits/[^/]+/window\.py$"),
   "engine": (25_000, 450, r"crates/furb-agent/(text/|interpreter/|needs\.md$|check\.py$)|kits/(agents|compact|memory|skills)/|kits/README\.md$"),
   "daemon": (160_000, 9_000, r"crates/|Cargo\.|\.cargo/|rust"),
