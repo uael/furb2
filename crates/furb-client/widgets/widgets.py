@@ -76,7 +76,7 @@ def status(below):
 
 # The place where he reads.
 place = state("place", key="", skip=0)  # the last row that he sees and how many of its own are below, or no key at the end
-sight = types.SimpleNamespace(hold="", full=False, drawn={}, last="", ends=True, seek=None, hit=None, to=False, none="", left=0.0)  # hold: the row that he pressed
+sight = types.SimpleNamespace(hold="", drawn={}, last="", ends=True, seek=None, hit=None, to=False, none="", left=0.0)  # hold: the row that he pressed
 OWN = ((r"history\.clear\(\); forget\(\)", "clear"), (r"me\.model = ('[^']*')(?:; resume\(\))?", "model"), (r"me\.cwd = ('[^']*')", "cd"))  # what a command of the window runs
 def typed_as(code_):
   """A program of a person as he wrote it: /name with its words where it is one command."""
@@ -125,8 +125,7 @@ def room(below):
     at -= 1
   if at < 0 and t.first and not t.whole: older(); made.append(["older", text(*shine("loading more", "dim"), lead="  ")])
   if len(sight.drawn) > 400: sight.drawn.clear()
-  full, sight.full = sight.full or bool(hold), False
-  return feed(made[::-1], skip, seek=sight.seek or "", hit=sight.hit, to=sight.to, hold="" if sight.to else hold, full=full, stay=not sight.ends or skip > 0, **({"bar": [max(0, all_ - me.room - below_), me.room, all_]} if all_ > me.room else {}), left=edge(), inset=edge())
+  return feed(made[::-1], skip, seek=sight.seek or "", hit=sight.hit, to=sight.to, hold="" if sight.to else hold, stay=not sight.ends or skip > 0, **({"bar": [max(0, all_ - me.room - below_), me.room, all_]} if all_ > me.room else {}), left=edge(), inset=edge())
 
 @on("laid")
 def _(*_):
@@ -153,7 +152,7 @@ key("pageup")(lambda: scroll(me.room - 2))
 key("pagedown")(lambda: scroll(2 - me.room))
 key("ctrl+home")(lambda: scroll(1 << 20))
 @key("ctrl+end")
-def to_end(): place.key, place.skip, sight.full = "", 0, True
+def to_end(): place.key, place.skip = "", 0
 
 def holds(key_, name):
   """Open or close a thing of the page. Its first row stays under his pointer."""
@@ -309,7 +308,13 @@ SPOKEN = re.compile(rf"(?m)^{SAYS}")
 def fault_in(a):
   """The fault that ended a program, as its line and its reason, or None. What was stopped is no fault."""
   if a.fault and HALTED(a.fault["why"]): return None
-  return (a.fault.get("line") or next((b.line for b in reversed(a.acts) if b.error or b.exit), 0), re.sub(r"[.:] It wrote:$", "", a.fault["why"]).removeprefix("Refused: ")) if a.fault else None
+  if not a.fault: return None
+  why = re.sub(r"[.:] It wrote:$", "", a.fault["why"]).removeprefix("Refused: ")
+  return a.fault.get("line") or next((b.line for b in reversed(a.acts) if b.error or b.exit), 0), next((because_of(b) for b in reversed(a.acts) if wrong(b) and plain(b.error).rstrip().endswith(why)), why)
+def because_of(b):
+  """Why a call failed, in one row: of a command its exit code, and the last line that it wrote."""
+  first, *more_ = plain(b.error).strip().split("\n")
+  return f"exit {b.exit}" + f": {more_[-1]}" * bool(more_) if b.exit else (more_ or [first])[-1]
 HALTED = re.compile(r"(Refused: )?(it was )?stopped").match
 def stopped(b): return bool(HALTED(b.error)) and not (b.kind == "ask" and show("gave ask", b))  # one that a kit took for him is over
 def wrong(b): return bool(b.error) and not HALTED(b.error)
@@ -322,7 +327,7 @@ def gave(b, wide):
   """What came of a call, for the right end of its row: (text, look), or some of them."""
   if made_ := show(f"gave {b.kind}", b): return made_
   if b.end is None: return short(next((r for r in reversed(plain(b.out[-2000:]).split("\n")) if r.strip()), ""), wide), "dim"
-  if b.error: return ("stopped", "dim") if stopped(b) else (short(f"exit {b.exit}  " * bool(b.exit) + plain(b.error).strip().split("\n")[-1], wide), "bad")
+  if b.error: return ("stopped", "dim") if stopped(b) else (short(because_of(b), wide), "bad")
   match b.kind:
     case "bash" if b.exit: return f"exit {b.exit}", "faint" if excused(b) else "warn"
     case "bash": return short(next((r for r in reversed(plain(str(b.value or "")[-2000:]).split("\n")) if re.search(r"\w", r)), ""), wide), "dim"
@@ -458,7 +463,7 @@ def program(below, a):
     what = [*shine("Running" if commands_ else "Waiting"), (f" {many(len(commands_), 'command')}" if commands_ else f" for {asked_of(asks_)}", ""), (f", {done} done" * bool(done), "dim"), (f", asking {asked_of(asks_)}" if asks_ and commands_ else "", "")]
   else: what = [(summed([odd[-1]] if odd and not bad and len(those) == 1 else those) or ("Printed " + short(a.printed.strip().split("\n")[-1], 90) if a.printed.strip() and not bad else "Computed"), "" if open_ else "dim")]
   each = [] if open_ or not 1 < len(those) < 6 else [act_row(a, b) for b in those]
-  if bad and any(wrong(b) and plain(b.error).rstrip().endswith(bad[1]) for b in those) and (each or len(those) == 1): bad = None  # the row of the call says it
+  if bad and any(wrong(b) and because_of(b) == bad[1] for b in those) and (each or len(those) == 1): bad = None  # the row of the call says it
   result = ("", "dim") if open_ or each else ("stopped", "dim") if those and stopped(those[-1]) else gave(those[0], me.width // 3) if len(those) == 1 and not bad else ("", "")
   right = [("  ", ""), result, (f"  {seconds(took)}" if took >= 1 and not runs_ else "", "dim"), *(controls(a.name) if runs_ else []), *[icon(" open")] * bool(open_)]
   sign = icon("failed") if bad else icon("failed", "dim") if failed else icon("stopped") if those and stopped(those[-1]) else "  " if open_ else icon("folded")

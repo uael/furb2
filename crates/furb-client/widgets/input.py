@@ -180,8 +180,8 @@ def _(*_):
 def listed(below):
   """The names that fit, over the input, with the letters lit that he wrote."""
   got, fit = found(), max(3, min(20, me.height // 2 - 4))
-  if not got and unsure() and word()[1]: return plate(text(*shine("looking for", "dim"), (f" {word()[1]}", ""), lead="  ", cut=True), "float", soft=False)
-  if not got: return plate(text((f"nothing is named {nobody()}", "warn"), lead="  ", cut=True), "float", soft=False) if nobody() else None
+  if not got and unsure() and word()[1]: return plate(text(*shine("looking for", "dim"), (f" {word()[1]}", ""), lead="  ", cut=True), "float", soft=False, edge="level")
+  if not got: return plate(text((f"nothing is named {nobody()}", "warn"), lead="  ", cut=True), "float", soft=False, edge="level") if nobody() else None
   at, low = hand.pick % len(got), word()[1].lower()
   lo = max(0, min(at - fit // 2, len(got) - fit))
   def lit(name, ink):
@@ -189,7 +189,7 @@ def listed(below):
     return [(name[:k], ink), (name[k:k + len(low)], "accent"), (name[k + len(low):], ink)] if k >= 0 else [(name, ink)]
   sign, runs_ = "/" if word()[0] == "/" else "", isinstance(word()[0], dict) and word()[0].get("type", "").strip("'\"") == "run"
   said = lambda name, about, ink: [(about, ink), (f"  {name}", "faint")] if runs_ else [sign, *lit(name, ink), (f"  {short(about, 100)}", "dim")]  # what runs is known by what it does
-  return plate(column(*[text(*said(name, about, "bold" if n == at else ""), lead="  ", cut=True, fill="mark" if n == at else "", on=f"take {name}") for n, (name, about) in enumerate(got[lo:lo + fit], lo)], *[text((f"{lo + 1} to {lo + fit} of {len(got)}", "dim"), lead="  ")] * (len(got) > fit)), "float", soft=False)
+  return plate(column(*[text(*said(name, about, "bold" if n == at else ""), lead="  ", cut=True, fill="mark" if n == at else "", on=f"take {name}") for n, (name, about) in enumerate(got[lo:lo + fit], lo)], *[text((f"{lo + 1} to {lo + fit} of {len(got)}", "dim"), lead="  ")] * (len(got) > fit)), "float", soft=False, edge="level")
 
 # What the agent asks him.
 
@@ -428,6 +428,7 @@ def standing(below):
   does, why = s.get("does", "rests"), short(s.get("why", ""), 60)
   ago = lambda at: (f" {seconds(int(me.now - at))}" if at else "", "faint")
   if view.id and not me.linked: again(1 - me.now % 1); return [("Gone", "warn"), ago(me.since)]
+  if does == "opens": again(1 - me.now % 1); return [*shine("Opening"), ago(s.get("since")), ("  its past plays again" + f": {why}" * bool(why), "dim")]
   mine_ = [*unsent(), *filter(None, [waits_still()])]
   if does in ("rests", "waits") and mine_ and not any(a.kind == "reply" for a in running()): return [*shine("Preparing"), ago(mine_[0].at)]
   if does == "paused": return [icon("paused"), ("paused", "warn"), ago(s.get("since")), (f"  {why}", "dim")]
@@ -446,10 +447,11 @@ def standing(below):
 def hints(those, left=()):
   """The keys that do something now, as many as fit, each a button too. The last one is the way out, and always stands."""
   size = lambda k: len(keyed(k[0])) + len(k[1]) + 4
-  room_, shown_ = me.width - 2 * edge() - measured(pieces(list(left))) - 5 - sum(map(size, those[-1:])), []
+  left = [("  ", ""), *pieces(list(left)), *[("   ", "")] * bool(left)]
+  room_, shown_ = me.width - 2 * edge() - measured(left) - 2 - sum(map(size, those[-1:])), []
   for k in those[:-1]:
     if (room_ := room_ - size(k)) > 0: shown_.append(k)
-  return row(text(*left, "   ", w=measured(pieces(list(left))) + 3) if left else text("  ", w=2), *[text((keyed(name), ""), (f" {what}   ", "dim"), on=f"key {name}") for name, what in [*shown_, *those[-1:]]], text(""))
+  return row(text(*left, w=measured(left)), *[text((keyed(name), ""), (f" {what}   ", "dim"), on=f"key {name}") for name, what in [*shown_, *those[-1:]]], text(""))
 @draws("foot")
 def foot(below):
   """What a press on the thing under the pointer does, or the keys that do something now."""
@@ -486,7 +488,7 @@ def find(step):
       if sought in words_of(a).lower(): folds[f"{a.key}|"] = True
       for b in a.acts:
         if sought in f"{b.words[0] if b.words else ''}\n{b.value}".lower(): folds[f"{a.key}|{b.line}"] = True
-    sight.hit, sight.to, sight.full = (key_of(rows[at]), 0 if step > 0 else 1 << 30), True, True
+    sight.hit, sight.to = (key_of(rows[at]), 0 if step > 0 else 1 << 30), True
     return
   if step > 0 and view.talk.first and not view.talk.whole:  # the session looks through what is not here
     sight.none = "looking further back"
@@ -565,7 +567,7 @@ def quit():
   """Close this window. When it is the last one and something runs, you say what becomes of it."""
   if keys.on == "Closing" or not works_here() or next((p.get("faces", 1) for p in me.people if p["name"] == me.who), 1) > 1: return closes()
   keys.on, one("Closing").pick = "Closing", 0
-def works_here(): return [s for s, _ in near() if s["does"] in ("works", "waits")]
+def works_here(): return [s for s, _ in near() if s["does"] in ("works", "waits", "opens")]
 class Closing(View):
   """What becomes of the work that runs once no window is open."""
   pick, ways = 0, [("It goes on", ""), ("It pauses until you resume it", "pause()"), ("It ends", "stop()")]

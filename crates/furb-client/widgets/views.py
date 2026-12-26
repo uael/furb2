@@ -43,19 +43,19 @@ def sign(s):
   match s.get("does"):
     case "asks" | "paused" as does: return icon(does)
     case "halted": return icon("stuck")
-    case "works": return f"{spin()} ", "accent turns aside"
+    case "works" | "opens": return f"{spin()} ", "accent turns aside"
     case "waits": return "· ", "accent aside"
   return icon("unread") if unread(s) else ("  ", "")
 def doing(s):
   """What a session does, in a few words."""
-  if s["does"] == "waits": return next((worded(a, 60) for a in running(talks.get(s["id"])) if shown(a)), "") if s["id"] in talks else short(s.get("why", ""), 60)
-  return short(unmarked(s.get("question") or ""), 60) if s["does"] == "asks" else s["does"] if s["does"] in ("paused", "ended") else short(s.get("why", ""), 60) if s["does"] == "halted" else ""
+  if s["does"] == "opens": return f"opens {s.get('why', '')}"
+  return short(unmarked(s.get("question") or ""), 60) if s["does"] == "asks" else s["does"] if s["does"] in ("paused", "ended") else short(s.get("why", ""), 60) if s["does"] in ("halted", "waits") else ""
 QUIET = 1200  # seconds with no row, from which on what works has a mark
-def since(s): return f"quiet {seconds(me.now - s['last'])}" if s["does"] in ("works", "waits") and me.now - s.get("last", me.now) > setting("quiet", QUIET) else "" if not s.get("since") else seconds(int(me.now - s["since"])) if s["does"] in ("works", "waits", "asks") and me.now - s["since"] < 86400 else clock(s.get("last") or s["since"])
+def since(s): return f"quiet {seconds(me.now - s['last'])}" if s["does"] in ("works", "waits") and me.now - s.get("last", me.now) > setting("quiet", QUIET) else "" if not s.get("since") else seconds(int(me.now - s["since"])) if s["does"] in ("works", "waits", "asks", "opens") and me.now - s["since"] < 86400 else clock(s.get("last") or s["since"])
 draws("session", "elsewhere", "model")(lambda below, *x: [])  # kits put theirs into these lists
 def session_row(s, deep=0):
   """One row of the list of sessions: how it stands, its name, what it does and since when."""
-  if s["does"] in ("works", "waits", "asks"): again(1 - me.now % 1)
+  if s["does"] in ("works", "waits", "asks", "opens"): again(1 - me.now % 1)
   return text((called(s), "bold" if s["id"] == view.id else "" if s["does"] != "rests" or unread(s) else "dim"), *show("session", s), (f"  {doing(s)}", "faint"), lead=[("  " * deep, ""), sign(s)], right=(f"  {since(s)}", "warn" if since(s)[:5] == "quiet" else "faint"), cut=True, on=f"goes {s['id']}", fill="quiet" if s["id"] == view.id else "")
 def counted(those):
   """How many ask him, work, wait and are held, for the head of a list."""
@@ -63,7 +63,7 @@ def counted(those):
   said = lambda n, word_, look_: (f"  {n} {word_}{'s' * (n == 1 and word_ != 'paused')}" * bool(n), look_)
   asks_ = some("asks")
   new = sum(map(unread, those))
-  return [(f"  {asks_} ask{'s' * (asks_ == 1)} you" * bool(asks_), "warn"), (f"  {new} unread" * bool(new), "accent"), said(some("works"), "work", "dim"), said(some("waits"), "wait", "dim"), said(some("paused", "halted"), "paused", "warn")]
+  return [(f"  {asks_} ask{'s' * (asks_ == 1)} you" * bool(asks_), "warn"), (f"  {new} unread" * bool(new), "accent"), said(some("works", "opens"), "work", "dim"), said(some("waits"), "wait", "dim"), said(some("paused", "halted"), "paused", "warn")]
 @draws("sessions")
 def _(below, wide):
   """The sessions of this project: how many work, wait and ask him stands in the head."""
@@ -96,9 +96,9 @@ def _(below):
   """What stands at the right of a wide window."""
   if not (wide := breadth()): return None
   s, inner = view.talk.state, breadth() - 4
-  used, whole_ = sum(filling()[1].values()), s.get("window", 0)
+  used, whole_ = sum(filling()[1].values()), most_()
   return column(show("sessions", inner), show("work", inner), column(grow=True), show("accounts", inner),
-    text(("Context", "bold"), (" ▸", "faint"), right=[(size(used), "dim"), (f" of {size(whole_)}" if whole_ else "", "faint")], on="view context"), text(*context_bar(inner), on="view context"),
+    text(("Context", "bold"), (" ▸", "faint"), right=[(size(used) if used or whole_ else "", "dim"), (f" of {size(whole_)}" if whole_ else "", "faint")], on="view context"), text(*context_bar(inner), on="view context"),
     text((f"${s['cost']:,.2f}" if s.get("cost") else "", "faint", "orders /usage"), right=(short(s.get("model", ""), 18), "faint", "view model"), cut=True), w=wide, left=2, inset=2)
 @key("ctrl+b")
 def _():
@@ -155,7 +155,7 @@ class Sessions(Sheet):
     for (sort, title), some in sorted(places.items(), key=lambda p: (p[0][0] == 2, p[0] != (1, own), p[0][0], -max(s["last"] for s in p[1]))):
       top = top_of(some[0])
       made.append(item("", [(title, "bold")] if sort != 1 else [(top.rpartition("/")[2] or "/", "bold"), (f"  {homed(top)}", "faint")], ("new session", "accent", f"begins {top}") if sort == 1 else ""))
-      made += [self.row(s, sort != 1, chosen) for s in sorted(some, key=lambda s: (s["id"] not in pins, ["asks", "halted", "works", "waits"].index(s["does"]) // 2 if s["does"] in ("asks", "halted", "works", "waits") else 2, -s["last"]))]
+      made += [self.row(s, sort != 1, chosen) for s in sorted(some, key=lambda s: (s["id"] not in pins, {"asks": 0, "halted": 0, "works": 1, "opens": 1, "waits": 1}.get(s["does"], 2), -s["last"]))]
     return made + self.elsewhere()
   def elsewhere(self):
     """Those of his other machines, which a kit knows. One that sleeps says so."""
@@ -317,14 +317,18 @@ def filling():
   for _, _, kind, n, _ in parts: all_[kind] += n
   all_["furb and its kits"] += max(0, used - told_)
   return parts, all_
+def most_():
+  """How many tokens the past can hold: the last reply said it, and before the first one the list of models."""
+  s = view.talk.state
+  return s.get("window") or next((m["window"] for m in given("models", 600) or [] if m["name"] == model_now()[0]), 0) if s.get("model") else 0
 def context_bar(wide):
   _, all_ = filling()
-  return bar([(n, KINDS[kind]) for kind, n in all_.items()], wide, view.talk.state.get("window") or max(200_000, sum(all_.values())))
+  return bar([(n, KINDS[kind]) for kind, n in all_.items()], wide, most_() or max(200_000, sum(all_.values())))
 @draws("filled")
 def _(below):
   """How full the past is, in the row under the input of a window with no side."""
   s = view.talk.state
-  return [("  ", ""), *[(*one_, "view context") for one_ in context_bar(8)], (f" {s['used'] / s['window']:.0%}" if s.get("window") else f" {size(s.get('used', 0))}", "dim", "view context")]
+  return [("  ", ""), *[(*one_, "view context") for one_ in context_bar(8)], (f" {s.get('used', 0) / most_():.0%}" if most_() else f" {size(s.get('used', 0))}", "dim", "view context")]
 def part_named(name, head):
   """What a part of the past is, and its first words. What came before the first reply has one name, and its text says whose it is."""
   if name != "first": return {"furb": "furb itself", "turn": "what holds now", "program first": "ran at the start"}.get(name, name), head.strip("'\"")
@@ -334,7 +338,7 @@ class Context(Sheet):
   kind, empty, heads, opens = "", "Nothing yet: the model reads this at its first reply", 9, -1
   def head(self):
     s, (parts, all_) = view.talk.state, filling()
-    used, whole_, cached = s.get("used") or sum(all_.values()), s.get("window", 0), s.get("cached", 0)
+    used, whole_, cached = s.get("used") or sum(all_.values()), most_(), s.get("cached", 0)
     kinds = [text(("■ ", KINDS[kind]), (kind, "bold" if kind == self.kind else ""), right=(f"  {size(n)}", "dim"), on=f"kind {kind}", w=min(40, me.width - 8)) for kind, n in all_.items() if n >= 1]
     return column(text(("Context", "bold"), (f"  {size(used)}" + f" of {size(whole_)}" * bool(whole_) + " tokens", ""), (f"  {used / whole_:.0%}" if whole_ else "", "dim"), (f"  {cached / used:.0%} of it from the cache" if cached and used else "", "dim"), (f"  “{self.sought}”" * bool(self.sought), "accent"), left=2, cut=True),
       box(column(text(*context_bar(min(100, me.width - 8))), *kinds * (me.height > 34), show("context", me.width - 8)), edge="none", left=2))
@@ -467,11 +471,11 @@ class Form(Sheet):
       value, about = (part_.get(n) if isinstance(part_, dict) else part_[n]), fields.get(n, {}).get("about", "")
       sort = fields.get(n, {}).get("type") or (self.k()["type"].removeprefix("list of ").rstrip("s") if isinstance(part_, list) and not form.path else "number" if type(value) in (int, float) else "yes or no" if type(value) is bool else "list" if isinstance(value, list) else "table" if isinstance(value, dict) else "text")
       words_ = in_words({"type": sort}, value)
-      does = [("enter", "open" if sort in ("table", "tables") or sort[:4] == "list" else "change", lambda n=n, value=value, sort=sort: self.opens(n, value, sort)), ("delete", "remove", lambda n=n: self.changes(lambda v: v.pop(n, None) if isinstance(v, dict) else v.pop(n)))]
+      does = [("enter", "open" if sort in ("table", "tables") or sort[:4] == "list" else "change", lambda n=n, value=value, sort=sort: self.takes_up(n, value, sort)), ("delete", "remove", lambda n=n: self.changes(lambda v: v.pop(n, None) if isinstance(v, dict) else v.pop(n)))]
       if isinstance(part_, list) and n: does.append(("alt+up", "move up", lambda n=n: self.changes(lambda v: v.insert(n - 1, v.pop(n)))))
       made.append(item(str(n), [(f"{n:<12}" if isinstance(part_, dict) else words_, ""), (f"  {about}", "dim")], (ended_(words_, 40), "accent" if value is not None else "dim") if isinstance(part_, dict) else "", does))
     return made + [item("+", [("add one", "dim")], does=[("enter", "add", self.adds)])] * (not fields)
-  def opens(self, n, value, sort):
+  def takes_up(self, n, value, sort):
     if sort in ("table", "tables") or sort[:4] == "list":
       if value is None: self.changes(lambda v: v.__setitem__(n, [] if sort[:4] == "list" else {}))
       form.path, self.at, self.sought = [*form.path, n], "", ""

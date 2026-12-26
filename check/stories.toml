@@ -157,7 +157,7 @@ see new at'''
 full = '''models real 9 | When all are full he reads which one opens when, and the work goes on by itself then
 $ python3 -B $R/kits/models/try.py home 'a=limit 3600' 'b=limit 6\ntext say("open again")\n'
 say Go
-state a: at its
+state/15 a: at its
 state b: at its
 see/15 open again'''
 unused = '''models count 9 | The account whose limit or free reset would end unused goes first, and he sees who still has a reset
@@ -227,7 +227,6 @@ type Go
 key enter
 see two
 see sleep 67.1'''
-load = '''headroom window 9 | While the machine is loaded he sees which command of which agent loads it'''
 steps = '''tasks window 4 | He reads the steps of long work before they come, and changes, drops or moves one'''
 
 [sees-why]
@@ -525,7 +524,7 @@ open 160x40
 see 1 asks you
 see 1 waits
 see Which color?
-see Ran sleep 30.7'''
+see sleep 30.7'''
 waits = '''tui window 9 | A reply in which an agent only waits shows no program
 model await asyncio.sleep(2)\nsay("late")
 open
@@ -942,14 +941,18 @@ see heard: What is it?'''
 replay = '''daemon window 9 | The largest session opens with no saved memory too, and the window shows from the first second how far it is
 say Hello
 see heard: Hello
+$ for n in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16; do furb run main "x = sum(n * n for n in range(4000000))"; done; echo over
+see over
+open
+see heard: Hello
 kill daemon
 $ rm -f ../h/sessions/*/heap; ls ../h/sessions/*/log
 see log
-open
-see heard: Hello
+window 1
 type Go on
 key enter
-see heard: Go on'''
+see/9 its past plays again
+see/60 heard: Go on'''
 plain = '''daemon real 7 | When furb, a session or a setting fails at the start he reads in plain words why, when, and what is missing
 file ../h/furb.toml model = = 3\n
 $ furb begin one
@@ -1495,8 +1498,29 @@ see exit 0'''
 python = '''daemon real 9 | On a machine with no python3 his first message is answered'''
 
 [newest-models]
-list = '''models window 2 | The list of models is current, by maker, the one in use first, with version and size, and what needs a sign-in last beside the way to it'''
-version = '''models real 9 | An answer says once when a name stands for another version'''
+list = '''models window 2 | The list of models is current, by maker, the one in use first, with version and size, and what needs a sign-in last beside the way to it
+$ python3 -B $R/kits/models/try.py home login= && mkdir -p $FURB_HOME/models/lists && echo '{"haiku": {"model": "claude-haiku-5", "reads": 200000, "price": [1, 5, 0.1, 1.25]}}' > $FURB_HOME/models/lists/claude.json
+open 100x40
+type /model
+key enter
+see/20 In use
+see haiku 200k tokens claude-haiku-5
+see Not ready chatgpt nobody is signed in to ChatGPT
+type chatgpt
+key enter
+see/20 Sign in at codex'''
+version = '''models real 9 | An answer says once when a name stands for another version
+$ python3 -B $R/kits/models/try.py home login= && mkdir -p $FURB_HOME/models/lists && echo '{"haiku": {"model": "claude-haiku-4", "price": [1, 5, 0.1, 1.25]}}' > $FURB_HOME/models/lists/claude.json
+open
+type Go
+key enter
+see/20 haiku is claude-haiku-5 from now on. It was claude-haiku-4
+gone/40 from now on
+type Go on
+key enter
+see/20 Done
+wait 1
+gone from now on'''
 tasks = '''proofs model 9 | It solves as many real tasks as Claude Code and Pi, with fewer tokens'''
 cache = '''models model 9 | A long reply or a long test does not make him pay for the past again: 95 of 100 of the input come from the cache
 file notes.txt one\ntwo\nthree\n
@@ -1640,6 +1664,31 @@ see row 39
 wait 62
 type a
 raw (?s)a=T[^\x1b]*i=(\d+).*a=d,d=I,i=\1,q=2\x1b\\(?!\x1b_Ga=T)'''
+twenty = '''daemon window 9 | While twenty agents work and compact, what he types shows at once and what he says is answered as with one
+file ../m/model.py import random\ndef reply(ask):\n  words = [text for name, text in ask["history"] if name[:1] == "@"]\n  if not any("work" in one for one in words):\n    yield "say(%r)" % ("heard: " + words[-1]) + chr(10)\n    return\n  yield random.uniform(.5, 2)\n  n = random.randrange(10**6)\n  for line in (f"a = bash('seq {n} {n + 2000}; sleep 0.{n % 9}', show=span(1, 900))", "await a", f"n{n} = [str(x) * 9 for x in range(20000)]", f"say('Round {n} is over')", f"print('more', {n})"):\n    yield line + chr(10)\n    yield random.uniform(.05, .3)\n
+do {"do": "set", "name": "kits.compact.limit", "value": 30000, "place": "person"}
+open 120x40
+type Hello
+key enter
+see heard: Hello
+$ for n in $(seq 20); do (furb begin a$n; furb say a$n work) & done; wait
+holds/120 ! for n in $(seq 20); do furb log a$n --last 900 | grep -m 1 cut; done | grep -c .
+window 1
+type first
+see/1 first
+key enter
+see/3 heard: first
+wait 4
+type second
+see/1 second
+key enter
+see/3 heard: second
+wait 4
+type third
+see/1 third
+key enter
+see/3 heard: third
+$ for n in $(seq 20); do furb log a$n --last 5 | cut -c 1-150; done'''
 at-once = '''daemon year 9 | What he says goes to his agent at once, also while a slow disk reads the past of others'''
 opens = '''daemon real 9 | A session of usual size answers within a second after he opens it
 say Hello
@@ -1710,7 +1759,6 @@ model print(await agents("red door"))
 say Who has the door?
 read two
 read heard: The red door'''
-panes = '''rex real 9 | An agent opens a session in a pane by its name, one key opens any agent beside his window, and a pane whose session handed its work on closes'''
 
 [writes]
 paste = '''painter window 2 | A long paste stands as a few rows and slows no key

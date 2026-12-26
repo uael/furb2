@@ -310,7 +310,7 @@ def marked(said, base=""):
       if lines: lines.pop(0)
       while made and made[-1][0] == "t" and not made[-1][2]: made.pop()  # the plate brings its own air
       while lines and not lines[0].strip(): lines.pop(0)
-      made.append(["drawn", m[3], "\n".join(inner), int(m[4] or 1), bool(made and made[-1][0] != "drawn"), bool(lines)])
+      made.append(["drawn", m[3], "\n".join(inner), int(m[4] or 1), bool(made and (made[-1][0] != "drawn" or made[-1][1] == "rows")), bool(lines)])
     elif m := re.match(r"\s*<details( open)?[^>]*>", line):
       body, level = [line[m.end():]], line.count("<details") - line.count("</details>")
       while lines and level > 0: body.append(lines.pop(0)); level += body[-1].count("<details") - body[-1].count("</details>")
@@ -574,6 +574,7 @@ class View:
   name, kit, room, floats, was = "", "furb", False, False, ""  # room: it takes the place of the talk. floats: it stands over all where it says, and was is the view under it
   def __init_subclass__(cls):
     cls.name, cls.kit = cls.__name__, loading
+    if odd := [name for name, made in vars(cls).items() if isinstance(made, types.FunctionType) and not callable(getattr(super(cls, cls), name, made)) and getattr(super(cls, cls), name) is not None]: raise TypeError(f"{cls.name}.{odd[0]} is a method, and for furb it is a value: give it another name")
     if cls.__module__ != "window": bring("view", cls.name)(cls())
   def stands(self): return False
   def draw(self): """Its rows."""
@@ -795,6 +796,14 @@ class Talk:
         if a.kind in ("reply", "run"): a.wrote = r["at"]
         else: a.end = r["at"]
         if a.kind in ("bash", "write", "look"): me.did = me.now
+  def past(self, row):
+    """Whether a row is still a part of the past. Who goes back to a way back has again what that one took, as `Log::line` says it."""
+    top = 1 << 60
+    for to, at in sorted(self.away, key=lambda way: -way[1]):
+      if at > top: continue
+      if row >= to: return row >= at
+      top = to - 1
+    return True
   def grows(self, name, since, more, thinks=False):
     if not (a := self.acts.get(name)): return
     if thinks: a.thinks = (a.thinks + more)[-20000:]
@@ -921,7 +930,7 @@ def still(f):
 def page():
   """The rows of the page in their order. Programs that ended with no words between them are one row, a list."""
   rows = []
-  for one_ in sorted((o for o in view.talk.log if not any(lo <= o.row < hi for lo, hi in view.talk.away)), key=lambda o: o.place):
+  for one_ in sorted((o for o in view.talk.log if view.talk.past(o.row)), key=lambda o: o.place):
     if isinstance(one_, Act) and one_.place < 1 << 60:
       if show("empty", one_): continue
       if one_.kind == "reply" and rows and isinstance(rows[-1], list): rows[-1].append(one_); continue
