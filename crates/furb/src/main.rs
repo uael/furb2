@@ -150,7 +150,7 @@ impl Link {
 
   fn runs(&mut self, those: Those, code: &str) -> Result<()> {
     for name in self.those(those)? {
-      self.asks(&name, What::Run { code: code.to_owned() })?;
+      self.asks(&name, What::Run { code: code.to_owned(), did: String::new() })?;
     }
     Ok(())
   }
@@ -227,7 +227,7 @@ fn does(furb: Furb) -> Result<()> {
       };
       let one: Stands = serde_json::from_value(link.asks("", What::Begin { folder: if no_folder { PathBuf::new() } else { whole(&folder)? }, name, model, copy: None })?)?;
       if paused {
-        link.asks(&one.id, What::Run { code: "pause()".to_owned() })?;
+        link.asks(&one.id, What::Run { code: "pause()".to_owned(), did: String::new() })?;
       }
       if let Some(text) = first {
         link.asks(&one.id, What::Say { text, about: String::new() })?;
@@ -239,7 +239,7 @@ fn does(furb: Furb) -> Result<()> {
       Value::String(text) => says(text),
       value => says(value),
     },
-    Command::Run { name, code } => print!("{}", link.asks(&name, What::Run { code: words(&code)? })?.as_str().unwrap_or_default()),
+    Command::Run { name, code } => print!("{}", link.asks(&name, What::Run { code: words(&code)?, did: String::new() })?.as_str().unwrap_or_default()),
     Command::Pause(those) => link.runs(those, "pause()")?,
     Command::Resume(those) => link.runs(those, "if '' in held: resume()")?,
     Command::End(those) => {
@@ -293,7 +293,7 @@ fn says(line: impl Display) {
 /// Whether a call or a program failed there. What was stopped ended by somebody's word, and not by a fault.
 fn failed(did: &Did) -> bool {
   match did {
-    Did::Ended { error, .. } => !error.is_empty() && !error.starts_with("it was stopped"),
+    Did::Ended { fails, stopped, .. } => *fails && stopped.is_empty(),
     Did::Told { name, fault, .. } => fault.is_some() || name == "fault",
     _ => false,
   }
@@ -306,9 +306,13 @@ fn told(did: &Did) -> String {
     Did::Call { name, by, line, words, .. } => format!("{by}{} began {name}: {}", line.map_or_default(|line| format!(":{line}")), words.iter().map(|word| word.as_str().map_or_else(|| word.to_string(), str::to_owned)).collect::<Vec<_>>().join(" | ")),
     Did::Wrote { name, text } => format!("{name} wrote\n{}", text.as_deref().unwrap_or_default().trim_end()),
     Did::Told { name, text, .. } => format!("{name} told\n{}", text.trim_end()),
-    Did::Ended { name, error, value, .. } if error.is_empty() => format!("{name} ended: {}", value.as_str().map_or_else(|| value.to_string(), str::to_owned)),
-    Did::Ended { name, error, .. } => format!("{name} failed: {error}"),
-    Did::Cut { text } => format!("it began anew: {text}"),
+    Did::Ended { name, error, stopped, value, code, .. } => {
+      let gave = value.as_str().map_or_else(|| if value.is_null() && !error.is_empty() { String::new() } else { value.to_string() }, str::to_owned);
+      let by = if stopped.is_empty() { String::new() } else { format!(", by {stopped}") };
+      let exit = code.filter(|code| *code != 0).map_or_default(|code| format!(", exit {code}"));
+      format!("{name} {}{exit}: {error}{by}{}{gave}", if failed(did) { "failed" } else { "ended" }, if error.is_empty() || gave.is_empty() { "" } else { "\n" })
+    }
+    Did::Cut { text, .. } => format!("it began anew: {text}"),
     Did::Back { to } => format!("it went back to before {to}"),
   }
 }

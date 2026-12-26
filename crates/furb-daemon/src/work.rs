@@ -119,7 +119,7 @@ fn hears(on: On<'_>, body: Option<Body>, gives: &mut Stepped, queue: &mut VecDeq
     let old = body.log.entry(body.born)?.is_some_and(|born| site.texts().is_ok_and(|texts| texts.map(|text| digest(text.as_bytes())) != [born.text(1), born.text(2)]));
     loads(site, info, &mut stand, now, old).into_iter().rev().for_each(|came| queue.push_front(came));
   }
-  while let Some(came) = queue.pop_front() {
+  while let Some(mut came) = queue.pop_front() {
     // Said again while the first one still waits here: that one answers for both, and the log would refuse the whole step for a second one.
     if came.key.is_some() && steps.iter().any(|step| step.event.key == came.key) {
       continue;
@@ -134,10 +134,15 @@ fn hears(on: On<'_>, body: Option<Body>, gives: &mut Stepped, queue: &mut VecDeq
       continue;
     }
     if came.kind() == "back" {
-      commit(&mut body, gives, &mut steps, &stand, &mut taken)?;
+      commit(info, &mut body, gives, &mut steps, &stand, &mut taken)?;
       body = goes_back(on, body, gives, came, queue)?;
       stand = gives.stand.clone();
       continue;
+    }
+    // What carried a stop out does not know whose it was: the row `stop` says so.
+    if came.kind() == "done" && came.said.get(4) == Some(&Value::Bool(true)) {
+      let open = stand.named(came.text(1)).and_then(|row| stand.open.get(&row));
+      came.said.splice(4.., open.map(|open| open.stopped.as_str()).filter(|by| !by.is_empty()).map(Value::from));
     }
     // How much it reads and may read stands there before it goes on.
     if came.kind() == "done" && came.text(1).starts_with("reply") && told != came.text(1) && let Some(set) = came.said.get(2).and_then(used) {
@@ -167,7 +172,7 @@ fn hears(on: On<'_>, body: Option<Body>, gives: &mut Stepped, queue: &mut VecDeq
           stand.clone_from(was);
           stand.loaded.clone_from(&gives.stand.loaded);
         }
-        commit(&mut body, gives, &mut steps, &stand, &mut taken)?;
+        commit(info, &mut body, gives, &mut steps, &stand, &mut taken)?;
         let why = why.to_string();
         if came.key.as_deref() == Some("blamed") {
           return Err(Fault(format!("it cannot hear {}: {why}", came.kind())));
@@ -190,7 +195,7 @@ fn hears(on: On<'_>, body: Option<Body>, gives: &mut Stepped, queue: &mut VecDeq
     follows(site, info, &body, &mut stand, &step, queue)?;
     steps.push(step);
   }
-  commit(&mut body, gives, &mut steps, &stand, &mut taken).inspect_err(|_| taken.drain(..).rev().for_each(|came| queue.push_front(came)))?;
+  commit(info, &mut body, gives, &mut steps, &stand, &mut taken).inspect_err(|_| taken.drain(..).rev().for_each(|came| queue.push_front(came)))?;
   if anew {
     site.index()?.opened(info, &gives.stand)?;
     let folder = site.folder(&info.id);
@@ -214,7 +219,7 @@ fn goes_back(on: On<'_>, body: Body, gives: &mut Stepped, came: Came, queue: &mu
       (stand.row, stand.at) = (row, on.now);
       let event = Entry { row, at: on.now, cause: row, key: came.key, by: None, line: None, said: vec!["back".into(), to.into()] };
       gives.back = true;
-      commit(&mut body, gives, &mut vec![Step { event, calls: Vec::new() }], &stand, &mut Vec::new())?;
+      commit(on.info, &mut body, gives, &mut vec![Step { event, calls: Vec::new() }], &stand, &mut Vec::new())?;
       ends.into_iter().rev().for_each(|came| queue.push_front(came));
       // Who has to take more back than the talk, as the files of a kit, hears from where: all since the first of these rows is undone.
       queue.push_front(Came::new(json!(["went", to, row])));
@@ -240,14 +245,14 @@ fn entry(row: i64, cause: i64, at: f64, call: &[Value]) -> Entry {
   Entry { row, at, cause, key: None, by: Some(by.to_owned()), line, said: call.iter().take(1).chain(call.iter().skip(2)).cloned().collect() }
 }
 
-/// Brings all steps into the log at once, and tells what came of them.
-fn commit(body: &mut Body, gives: &mut Stepped, steps: &mut Vec<Step>, stand: &Stand, taken: &mut Vec<Came>) -> Result<()> {
+/// Brings all steps into the log at once, with what the session is and how it stands, and tells what came of them.
+fn commit(info: &Info, body: &mut Body, gives: &mut Stepped, steps: &mut Vec<Step>, stand: &Stand, taken: &mut Vec<Came>) -> Result<()> {
   if steps.is_empty() {
     return Ok(());
   }
   // What reaches out must not be forgotten by a machine that goes down: its row would name something else then.
   let out = steps.iter().flat_map(|step| &step.calls).any(|call| stand.open.contains_key(&call.row) || stand.outbox.contains(&call.row));
-  body.log.record(steps, &serde_json::to_string(stand)?, out || steps.iter().any(|step| step.event.key.is_some()))?;
+  body.log.record(steps, &serde_json::to_string(&(info, stand))?, out || steps.iter().any(|step| step.event.key.is_some()))?;
   taken.clear();
   gives.stand = stand.clone();
   for step in mem::take(steps) {
@@ -366,7 +371,7 @@ fn blame(came: &Came, stand: &Stand, why: &str, queue: &mut VecDeque<Came>) {
   }
   queue.push_front(Came::keyed("blamed".to_owned(), json!(["say", "furb", format!("{what}: {why}")])));
   if let Some(name) = stops {
-    queue.push_front(Came::keyed("blamed".to_owned(), json!(["run", format!("stop({})", json!(name))])));
+    queue.push_front(Came::keyed("blamed".to_owned(), json!(["run", format!("stop({})", json!(name)), "furb", ""])));
   }
 }
 
@@ -410,10 +415,6 @@ fn open(on: On<'_>, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<B
     }
     gives.stand.row = gives.stand.row.max(row);
     queue.push_back(Came::keyed(key, json!(["say", "furb", text])));
-  }
-  let named = serde_json::to_string(info)?;
-  if body.log.named()?.as_ref() != Some(&named) {
-    body.log.name(&named)?;
   }
   Ok(body)
 }
@@ -483,7 +484,7 @@ fn opens(on: On<'_>, gives: &mut Stepped, queue: &mut VecDeque<Came>) -> Result<
   let version = site.version();
   let log = Log::open(&site.folder(&info.id).join("log"))?;
   let stands = log.stands()?;
-  if let Some(stand) = stands.as_deref().and_then(|stands| serde_json::from_str(stands).ok()) {
+  if let Some(stand) = stands.as_deref().and_then(|stands| Some(serde_json::from_str::<(Info, _)>(stands).ok()?.1)) {
     gives.stand = stand;
     for row in &gives.stand.outbox {
       gives.todo.extend(log.entry(*row)?);

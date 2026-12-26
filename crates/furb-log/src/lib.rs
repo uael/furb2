@@ -20,8 +20,11 @@ const FURB: i32 = i32::from_be_bytes(*b"furb");
 
 /// The version of all that a home keeps of its sessions: the rows of a log with the events and calls in them, what crosses into a new memory by `pack()` of the
 /// kernel, the index, and what a daemon says to an engine that was born before it. Who changes one of these takes the next number. A home or a session of another
-/// one is refused and stays as it is: nothing brings it up. A table more needs none.
-const VERSION: i64 = 101;
+/// one is refused and stays as it is: nothing brings it up.
+///
+/// None is needed for a table more, for one more item at the end of an event or a call, for another `Stand` or for another saved memory: a daemon that cannot read
+/// one of these two works it out anew from the rows.
+const VERSION: i64 = 102;
 
 /// Only `F_FULLFSYNC` reaches the disk on macOS. A log that rests takes no memory for pages that the system keeps anyway.
 const COMMITS: &str = "pragma journal_mode = wal; pragma synchronous = normal; pragma fullfsync = on; pragma journal_size_limit = 1048576; pragma cache_size = -256;";
@@ -127,7 +130,7 @@ impl Log {
   /// The number of the last row, or 0.
   pub fn last(&self) -> Result<i64> { Ok(self.db.query_row("select coalesce(max(row), 0) from log", [], |r| r.get(0))?) }
 
-  /// Keeps some steps at once, with what the session is after them.
+  /// Keeps some steps at once, with what the session is and how it stands after them, so that a log alone is enough to have it back.
   ///
   /// With `sync` it returns once the disk itself holds them, so whatever follows from them can begin. Without it a loss of power can take them, and a kill not.
   pub fn record(&mut self, steps: &[Step], stands: &str, sync: bool) -> Result<()> {
@@ -336,15 +339,6 @@ impl Log {
     db.execute_batch(COMMITS)?;
     db.execute("attach database ? as source", [source.to_string_lossy()])?;
     Ok(db.execute_batch(include_str!("follow.sql"))?)
-  }
-
-  /// What the session is beside its past, as [`Self::name`] was told, so that a log alone is enough to have it back.
-  pub fn named(&self) -> Result<Option<String>> { Ok(self.db.query_row("select said from named", [], |r| r.get(0)).optional()?) }
-
-  /// Keeps what the session is beside its past.
-  pub fn name(&self, said: &str) -> Result<()> {
-    self.db.execute("insert or replace into named(one, said) values(1, ?)", [said])?;
-    Ok(())
   }
 
   fn one(&self, which: &str, by: impl rusqlite::Params) -> Result<Option<Entry>> {

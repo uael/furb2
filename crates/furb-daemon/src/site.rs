@@ -208,7 +208,7 @@ impl Site {
     let mut all = self.index()?.all()?;
     for (info, stand, opens) in &mut all {
       if *opens > 0 {
-        let said = || serde_json::from_str(&Log::reads(&self.folder(&info.id).join("log")).ok()?.stands().ok()??).ok();
+        let said = || Some(serde_json::from_str::<(Info, _)>(&Log::reads(&self.folder(&info.id).join("log")).ok()?.stands().ok()??).ok()?.1);
         // Its last known row outlives its log, or a call to come would bear the name of one of before.
         *stand = said().unwrap_or_else(|| Stand { row: stand.row, name: info.name.clone(), model: info.model.clone(), ..Stand::default() });
       }
@@ -742,7 +742,7 @@ impl Index {
 
   /// Takes the session of a log into the list, when the log can say which one it is.
   fn takes(&self, log: &Path) -> Result<bool> {
-    let said = || serde_json::from_str::<Info>(&Log::reads(log).ok()?.named().ok()??).ok();
+    let said = || Some(serde_json::from_str::<(Info, Value)>(&Log::reads(log).ok()?.stands().ok()??).ok()?.0);
     let Some(mut info) = said() else { return Ok(false) };
     let top = shared(&info.folder);
     self.0.execute("insert or ignore into project(id, folder) values(?, ?)", params![info.project, top.to_string_lossy()])?;
@@ -772,7 +772,7 @@ impl Index {
     db.execute_batch("pragma journal_mode = wal; pragma synchronous = normal;
       create table if not exists session(id text primary key, name text not null, model text not null, project text not null, folder text not null, by text not null, born real not null, ended integer not null, busy integer not null, stand text) strict;
       create table if not exists project(id text primary key, folder text not null unique) strict;
-      create table if not exists person(name text not null, project text not null, may text not null, gone real not null, primary key(name, project)) strict;
+      create table if not exists person(name text not null, project text not null, may text not null, primary key(name, project)) strict;
       create table if not exists note(who text not null, name text not null, value text not null, primary key(who, name)) strict;")?;
     Ok(Self(db))
   }
@@ -874,7 +874,7 @@ impl Index {
   }
 
   pub(crate) fn allow(&self, who: &str, project: &str, may: Option<May>) -> Result<()> {
-    self.0.execute("insert or replace into person(name, project, may, gone) values(?, ?, ?, 0)", params![who, project, json!(may).as_str().unwrap_or_default()])?;
+    self.0.execute("insert or replace into person(name, project, may) values(?, ?, ?)", params![who, project, json!(may).as_str().unwrap_or_default()])?;
     Ok(())
   }
 }

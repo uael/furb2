@@ -30,7 +30,7 @@ def heap(kits=()):
 class World:
   """The host of one agent: it keeps the log, does what is called for, and begins a new heap when the agent says so."""
   def __init__(self):
-    self.log, self.open, self.read, self.said, self.now, self.row, self.file = [], {}, "", [], 0, 0, "x = 1\ny = 2\n"
+    self.log, self.open, self.read, self.said, self.told, self.now, self.row, self.file = [], {}, "", [], [], 0, 0, "x = 1\ny = 2\n"
     self.born()
   def born(self, *state):
     self.image = [self.loads(name, KITS[name]) for name in KITS]
@@ -41,6 +41,10 @@ class World:
   def loads(self, name, code): return f"load({name!r}, {code!r})"
   def load(self, name, code="", **settings): self.step("set", self.loads(name, code, **settings))
   def step(self, *event):
+    match event:
+      case ["run", code]:  # a scene writes whose hand it was in front, as "# @ada", else it is that of furb
+        who, _, rest = code.partition("\n")
+        event = ("run", rest, who[2:], "") if who[:2] == "# " and " " not in who[2:] else ("run", code, "furb", "")
     self.row += 1
     data = json.dumps([self.now, self.row, event])
     self.log.append([data, self.heap.step(data)])
@@ -51,6 +55,7 @@ class World:
       if kind == "stop": self.open.pop(words[0], None)
       if kind not in ("say", "answer", "stop", "pause", "resume", "told", "commands", "begin"): self.open[id] = [kind, *words]
       if kind == "say": self.said.append(words[2])
+      if kind == "told": self.told.append(words)
       if kind == "reply":
         same, rows = words[1:]
         assert same == len(self.sent) or not same and (rows[:len(self.sent)] != self.sent or "past" in [name for name, _ in rows[len(self.sent):]] or rows == self.sent), "the past grows only at its end, and after a cut once anew"
@@ -80,7 +85,7 @@ class World:
   def done(self, kind="bash"): self.end(self.last(kind))
   def say(self, text, who="@ada", *wants): self.step("say", who, text, *wants)
   def last(self, kind="reply"): return [id for id in self.open if id.startswith(kind)][-1]
-  def end(self, id, value=None, error=None):
+  def end(self, id, value=None, error=None, *by):
     kind, what, *rest = self.open.pop(id)
     if value is None and not error:
       if kind == "bash": value = [f"$ {what}, exit 0", what + " ran\n", 0]
@@ -90,7 +95,8 @@ class World:
         if what[:4] == "furb": self.step("set", f"define({what!r}, {rest[0]!r}, names)")
         elif rest[2] == self.file: self.file = rest[0]
         else: value, error = None, "somebody changed it"
-    self.step("done", id, value, error)
+    if kind == "bash" and value: value = [*value, False][:4]  # whether its program hears it as a fault
+    self.step("done", id, value, error, *by)
   def part(self, id, text): self.step("wrote", id, text + "pass\n")  # a statement is whole once the next one begins
   def wrote(self, id, text=""):
     self.step("wrote", id, text)
@@ -134,7 +140,7 @@ def _():
   w.done()
   assert w.replies() and "two ran" in w.past()
   w.reply("bash('four')\n")
-  w.end(w.last("bash"), None, "exit 1: no such door")
+  w.end(w.last("bash"), ["$ door, exit 1", "no such door", 1, True])
   assert w.replies() and "no such door" in w.read, w.read
 law("A failure that nobody awaits wakes the agent too", "(got := a.exception() or a.result())", "(got := None if a.exception() else a.result())")(LAWS[-1][1])
 
@@ -416,7 +422,7 @@ def _():
 def _():
   w, id = start()
   w.part(id, "await bash('test')\n")
-  w.step("done", next(k for k, one in w.open.items() if one[0] == "bash"), None, 'exit 1: test\n  File "/t.py", line 3, in f\n    assert 0\n')
+  w.step("done", next(k for k, one in w.open.items() if one[0] == "bash"), ['$ test, exit 1', '  File "/t.py", line 3, in f\n    assert 0\n', 1, True], None)
   assert 'File "/t.py", line 3' in w.past() and 'File "furb"' not in w.past()
 
 @law("What ends while a reply thinks waits for it, so a person who asked gets his word", "thinks and not his or", "")
@@ -518,7 +524,7 @@ def _():
   w.say("Go on")
   assert w.replies() == 1 and "judge.ask7" in w.past("turn").splitlines()[-1]
 
-@law("Only a program that another one gave counts as his hand, whatever a reply writes in its first line", '"run" in own and ', "")
+@law("Only a program that another one gave counts as his hand, whatever a reply writes in its first line", 'hand.get()[:1] == "@"', 'source(own)[:3] == "# @"')
 def _():
   w, _ = start("x = 1\n")
   w.say("Good?", "judge.ask7", "bool")
@@ -710,8 +716,19 @@ def _():
 @law("What another one runs stands in the past as by his hand, and not as a program of the agent", 'a.id[:3] == "run" or furb', "furb")
 def _():
   w = World()
-  w.step("run", "# @ada\npause()")
-  assert "pause()" in w.past("by the hand of @ada, not yours") and "pause()" not in w.past("program")
+  w.step("run", "x = 1\n1 / 0\n", "@ada", "He pressed hold")
+  [(who, text)] = [one for one in w.rows() if one[0][:11] == "by the hand"]
+  assert who[:32] == "by the hand of @ada, not yours: " and text == f"# {who}\n# @ada\n#· He pressed hold\nx = 1\n1 / 0\n" and "1 / 0" not in w.past("program"), w.past()
+  assert "line 2, in <module>\n    1 / 0" in w.past(who[32:]), "line 1 of him is line 1"
+law("What the press of a person did stands above its program", '(did and f"#· {did}\\n") + ', "")(LAWS[-1][1])
+
+@law("A command that fails raises with the two ends of what it wrote, and one that was ended with why", "value.pop()", "error")
+def _():
+  w, _ = start("for one in 'make', 'slow':\n  try: await bash(one)\n  except Refused as x: print(x)\n")
+  w.end(w.last("bash"), ["$ make, exit 2", "one\n" * 5000, 2, True])
+  w.end(w.last("bash"), ["$ slow", "half", None, True], "it was stopped", "@ada")
+  assert "$ make, exit 2\n[The first and last 4000 of 20000 characters]\none\n" in w.past() and "it was stopped. It wrote:\nhalf\n" in w.past(), w.past()
+law("A command that was ended says why", 'error + ". It wrote:" if error else value[0]', "value[0]")(LAWS[-1][1])
 
 @law("The kit of kits/README.md lives through a pause, a compact and a stop", "for f in hooks[kind]: start(f, *words)", "pass")
 def _():
@@ -753,7 +770,7 @@ def walk(seed, moment=-1):
     ids = [id for id in w.open if id[:5] != "reply"]
     match dice.choice(["say", "end", "end", "write", "write", "write", "kit", "control", "clock"]):
       case "say": speak()
-      case "end" if ids: w.end(id := dice.choice(ids), *(True,) if id[:3] == "ask" else dice.choice([(), (), (None, "broke")]))
+      case "end" if ids: w.end(id := dice.choice(ids), *(True,) if id[:3] == "ask" else dice.choice([(), (), (["$ made", "half", None, True], "it was stopped", "@ada") if id[:4] == "bash" else (None, "broke")]))
       case "write" if w.replies():
         code, id = dice.choice(PROGRAMS), w.last()
         cut = dice.randrange(len(code))

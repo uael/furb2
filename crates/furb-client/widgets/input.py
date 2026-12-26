@@ -87,7 +87,7 @@ def rest():
   return next((p for p in those[:6] if not failed_(p)), "".join(those[:1]))[len(draft.text):]
 def failed_(said):
   """Whether a line of his raised when he gave it last, or names a file that is gone."""
-  if next((fault_in(a) for a in reversed(view.talk.log) if isinstance(a, Act) and a.kind == "run" and typed_as(a.code).strip() == said.removeprefix("/run ")), None): return True
+  if next((fault_in(a) for a in reversed(view.talk.log) if isinstance(a, Act) and a.kind == "run" and typed_as(a.code, a.did).strip() == said.removeprefix("/run ")), None): return True
   those = [m[0][1:].strip('"').rstrip("/") for m in NAMED.finditer(said) if m[0][0] == "@" and "." in m[0]]
   return any(got is not None and path not in [one_.rstrip("/") for one_ in got] for path in those for got in [given("paths", 60, word=path, folders=False)])
 def waits_still():
@@ -651,7 +651,7 @@ def quiet():
 def stretch():
   """When the work of this view began, when it ended or None, and how that was: "Done", "Stopped" or "Failed". It is its programs with less than two seconds between them and no stop. The time in which it waited for him is not counted."""
   those = sorted([a for a in view.talk.log if isinstance(a, Act) and stays(a)], key=lambda a: (-(a.end or me.now), -a.at))  # what ends last can have begun first
-  halted_ = lambda a: stopped(a) or a.halted or a.kind == "run" and a.code[:5] == "stop("
+  halted_ = lambda a: a.halted or a.kind == "run" and a.code[:5] == "stop("
   if not those: return None, None, ""
   begun, waited_, last_ = those[0].at, 0, max(those, key=lambda a: a.row)
   for a in those:

@@ -382,7 +382,7 @@ impl Window<'_> {
       self.faults = if now() - self.failed < CALM { self.faults + 1 } else { 1 };
       self.failed = now();
     }
-    let place = kit.as_ref().map(|kit| format!(", in the kit {kit}")).unwrap_or_default();
+    let place = kit.as_ref().map_or_default(|kit| format!(", in the kit {kit}"));
     let faults = self.here.place.home.faults();
     File::options().create(true).append(true).open(&faults).and_then(|mut file| writeln!(file, "{:.0} the window{place}: {why}", now())).map_err(Fault::at(&faults))?;
     let last = why.lines().last().unwrap_or_default();

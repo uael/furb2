@@ -51,7 +51,6 @@ pub enum What {
   /// Read. Follows a session from here on: the state, the rows after `after`, or the last `most` ones without it, and all that comes. A face can follow several.
   Open {
     /// The last row that the face has.
-    #[serde(default)]
     after: Option<i64>,
     /// How many rows it wants at most to begin with.
     #[serde(default)]
@@ -72,7 +71,6 @@ pub enum What {
     /// How many it wants at most.
     most: usize,
     /// A row that has to be among them, however many that takes, for a jump to what [`What::Find`] gave.
-    #[serde(default)]
     until: Option<i64>,
   },
   /// Read. Gives a list of [`Spoken`], the newest first: what this person said in the project of the session.
@@ -90,7 +88,6 @@ pub enum What {
     /// The words, in any case.
     text: String,
     /// The row before which it looks, or the end.
-    #[serde(default)]
     before: Option<i64>,
     /// How many it wants at most.
     most: usize,
@@ -99,10 +96,8 @@ pub enum What {
   /// and the engine, which stand before all else. Right after a cut it is what stayed, with what each past begins with, since the next request sends that.
   Context {
     /// The number of the one part whose text is wanted. Without it each part comes with its size alone.
-    #[serde(default)]
     part: Option<usize>,
     /// The row at which they are wanted, such as one of [`State::cuts`] for what stood before it. Without it those of now.
-    #[serde(default)]
     upto: Option<i64>,
   },
   /// Speak. Says something to the agent. Words that begin with the name of another one in its project, as `@judge stop that`, are for that one.
@@ -136,6 +131,9 @@ pub enum What {
   Run {
     /// The program.
     code: String,
+    /// What a press of his does by it, in the words of that press.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    did: String,
   },
   /// Command. Begins a session, and gives its [`Stands`].
   Begin {
@@ -149,7 +147,6 @@ pub enum What {
     #[serde(default)]
     model: String,
     /// The session of which it is a copy, with the row up to which it knows the past, or null for all of it.
-    #[serde(default)]
     copy: Option<(String, Option<i64>)>,
   },
   /// Command. Takes the agent back to before a row. Its later rows stay readable, and the same with the row that this gives takes it back again.
@@ -169,7 +166,6 @@ pub enum What {
   /// Read. Gives the list of [`Stands`] of the sessions in the project of a folder, or of all without one. From here on each that changes comes by [`Told::Sessions`].
   Sessions {
     /// Any folder of that project.
-    #[serde(default)]
     folder: Option<PathBuf>,
     /// Whether those that ended are in it too.
     #[serde(default)]
@@ -385,7 +381,6 @@ pub struct Stands {
   /// The folder in which it began.
   pub folder: PathBuf,
   /// The folder of its project, which bears the name of it. All worktrees of a repository are one project, and this is the folder of the repository.
-  #[serde(default)]
   pub top: PathBuf,
   /// Who began it: a person, or the id of a session.
   pub by: String,
@@ -410,7 +405,6 @@ pub struct Stands {
   #[serde(default, skip_serializing_if = "String::is_empty")]
   pub first: String,
   /// What it said last to people, or they to it.
-  #[serde(default)]
   pub said: Option<Spoken>,
   /// The oldest question on which it waits for a person.
   #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -420,13 +414,10 @@ pub struct Stands {
   /// How many tokens its last request read.
   pub used: u64,
   /// How many of them came from the cache of the provider.
-  #[serde(default)]
   pub cached: u64,
   /// How many of them it wrote into that cache.
-  #[serde(default)]
   pub written: u64,
   /// Until when that past stays there with nobody at work, or 0 when nobody said so.
-  #[serde(default)]
   pub lasts: f64,
   /// How many its model can read, or 0 when nobody said so.
   pub window: u64,
@@ -459,10 +450,8 @@ pub struct State {
   /// The last row that a reply has read. What a person said after it still waits.
   pub read: i64,
   /// The rows of its own words and calls that another session has not read yet.
-  #[serde(default)]
   pub unread: Vec<i64>,
   /// Each row at which its agent began anew with a shorter past, and when.
-  #[serde(default)]
   pub cuts: Vec<(i64, f64)>,
 }
 
@@ -521,7 +510,6 @@ pub struct Word {
   #[serde(default, rename = "type")]
   pub kind: String,
   /// Its few values, when it has them.
-  #[serde(default)]
   pub choices: Vec<Value>,
   /// Whether it must be there.
   pub must: bool,
@@ -537,7 +525,6 @@ pub struct Runs {
   /// Since when.
   pub since: f64,
   /// The line of that program.
-  #[serde(default)]
   pub line: Option<u32>,
   /// Its command, its path, its question or its model, at most 200 characters.
   pub text: String,
@@ -545,13 +532,10 @@ pub struct Runs {
   #[serde(default, skip_serializing_if = "String::is_empty")]
   pub to: String,
   /// The seconds after which it is ended.
-  #[serde(default)]
   pub limit: Option<f64>,
   /// How many seconds the same command took in the middle.
-  #[serde(default)]
   pub usual: Option<f64>,
   /// Why a reply does not write yet, as that its account is at its limit.
-  #[serde(default)]
   pub stuck: Option<Stuck>,
 }
 
@@ -563,7 +547,6 @@ pub struct Stuck {
   /// When it tries again.
   pub until: Option<f64>,
   /// Whether nothing is wrong yet, and it only waits: until other agents are done, or for a model that thinks without a word.
-  #[serde(default)]
   pub turn: bool,
 }
 
@@ -576,7 +559,6 @@ pub struct Page {
   /// The rows. A page ends before 1 MB.
   pub rows: Vec<Row>,
   /// Whether nothing stands before the first of them.
-  #[serde(default)]
   pub first: bool,
 }
 
@@ -629,10 +611,10 @@ pub enum Did {
     /// The program that began it, as `reply3`, or an empty text for the engine and a kit.
     by: String,
     /// The line of that program.
-    #[serde(default)]
     line: Option<u32>,
     /// What it takes: of `bash` the command, stdin, timeout and folder, of `read` and `write` the path first, of `ask` whom, the type and the question, of
-    /// `say` whom, about what and the words, of `reply` the model, and of `run` who gave it and the program.
+    /// `say` whom, about what and the words, of `reply` the model, and of `run` the program, who gave it and what his press did. One that a program of the
+    /// agent began bears its text alone, since nobody else gave it.
     words: Vec<Value>,
   },
   /// The next part of a program.
@@ -649,21 +631,24 @@ pub enum Did {
     /// The text.
     text: String,
     /// What failed, when the text is a fault.
-    #[serde(default)]
     fault: Option<Failed>,
   },
   /// A call ended.
   Ended {
     /// Its name.
     name: String,
-    /// Why it failed.
+    /// Why it failed, where no exit code says it.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     error: String,
-    /// What it gave: of a command its output, of a read the text, of an ask the answer, of a reply why this account answered and not the one before.
+    /// Whether its program hears it as a failure: it has an error, or a code that its program does not take.
+    fails: bool,
+    /// Who stopped it: a person, a session, or the program that did, as `reply12`.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    stopped: String,
+    /// What it gave: of a command its output, also of one that failed or was stopped, of a read the text, of an ask the answer, of a reply why this account answered and not the one before.
     #[serde(default)]
     value: Value,
-    /// The exit code of a command.
-    #[serde(default)]
+    /// The exit code of a command, unless somebody or furb ended it.
     code: Option<i32>,
     /// How many lines a command wrote, a file has, or a write added.
     #[serde(default)]
@@ -679,6 +664,8 @@ pub enum Did {
   Cut {
     /// The text.
     text: String,
+    /// Whether a person began anew, so that nothing of before is in sight.
+    clear: bool,
   },
   /// The agent went back to before a row. What stands from there up to here is out of its past.
   Back {
@@ -713,7 +700,6 @@ pub struct Part {
   /// Its size in bytes.
   pub size: u64,
   /// Its first line, at most 120 characters of it.
-  #[serde(default)]
   pub head: String,
   /// Its text, for the one that was asked for.
   #[serde(default, skip_serializing_if = "String::is_empty")]
@@ -763,10 +749,8 @@ pub struct Setting {
   #[serde(rename = "type")]
   pub kind: String,
   /// How a face calls some of its values, by the value.
-  #[serde(default)]
   pub words: Value,
   /// What one row of a list holds, for a kind that begins with `list`: each field with its title and its type.
-  #[serde(default)]
   pub fields: Value,
   /// The file and the line that give it, or null for the default.
   pub file: Option<(PathBuf, usize)>,
@@ -803,13 +787,10 @@ pub struct Account {
   /// Its name.
   pub name: String,
   /// Its service, as `codex`.
-  #[serde(default)]
   pub of: String,
   /// Who is signed in there.
-  #[serde(default)]
   pub who: String,
   /// When it serves again.
-  #[serde(default)]
   pub until: Option<f64>,
   /// The kit that uses it.
   pub kit: String,
@@ -826,7 +807,6 @@ pub struct Kit {
   /// Its name.
   pub name: String,
   /// What a person calls it.
-  #[serde(default)]
   pub title: String,
   /// What it is for, in one line.
   pub about: String,
@@ -836,10 +816,8 @@ pub struct Kit {
   #[serde(default, skip_serializing_if = "String::is_empty")]
   pub window: String,
   /// Its settings, by name.
-  #[serde(default)]
   pub settings: Value,
   /// Where it lies on the machine of the daemon.
-  #[serde(default)]
   pub folder: PathBuf,
 }
 
@@ -865,7 +843,6 @@ pub struct Person {
   /// Whether he looks at a face now.
   pub here: bool,
   /// At how many faces.
-  #[serde(default)]
   pub faces: u32,
   /// When he was here last, or 0.
   pub gone: f64,

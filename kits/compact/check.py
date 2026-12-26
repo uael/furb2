@@ -60,6 +60,7 @@ def finds(w):
   w.go("past('Blue')")
   w.go("/clear()")
   assert "Blue" not in w.past() and "past('words') finds it" in w.past("past"), w.past()
+  assert [more for who, _, *more in w.told if who == "past"] == [[True]], "a face knows it from a compact"
   w.go("@Which color?")
   w.go("later = 1")
   row = w.heap.loop.row
@@ -202,7 +203,7 @@ prove("kits/compact", {
   begins: [("me.used > _most()", "me.used > 9 * _most()"), ("me.tried * 7 / 6", "0")],
   once: [("int(id[5:]) < me.anew", "me.anew"), ("me.tried = -1\n", "me.tried = 0\n")],
   goes_on: [("news.update(", "set("), (' and a.id not in source(who))', ")")],
-  finds: [("if state: me.cut", "if 0: me.cut"), ("transcript[:] = [t for t in transcript if t[0] in asks]", "pass")],
+  finds: [("if state: me.cut", "if 0: me.cut"), ("transcript[:] = [t for t in transcript if t[0] in asks]", "pass"), ("said, True)", "said)")],
   heavy: ("> 1000000", "> 10000000"),
   keeps: [("stay.append(name)", "pass"), ("except Exception as x: tell(f", "except KeyError as x: tell(f")],
   people: [("if said < 0: rows.remove(t)", "pass"), ("next(six) < 6", "1")],

@@ -931,8 +931,9 @@ def presses(name, *how):
 
 class Act:
   """What a session did or does: a program, whose kind is reply or run, or a call that one made. end is None while it runs."""
-  end = wrote = value = fault = exit = left = halted = None
-  error = code = printed = out = thinks = who = ""
+  end = wrote = value = fault = exit = left = None
+  error = code = printed = out = thinks = who = did = halted = ""  # did: what his press did, in its words. halted: who stopped it, or True where only its own program says so
+  fails = False  # its program heard it as a failure
   times = 1  # so many replies that failed before a word, as one row
   known = lines = gone = cause = last = cut = upto = heard = 0  # known: so many letters of its code stand in rows. upto: so many bytes of its output are here, and heard is when the first of them came. last: the row of its end. cut: what is left out of its words, as left is of its value
   def __init__(self, talk, name, kind, by, line, words, at, row):
@@ -981,7 +982,7 @@ class Talk:
       if s.line["do"] == "say": del sent[r["key"]]
     if did == "said": self.log.append(Said(self, row, at, self.name if self.itself(r["who"]) else r["who"], re.sub(r"\n\[[^\n]* asks[^\n]*\]\Z", "", r["text"]) if r.get("ask") else r["text"], about=r.get("about", ""), to=self.itself(r["who"]), ask=r.get("ask", ""), left=r.get("left", 0)))  # without what tells the model how to answer
     elif did == "call": self.calls(r)
-    elif did == "cut": self.log.append(Said(self, row, at, "", "The past was cut, and the agent goes on with what it kept", sort="cut", sign="next", more=r["text"]) if not r["text"].startswith("A person began anew") else Said(self, row, at, "", "Began anew by /clear", sort="cut", sign="anew", more=r["text"]))
+    elif did == "cut": self.log.append(Said(self, row, at, "", "Began anew by /clear" if r["clear"] else "The past was cut, and the agent goes on with what it kept", sort="cut", sign="anew" if r["clear"] else "next", more=r["text"]))
     elif did == "back": self.away.append((r["to"], row)); self.log.append(Said(self, row, at, "", "Went back, and what stood here since then is no part of the past any more", sort="note", sign="back"))
     elif a := self.acts.get(r["name"]): self.goes(a, r)
     elif did != "told" or re.match(r"(reply|run)\d+$", r["name"]): self.loose[r["name"]].append(r)
@@ -1012,7 +1013,7 @@ class Talk:
     a = self.acts[r["name"]] = Act(self, r["name"], kind, by, r.get("line"), w, at, row)
     a.cut = r.get("left", 0)
     self.open.add(a.name)
-    if kind == "run": a.who, a.code = w[0] if w[1:] else me.who, w[-1]
+    if kind == "run": a.code, a.who, a.did = [*w, "", ""][:3]
     if kind in ("reply", "run"):
       self.log.append(a)
       a.acts = sorted([b for b in self.acts.values() if b.by == a.name], key=lambda b: b.row)
@@ -1028,7 +1029,6 @@ class Talk:
     match r["did"]:
       case "wrote":
         at, more, left = a.known, r["text"] or "", r.get("left", 0)
-        if a.kind == "run" and not at: more = re.sub(r"\A# \S+\n", "", more)  # who gave it stands in its call
         if left and len(live := a.code[at:].encode()) >= (whole := len(more.encode()) + left): more, left = live[:whole].decode(errors="ignore"), 0  # it came whole while it was written
         a.parts.append([r["row"], more, left])
         a.known += len(more)
@@ -1036,11 +1036,10 @@ class Talk:
       case "told":
         a.printed += r["text"] + "\n"
         a.halted = a.halted or r["text"][:7] == "stopped"
-        a.fault = r.get("fault") or a.fault
+        if r.get("fault"): a.fault = {**r["fault"], "cause": r["cause"]}
       case "ended":
-        a.error, a.value, a.exit, a.lines, a.gone, a.cause, a.last = r.get("error", ""), r.get("value"), r.get("code"), r.get("lines", 0), r.get("gone", 0), r["cause"], r["row"]
-        a.left, a.who = r.get("left") or a.left, r.get("who") or a.who
-        if raised := re.match(r"(?:Refused: )?exit (\d+): ", a.error): a.exit = int(raised[1])
+        a.error, a.value, a.exit, a.lines, a.gone, a.cause, a.last = r.get("error", ""), r["value"], r["code"], r.get("lines", 0), r.get("gone", 0), r["cause"], r["row"]
+        a.left, a.who, a.fails, a.halted = r.get("left") or a.left, r.get("who") or a.who, r["fails"], r.get("stopped") or a.halted
         if a.exit == 141: a.exit = 0  # who read its pipe had enough, as `yes | head` does
         if had := next((s for s in self.log[-50:] if isinstance(s, Said) and s.sort == "stop" and a.name in s.names), None): had.place = r["row"] + 0.5  # it stands below what it ended
         if a.kind in ("reply", "run"): a.wrote = r["at"]
@@ -1121,12 +1120,11 @@ def note(name, value):
   """Keep something for him. Each window of his has it in me.notes, also after a restart."""
   me.notes[name] = value
   send("note", "", name=name, value=value)
-DID = "#· "  # before the words of what he did, in the first line of a program that a press of his runs
 def run(code, to=None, then=None, says="", **values):
   """Run a program in the session, in the name of this person. Each {name} of values becomes that value as Python writes it, and a tuple a command line with each word quoted:
   run("await bash({line})", line=("git", "switch", branch)). So no text that somebody else wrote is ever code. says tells in words what he did, as says="Pause “Read news”", and stands in the talk in place of a program that he never wrote."""
   written = lambda v: repr(" ".join("'" + str(w).replace("'", "'\\''") + "'" for w in v) if isinstance(v, tuple) else v)
-  send("run", to, then, code=f"{DID}{' '.join(says.split())}\n" * bool(says) + re.sub(r"\{(\w+)\}", lambda m: written(values[m[1]]) if m[1] in values else m[0], code))
+  send("run", to, then, did=" ".join(says.split()), code=re.sub(r"\{(\w+)\}", lambda m: written(values[m[1]]) if m[1] in values else m[0], code))
 def given(do_, every=10, **words_):
   """What the daemon answers to a line that reads: the last answer, or None before the first. It is asked again after so many seconds while it shows."""
   had = seen.setdefault(json.dumps([do_, view.id, words_]), {"at": -99, "got": None, "way": False, "why": ""})
@@ -1202,10 +1200,9 @@ def whole_code(a):
   for part_ in a.parts:
     if part_[2] and (got := given("whole", 1e9, row=part_[0])): part_[1:] = got["text"] or "", 0; a.code = "".join(p[1] for p in a.parts)
   return a.code
-HALTED = re.compile(r"(Refused: )?(it was )?stopped").match
 def unwritten(a):
   """Why the model wrote nothing for a program, or nothing where it wrote or was stopped."""
-  return "" if a.code or HALTED(a.error or "") else a.error or ""
+  return "" if a.code or a.halted else a.error
 def asks_him(s):
   """Whether a question to people is open in a session. A pause does not end it."""
   return bool(s.get("question")) and s["does"] != "ended"

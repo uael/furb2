@@ -16,7 +16,7 @@ async def import_session(id):
   start(say, got["last"] or got["title"])
 
 def _person():
-  if program.get()[:3] != "run" or source(program.get())[:3] != "# @": raise Refused("Only a person takes what another program holds. Name /import to him")
+  if hand.get()[:1] != "@": raise Refused("Only a person takes what another program holds. Name /import to him")
 async def _held(): return {one["key"]: one for one in (await call("furb", {"do": "settings"}))["keys"]}
 async def _changes(how, id):
   _person()

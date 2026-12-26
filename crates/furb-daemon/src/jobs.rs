@@ -68,28 +68,28 @@ impl Job {
 
   fn run(&self) {
     let name = &self.name;
-    self.say(match self.does() {
+    let ends = match self.does() {
       Ok(None) => return,
-      Ok(Some(Value::Array(both))) if name.starts_with("reply") => json!(["done", name, both.first(), both.get(1)]),
-      Ok(Some(value)) => json!(["done", name, value, null]),
-      Err(why) => json!(["done", name, null, why.0]),
-    });
+      Ok(Some(ends)) => ends,
+      Err(why) => ended(Value::Null, why.0, self.site.folder(&self.info.id).join("writes").join(name).with_extension("stop").exists()),
+    };
+    self.say(["done".into(), name.as_str().into()].into_iter().chain(ends).collect());
   }
 
-  /// What it came to. A reply that nobody can answer yet gives nothing.
-  fn does(&self) -> Result<Option<Value>> {
+  /// What stands behind its name in its end. A reply that nobody can answer yet gives nothing.
+  fn does(&self) -> Result<Option<Vec<Value>>> {
     let log = Log::reads(&self.site.folder(&self.info.id).join("log"))?;
     let call = row_of(&self.name).map(|row| log.entry(row)).transpose()?.flatten().ok_or_else(|| Fault(format!("its log holds no {}", self.name)))?;
     match call.kind() {
       "bash" => self.bash(&call).map(Some),
-      "read" => self.read(&call).map(Some),
-      "write" => self.write(&call).map(Some),
-      "reply" => Ok(self.reply(&call, &log)?.map(|(used, why)| json!([used, why]))),
+      "read" => Ok(Some(ended(self.read(&call)?, "", false))),
+      "write" => Ok(Some(ended(self.write(&call)?, "", false))),
+      "reply" => self.reply(&call, &log),
       kind => Err(Fault(format!("nothing here knows the call {kind}"))),
     }
   }
 
-  fn bash(&self, call: &Entry) -> Result<Value> {
+  fn bash(&self, call: &Entry) -> Result<Vec<Value>> {
     let folder = place(&self.site, &self.info.id, &call.name());
     let program = shell(call.text(1));
     let spec = Spec { program, cwd: self.site.places(&self.info).real(".", call.text(4)), env: self.site.env(&self.info), timeout: call.said.get(3).and_then(Value::as_f64), memory: self.site.memory(&self.info), apart: false, tells: vec!["say".to_owned(), self.info.id.clone()] };
@@ -108,7 +108,7 @@ impl Job {
       }
       true
     })?;
-    judged(call, end.ok_or_else(|| Fault("nobody waited for it".to_owned()))?, &folder)
+    Ok(judged(call, end.ok_or_else(|| Fault("nobody waited for it".to_owned()))?, &folder))
   }
 
   /// Runs a job to its end, and looks again and again at what it writes, until `look` says that this is enough.
@@ -186,7 +186,7 @@ impl Job {
 
   /// Asks a model by the program of a kit, which writes one JSON object to a line. `kits/PROVIDER.md` says what they hold. It gives what that used, and why
   /// the reply broke off, or null. It gives nothing while nobody can answer.
-  fn reply(&self, call: &Entry, log: &Log) -> Result<Option<(Value, Value)>> {
+  fn reply(&self, call: &Entry, log: &Log) -> Result<Option<Vec<Value>>> {
     let (name, mut model, mut tries) = (call.name(), self.model.clone(), 0);
     let folder = place(&self.site, &self.info.id, &name);
     if !self.answered(&folder, &name, &model) {
@@ -202,7 +202,7 @@ impl Job {
         if let (Some(was), Some(is)) = (version("was"), version("model")) {
           self.tell(Happened::Notice(format!("{} is {is} from now on. It was {was}", model.split('/').next().unwrap_or_default())));
         }
-        return Ok(Some((used, if why.is_empty() { Value::Null } else { Value::String(why) })));
+        return Ok(Some(ended(used, why, false)));
       }
       let alone = held(&self.site.jobs);
       let anew = fs::read_to_string(folder.join(ANEW)).ok();
@@ -210,7 +210,8 @@ impl Job {
       if at > 0 || stopped && anew.is_none() || tries == TRIES {
         // Of one that wrote nothing no part is lost, so its error is no cut and goes to who can help.
         let (told, cut) = (fs::read_to_string(folder.join("err")).unwrap_or_default(), if at > 0 { "cut: " } else { "" });
-        return Ok(Some((used, if stopped && anew.is_some() { "cut: another model answers from here on".into() } else if stopped { "it was stopped".into() } else { format!("{cut}the program stopped. {}", told.trim()).trim().into() })));
+        let why = if stopped && anew.is_some() { "cut: another model answers from here on".to_owned() } else if stopped { STOPPED.to_owned() } else { format!("{cut}the program stopped. {}", told.trim()).trim().to_owned() };
+        return Ok(Some(ended(used, why, stopped && anew.is_none())));
       }
       // Nothing came of it yet, so it begins again and nobody hears a word twice.
       tries += usize::from(anew.is_none());
@@ -306,8 +307,17 @@ fn unfound(command: &str, code: i32, out: &str) -> bool {
   out.trim().is_empty() && usize::try_from(code - 230).is_ok_and(|ones| ones > 0 && ones <= searches)
 }
 
-/// What the end of a command gives its program, or why it raises there.
-fn judged(call: &Entry, end: End, folder: &Path) -> Result<Value> {
+/// What a call says that somebody stopped. Who did stands behind it.
+pub(crate) const STOPPED: &str = "it was stopped";
+
+/// What stands in the end of a call behind its name. That somebody stopped it is known here, and who it was only by the step that takes it.
+fn ended(value: Value, why: impl Into<String>, stopped: bool) -> Vec<Value> {
+  let why = why.into();
+  [value, if why.is_empty() { Value::Null } else { why.into() }].into_iter().chain(stopped.then_some(true.into())).collect()
+}
+
+/// The end of a command: its first line, its output, its code and whether it failed. Only one that has no code of its own says why.
+fn judged(call: &Entry, end: End, folder: &Path) -> Vec<Value> {
   let command = call.text(1);
   // Its own program set this limit, so it may go on, with the code by which the command `timeout` says the same.
   let is = if end.how == How::Late { 124 } else { end.code.get() };
@@ -320,25 +330,20 @@ fn judged(call: &Entry, end: End, folder: &Path) -> Result<Value> {
   if end.left {
     out.push_str("\n[A part of it still runs after its end]");
   }
-  // After the machine went down this says whether its memory can have been the cause.
-  let peak = job::peak(folder).filter(|_| end.how == How::Lost).map_or_default(|peak| format!(". It had held {:.1} of the {:.0} GB of this machine at most", peak.held, peak.machine));
   let why = match end.how {
-    How::Ended | How::Failed | How::Late => {
-      let fine = call.said.get(5).is_none_or(|ok| ok.as_array().is_none_or(|ok| ok.iter().any(|one| one.as_i64() == Some(i64::from(code)))));
-      if fine || code == 141 || unfound(command, is, &out) {
-        let head: String = command.chars().take(80).collect();
-        return Ok(json!([if code == 0 { format!("$ {head}") } else { format!("$ {head}, exit {code}") }, out, code]));
-      }
-      let half = 4000;
-      let short = if out.len() <= 2 * half { out } else { format!("{}\n[..]\n{}", out.get(..out.floor_char_boundary(half)).unwrap_or_default(), out.get(out.ceil_char_boundary(out.len() - half)..).unwrap_or_default()) };
-      return Err(Fault(format!("exit {code}: {}\n{short}", command.chars().take(200).collect::<String>())));
-    }
-    How::Full => "it was ended, since it wrote more than 1 GB or left the disk with no room. Let it write less",
-    How::Memory => "it was ended for the memory that it held, as its last line says. Let it do less at once",
-    How::Lost => "the process that kept it was killed from outside, so nobody has its exit code. It runs no more. Look what of it was done before you run it again",
-    How::Stopped => "it was stopped",
+    How::Ended | How::Failed | How::Late => String::new(),
+    How::Full => "it was ended, since it wrote more than 1 GB or left the disk with no room. Let it write less".to_owned(),
+    How::Memory => "it was ended for the memory that it held, as its last line says. Let it do less at once".to_owned(),
+    // After the machine went down its peak says whether its memory can have been the cause.
+    How::Lost => format!("the process that kept it was killed from outside, so nobody has its exit code. It runs no more. Look what of it was done before you run it again{}", job::peak(folder).map_or_default(|peak| format!(". It had held {:.1} of the {:.0} GB of this machine at most", peak.held, peak.machine))),
+    How::Stopped => STOPPED.to_owned(),
   };
-  Err(Fault(format!("{why}{peak}. It wrote:\n{out}")))
+  let own = why.is_empty();
+  let takes = || call.said.get(5).is_none_or(|ok| ok.as_array().is_none_or(|ok| ok.iter().any(|one| one.as_i64() == Some(i64::from(code)))));
+  let fails = !own || !takes() && code != 141 && !unfound(command, is, &out);
+  let head: String = command.chars().take(80).collect();
+  let first = if own && code != 0 { format!("$ {head}, exit {code}") } else { format!("$ {head}") };
+  ended(json!([first, out, own.then_some(code), fails]), why, end.how == How::Stopped)
 }
 
 #[cfg(test)]

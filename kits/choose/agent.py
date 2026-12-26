@@ -36,7 +36,7 @@ def _his(a):
   return a
 
 @on("done")
-async def _beside(id, value, error):
+async def _beside(id, *_):
   """An answer turns nothing while its program waits for something slow beside it, so its agent is asked for it."""
   if not getattr(a := calls.get(id), "his", False): return
   if late := getattr(a, "late", None): late.cancel()
@@ -58,7 +58,7 @@ def ask(answer_type, message, to=""):
 
 def away(task=""):
   """For a person who goes away or wants to be asked nothing: choose() takes the best answer until he writes again."""
-  his = program.get()[:3] == "run" and re.match(r"# (@[\w.-]+)|", source(program.get()))[1]
+  his = hand.get()[:1] == "@" and hand.get()
   me.away, me.took = his or next((name for name, _ in history[::-1] if name[0] == "@"), "@people"), []
   tell(his or "away", task or "I am away: ask me nothing until I write again", "reply" if task else "")
   return "You are asked nothing until you write again. /decisions has what is taken for you, and takes it back"

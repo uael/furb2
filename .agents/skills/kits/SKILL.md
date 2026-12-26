@@ -114,7 +114,7 @@ Ask three things at each hook:
 | Two at once | two events come before the first call ended, and the older answer comes last | `_wrote` stops the runs from before this write. Two commands of a person run side by side as well: a verb that awaits several calls takes an `asyncio.Lock` for each thing, or off and on within a second ends off |
 | Off | hooks, verbs, jobs and the calls that they await go. `me` stays | nothing to do |
 | On again | `agent.py` runs again, over the state that is there | the last line tells what is still kept |
-| A copy of the session | state comes along, and jobs begin there too. What only one of both may do goes by `@on("run")`, for the program `# furb .. a copy of ..`, as in the kit `schedule` | what is kept runs again after the next write of each |
+| A copy of the session | state comes along, and jobs begin there too. What only one of both may do asks for `getattr(me, "of", "")`, which in a copy names its source: no event says it | what is kept runs again after the next write of each |
 | A compaction | the agent goes on in a new memory: turns go, and with them all that you told. A value on `me` crosses, a job ends, and `"begin"` comes | `FIRST` binds what is kept |
 | A stop | the program and its calls end by `CancelledError` | `_again` catches `Refused` alone |
 | A step back of the talk | what came after the moment goes from `me` too, and `"went"` comes | `_wrote` begins anew at the next event |

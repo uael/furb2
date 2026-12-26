@@ -12,7 +12,10 @@ def compact(keep=""):
 
 def clear():
   transcript[:] = [t for t in transcript if t[0] in asks]
-  forget((), "A person began anew here by /clear. What was said before stands no more in your past, and await past('words') finds it: look there before you say that something is not here.")
+  said = "A person began anew here by /clear. What was said before stands no more in your past, and await past('words') finds it: look there before you say that something is not here."
+  note("past", said)
+  send("told", "past", said, True)  # a face tells it from a compact by that
+  me.sent, me.anew = 0, loop.row
 
 def past(words, most=5):
   """The newest rows with these words from before your past was cut."""

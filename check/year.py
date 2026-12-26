@@ -54,7 +54,7 @@ class Year(engine.World):
   def end(self, id, value=None, error=None):
     kind, what, *_ = self.open[id]
     if value is None and not error:
-      if kind == "bash" and self.chance.random() < 0.05: error = f"exit 1: {what}\nno rule to make it"
+      if kind == "bash" and self.chance.random() < 0.05: value = [f"$ {what}, exit 1", "no rule to make it", 1, True]
       elif kind == "bash": value = [f"$ {what}, exit 0", "".join(f"{self.chance.random()} of {what}\n" for _ in range(self.chance.choice([1, 5, 40, 300]))), 0]
       elif kind == "ask" and what != "main": value = "Go on"
     super().end(id, value, error)

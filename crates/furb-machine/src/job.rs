@@ -85,7 +85,6 @@ pub struct Spec {
   /// Whether stderr goes to a file of its own, `err`, and not to `out`.
   pub apart: bool,
   /// The words with which the program of [`Supervisor`] is started when something is ended that the command left running. What it was and why comes behind them.
-  #[serde(default)]
   pub tells: Vec<String>,
 }
 

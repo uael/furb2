@@ -38,7 +38,7 @@ pub(crate) struct Stand {
   pub(crate) outbox: BTreeSet<i64>,
   /// Who spoke to it last, a person or the id of a session, and in which row.
   pub(crate) spoke: (String, i64),
-  /// Whose hand each program is that a person ran, while it runs.
+  /// Who gave each program that a line brought, a person or a session, while it runs.
   pub(crate) hands: BTreeMap<String, String>,
   /// The key with which each ask came that it owes, by its name.
   pub(crate) asked: BTreeMap<String, String>,
@@ -88,6 +88,8 @@ pub(crate) struct Open {
   pub(crate) waits: bool,
   /// The person who brought it by his own line, as a program that he ran and each call of that, or nothing for what an agent does.
   pub(crate) whose: String,
+  /// Who stopped it: a person, a session, or the program that did. Its end comes later and says so.
+  pub(crate) stopped: String,
   /// Whether it is the first reply to the words of a person, which waits for no place.
   pub(crate) first: bool,
 }
@@ -124,6 +126,7 @@ impl Open {
       began: false,
       waits: false,
       whose: String::new(),
+      stopped: String::new(),
       first: false,
       limit: (call.kind() == "bash").then(|| call.said.get(3).and_then(Value::as_f64)).flatten(),
     }
@@ -185,7 +188,7 @@ impl Stand {
         if let Some(open) = self.named(event.text(1)).and_then(|row| self.open.remove(&row)) {
           match open.kind.as_str() {
             "reply" => self.costs(event.said.get(2), event.at),
-            "bash" if event.said.get(3).is_none_or(Value::is_null) => self.takes(open.text, event.at - open.since),
+            "bash" if event.said.get(2).and_then(|value| value.get(3)) == Some(&Value::Bool(false)) => self.takes(open.text, event.at - open.since),
             _ => {}
           }
         }
@@ -204,7 +207,7 @@ impl Stand {
         "commands" => self.commands = call.row,
         "told" if call.text(1) == "past" => {
           self.past = call.row;
-          if call.text(2).starts_with("A person began anew") {
+          if call.said.get(3) == Some(&Value::Bool(true)) {
             self.said = None; // /clear leaves no question of before, and a compact keeps the words
           }
         }
@@ -216,6 +219,9 @@ impl Stand {
           if kind == "pause" && let Some(open) = row_of(call.text(1)).filter(|row| *row > event.row).and_then(|row| self.open.get_mut(&row)) {
             open.waits = true;
           }
+          if kind == "stop" {
+            self.stops(call);
+          }
           self.outbox.insert(call.row);
         }
         kind if TOLD.contains(&kind) => {}
@@ -226,10 +232,10 @@ impl Stand {
             (self.read, self.reply) = (event.row, call.name());
             self.words.clear();
           }
-          if kind == "run" && event.kind() == "run" && let Some(who) = event.key.as_deref().and_then(|key| key.split(' ').next()).filter(|who| who.starts_with('@')) {
-            self.hands.insert(call.name(), who.to_owned());
+          if kind == "run" && event.kind() == "run" {
+            self.hands.insert(call.name(), event.text(2).to_owned());
           }
-          open.whose = self.hands.get(if kind == "run" { call.name() } else { open.by.clone() }.as_str()).cloned().unwrap_or_default();
+          open.whose = self.hands.get(if kind == "run" { call.name() } else { open.by.clone() }.as_str()).filter(|who| who.starts_with('@')).cloned().unwrap_or_default();
           self.open.insert(call.row, open);
         }
       }
@@ -258,6 +264,15 @@ impl Stand {
     let (all, first) = (text.trim(), line(text, 200));
     let ends = if all == first { "" } else { all.char_indices().rev().nth(299).map_or(all, |(from, _)| all.split_at(from).1) };
     self.said = Some(Spoken { who: who.to_owned(), ends: ends.to_owned(), text: first, at, session: String::new() });
+  }
+
+  /// Keeps who stopped a call, which its end says.
+  fn stops(&mut self, call: &Entry) {
+    let by = call.by.as_deref().filter(|by| !by.is_empty()).unwrap_or("furb");
+    let by = self.hands.get(by).map_or(by, String::as_str).to_owned();
+    if let Some(open) = self.named(call.text(1)).and_then(|row| self.open.get_mut(&row)) {
+      open.stopped = by;
+    }
   }
 
   /// Keeps how long a command took, for the next one of the same words.

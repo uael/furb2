@@ -51,7 +51,10 @@ pub(crate) fn row(entry: &Entry, whole: bool, call: impl Fn(i64) -> Option<Entry
     }
     (None, "wrote") => Did::Wrote { name: owned(1), text: Some(cut(entry.text(2), false, &mut left, most)) },
     (None, "back") => Did::Back { to: entry.said.get(1).and_then(Value::as_i64).unwrap_or(0) },
-    (None, "begin") if entry.said.len() > 1 => Did::Cut { text: entry.said.get(3).and_then(Value::as_i64).and_then(&call).map_or_default(|past| cut(past.text(2), false, &mut left, most.max(PAST))) },
+    (None, "begin") if entry.said.len() > 1 => {
+      let past = entry.said.get(3).and_then(Value::as_i64).and_then(&call);
+      Did::Cut { text: past.as_ref().map_or_default(|past| cut(past.text(2), false, &mut left, most.max(PAST))), clear: past.is_some_and(|past| past.said.get(3) == Some(&Value::Bool(true))) }
+    }
     (None, "done") => ended(entry, call(row_of(entry.text(1))?).as_ref(), &mut left, most),
     (None, _) | (Some(_), "commands" | "begin") => return None,
     // Words that came stand there already, as the event that brought them, and the text of a cut stands where the agent begins anew.
@@ -60,15 +63,10 @@ pub(crate) fn row(entry: &Entry, whole: bool, call: impl Fn(i64) -> Option<Entry
       let text = entry.text(2);
       Did::Told { name: owned(1), text: cut(text, true, &mut left, most), fault: failed(text) }
     }
-    (Some(by), "run") => {
-      // A reply can make such a call too, in any name.
-      let (who, code) = entry.text(1).strip_prefix("# ").filter(|_| by.is_empty()).and_then(|code| code.split_once('\n')).unwrap_or(("", entry.text(1)));
-      Did::Call { name: entry.name(), kind: "run".to_owned(), by: by.clone(), line: entry.line, words: vec![who.into(), cut(code, false, &mut left, most).into()] }
-    }
     (Some(by), kind) => {
       let words = entry.said.get(1..).unwrap_or_default();
-      // The rows that a reply sends are what [`furb_protocol::What::Context`] gives.
-      let words = if kind == "reply" { words.get(..1).unwrap_or_default() } else { words };
+      // The rows that a reply sends are what [`furb_protocol::What::Context`] gives. A reply can make a call `run` too, in any name.
+      let words = if kind == "reply" || kind == "run" && !by.is_empty() { words.get(..1).unwrap_or_default() } else { words };
       Did::Call { name: entry.name(), kind: kind.to_owned(), by: by.clone(), line: entry.line, words: words.iter().map(|word| short(word, &mut left, most)).collect() }
     }
   };
@@ -86,6 +84,7 @@ fn ended(entry: &Entry, call: Option<&Entry>, left: &mut u64, most: usize) -> Di
     _ => "",
   }
   .to_owned();
+  let fails = !entry.text(3).is_empty() || value.get(3) == Some(&Value::Bool(true));
   let (mut lines, mut gone, mut code) = (0, 0, None);
   let value = match call.map(Entry::kind) {
     Some("bash") => {
@@ -105,7 +104,7 @@ fn ended(entry: &Entry, call: Option<&Entry>, left: &mut u64, most: usize) -> Di
     Some("reply") => value.get("why").cloned().unwrap_or_default(),
     _ => short(value, left, most),
   };
-  Did::Ended { who, name: entry.text(1).to_owned(), error: cut(entry.text(3), false, left, most), value, code, lines, gone }
+  Did::Ended { who, name: entry.text(1).to_owned(), error: cut(entry.text(3), false, left, most), fails, stopped: entry.text(4).to_owned(), value, code, lines, gone }
 }
 
 /// How many lines a text has that another one has not, and the other way round.

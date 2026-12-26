@@ -12,9 +12,9 @@ The builder runs `kernel.py` as the module `kernel`, imports what each heap shal
 | `["begin"]`, `["begin", state, names]` | after the sets of a new heap, at birth with nothing |
 | `["say", who, text]` | words to this agent. `who` holds what they are about: `@ada about src/log.rs:12`. A name with @ is a person. What one says to another, `@ada to @bob`, wakes no agent and is read with its next reply |
 | `["say", id, text, type]` | words that want a value of this type. The id is the name that the agent answers, one for each ask of all sessions: `ask12` of itself, `main.ask12` of another agent, `@ada.ask3` of a person. The text says who asks |
-| `["run", code]` | a program that somebody else wrote. The engine calls `run` for it, and the host gives its text as that of a reply. Its first line says whose hand it was: `# @ada` |
+| `["run", code, who, did]` | a program that somebody else wrote. `who` is `@ada`, the name of a session or `furb`, and `did` what the press of a person did by it, in its words, or "". The engine calls `run` with the same words, and the host gives `code` as the text of a reply |
 | `["wrote", id, text]` | the next part of a program, in order |
-| `["done", id, value, error]` | the end of a call. Of a program it is the end of its text, and no agent reads its value. With an error what ran stands, and the agent reads it and is asked again |
+| `["done", id, value, error, stopped]` | the end of a call. `stopped` is there where somebody stopped it: `@ada`, the name of a session, or the program that did. Of a program it is the end of its text, and no agent reads its value. With an error what ran stands, and the agent reads it and is asked again |
 | `["clock"]` | the time in `clock` of the last step has come |
 
 ## Calls, each as `[kind, by, ..]`
@@ -23,16 +23,16 @@ The builder runs `kernel.py` as the module `kernel`, imports what each heap shal
 
 | Call | Value that `done` gives |
 |---|---|
-| `["bash", by, command, stdin, timeout, cwd, ok]` | `[first line, output, code]`, the first line as `$ cargo test, exit 1`. The host judges by `ok`, as the text of `bash()` says |
+| `["bash", by, command, stdin, timeout, cwd, ok]` | `[first line, output, code, fails]`, also where it was stopped, the first line as `$ cargo test, exit 1`. `fails`: its program hears it as a fault, which the host judges by `ok`, as the text of `bash()` says. One with no code of its own has null, and `error` says why |
 | `["read", by, path, cwd, code]` | `[path, text]`, for a folder its names. With `code` it is a def, and its text is that code |
 | `["write", by, path, text, cwd, before]` | `[path, text]` as it stands then. With what somebody else changed at other lines since `before` it is `[path, both, null, text]`. The same lines are an error. For `furb://__main__/name` it sends `["set", "define(path, text, names)"]` first, for `furb://web/name` it writes the file of the kit and loads it, for `furb://furb/name` the file of the engine |
 | `["ask", by, to, type, text]` | the value |
 | `["kit", by, name]` | a line such as `web is on`, after its `load` |
-| `["run", by, code]`, `["reply", by, model, same, rows]` | null, or what the reply used, after the text. A reply keeps the first `same` rows of the request before and adds `rows`, each a name and the Python that ran under it |
+| `["run", by, code, who, did]`, `["reply", by, model, same, rows]` | null, or what the reply used, after the text. A reply keeps the first `same` rows of the request before and adds `rows`, each a name and the Python that ran under it |
 | `["answer", by, id, value]`, `["answer", by, id, null, why]` | none: who asked gets the value, or why as the error |
 | `["say", by, to, about, text]` | none. With no `to` it goes to the project: the sessions whose agents work in one folder |
 | `["stop", by, name]`, `["pause", ..]`, `["resume", ..]` | none. A name of the agent itself is done already. Of a call, the process and its clock end or stand. Of an ask, who owes it runs `stop(id)`, or who asked gets an error. No name is all |
-| `["told", by, who, text]` | none: what came into the past, for the window at once. `first` bears each line of a start, `names` what the agent alone has, and `past` the text that `forget()` left for all before |
+| `["told", by, who, text]` | none: what came into the past, for the window at once. `first` bears each line of a start, `names` what the agent alone has, and `past` the text that `forget()` left for all before, with `true` behind it by /clear |
 | `["commands", by, kits]` | none: for each kit `{name: [parameters, about]}`, each parameter as Python writes it, `"show=None"` |
 | `["begin", by, state, names]` | none: the heap ends, and a new one gets both words |
 | `["furb", by, line]` | `line` is one of `furb-protocol` without its key. It has the rights of the agent, whose session stands in for an empty `in`. The value is that of `Given`, or the row of `Kept`. `Refused` is the error. An `ask` or a `run` of another session waits for its end |
@@ -41,7 +41,7 @@ The builder runs `kernel.py` as the module `kernel`, imports what each heap shal
 
 ## The host
 
-- **A new heap** is birth, /clear, a compact and a release. A release sets `me.anew`, and /clear, a command of the kit `compact`, calls `forget()` over a past that holds only what the agent owes, both once `running` holds no `first`.
+- **A new heap** is birth, /clear, a compact and a release. A release sets `me.anew`, and /clear, a command of the kit `compact`, does the same over a past that holds only what the agent owes, both once `running` holds no `first`.
 - **A copy, a way back, a restart** are a log that is opened at a row, in the engine that wrote it. In a copy the host ends each open call by `done` with an error that names the source, and says who the copy is, and in `me.of` of whom. After a way back comes `["went", to, row]`, from `row` to `to`.
 - **A step without an end:** it takes the heap from before, runs `stop(name)`, with the id of a `wrote`, the program of the call of a `done`, or none, and says why by `say`.
 - **A call whose stop stands in the same step never starts**, and one that is paused there starts at its `resume`.

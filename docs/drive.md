@@ -81,7 +81,7 @@ fn main() -> std::io::Result<()> {
 - `Session("red door")` is one by its name or id, `Session.begin()` one more in a folder, `run()` a program in it with no model between, and `sessions()` lists all.
 - What furb refuses is an error with its reason. When furb begins anew meanwhile, as after an update, the call goes on by itself.
 
-A row says in `did` what it is: `said` with `who` and `text`, `call` with `name`, `kind` and `words`, `wrote` a part of a program, `told` what the agent reads of it, and `ended` with the `value` or the `error` of a call. `words` of a `say` are for whom it is, what it is about, and the text. Kits bring kinds of their own.
+A row says in `did` what it is: `said` with `who` and `text`, `call` with `name`, `kind` and `words`, `wrote` a part of a program, `told` what the agent reads of it, and `ended` with the `value` of a call, and with `error` for why it gave none. `fails` says whether its program hears a failure, `code` is that of a command, and `stopped` names who stopped it. `words` of a `say` are for whom it is, what it is about, and the text. Kits bring kinds of their own.
 
 In another language, start `furb link`: it takes one line of JSON for each thing that you want and prints one for each thing that comes. [The protocol](../crates/furb-protocol/src/lib.rs) says each of them, and the client in Python is the shortest example.
 

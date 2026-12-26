@@ -41,8 +41,8 @@ class Kit(engine.World):
     one = subprocess.Popen(["bash", "-o", "pipefail", "-c", command], cwd=self.folder / cwd, stdin=-1, stdout=-1, stderr=-2, text=True, start_new_session=True, env=self.env)
     try: text, _ = one.communicate(stdin, timeout=10)
     except subprocess.TimeoutExpired: return os.killpg(one.pid, signal.SIGKILL)  # it stays open, as a long command does
-    if ok is None or one.returncode in ok or one.returncode == 1 and not text: return [f"$ {command[:80]}" + f", exit {one.returncode}" * bool(one.returncode), text, one.returncode], None
-    return None, f"exit {one.returncode}: {command[:200]}\n{text[-4000:]}"
+    fine = ok is None or one.returncode in ok or one.returncode == 1 and not text
+    return [f"$ {command[:80]}" + f", exit {one.returncode}" * bool(one.returncode), text, one.returncode, not fine], None
   def at(self, cwd, path): return self.folder / cwd / re.sub("^~(?=/)", str(self.folder / "home"), path)
   def do_read(self, id, what, cwd, code):
     path = self.at(cwd, what)

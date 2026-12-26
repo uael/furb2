@@ -1,7 +1,7 @@
 //! What follows from each thing that happens. It owns how all sessions stand, and touches no disk, no process and no clock: what happened comes in, and what is
 //! to be done goes out.
 
-use crate::{looks, looks::Of, site::{Info, OPENS, TWICE}, stand::{Open, Stand, head}, work::{Body, Came, Stepped}};
+use crate::{jobs::STOPPED, looks, looks::Of, site::{Info, OPENS, TWICE}, stand::{Open, Stand, head}, work::{Body, Came, Stepped}};
 use furb_log::{Entry, row_of};
 use furb_machine::files::digest;
 use furb_protocol::{Account, Command, Does, Hello, Kit, Line, May, Page, Person, Row, Settings, Stands, State, Stuck, Told, What, Word};
@@ -790,7 +790,7 @@ impl Core {
     let name = one.info.name.clone();
     for came in refused {
       // A stop holds also while the agent cannot hear it: what it began ends, and it reads so once it goes on.
-      if came.kind() == "run" && came.text(1).ends_with("\nstop()") && let Some(one) = self.sessions.get(id) {
+      if came.kind() == "run" && came.text(1).lines().last() == Some("stop()") && let Some(one) = self.sessions.get(id) {
         let runs = one.stand.open.iter().filter(|(_, open)| open.kind != "ask").map(|(row, open)| format!("{}{row}", open.kind)).filter(|name| one.started.contains(name));
         self.acts.extend(runs.map(|name| Act::Stop { id: id.to_owned(), name, anew: None }));
       }
@@ -1115,7 +1115,7 @@ impl Core {
         if one.inbox.len() == came {
           // When nobody else spoke there since, all that it does is for this question.
           let all = if kind == "stop" && one.stand.spoke.0 == id { "\nstop()" } else { "" };
-          self.comes(&to, Came::new(json!(["run", format!("# {who}\n{kind}({}){all}", json!(ask))])));
+          self.comes(&to, Came::new(json!(["run", format!("{kind}({}){all}", json!(ask)), who, ""])));
         }
       }
     } else if begun && open.kind != "ask" {
@@ -1123,7 +1123,7 @@ impl Core {
       return;
     }
     if kind == "stop" {
-      self.comes(id, Came::new(json!(["done", name, null, "it was stopped"])));
+      self.comes(id, Came::new(json!(["done", name, null, STOPPED, true])));
     }
   }
 
@@ -1182,7 +1182,7 @@ impl Core {
       }
     }
     for (id, code) in stops {
-      self.comes(&id, Came::new(json!(["run", format!("# {}\n{code}", self.hello.you)])));
+      self.comes(&id, Came::new(json!(["run", code, self.hello.you, ""])));
     }
   }
 
@@ -1303,7 +1303,7 @@ impl Core {
         let name = format!("{who}.ask{}", one.asks);
         self.speaks(&id, whom, key, full, json!(["say", name, format!("{text}\n[{who} asks and waits for {kind}]"), kind]), true, false);
       }
-      What::Run { code } => self.speaks(&own()?, whom, key, full, json!(["run", format!("# {who}\n{code}")]), false, true),
+      What::Run { code, did } => self.speaks(&own()?, whom, key, full, json!(["run", code, who, did]), false, true),
       What::Answer { name, value, refused } => {
         let id = own()?;
         let open = self.sessions.get(&id).and_then(|one| one.stand.open.get(&one.stand.named(&name)?));

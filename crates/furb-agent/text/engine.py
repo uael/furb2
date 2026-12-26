@@ -10,7 +10,7 @@ Your reply is one Python program, with no fence and no prose: a thought is a com
 - Ask what code cannot decide. Another agent knows only what you tell him, and his answer is a claim until you saw it.
 - Before a step that nobody can undo, look in a reply of its own at what it takes.
 """
-import ast, asyncio, base64, collections, contextvars, difflib, inspect, io, itertools, json, linecache, re, sys, time, traceback, types, typing
+import ast, asyncio, collections, contextvars, difflib, inspect, itertools, json, linecache, re, sys, time, traceback, types, typing
 from posixpath import join, normpath
 from kernel import Future, Sure, bound, came, define, face, fits, literal, loop, names, pack, python, send, share, sleeps, source, statements, typed, unpack, verbs, written
 
@@ -22,7 +22,7 @@ me = Me(zone=0, sent=0, idle=0, anew=0, about="this")  # about: what was asked l
 transcript, history, seen = [], [], set()  # transcript: each line that ran, as [name, line], of which the model has the first me.sent. history: what these lines put there. seen: each text that ever came
 calls, asks, running, kits = {}, {}, {}, {}  # by name: what is open outside, the type of each answer that you owe, your programs
 news, held, hooks = set(), set(), collections.defaultdict(list)  # the names in history that wake you, as @reply12 when a person awaits its word, and of what is paused, with "" for you and "@" until a person speaks
-program = contextvars.ContextVar("program", default="")
+program, hand = contextvars.ContextVar("program", default=""), contextvars.ContextVar("hand", default="")  # which program runs, and whose it is: "@ada", another session or "furb", and "" for your own
 
 class Refused(Exception): pass
 
@@ -133,7 +133,7 @@ def settled(): news.difference_update({who := program.get(), "@" + who})
 def stop(name=""):
   """End a program, call or ask by its name, or all else that runs."""
   name, own = str(name), program.get()
-  if his := name[:5] in "reply" and "run" in own and source(own)[:3] == "# @": held.add("@")  # by the hand of a person, who speaks next
+  if his := name[:5] in "reply" and hand.get()[:1] == "@": held.add("@")  # a person, who speaks next
   asks.pop(name, None)
   for k, a in [*calls.items()]:
     if k == name or his and k in asks or not name and a.program not in ("", "first", own):
@@ -167,9 +167,9 @@ async def begin(own):  # what all agents of a folder read alike, then your own n
   alike = await asyncio.gather(*map(starts, kits))
   del running["first"]
   share()
-  rows = [["first", one] for one in (ran(f"me.cwd, me.zone = {me.cwd!r}, {me.zone}"), *itertools.chain(*alike))] + [["names", "\n".join([ran(f"me.name, me.model = {me.name!r}, {me.model!r}"), *own])]]
+  rows = [["first", one] for one in (ran(f"me.cwd, me.zone = {me.cwd!r}, {me.zone}"), *sum(alike, []))] + [["names", "\n".join([ran(f"me.name, me.model = {me.name!r}, {me.model!r}"), *own])]]
   for row in rows: send("told", *row)
-  transcript[:] = rows + transcript  # your past is these lines, the start in front
+  transcript[:0] = rows  # your past is these lines, the start in front
   history.clear()
   for _, one in transcript: one[:15] == "history.append(" and ran(one)
 
@@ -250,13 +250,13 @@ def receive(kind, *words):
         names[it := f"text{loop.row}"] = text
         text = f"{it} holds it whole\n{text}"
       tell(who, text, "" if " to @" in who else "reply")
-    case ["run", code]: loop.create_task(run(call("run", code), code))
+    case ["run", *his]: loop.create_task(run(call("run", *his), *his))
     case ["wrote", id, text] if id in running: written(calls[id], text)
-    case ["done", id, value, error] if id in calls and not calls[id].done():
-      a = calls[id]
+    case ["done", id, value, error, *_] if (a := calls.get(id)) and not a.done():
       a.heard |= bool(a._callbacks)  # so gather() awaits
       if id in running: written(a, None if error else ""); value = None  # the end of its text, or it broke off
       try:
+        if "bash" in id and value and value.pop(): error = (error + ". It wrote:" if error else value[0]) + "\n" + shorten(value[1], 8000)  # ok=None gives all of it
         if error: raise Refused(error)
         if a.made: value = a.made(*value)
         a.set_result(value)
@@ -267,9 +267,10 @@ def receive(kind, *words):
   for f in hooks[kind]: start(f, *words)
 
 def ask_model():
-  for a in [a for a in calls.values() if a.done() and a.program not in running]:
-    del calls[a.id]
-    if not a.heard and (got := a.exception() or a.result()) is not None: tell(a.id, got, a.program)
+  for a in [*calls.values()]:
+    if a.done() and a.program not in running:
+      del calls[a.id]
+      if not a.heard and (got := a.exception() or a.result()) is not None: tell(a.id, got, a.program)
   if me.anew and not running: return send("begin", *pack())
   new = {who for who in news if who.strip("@") not in running}
   outside = {a.id: a for a in calls.values() if a.program and not a.done() and a.id not in asks}
@@ -287,37 +288,37 @@ def ask_model():
   me.idle += last[:3] != "cut" or 0.2
   if mute or me.idle >= 4:
     me.idle = 0
-    program.set("reply")  # which is who asks
-    ask(str, f"No model answers: {last}. Try again?" if mute else f'My last replies brought nothing new for "{me.about}". Say how to go on, or what else to do', "@people")
-    program.set("")
+    ask(str, f"No model answers: {last}. Try again?" if mute else f'My last replies brought nothing new for "{me.about}". Say how to go on, or what else to do', "@people").program = "reply"
     return
   note("turn", f"{time.strftime('%c %z', time.localtime(loop.time()))}, in {me.cwd}. You owe: {', '.join([*asks, *['a person a word'] * owes]) or 'nothing'}. What runs: {', '.join(k + f' (goes on from line {calls[k].line})' * (k in running) for k in running | outside if k not in thinks) or 'nothing'}")
   loop.create_task(run(a := call("reply", me.model, me.sent, transcript[me.sent:])))
   if owes: news.add("@" + a.id)
   me.sent = len(transcript)
 
-async def run(a, his=""):
-  program.set(a.id)
-  running[a.id], a.program, code, five, own = asyncio.current_task(), a.id, source(a.id), [], None if a.id[:5] == "reply" else Sure()
-  if his: transcript.append([who := f"by the hand of {(*his.split(), 'furb')[1]}, not yours: {a.id}", f"# {who}\n{python(his)}"])
+async def run(a, text="", who="", did=""):
+  id = a.program = a.id
+  program.set(id)
+  hand.set(who)
+  running[id], code, five, own = asyncio.current_task(), source(id), [], Sure() if who else None
+  if who: transcript.append([name := f"by the hand of {who}, not yours: {id}", f"# {name}\n# {who}\n" + (did and f"#· {did}\n") + python(text)])
   try:
     while part := await a.parts.get():
-      row, line, code = 0, code.count("\n"), source(a.id, code + part)
-      for node in statements("\n" * line + part, a.id):
+      row, line, code = 0, code.count("\n"), source(id, code + part)
+      for node in statements("\n" * line + part, id):
         a.line, five = node.lineno, [ast.dump(node), *five[:19]]
         if any(five[:5 * n] == five[:n] * 5 for n in range(1, 5)): raise Refused(f"Line {a.line} came five times")
         row, before = loop.row, len(calls)
-        got = eval(compile(ast.Interactive([node]), a.id, "single", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), names, own)
+        got = eval(compile(ast.Interactive([node]), id, "single", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), names, own)
         if got: await got
   except asyncio.CancelledError as x:
-    code and tell(a.id, f"stopped at line {a.line} {x}")
+    code and tell(id, f"stopped at line {a.line} {x}")
     if asyncio.current_task().cancelling(): settled()
   except BaseException as x:
     if row == loop.row:  # a statement that raised before it waited began nothing
       for one in [*calls.values()][before:]: one.cancel()
-    tell(a.id, fault(x))
+    tell(id, fault(x))
   a.cancel()
-  del running[a.id]
+  del running[id]
 
 def fault(x):
   return "".join(t for t in traceback.format_exception(x) if not re.match(r'  File "(furb"|kernel|[/<])', t))

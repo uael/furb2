@@ -44,7 +44,7 @@ def used(since, missing):
   for path in glob.glob(HOME + "/sessions/*/log"):
     try:
       log = opened(path)
-      own = json.loads(log.execute("select said from named").fetchone()[0])
+      own, _ = json.loads(log.execute("select said from stands").fetchone()[0])
       if own["project"] != os.path.basename(PROJECT): continue
       first = min(first, own["born"])
       worked, waited = ran(log, max(since, own["born"]))

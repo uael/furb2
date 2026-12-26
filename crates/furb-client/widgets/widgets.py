@@ -127,10 +127,10 @@ def status(below):
 # The place where he reads.
 place = state("place", key="", skip=0, seen=0)  # the last row that he sees and how many of its own are below, or no key at the end, and the row up to which he saw all
 sight = types.SimpleNamespace(place=None, hold="", drawn={}, folds={}, last="", keys=[], ends=True, seek=None, hit=None, to=False, none="", left=0.0)  # hold: the row that he pressed
-def typed_as(code_):
+def typed_as(code_, did=""):
   """A program of a person as he wrote it: /name with its words where it is one command, and what a press of his ran in the words of that press."""
+  if did: return did
   code_ = re.sub(r"\A\s*__builtins__\['(\w+)'\]\(", r"\1(", code_)
-  if code_.startswith(DID): return code_[len(DID):].partition("\n")[0]
   try: node = ast.parse(code_.strip(), mode="eval").body
   except SyntaxError: return code_
   if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Name) or node.func.id not in [c["name"] for c in commands()]: return code_
@@ -140,7 +140,7 @@ def typed_as(code_):
   return " ".join([f"/{node.func.id}", *words_])
 def unsent():
   """What he sent and no row holds yet, as it will stand there."""
-  return [Said(view.talk, key_, s.at, me.who, s.line.get("text") or typed_as(s.line.get("code", "")), plain=s.line["do"] == "run" and not re.match(DID + "[^/]", s.line["code"]), got=s.got) for key_, s in sent.items() if s.line["do"] in ("say", "ask", "run") and s.line.get("in") == view.id and s.row not in view.talk.here]
+  return [Said(view.talk, key_, s.at, me.who, s.line.get("text") or typed_as(s.line.get("code", ""), s.line.get("did")), plain=s.line["do"] == "run" and (s.line.get("did") or "/")[0] == "/", got=s.got) for key_, s in sent.items() if s.line["do"] in ("say", "ask", "run") and s.line.get("in") == view.id and s.row not in view.talk.here]
 
 def drawn_row(one):
   """A row as the last frame had it, while no word came and it asks for no frame of its own, as all does that time changes."""

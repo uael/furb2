@@ -313,6 +313,25 @@ press Changed calc.py
 press await write
 see 2 − total = price
 see 2 + total = price * tax'''
+long = '''client window 3 | A long output that he opens begins where he pressed, and stays there as the rest of it comes
+model await bash('for n in $(seq 1 30); do echo "row $n $(printf %0380d 0)"; done')\nsay("All is done")
+open 120x40
+send Go
+see All is done
+press Ran a loop
+see row 1 000
+see Ran a loop
+wait 1
+see/0 Ran a loop
+gone/0 row 20 000'''
+failed-whole = '''core window 3 | He opens a command that failed and reads its whole output, as of one that went well, with its exit code in its row
+model await bash('for n in $(seq 1 24); do echo "row $n $(printf %0380d 0)"; done; exit 3')
+open 200x110
+send Go
+see exit 3
+press Ran a loop
+see row 12 0
+see row 24 0'''
 whole-reason = '''client window 4 | A command that furb ended for its memory says how much it held, how much it may hold and which setting moves that
 set memory 1
 $ printf 'import time\nx = []\nfor i in range(60):\n  x.append(bytearray(100000000)); time.sleep(0.3)\n' > big.py
@@ -605,6 +624,17 @@ press ■ stop
 press sleep 62.5?
 see You stopped sleep 62.4
 holds ! pgrep -f "sleep 6[2].4"'''
+opened = '''client window 3 | A command that he stopped says so and by whom, and opened it shows what it had written until then, as one that went well
+model await bash("seq 1 3; echo half way; sleep 62.8")
+open 70x28
+send Go
+see half way
+press ■ stop
+press stop seq 1 3?
+see stopped by you
+press Ran seq
+see half way
+gone It wrote:'''
 moved = '''client window 3 | A press that meets a stop or an answer in the moment when it came under his hand does nothing and says so, and the next one takes it
 model a = bash("sleep 62.6")\nfor n in range(8): say(f"Line {n}."); await asyncio.sleep(0.3)\nawait a
 model v = await ask(typing.Literal["red", "blue"], "Which color?", "@people")\nsay("so " + v)
@@ -655,7 +685,7 @@ model b = bash("sleep 68.2")\nstop(b)\nsay("ended it")
 open
 send Go
 see ended it
-see stopped'''
+see stopped by main'''
 
 [gets-going]
 names = '''core real 7 | Each request that waits names what it waits for, since when, and who can act
@@ -1887,7 +1917,7 @@ search = '''core real 8 | A search that finds nothing is no fault, and what fail
 model await bash("echo a | grep b")\nprint("no", "fault")\nawait bash("false | grep FAILED")
 say Go
 holds/9 furb log main | grep "no fault"
-holds/9 furb log main | grep "exit 1: false"'''
+holds/9 furb log main | grep -F "$ false | grep FAILED, exit 1"'''
 
 [gets-it-back]
 damaged = '''core real 7 | A log that is lost, damaged or written over comes back from its spare and says so, and with no spare the session begins anew and its agent reads what is missing
@@ -3052,7 +3082,7 @@ see heard: Hello'''
 faults = '''core real 9 | After something went wrong he prints only the rows that failed, a call and a program, however far back, and not what was stopped
 run stop(bash("sleep 31"))
 run await bash("cat not-there")
-see furb.Refused: exit 1
+see furb.Refused: $ cat not-there, exit 1
 run for n in range(150): print("y" * 9000, f"fine{n}")
 see/30 fine149
 run raise ValueError("boom")
@@ -3060,7 +3090,7 @@ see ValueError: boom
 run raise KeyError("last")
 see KeyError: 'last'
 $ furb log main --faults
-see failed: exit 1: cat not-there
+see failed, exit 1: cat: not-there: No such file
 see ValueError: boom
 gone yyyy
 gone it was stopped

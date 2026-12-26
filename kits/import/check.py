@@ -74,5 +74,5 @@ if __name__ == "__main__":
     back: ("if _text(at) != text: stays", "if False: stays"),
     lacks: ('if "kits.mcp.servers" not in held and', "if"),
     inside: ('or ".." in path.split("/")', ""),
-    person: ('program.get()[:3] != "run" or ', ""),
+    person: ('hand.get()[:1] != "@"', "False"),
   })
