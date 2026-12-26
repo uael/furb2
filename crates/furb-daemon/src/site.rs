@@ -150,6 +150,12 @@ impl Site {
 
   /// Finds the project of a new session, its model, and its past when it is a copy: that of another one up to the step of a row.
   pub(crate) fn begin(&self, info: &mut Info, copy: Option<(String, Option<i64>)>) -> Result<PathBuf> {
+    if info.folder.as_os_str().is_empty() {
+      info.folder = self.folder(&info.id).join("no-folder");
+      // It is a project of its own, whatever lies above it.
+      let own = info.folder.join(".furb");
+      fs::create_dir_all(&own).map_err(Fault::at(&own))?;
+    }
     // One folder has one name, also behind a link.
     info.folder = fs::canonicalize(&info.folder).map_err(Fault::at(&info.folder))?;
     let (id, folder) = self.index()?.project(&info.folder)?;

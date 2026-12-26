@@ -133,7 +133,8 @@ pub enum What {
   },
   /// Command. Begins a session, and gives its [`Stands`].
   Begin {
-    /// The folder in which it works. Its project follows from it.
+    /// The folder in which it works. Its project follows from it. With an empty one it gets a place of its own for its files, named `no-folder`.
+    #[serde(default)]
     folder: PathBuf,
     /// Its name, or an empty one for a name that it gets by itself.
     #[serde(default)]

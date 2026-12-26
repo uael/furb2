@@ -42,6 +42,9 @@ enum Command {
     /// The folder in which it works.
     #[arg(long = "in", value_name = "FOLDER", default_value = ".")]
     folder: PathBuf,
+    /// Give it no folder, but a place of its own for its files.
+    #[arg(long, conflicts_with = "folder")]
+    no_folder: bool,
     /// Its model with its effort, as opus/high.
     #[arg(long, default_value = "")]
     model: String,
@@ -251,13 +254,13 @@ fn does(furb: Furb) -> Result<()> {
   }
   let mut link = Link::new()?;
   match command {
-    Command::Begin { name, folder, model, words: file, paused } => {
+    Command::Begin { name, folder, no_folder, model, words: file, paused } => {
       let first = match &file {
         Some(file) if file.as_os_str() == "-" => Some(words(&["-".to_owned()])?),
         Some(file) => Some(fs::read_to_string(file).map_err(Fault::at(file))?),
         None => None,
       };
-      let one: Stands = serde_json::from_value(link.asks("", What::Begin { folder: whole(&folder)?, name, model, copy: None })?)?;
+      let one: Stands = serde_json::from_value(link.asks("", What::Begin { folder: if no_folder { PathBuf::new() } else { whole(&folder)? }, name, model, copy: None })?)?;
       if paused {
         link.asks(&one.id, What::Run { code: "pause()".to_owned() })?;
       }

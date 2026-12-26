@@ -1191,7 +1191,7 @@ impl Core {
       }
       What::Begin { folder, name, model, copy } => {
         // An agent names a folder from where it works.
-        let folder = self.sessions.get(&near).map(|one| one.info.folder.join(&one.stand.cwd).join(&folder).components().collect()).unwrap_or(folder);
+        let folder = self.sessions.get(&near).filter(|_| !folder.as_os_str().is_empty()).map(|one| one.info.folder.join(&one.stand.cwd).join(&folder).components().collect()).unwrap_or(folder);
         let mut info = Info { id: digest(full.as_bytes()).chars().take(16).collect(), name, model, project: String::new(), folder, by: if near.is_empty() { who } else { near }, born: now, ended: false };
         let copy = match copy {
           Some((name, row)) => {

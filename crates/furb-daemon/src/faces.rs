@@ -59,7 +59,7 @@ fn serve(face: u64, stream: UnixStream, owner: String, says: &Sender<Happened>, 
     match serde_json::from_slice::<Line>(&line) {
       Ok(mut line) => {
         // A folder counts from the home of the person, for who knows nothing else here. One project has one name, also behind a link and for each worktree.
-        if let What::Begin { folder, .. } | What::Sessions { folder: Some(folder), .. } = &mut line.what {
+        if let What::Begin { folder, .. } | What::Sessions { folder: Some(folder), .. } = &mut line.what && !folder.as_os_str().is_empty() {
           *folder = home.join(folder.strip_prefix("~").unwrap_or(folder)).components().collect();
         }
         if let What::Sessions { folder: Some(folder), .. } = &mut line.what && let Ok(real) = fs::canonicalize(&*folder) {
