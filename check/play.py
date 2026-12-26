@@ -19,12 +19,13 @@ A play is the lines below the head of a story in check/stories.toml. Each line i
   walk 150 7            so many keys, presses, words and sizes of chance, by a seed: the window lives, and at the end it takes a word
 After `kill daemon` the link of the play starts the next one at once. `kill link` cuts that first, for what needs none, as a damaged file, until a step speaks again.
 Wait for what shows that it is so, never for a time: a session reads its kits before its first reply, so after `wait 1` on a full machine the second message joins the first, and the play judges something else.
-$P is the folder of the project and $R that of furb. The play of a number runs there, with the home of who runs it. One of the way `model` asks a real model, by the settings in FURB_ACCOUNTS, which costs something.
+$P is the folder of the project and $R that of furb. The play of the way `count` runs there, with the home of who runs it. In one of the way `all` each kit is on, also those beside the tree. One of the way `model` asks a real model, by the settings in FURB_ACCOUNTS, which costs something.
 """
 import base64, concurrent.futures, contextlib, difflib, fcntl, functools, json, os, pathlib, random, re, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, tomllib
 
 root = pathlib.Path(__file__).resolve().parents[1]
 FURB = pathlib.Path(os.environ.get("FURB_PLAYED") or root / "target/debug/furb")  # not FURB, which each command of an agent has: that is the furb in which he works
+LEFT = shutil.ignore_patterns(".git", "node_modules", "target", ".build", ".venv")  # what no copy of a kit takes along
 MODEL = r"""
 import json, pathlib, re, time
 here, took = pathlib.Path(__file__).parent, pathlib.Path("took.py")
@@ -55,6 +56,10 @@ class Red(Exception):
 def named(kit): return pathlib.Path(kit).expanduser().resolve().name.removeprefix("furb-")
 
 CACHE = pathlib.Path.home() / ".cache/furb"
+def beside():
+  """The kits in repositories of their own: furb-* in the nearest folder above the tree that holds one."""
+  return next((those for up in root.parents if (those := [one.parent for one in sorted(up.glob("furb-*/kit.toml"))])), [])
+
 def shares(here, there):
   """What is compiled takes a minute and bears the name of its bytes, so each home has what another one made. By links: `furb repair` in a play took it from all."""
   with contextlib.suppress(OSError): shutil.copytree(here, there, copy_function=os.link, dirs_exist_ok=True)
@@ -170,10 +175,10 @@ class World:
       (self.at / name).chmod(0o755)
     self.env = {"PATH": f"{self.at}:{FURB.parent}:{os.environ['PATH']}", "EDITOR": str(self.at / "editor"), "SSH_TTY": "/dev/null", "HOME": str(self.at / "u"), "FURB_HOME": str(self.home), "FURB_ROOT": os.environ.get("STILL", str(root)), "TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "en_US.UTF-8", "SHELL": "/bin/sh"}
     (self.model / "model.py").write_text(MODEL)
-    outside = {named(kit): pathlib.Path(kit).expanduser().resolve() for kit in [*filter(None, os.environ.get("FURB_KITS", "").split(":")), *kits]}
+    outside = {named(kit): pathlib.Path(kit).expanduser().resolve() for kit in [*filter(None, os.environ.get("FURB_KITS", "").split(":")), *kits, *(beside() if way == "all" else ())]}
     (self.home / "kits").mkdir()
-    for name, kit in outside.items(): shutil.copytree(kit, self.home / "kits" / name, symlinks=True, ignore=shutil.ignore_patterns(".git", "target"))  # a play that changes one changes its own
-    (self.home / "furb.toml").write_text(f'model = "scripted/{self.model}/model.py"\n' + "".join(f"[kits.{name}]\non = true\n" for name in ["scripted", *outside]))
+    for name, kit in outside.items(): shutil.copytree(kit, self.home / "kits" / name, symlinks=True, ignore=LEFT)  # a play that changes one changes its own
+    (self.home / "furb.toml").write_text(f'model = "scripted/{self.model}/model.py"\n' + "".join(f"[kits.{name}]\non = true\n" for name in {"scripted", *outside, *(one.parent.name for one in root.glob("kits/*/kit.toml") if way == "all")}))
     (self.folder / "a.py").write_text("x = 1\ny = 2\n")
     subprocess.run("git init -qb main && git add a.py && git -c user.name=a -c user.email=a@b commit -qm one", shell=True, cwd=self.folder, check=True)
     self.told, self.names, self.windows, self.face, self.link_, self.programs, self.daemon = [], [], [], None, None, 0, None
@@ -352,7 +357,7 @@ class World:
       if one.name[-21:-5] in own: shutil.rmtree(one, ignore_errors=True)
     shares(self.cache / "made", CACHE / "made")
     shutil.rmtree(self.at, ignore_errors=True)
-    if self.at.exists(): subprocess.run(f"chmod -R u+w {self.at}; rm -rf {self.at}", shell=True)  # a play had shut a folder
+    if self.at.exists(): subprocess.run(f"hdiutil detach -force {self.at}/h2 || sudo -n umount {self.at}/h2; chmod -R u+w {self.at}; rm -rf {self.at}", shell=True, capture_output=True)  # a play had shut a folder or made a disk
   def sweep(self):
     self.kill()
     # with the environment, which alone names the home of a daemon: one that still compiled had no socket, and 62 of them stood here at once
@@ -403,7 +408,7 @@ def prove(kit, laws):
     (text, (old, new)), as_ = laws[name], "RED"
     story = Story(name, text)
     with tempfile.TemporaryDirectory(dir="/tmp") as at:
-      copy = shutil.copytree(pathlib.Path(kit).expanduser(), pathlib.Path(at, named(kit)), ignore=shutil.ignore_patterns(".git", "node_modules", "target"))
+      copy = shutil.copytree(pathlib.Path(kit).expanduser(), pathlib.Path(at, named(kit)), ignore=LEFT)
       if why := play(story, kits=[copy]): why = "\n".join(why)
       elif not (there := [one for one in copy.rglob("*.py") if one.name != "check.py" and old in one.read_text()]): why = f"no file of the kit has {old!r}"
       else:

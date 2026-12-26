@@ -34,10 +34,6 @@ def judged(story, kills=0):
     with place(): return play.play(story, kills)
   except Exception as fault: return f"the play itself: {fault!r}", ""
 
-def outside():
-  """The kits in repositories of their own that prove themselves: furb-* in the nearest folder above the tree that holds one."""
-  return next((those for up in play.root.parents if (those := [one.parent for one in sorted(up.glob("furb-*/check.py")) if (one.parent / "kit.toml").exists()])), [])
-
 def told(kit):
   """The stories of a kit outside, each with why it is red: its lines `KIT way hour | words` in check.py, by what play.tells() printed of them. One of which nothing is printed never ran."""
   name, check, root = play.named(kit), kit / "check.py", os.environ.get("STILL", str(play.root))
@@ -53,7 +49,7 @@ def told(kit):
   parts, those = re.split(r"(?m)^(holds:|RED|BLIND) ([^|\n]+) \| (.*)\n?", said), []
   for how, one, words, why in zip(*(parts[n::4] for n in (1, 2, 3, 4))):
     first, _, shown = why.partition("\n")
-    those.append((play.Story(f"{name}.{one}", f"{name} real {next((hour for line, hour in lines.items() if words.startswith(line)), 9)} | {words}"), None if how == "holds:" else (f"{how} {first}", shown[-4000:])))
+    those.append((play.Story(f"{name}.{one}", f"{name} real {next((hour for line, hour in lines.items() if words.startswith(line)), 9)} | {words}"), None if how == "holds:" else "a real model answers here" not in first and (f"{how} {first}", shown[-4000:])))
   for line, hour in lines.items():
     if not any(words.startswith(line) for words in parts[3::4]): those.append((play.Story(f"{name}.{line[:40]}", f"{name} real {hour} | {line}"), (f"no line says how it stands, and {ended}: {' '.join(said.split())[-90:]}", said[-4000:])))
   return those
@@ -71,7 +67,7 @@ def main():
   begun, asked, kills = time.time(), [one for one in sys.argv[1:] if one[0] != "-"], 5 * ("--kills" in sys.argv)
   last = json.loads(kept.read_text()) if (kept := play.root / "target/wall.json").exists() else {}
   if "--red" in sys.argv: asked = [*last]
-  kits = [kit for kit in outside() if not asked or any(word.partition(".")[0] in ("kits", play.named(kit)) for word in asked)]
+  kits = [kit for kit in play.beside() if (kit / "check.py").exists() and (not asked or any(word.partition(".")[0] in ("kits", play.named(kit)) for word in asked))]
   those = [one for one in play.stories() if not asked or any(word in (owner(one), one.who) or one.name.startswith(word) for word in asked)]
   while built := "FURB_PLAYED" not in os.environ and subprocess.run(["cargo", "build", "-q", "-p", "furb"], cwd=play.root, env={**os.environ, "CARGO_BUILD_WARNINGS": "warn"}, capture_output=True, text=True):
     if not built.returncode: break
@@ -93,7 +89,8 @@ def main():
     play.FURB = pathlib.Path(shutil.copy2(play.FURB, still / "target/debug/furb"))
     os.environ |= {"FURB_PLAYED": str(play.FURB), "STILL": str(still)}
   atexit.register(shutil.rmtree, still, True)
-  kits = [pathlib.Path(shutil.copytree(kit, still / kit.name, symlinks=True, ignore=shutil.ignore_patterns(".git", "node_modules", "target", ".build", ".venv"))) for kit in kits]
+  copies = {kit: pathlib.Path(shutil.copytree(kit, still / kit.name, symlinks=True, ignore=play.LEFT)) for kit in (play.beside() if kits else ())}  # all of them, since one may use what stands beside it
+  kits = [copies[kit] for kit in kits]
   judged(play.Story("ready", "dx real 1 | A new interpreter is compiled once\nsay Hello\nsee/150 heard: Hello"))
   dead = {way: got[0] for way, name in FIRST.items() if any(one.way == way for one in plays) and (got := judged(all_[name]) and judged(all_[name]))}
   dead |= {"window": dead["real"]} if "real" in dead else {}
@@ -114,8 +111,8 @@ def main():
     its |= {kit: run.result() for kit, run in zip(fell, runs)}
   for one, got in (pair for kit in kits for pair in its[kit]):
     those.append(one)
-    why[one.name] = got
-  stand = {*EXPERTS, *map(play.named, outside())}
+    if got is not False: why[one.name] = got  # else it wants a real model
+  stand = {*EXPERTS, *map(play.named, play.beside())}
   why |= {one.name: (f"nobody holds it: {one.who} is no owner and no kit that stands", "") for one in those if one.who not in stand and owner(one) != one.who}
   those.sort(key=lambda one: one.hour)
   counts = collections.defaultdict(lambda: [0, 0, 0])
