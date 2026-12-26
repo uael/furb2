@@ -90,7 +90,7 @@ class Link:
     if kind == "refused": raise Red(f"{do} is refused: {value}")
     self.last = value
     return value
-  def text(self): return flat([self.rows, self.state, getattr(self, "last", "")])
+  def text(self): return flat([[row for row in [*self.rows.values()] if row.get("name") != "first"], self.state, getattr(self, "last", "")])  # what an agent reads at its start holds nearly each word
   def now(self): return flat(self.state)
   def brief(self): return "\n".join([*(flat([row["row"], row["did"], row.get("name", ""), row.get("text") or row.get("words") or row.get("error") or ""])[:240].replace("\n", " ") for row in [*self.rows.values()][-16:]), f"so it stands: {self.now()[:300]}", f"the last answer: {flat(getattr(self, 'last', ''))[-600:]}"])
   def once(self, text): return sum(text in flat([row.get("text"), row.get("words")]) for row in [*self.rows.values()] if row["did"] == "said" or row["did"] == "call" and row["kind"] != "say")
@@ -261,7 +261,15 @@ class World:
         got = subprocess.run(rest, shell=True, cwd=self.folder, env=self.env, capture_output=True, text=True, timeout=60)
         wrote = f"{got.stdout}{got.stderr}\nexit {got.returncode}"
         self.face = type("Shell", (), {"text": lambda _: wrote, "now": lambda _: wrote, "once": lambda _, text: wrote.count(text)})()
-      case "holds": self.until(lambda: not subprocess.run(rest, shell=True, cwd=self.folder, env=self.env, capture_output=True, timeout=60).returncode, seconds, f"it never holds: {rest}")
+      case "holds":
+        ran = []
+        def holds():
+          ran[:] = [subprocess.run(rest, shell=True, cwd=self.folder, env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)]
+          return not ran[0].returncode
+        try: self.until(holds, seconds, f"it never holds: {rest}")
+        except Red:
+          self.told.append(f"its last output, with exit {ran[0].returncode}: {ran[0].stdout[-900:]}")
+          raise
       case "clip": self.until(lambda: rest in self.clip(), seconds, f"it lies in no clipboard: {rest}")
       case "raw": self.until(lambda: re.search(rest.encode(), self.face.wrote), seconds, f"the window never writes {rest}")
       case "state": self.until(lambda: rest in " ".join(self.face.now().split()), seconds, f"it is not so now: {rest}")
@@ -365,17 +373,25 @@ def play(story, kills=0, tell=lambda line: None, kits=()):
     return f"at `{line}`: {fault}", "\n".join([shown[-4000:], faults, *world.told])
   finally: world.end()
 
+def tells(name, says, why="", as_="RED"):
+  """Says how a story of a kit stands, in the one form that the wall counts: `holds: NAME | WORDS`, or RED or BLIND with why below it."""
+  print(f"{as_ if why else 'holds:'} {name} | {says}" + f"\n{why}" * bool(why), flush=True)
+
 def prove(kit, laws):
-  """The laws of a kit that only the real furb shows: {name: (the text of a story, (old, new))}. Each is green as the kit stands, and red once old is new in a copy of it."""
+  """The stories of a kit that only the real furb shows: {name: (`KIT way hour | words` and its steps, (old, new))}. Each is green as the kit stands, and red once old is new in a copy of it. All are played, and the end is exit 1 when one fell."""
+  bad = 0
   for name, (text, (old, new)) in laws.items():
-    story = Story(name, text)
-    if why := play(story, kits=[kit]): sys.exit(f"RED {name}: {why[0]}\n{why[1]}")
+    story, as_ = Story(name, text), "RED"
     with tempfile.TemporaryDirectory(dir="/tmp") as at:
       copy = shutil.copytree(pathlib.Path(kit).expanduser(), pathlib.Path(at, named(kit)), ignore=shutil.ignore_patterns(".git", "node_modules", "target"))
-      if not (there := [one for one in copy.rglob("*.py") if one.name != "check.py" and old in one.read_text()]): sys.exit(f"{name}: no file of the kit has {old!r}")
-      for one in there: one.write_text(one.read_text().replace(old, new))
-      if not play(story, kits=[copy]): sys.exit(f"BLIND {name}: it is green with {new!r} for {old!r} too")
-    print(f"holds: {name}", flush=True)
+      if why := play(story, kits=[copy]): why = "\n".join(why)
+      elif not (there := [one for one in copy.rglob("*.py") if one.name != "check.py" and old in one.read_text()]): why = f"no file of the kit has {old!r}"
+      else:
+        for one in there: one.write_text(one.read_text().replace(old, new))
+        if not play(story, kits=[copy]): why, as_ = f"it is green with {new!r} for {old!r} too", "BLIND"
+    tells(name, story.says, why, as_)
+    bad += bool(why)
+  if bad: sys.exit(1)
 
 if __name__ == "__main__":
   asked, all_, bad = [one for one in sys.argv[1:] if one[0] != "-"], stories(), 0

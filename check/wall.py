@@ -2,7 +2,7 @@
 
 uv run -q --no-project -p 3.14 --with pyte python -B check/wall.py [OWNER or STORY ..] [--red] [--kills | --deaf]
 
-It builds furb, plays all, and prints for each owner how many are green, red and without a play, then the first reds in the order in which he meets them. A play that was not red like that at the last wall
+It builds furb, plays all and the check.py of each kit outside, and prints for each owner how many are green, red and without a play, then the first reds in the order in which he meets them. A play that was not red like that at the last wall
 goes once more with less beside it, so a loaded machine makes no red. target/wall.jsonl keeps each count with its hour, and target/wall.json why each red is red. --red plays what was red there. --kills ends the daemon at moments of chance while each play goes on.
 --deaf plays them on a furb with nobody in it, where each play that is green is blind."""
 import atexit, concurrent.futures, collections, contextlib, fcntl, json, os, pathlib, re, shutil, subprocess, sys, tempfile, time, tomllib
@@ -12,11 +12,35 @@ import play
 EXPERTS = "core", "daemon", "tui", "painter", "models", "knowledge", "proofs"
 FIRST = {"real": "work-day.thin", "window": "work-day.window"}  # without these no other play of that kind can hold, and each would wait for its time
 
-def owner(story): return story.who if story.who in EXPERTS else "kits outside"
+def owner(story): return story.who if story.who in EXPERTS or (play.root / "kits" / story.who).is_dir() else "kits outside"
 
 def judged(story, kills=0):
   try: return play.play(story, kills)
   except Exception as fault: return f"the play itself: {fault!r}", ""
+
+def outside():
+  """The kits in repositories of their own that prove themselves: furb-* in the nearest folder above the tree that holds one."""
+  return next((those for up in play.root.parents if (those := [one.parent for one in sorted(up.glob("furb-*/check.py")) if (one.parent / "kit.toml").exists()])), [])
+
+def told(kit):
+  """The stories of a kit outside, each with why it is red: its lines `KIT way hour | words` in check.py, by what play.tells() printed of them. One of which nothing is printed never ran."""
+  name, check = play.named(kit), kit / "check.py"
+  env = {key: value for key, value in os.environ.items() if key != "FURB_KITS"} | {"PYTHONPATH": str(play.root / "check"), "FURB_ROOT": str(play.root), "PYTHONDONTWRITEBYTECODE": "1"}
+  with tempfile.TemporaryFile("w+") as out:
+    ran = subprocess.Popen(["uv", "run", "-q", "--no-project", "-p", "3.14", "--with", "pyte", "--with", "python-minifier", check], cwd=play.root, env=env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+    try: ended = f"check.py ended with {ran.wait(1200)}"
+    except subprocess.TimeoutExpired: ended = "check.py took over 20 minutes"
+    with contextlib.suppress(OSError): os.killpg(ran.pid, 9)
+    out.seek(0)
+    said = out.read()
+  lines = {words.strip(): hour for hour, words in re.findall(r"[\w.-]+ (?:real|window|model) (\d+) \| ([^\"\\\n{]{9,})", check.read_text())}
+  parts, those = re.split(r"(?m)^(holds:|RED|BLIND) ([^|\n]+) \| (.*)\n?", said), []
+  for how, one, words, why in zip(*(parts[n::4] for n in (1, 2, 3, 4))):
+    first, _, shown = why.partition("\n")
+    those.append((play.Story(f"{name}.{one}", f"{name} real {next((hour for line, hour in lines.items() if words.startswith(line)), 9)} | {words}"), None if how == "holds:" else (f"{how} {first}", shown[-4000:])))
+  for line, hour in lines.items():
+    if not any(words.startswith(line) for words in parts[3::4]): those.append((play.Story(f"{name}.{line[:40]}", f"{name} real {hour} | {line}"), (f"no line says how it stands, and {ended}: {' '.join(said.split())[-90:]}", said[-4000:])))
+  return those
 
 def laws():
   """Which laws of check/laws.toml nothing holds, and which name a holder that is gone."""
@@ -31,6 +55,7 @@ def main():
   begun, asked, kills = time.time(), [one for one in sys.argv[1:] if one[0] != "-"], 5 * ("--kills" in sys.argv)
   last = json.loads(kept.read_text()) if (kept := play.root / "target/wall.json").exists() else {}
   if "--red" in sys.argv: asked = [*last]
+  kits = [kit for kit in outside() if not asked or any(word.partition(".")[0] in ("kits", play.named(kit)) for word in asked)]
   those = [one for one in play.stories() if not asked or any(word in (owner(one), one.who) or one.name.startswith(word) for word in asked)]
   built = subprocess.run(["cargo", "build", "-q", "-p", "furb"], cwd=play.root, env={**os.environ, "CARGO_BUILD_WARNINGS": "warn"}, capture_output=True, text=True) if "FURB_PLAYED" not in os.environ else None
   if built and built.returncode: print("It does not build:", *re.findall(r"(?m)^error.*(?:\n +-->.*)?", built.stderr)[:3], sep="\n")
@@ -49,6 +74,7 @@ def main():
     play.FURB = pathlib.Path(shutil.copy2(play.FURB, still / "furb"))
     os.environ |= {"FURB_PLAYED": str(play.FURB), "STILL": str(still)}
   atexit.register(shutil.rmtree, still, True)
+  kits = [pathlib.Path(shutil.copytree(kit, still / kit.name, symlinks=True, ignore=shutil.ignore_patterns(".git", "node_modules", "target", ".build", ".venv"))) for kit in kits]
   judged(play.Story("ready", "proofs real 1 | A new interpreter is compiled once\nsay Hello\nsee/150 heard: Hello"))
   dead = {way: got[0] for way, name in FIRST.items() if any(one.way == way for one in plays) and (got := judged(all_[name]) and judged(all_[name]))}
   dead |= {"window": dead["real"]} if "real" in dead else {}
@@ -57,10 +83,19 @@ def main():
     if one.way in dead: why[one.name] = f"{FIRST[one.way]} is red {dead[one.way]}", ""
     else: go.append(one)
   with concurrent.futures.ProcessPoolExecutor(int(os.environ.get("WALL", 5))) as pool:
+    runs = [pool.submit(told, kit) for kit in kits]
     for one, got in zip(go, pool.map(judged, go, [kills] * len(go))): why[one.name] = got
-  again = [one for one in go if why[one.name] and why[one.name][0] != last.get(one.name, [""])[0]]
+    its = {kit: run.result() for kit, run in zip(kits, runs)}
+  new = lambda one, got: got and got[0] != last.get(one.name, [""])[0]
+  again, fell = [one for one in go if new(one, why[one.name])], [kit for kit in kits if any(new(*one) for one in its[kit])]
   with concurrent.futures.ProcessPoolExecutor(2) as pool:
+    runs = [pool.submit(told, kit) for kit in fell]
     for one, got in zip(again, pool.map(judged, again, [kills] * len(again))): why[one.name] = got
+    its |= {kit: run.result() for kit, run in zip(fell, runs)}
+  for one, got in (pair for kit in kits for pair in its[kit]):
+    those.append(one)
+    why[one.name] = got
+  those.sort(key=lambda one: one.hour)
   counts = collections.defaultdict(lambda: [0, 0, 0])
   for one in those: counts[owner(one)][2 if one.name not in why else 1 if why[one.name] else 0] += 1
   print(f"{time.strftime('%H:%M')}, {time.time() - begun:.0f} s\n{'':14}{'green':>6}{'red':>6}{'no play':>9}")
@@ -69,7 +104,7 @@ def main():
   if not asked: print(laws())
   reds = [one for one in those if why.get(one.name)]
   for one in reds[:22]: print(f"{one.hour} {one.who} {one.name}: {why[one.name][0][:150]}")
-  kept.write_text(json.dumps({name: got for name, got in last.items() if name not in {one.name for one in those}} | {one.name: why[one.name] for one in reds}, indent=1))
+  kept.write_text(json.dumps({name: got for name, got in last.items() if name not in {one.name for one in those} and name.partition(".")[0] not in map(play.named, kits)} | {one.name: why[one.name] for one in reds}, indent=1))
   if not asked:
     with (play.root / "target/wall.jsonl").open("a") as file: file.write(json.dumps({"at": time.strftime("%F %T"), "kills": bool(kills), **counts}) + "\n")
   sys.exit(bool(reds))
