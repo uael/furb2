@@ -52,11 +52,11 @@ def doing(s):
   return short(unmarked(s.get("question") or ""), 60) if s["does"] == "asks" else s["does"] if s["does"] in ("paused", "ended") else short(s.get("why", ""), 60) if s["does"] == "halted" else ""
 QUIET = 1200  # seconds with no row, from which on what works has a mark
 def since(s): return f"quiet {seconds(me.now - s['last'])}" if s["does"] in ("works", "waits") and me.now - s.get("last", me.now) > setting("quiet", QUIET) else "" if not s.get("since") else seconds(int(me.now - s["since"])) if s["does"] in ("works", "waits", "asks") and me.now - s["since"] < 86400 else clock(s.get("last") or s["since"])
-@draws("session")
-def _(below, s, wide, deep=0):
+draws("session", "elsewhere", "model")(lambda below, *x: [])  # kits put theirs into these lists
+def session_row(s, deep=0):
   """One row of the list of sessions: how it stands, its name, what it does and since when."""
   if s["does"] in ("works", "waits", "asks"): again(1 - me.now % 1)
-  return text((called(s), "bold" if s["id"] == view.id else "" if s["does"] != "rests" or unread(s) else "dim"), (f"  {doing(s)}", "faint"), lead=[("  " * deep, ""), sign(s)], right=(f"  {since(s)}", "warn" if since(s)[:5] == "quiet" else "faint"), cut=True, on=f"goes {s['id']}", fill="quiet" if s["id"] == view.id else "")
+  return text((called(s), "bold" if s["id"] == view.id else "" if s["does"] != "rests" or unread(s) else "dim"), *show("session", s), (f"  {doing(s)}", "faint"), lead=[("  " * deep, ""), sign(s)], right=(f"  {since(s)}", "warn" if since(s)[:5] == "quiet" else "faint"), cut=True, on=f"goes {s['id']}", fill="quiet" if s["id"] == view.id else "")
 def counted(those):
   """How many ask him, work, wait and are held, for the head of a list."""
   some = lambda *of: sum(s["does"] in of for s in those)
@@ -70,7 +70,7 @@ def _(below, wide):
   those, fit = near(), max(4, me.height - 22)
   head = text(("Sessions", "bold"), *counted([s for s, _ in those]), right=(keyed("ctrl+b"), "faint", "key ctrl+b"), cut=True, on="view sessions")
   if len(those) > fit: those = [x for n, x in enumerate(those) if x[0]["does"] != "rests" or x[0]["id"] == view.id or n < fit // 2][:fit]
-  return column(head, *[show("session", s, wide, deep) for s, deep in those], text((f"  {len(near()) - len(those)} more", "faint"), on="view sessions") if len(near()) > len(those) else None)
+  return column(head, *[session_row(s, deep) for s, deep in those], text((f"  {len(near()) - len(those)} more", "faint"), on="view sessions") if len(near()) > len(those) else None)
 @draws("work")
 def _(below, wide):
   """What this session changed, each file once. A kit puts its own under it."""
@@ -160,7 +160,7 @@ class Sessions(Sheet):
   def elsewhere(self):
     """Those of his other machines, which a kit knows. One that sleeps says so."""
     made = []
-    for one_ in show("elsewhere") or []:
+    for one_ in show("elsewhere"):
       made.append(item("", [(one_["machine"], "bold"), (f"  {one_['why']}" * bool(one_.get("why")), "warn")]))
       made += [item(f"{one_['machine']} {s['id']}", [sign(s), (called(s), ""), (f"  {s['folder']}", "faint")], (since(s), "dim"), [("enter", "open", lambda s=s, one_=one_: do("becomes", ["furb", "--at", one_["machine"], s["id"]]))]) for s in one_["sessions"]]
     return made
@@ -168,7 +168,7 @@ class Sessions(Sheet):
     said, top = " ".join((s.get("said") or {}).get("text", "").split()), top_of(s)
     words_ = doing(s) or (s.get("first", "") if s.get("name") else "") or said
     place_ = [top.rpartition("/")[2]] * away_ + [s["folder"].rstrip("/").rpartition("/")[2]] * (s["folder"] != top)
-    return item(s["id"], [icon("ticked") if s in chosen else sign(s), (called(s), "bold" if s["id"] == view.id else ""), *[(" ", ""), icon("pinned")] * (s["id"] in (me.notes.get("pins") or [])), (f"  of {called(stands[s['by']])}" if s["by"] in stands else "", "faint"), ("  " + "/".join(place_) if place_ else "", "faint"), (f"  {short(unmarked(words_), 120)}", "dim")],
+    return item(s["id"], [icon("ticked") if s in chosen else sign(s), (called(s), "bold" if s["id"] == view.id else ""), *[(" ", ""), icon("pinned")] * (s["id"] in (me.notes.get("pins") or [])), (f"  of {called(stands[s['by']])}" if s["by"] in stands else "", "faint"), ("  " + "/".join(place_) if place_ else "", "faint"), *show("session", s), (f"  {short(unmarked(words_), 120)}", "dim")],
       [(f"{size(s.get('used', 0))}  ", "faint"), (since(s), "warn" if since(s)[:5] == "quiet" else "dim")],
       [*acts_on(s, chosen), ("tab", "choose", lambda: self.chooses(s["id"])), ("ctrl+n", "new session there", lambda: begins_in(top))], lambda: self.told(s), find=f"{s.get('first', '')} {said} {s['folder']} {s['does']}")
   def told(self, s):

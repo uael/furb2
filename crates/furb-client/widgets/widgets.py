@@ -472,6 +472,7 @@ def act_row(a, b):
   return column(head, box(detail(b), edge="none", left=4)) if folds.get(name) else head
 def controls(name):
   """The two presses at the row of what runs."""
+  if me.may != "command": return []
   held_ = name in view.talk.state.get("held", [])
   return [("  ", ""), ("resume" if held_ else "pause", "faint", f"{'resume' if held_ else 'pause'} {name}"), *stopping(f"stop {name}")]
 press("stop", tip="click to stop it")(lambda name: run("stop({name})", name=name))

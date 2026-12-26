@@ -587,16 +587,15 @@ class View:
 
 class Page(View):
   """A view in the place of the talk that scrolls: body() gives its nodes from the top. show_view("Mine") opens it, and esc goes back."""
-  room, title, skip = True, "", 0
+  room, title, skip, last = True, "", 0, 1 << 30
   def stands(self): return keys.on == self.name
   def body(self): return []
   def head(self): return text((self.title or self.name, "bold"), left=2)
   def draw(self):
-    tall = me.laid.get(f"page {self.name}", 0)
-    self.last = max(0, tall - me.room + 2)
-    self.skip = min(self.skip, self.last)
-    return column(paged(self.head()), "", ["f", {"skip": self.last - self.skip, "full": True, "left": edge(), "inset": edge()}, [[f"page {self.name}", column(*self.body())]]], grow=True)
-  def moves(self, rows): self.skip = max(0, min(self.skip + rows, getattr(self, "last", 0)))
+    tall = me.laid.get(f"page {self.name}")
+    if tall is not None: self.last = max(0, tall - me.room + 2); self.skip = min(self.skip, self.last)  # before its first frame nobody knows how tall it is
+    return column(paged(self.head()), "", ["f", {"top": self.skip, "left": edge(), "inset": edge()}, [[f"page {self.name}", column(*self.body())]]], grow=True)
+  def moves(self, rows): self.skip = max(0, min(self.skip + rows, self.last))
   def wheel(self, rows): self.moves(rows)
   def keys(self): return [(name, "", lambda by=by: self.moves(by)) for name, by in (("up", -1), ("down", 1), ("pageup", 3 - me.room), ("pagedown", me.room - 3), ("home", -1 << 20), ("end", 1 << 20))] + [("esc", "back", self.ends), ("ctrl+c", "", self.ends)]
   def type(self, name, said): return True

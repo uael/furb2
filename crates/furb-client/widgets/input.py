@@ -401,7 +401,7 @@ def typed(below):
   colors = {"code": [*([len(one_), look_] for one_, look_ in python(shown_[:20000])), [0, ""]]} if draft.python else {}
   mark = {"from": at[draft.start]} if picked() else {}
   way = lambda name, on_: (f"  {name}  ", "bold mark" if on_ else "dim", name.lower())
-  under = text(way("Prompt", not draft.python), way("Python", draft.python), (f" {keyed('ctrl+y')}   ", "faint", "key ctrl+y"), *show("place"), (s.get("model") or "no model", "dim" if s.get("model") else "warn", "view model"), *(show("model") or []), *(show("filled") or [] if me.width == me.wide else []), right=quiet(), cut=True)
+  under = text(way("Prompt", not draft.python), way("Python", draft.python), (f" {keyed('ctrl+y')}   ", "faint", "key ctrl+y"), *show("place"), (s.get("model") or "no model", "dim" if s.get("model") else "warn", "view model"), *show("model"), *(show("filled") or [] if me.width == me.wide else []), right=quiet(), cut=True)
   return column(show("list"), plate(column(edit(shown_, at[min(draft.caret, len(at) - 1)], hint=hint, rest=first + f" …+{more_.count(chr(10)) + 1}" * bool(more_), most=max(3, me.height // 3), inks=inks_, **colors, **mark), *["", under] * (me.height >= 16)), "fill", edge="bar", style="line" if not me.focused else "keyword" if draft.python else "warn" if asked_here() else "accent"))
 def quiet():
   """What he can bring back, at the end of the row under the input."""
@@ -462,7 +462,7 @@ def foot(below):
   those = [(name, what) for name, what, _ in v.keys() if what]
   if v.name != "Input": return hints(those)
   if hand.halt > me.now: return hints([("esc", "stops the work")], show("standing"))
-  first = [("ctrl+z", "go on")] if view.talk.state.get("does") == "paused" else [("esc esc", "stop")] * work
+  first = [] if me.may != "command" else [("ctrl+z", "go on")] if view.talk.state.get("does") == "paused" else [("esc esc", "stop")] * work
   if draft.text or draft.back or asked_here(): return hints([*first, *those, ("@", "files")], show("standing"))
   return hints([*first, *those, ("/", "commands"), ("@", "files"), ("ctrl+f", "find")], show("standing"))
 for sign_ in "/@$": key(sign_)(functools.partial(lambda one_: one("Input").type("type", one_), sign_))

@@ -255,7 +255,7 @@ see what holds now
 press furb itself
 see This is the code that runs under you
 key esc
-press program
+press program reply
 see inner note'''
 made-up = '''reader window 9 | When a model made up a result, one row says so at that place'''
 grey = '''tui window 9 | After a program failed or was stopped, its lines that never ran are grey

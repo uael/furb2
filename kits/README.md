@@ -226,7 +226,8 @@ A function that raises shows as one line with its place in your file, and what s
 |---|---|
 | `top`, `foot`, `input`, `welcome` | the first row, the last row, his draft, and the page of a session with no word yet |
 | `work, wide` | rows of the side below the sessions, for what goes on, as a list of tasks. With nothing to tell give `below()` |
-| `session, s, wide` | the pieces behind the name of a session in each list |
+| `session, s` | the pieces behind the name of a session in each list, as `[*below(), ("  red", "dim")]` |
+| `elsewhere` | sessions that another daemon has, for the list of all: `[*below(), {"machine": "box", "why": "away", "sessions": []}]`, each session as in `stands`. Enter opens one by `furb --at box ID` |
 | `context, wide` | rows in `/context` under the bar |
 | `model` | the pieces behind the name of the model under his input: `[*below(), ("  plan", "accent", "plan")]` |
 | `question, q, n` | the card of a question that waits. What your agent gave as `form` is in `q.form`. Its parts are `asked, q`, the text, and `choices, q`, the answers |
@@ -258,8 +259,9 @@ Your names are those of [`window.py`](../crates/furb-client/widgets/window.py), 
 | `look("branch", "branches", folder)` | what that function in your `look.py` gives, asked anew each 10 seconds while it shows. `None` before the first answer |
 | `given("paths", word="src")` | the same for each line of the protocol that reads |
 | `run("stop({name})", name=x)` | a program in the session in his name, only from a key or a press. Each value stands there as Python writes it, and a tuple as a command line with each word quoted. Never build a program from a text yourself: the name of a branch or of a file can hold code |
-| `send("begin", "", folder=.., name=..)` | each other line. What your kit keeps for him: `send("note", name="branch.pins", value=[..])`, which every window then has in `me.notes`. With `then=f`, `f(value, why)` gets the answer, and may speak for him when a press of his began it |
+| `send("begin", "", folder=.., name=..)` | each other line. With `then=f`, `f(value, why)` gets the answer, and may speak for him when a press of his began it |
 | `Program("hear.py", heard, "word")` | a program of your kit where he sits, for what only that machine has, as a microphone. Each side writes one JSON to a line: `.say(at=1)`, `.end()`, and `heard(line)`, with `None` at its end and the reason in `.why` |
+| `note("branch.pins", [..])` | what your kit keeps for him: each window of his has it in `me.notes`, also after a restart |
 | `state("mine", open=False)` | an object that stays with the view of this session, also after a restart |
 | `notice("copied")`, `copy(text)`, `again(1)` | a line for some seconds, his clipboard, and one more frame in a second |
 
