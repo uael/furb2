@@ -72,7 +72,12 @@ jobs:
       - &shows
         if: failure() && hashFiles('target/wall.json') != ''
         run: jq -r 'to_entries[] | "### \(.key)\n\(.value[0])\n````\n\(.value[1])\n````"' target/wall.json | tee -a "$GITHUB_STEP_SUMMARY"
-      - run: tar czf "$RUNNER_TEMP/furb.tar.gz" -C ~ .cache/furb .cargo/registry/cache .cargo/registry/index -C "$PWD" target/debug/furb
+      - name: What each play took at the last green run, by which the shares are dealt
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh run download "$(gh run list -w prove -e push -s success -L 1 --json databaseId -q '.[0].databaseId')" -p "took-$RUNNER_OS-*" -D took || true
+          jq -s add took/*/took.json > target/took.json || echo '{}' > target/took.json
+      - run: tar czf "$RUNNER_TEMP/furb.tar.gz" -C ~ .cache/furb .cargo/registry/cache .cargo/registry/index -C "$PWD" target/debug/furb target/took.json
       - uses: actions/upload-artifact@v7
         with: { name: "furb-${{ runner.os }}", path: "${{ runner.temp }}/furb.tar.gz", compression-level: 0, retention-days: 3 }
   mac: { runs-on: macos-15, timeout-minutes: 40, steps: *built }
@@ -90,6 +95,9 @@ jobs:
       - env: *played
         run: uv run -q --with pyte python check/wall.py --part=${{ matrix.share }}/${{ strategy.job-total }}
       - *shows
+      - if: "!cancelled()"
+        uses: actions/upload-artifact@v7
+        with: { name: "took-${{ runner.os }}-${{ matrix.share }}", path: target/took.json, retention-days: 30, overwrite: true }
       - if: "!cancelled() && github.event_name == 'schedule'"
         env: *played
         run: for how in --kills --deaf; do uv run -q --with pyte python check/wall.py --part=${{ matrix.share }}/${{ strategy.job-total }} $how || red=1; done; exit ${red:-0}

@@ -38,9 +38,11 @@ def timed(story, kills=0):
   begun = time.time()
   return judged(story, kills), time.time() - begun
 
+TOOK = json.loads(at.read_text()) if (at := play.root / "target/took.json").exists() else {}  # the seconds of each play at the last green run, which prove.yml lays there
+
 def weight(story):
-  """About how many seconds a play takes, so the longest begin first and no machine ends long after the others: what it waits for, a check that it begins, each step a little, and what compiles the interpreter or a program. Three of those at once took 150 s each on a Mac of three cores, and 13 alone, so no machine gets them all."""
-  return sum(float(least or 0) + float(most or 0) / 3 + 15 * bool(re.search(r"check/|/check\.py", step)) + 20 * bool(re.search(r"furb repair|hdiutil|clients\.py", step)) + 0.2 for step in story.steps for least, most in [re.match(r"(?:wait ([\d.]+)|\S+?/([\d.]+) )?", step).groups()])
+  """About how many seconds a play takes, so the longest begin first and no machine ends long after the others: what it took at the last green run, or a new one what it waits for, a check that it begins, and each step a little."""
+  return TOOK.get(story.name) or sum(float(least or 0) + float(most or 0) / 3 + 15 * bool(re.search(r"check/|/check\.py|clients\.py|furb repair", step)) + 0.2 for step in story.steps for least, most in [re.match(r"(?:wait ([\d.]+)|\S+?/([\d.]+) )?", step).groups()])
 
 def share(plays, n, of):
   """What the machine n of so many plays: each goes to the one that has the least yet."""
@@ -151,6 +153,7 @@ def main():
   fcntl.flock(turn := open(kept.with_suffix(".lock"), "w"), fcntl.LOCK_EX)
   last = json.loads(kept.read_text()) if kept.exists() else {}  # another wall may have ended meanwhile
   kept.write_text(json.dumps({name: got for name, got in last.items() if name not in {one.name for one in those} and name.partition(".")[0] not in map(play.named, kits)} | {one.name: why[one.name] for one in reds}, indent=1))
+  if part: (play.root / "target/took.json").write_text(json.dumps({name: round(seconds, 1) for name, seconds in took.items()}))
   if not asked and not part:
     with (play.root / "target/wall.jsonl").open("a") as file: file.write(json.dumps({"at": time.strftime("%F %T"), "kills": bool(kills), **counts}) + "\n")
   sys.exit(bool(reds))
