@@ -2405,6 +2405,15 @@ press gave this window /sessions
 see Search sessions'''
 
 [finds-words]
+from-its-folder = '''core window 2 | The list behind @ names the files from the folder of the session, wherever its agent stands
+file sub/inner.py a\n
+open
+model me.cwd = "sub"\nsay("I stand in sub")
+send Go
+see I stand in sub
+wait 1
+type @a.p
+see a.py'''
 twins = '''client window 2 | A session of another project that bears the same name is offered with its project, and his message goes to that one
 begin loop
 $ mkdir -p ../Recipes ../Third && cd ../Recipes && git init -q . && furb begin loop && cd ../Third && git init -q . && furb begin only && for n in 1 2 3 4 5 6 7 8 9; do furb begin many$n; done
