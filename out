@@ -1,0 +1,6 @@
+laws-6: holds (45.1 s, 26 of processor)
+commands: holds (20.7 s, 38 of processor)
+walks-2: holds (11.1 s, 28 of processor)
+gone: holds (7.4 s, 2 of processor)
+install: holds (115.9 s, 116 of processor)
+laws-1: holds (120.0 s, 52 of processor)
