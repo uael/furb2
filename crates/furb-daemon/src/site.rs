@@ -434,8 +434,8 @@ impl Site {
   }
 }
 
-/// The engine as a model reads it, below the folder of furb.
-const ENGINE: &str = "crates/furb-agent/text/engine.min.py";
+/// The engine, below the folder of furb.
+const ENGINE: &str = "crates/furb-agent/text/engine.py";
 
 /// What counts for a session.
 pub(crate) struct Counts {

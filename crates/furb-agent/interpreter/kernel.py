@@ -145,19 +145,17 @@ def sleeps():
   return any(not h.cancelled() and h._context.get(furb.program) for h in loop._scheduled)
 
 def step(data):
-  """One event in, its effects out. A raise goes out: the host takes the heap from before."""
   loop.now, loop.row, event = json.loads(data)
   asyncio._set_running_loop(loop)
   if event[0] == "set": exec(event[1], names)  # the host puts a kit, a name or a model in place
   else: furb.receive(*event)
   loop.drain(); furb.ask_model(); loop.drain()
   asyncio._set_running_loop(None)
-  text = json.dumps({"calls": out, "runs": [*furb.running], "asks": [*furb.asks], "held": sorted(furb.held), "news": sorted(furb.news), "clock": loop._scheduled[0]._when if loop._scheduled else None})
+  text = json.dumps({"calls": out, "running": [*furb.running], "me": {k: vars(furb.me)[k] for k in ("name", "model", "cwd")}, "asks": [*furb.asks], "held": sorted(furb.held), "news": sorted(furb.news), "clock": loop._scheduled[0]._when if loop._scheduled else None})
   out.clear()
   return text.encode()
 
-def begin(engine):
-  """Put furb into a heap."""
+def begin(engine, *_):
   global furb
   furb = sys.modules["furb"] = types.ModuleType("furb")
   vars(furb).update({k: v for k, v in globals().items() if k[0] != "_"})
@@ -168,7 +166,6 @@ def begin(engine):
   out.clear()
 
 def seal():
-  """Shut the image: each later import comes from the pinned library, and what stands here never moves."""
   sys.meta_path[:] = [m for m in sys.meta_path if m is not importlib.machinery.PathFinder] + [Library()]
   sys.path_importer_cache.clear()
   gc.collect(); gc.freeze()
