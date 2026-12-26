@@ -1,11 +1,12 @@
 """views: what stands beside the talk and in its place: the sessions, the model, what fills the context, the settings, the kits, the help, and the list of all that he can do."""
 
-@press("sheet", tip="click for what enter does there")
+def reads_on(name): return (i := next((i for i in holder().seen or () if i.name == name), None)) and holder().reads and i.below
+@press("sheet", tip=lambda name: "click to read it" if reads_on(name) else "click for what enter does there")
 def _(name):
-  """A press on a row of a list does what enter does there."""
+  """A press on a row of a list does what enter does there, or opens alone what there is to read before."""
   v = holder()
   v.at, v.field = name, None
-  if (i := v.here()) and i.name == name and i.does: i.does[0][2]()
+  if (i := v.here()) and i.name == name and i.does and not (v.reads and i.below): i.does[0][2]()
 press("field", tip="click to choose it")(lambda n: holder().takes(int(n)))
 
 # The sessions.
@@ -180,7 +181,8 @@ def known_now():
   return next((m for m in given("models", 60) or [] if m["name"] == name), {})
 def takes_model(name, level="", those=()):
   """The next reply takes it, and one that has said nothing yet begins anew with it. After one that failed the agent goes on with it at once. those are other sessions that take it in place of this one."""
-  for id in those or [view.id]: run("me.model = {name}", id, name=name + ("/" + level) * bool(level))
+  whole_ = name + f"/{level}" * bool(level)
+  for id in those or [view.id]: run("me.model = {name}", id, says=f"/model {whole_}", name=whole_)
   keys.on = ""
   if those: return notice(f"{many(len(those), 'session')} now {'asks' if len(those) == 1 else 'ask'} {name}")
   last = next((a for a in reversed(view.talk.log) if isinstance(a, Act) and a.kind == "reply"), None)

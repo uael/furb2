@@ -739,7 +739,7 @@ def item(name, left, right="", does=(), below=None, find="", said=""):
   return types.SimpleNamespace(said=said, name=name, left=pieces(left), right=pieces(right), does=[*does], below=below, find=f"{name} {find} {''.join(p[0] for p in pieces(left))}".lower())
 class Sheet(Page):
   """A list in the place of the talk: rows() gives its items. The arrows move, letters find, enter does the first thing of a row."""
-  over, first, hint, lines, tells = False, 0, "Type to find", 28, 2  # over: it lies over the talk, which stays in sight behind it. first: its first row there. hint: what its field asks for. lines: how many of its rows show at most. tells: how many rows below its field stay free for what the lit row says
+  over, first, hint, lines, tells, reads = False, 0, "Type to find", 28, 2, False  # reads: a press on a row only opens what stands below it. over: it lies over the talk, which stays in sight behind it. first: its first row there. hint: what its field asks for. lines: how many of its rows show at most. tells: how many rows below its field stay free for what the lit row says
   at, sought, empty, field, heads, opens, seen = "", "", "Nothing here", None, 1, 0, None  # heads: how many rows its head() has. opens: the row where he stands first, as -1 for the last. seen: its rows as he sees them, until his next key
   def rows(self): return []
   def asks(self, said, then, text=None, those=(), pick=0, hidden=False):
@@ -1075,11 +1075,12 @@ def note(name, value):
   """Keep something for him. Each window of his has it in me.notes, also after a restart."""
   me.notes[name] = value
   send("note", "", name=name, value=value)
-def run(code, to=None, then=None, **values):
+DID = "#· "  # before the words of what he did, in the first line of a program that a press of his runs
+def run(code, to=None, then=None, says="", **values):
   """Run a program in the session, in the name of this person. Each {name} of values becomes that value as Python writes it, and a tuple a command line with each word quoted:
-  run("await bash({line})", line=("git", "switch", branch)). So no text that somebody else wrote is ever code."""
+  run("await bash({line})", line=("git", "switch", branch)). So no text that somebody else wrote is ever code. says tells in words what he did, as says="Pause “Read news”", and stands in the talk in place of a program that he never wrote."""
   written = lambda v: repr(" ".join("'" + str(w).replace("'", "'\\''") + "'" for w in v) if isinstance(v, tuple) else v)
-  send("run", to, then, code=re.sub(r"\{(\w+)\}", lambda m: written(values[m[1]]) if m[1] in values else m[0], code))
+  send("run", to, then, code=f"{DID}{' '.join(says.split())}\n" * bool(says) + re.sub(r"\{(\w+)\}", lambda m: written(values[m[1]]) if m[1] in values else m[0], code))
 def given(do_, every=10, **words_):
   """What the daemon answers to a line that reads: the last answer, or None before the first. It is asked again after so many seconds while it shows."""
   had = seen.setdefault(json.dumps([do_, view.id, words_]), {"at": -99, "got": None, "way": False, "why": ""})

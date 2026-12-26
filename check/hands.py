@@ -573,7 +573,7 @@ def blank(hand):
   """A path with a blank is one word of a command, and what stands behind it is the next one."""
   h = hand(); h.state(commands=[{"name": "film", "about": "Film", "words": [{"name": "path", "type": "path", "must": True}, {"name": "times", "type": "int"}], "kit": "x"}])
   h.sends('/film @"a day.png" 3'); h.rests(); assert h.of("run")[-1]["code"] == "__builtins__['film']('a day.png', 3)", h.said
-  h.sends('/cd @"my room"'); assert h.of("run")[-1]["code"] == "await bash(\"cd 'my room'\"); me.cwd = 'my room'", h.said
+  h.sends('/cd @"my room"'); assert h.of("run")[-1]["code"].endswith("/cd my room\nawait bash(\"cd 'my room'\"); me.cwd = 'my room'"), h.said
   h.sends("/cd ~/room"); assert "cd ~/'room'" in h.of("run")[-1]["code"], h.said
 @law((INPUT, "return [path for path in named_so.got if not low or places_of(low, path)] if named_so.of == view.id else []", "return []"), (INPUT, 'if not got and at and at[1] and unsure(): return waits_for("enter")', "if 0: return"))
 def outruns(hand):
@@ -1220,5 +1220,14 @@ def twice_esc(hand):
   h.rests(6); assert "again to go back" not in h.page, h.page
   h.key("esc"); assert not went(); h.key("esc"); assert went() == 1, h.said
   h.types("Hel"); h.key("esc", "esc"); assert went() == 1 and "again to go back" not in h.page, h.page
+
+@law((VIEWS, " and not (v.reads and i.below)", ""), (WINDOW, "* bool(says)", "* 0"), (PARTS, "if code_.startswith(DID):", "if 0:"), (WORK, " or a.code.startswith(DID)", ""))
+def reads_first(hand):
+  """In a list where something stands to be read a press opens that alone, also the second one, and enter acts. What that ran stands in the talk in his words, with no line of code."""
+  h = hand(); h.links({"kits": [{"name": "doors", "title": "", "about": "", "on": True, "window": 'class Doors(Sheet):\n  reads = True\n  def rows(self): return [item(name, f"{name} door", does=[("enter", "open it", lambda name=name: run("opens({it})", it=name, says=f"Open the {name} door"))], below=[text(f"It {is_}")]) for name, is_ in (("red", "is shut"), ("blue", "sticks"))]\n@command\ndef doors():\n  """The doors"""\n  show_view("Doors")', "settings": {}, "folder": ""}]}); h.rests()
+  h.sends("/doors"); h.rests(); assert "It is shut" in h.page and "It sticks" not in h.page, h.page
+  h.press("blue door"); h.press("blue door"); h.rests(); assert "It sticks" in h.page and not h.of("run"), (h.page, h.said)
+  h.key("enter"); code = h.of("run")[-1]["code"]; assert code.endswith("\nopens('blue')") and h.key("esc") is None, code
+  h.begins("run", "@ada", code); h.rests(); assert h.finds("Open the blue door", 1, True) == "dim" and "opens(" not in h.page and "#" not in h.page, h.page
 
 if __name__ == "__main__": prove()

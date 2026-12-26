@@ -789,7 +789,7 @@ def _():
 def cd(folder: "folder"):
   """Work in another folder, from here on."""
   home_, rest_ = re.match("(~/?)?(.*)", folder, re.S).groups()
-  run("await bash({look}); me.cwd = {folder}", look="cd " + (home_ or "") + ("'" + rest_.replace("'", "'\\''") + "'") * bool(rest_), folder=folder)  # the shell says why it cannot go there, and he stays where he was
+  run("await bash({look}); me.cwd = {folder}", look="cd " + (home_ or "") + ("'" + rest_.replace("'", "'\\''") + "'") * bool(rest_), folder=folder, says=f"/cd {folder}")  # the shell says why it cannot go there, and he stays where he was
 @command
 def effort(level: "effort"):
   """Change how much it thinks, from the next reply on."""

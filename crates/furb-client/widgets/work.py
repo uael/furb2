@@ -617,7 +617,7 @@ def commanded(below, a):
   """What a person ran in the session: his line as he wrote it, and what came of it."""
   if a.who == "furb": return column("", text((short(a.printed, 400), "dim"), lead=icon("came"), left=2, inset=2)) if a.printed.strip() else None  # where a copy begins
   line, mine, bad = typed_as(a.code), a.who in ("", me.who), fault_in(a)
-  body = [text((line, "bold"))] if line[:1] == "/" else [text(*(row_ or [""]), role="code") for row_ in by_line(python(line))]
+  body = [text((line, "bold" if line[:1] == "/" else "dim"))] if line[:1] == "/" or a.code.startswith(DID) else [text(*(row_ or [""]), role="code") for row_ in by_line(python(line))]
   busy = [b for b in a.acts if shown(b) and (b.end is None and a.lasted >= 0.3 or b.kind == "ask")]  # his answer to it stays there
   right = [(clock(a.at), "faint")] if a.end is not None else [*shine("Running"), (f" {seconds(int(a.lasted))}" if a.lasted >= 1 else "", "faint"), *controls(a.name, busy)] if a.lasted >= 0.3 else again(0.3) or None
   head = text(("you" if mine else a.who, "bold you" if mine else "bold"), right=right, cut=True) if not mine else None
