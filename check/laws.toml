@@ -40,7 +40,7 @@
 
 [older-and-newer]
 "Three builds take over in turn while programs, commands and replies run, and nothing is cut" = "story: never-lost.newest"
-"A furb that does not serve gives way to the one before, with no session lost" = ""
+"A furb that does not serve gives way to the one before, with no session lost" = "story: gets-it-back.starter"
 "What crosses into a new memory is there, and what cannot is named" = "engine: What is bound and what is unread crosses into the next heap"
 "No furb is taken away that still runs, nor its texts" = ""
 "What was compiled from one interpreter never runs for another one" = "shape: its file bears the name of its bytes and of the settings of the compiler"
@@ -71,15 +71,15 @@
 "A window that opens reads what it shows, and no other past" = "story: never-lags.opens"
 
 [strangers]
-"What a cloned folder sets counts only once the person said yes to it" = ""
-"No setting of a cloned folder sends a key anywhere" = ""
+"What a cloned folder sets counts only once the person said yes to it" = "story: strangers.yes"
+"No setting of a cloned folder sends a key anywhere" = "story: strangers.address"
 "No key goes into what a compact keeps" = "kit: No key goes into what it keeps"
 "A text of furb is open to its owner alone, also while it is written" = ""
-"A right that is taken away ends what it began" = ""
+"Once his right is taken away nobody begins anything more" = "story: together.two"
 
 [half]
 "A kit that is off leaves no verb, no hook and no job" = "engine: A kit brings verbs and hooks, and takes all back"
-"An agent that ends leaves no command and no asker behind" = ""
+"An agent that ends leaves no command and no asker behind" = "story: sessions.ends"
 "What an agent began to do for one answer ends with it" = "kit: One that is consulted begins, answers and ends"
 "A second stop ends a program that catches everything" = "engine: A second stop ends a program that catches everything"
 "A person is answered beside a reply that runs" = "engine: A person is answered beside a reply"
