@@ -1,6 +1,6 @@
 ---
 name: make-kit
-description: Use when a person wants furb itself to do more, as a command, a row or a list in his window, or what an agent does by itself from now on. How a kit of his own is made, tried and given to others.
+description: Use when a person wants furb itself to do more, as a command, a row or a list in his window, or what an agent does by itself from now on. How to write, try and share a kit of his own.
 ---
 # A kit of his own
 

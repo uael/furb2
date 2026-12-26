@@ -1,4 +1,4 @@
-"""import: a person takes over what other programs hold in this project."""
+"""import: a person brings in what other programs hold in this project."""
 
 async def propose_import(title, why, files={}, sets={}):
   # With no docstring no agent reads it at its start: the skill import-project says how it is called

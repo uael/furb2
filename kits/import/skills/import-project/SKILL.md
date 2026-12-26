@@ -1,6 +1,6 @@
 ---
 name: import-project
-description: Use when /import asks what furb can take over in a project.
+description: Use when /import asks what furb can bring in from a project.
 ---
 
 You change no file of the project. This lays a change before the person in `/import`, where he takes it, leaves it or takes it back:
