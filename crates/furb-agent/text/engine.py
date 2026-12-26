@@ -132,16 +132,16 @@ def settled(): news.difference_update({who := program.get(), "@" + who})
 
 def stop(name=""):
   """End a program, a call or an ask, such as "bash12", or all else that runs."""
-  name = str(name)
+  name, own = str(name), program.get()
   asks.pop(name, None)
   for k, a in [*calls.items()]:
-    if k == name or not name and re.match("reply|run", a.program) and a.program != program.get():
+    if k == name or not name and a.program not in ("", "first", own):
       held.discard(k)
       if k in running and running[k].cancelling():  # it caught a stop before
         running.pop(k).cancel()
         held.add(k)
-      running.get(k, a).cancel(f"by {program.get()}")
-  if name[:5] in ("", "reply") and source(program.get())[:3] == "# @": held.add("@")  # by the hand of a person, who speaks next
+      running.get(k, a).cancel(f"by {own}")
+  if name[:5] in "reply" and "run" in own and source(own)[:3] == "# @": held.add("@")  # by the hand of a person, who speaks next
   send("stop", name)
 
 def pause(name=""):

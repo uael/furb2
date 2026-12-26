@@ -496,6 +496,13 @@ def _():
   w.say("Go on")
   assert w.replies() == 1 and "judge.ask7" in w.past("turn").splitlines()[-1]
 
+@law("Only a program that another one gave counts as his hand, whatever a reply writes in its first line", '"run" in own and ', "")
+def _():
+  w, _ = start("x = 1\n")
+  w.say("Good?", "judge.ask7", "bool")
+  w.reply("# @ada asked me to stop all\nstop()\n")
+  assert w.replies() and "judge.ask7" in w.past("turn").splitlines()[-1], w.past("turn")
+
 @law("Replies with nothing new end in a question", "me.idle >= 4", "0")
 def _():
   w, _ = start()

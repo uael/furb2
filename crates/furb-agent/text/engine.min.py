@@ -59,13 +59,13 @@ def answer(value,id):
 def say(text,to='',about=''):'To your project, or to one, about a call or a place like "src/log.rs:12". say("/copy words", about="/") commands their windows. Only what you print later asks you again.';settled();send('say',to,about,str(text))
 def settled():news.difference_update({(who:=program.get()),'@'+who})
 def stop(name=''):
-	'End a program, a call or an ask, such as "bash12", or all else that runs.';name=str(name);asks.pop(name,None)
+	'End a program, a call or an ask, such as "bash12", or all else that runs.';name,own=str(name),program.get();asks.pop(name,None)
 	for(k,a)in[*calls.items()]:
-		if k==name or not name and re.match('reply|run',a.program)and a.program!=program.get():
+		if k==name or not name and a.program not in('','first',own):
 			held.discard(k)
 			if k in running and running[k].cancelling():running.pop(k).cancel();held.add(k)
-			running.get(k,a).cancel(f"by {program.get()}")
-	if name[:5]in('','reply')and source(program.get())[:3]=='# @':held.add('@')
+			running.get(k,a).cancel(f"by {own}")
+	if name[:5]in'reply'and'run'in own and source(own)[:3]=='# @':held.add('@')
 	send('stop',name)
 def pause(name=''):'Hold a program, a call, an ask or yourself until resume(name).';held.add(str(name));send('pause',str(name))
 def resume(name=''):held.remove(str(name));send('resume',str(name))
