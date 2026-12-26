@@ -870,7 +870,7 @@ send Go
 see so red
 see red taken for you by 90 to 20
 gone Your answer
-press Asked Which color?
+press Which color?
 see It is calm
 see red holds'''
 shows = '''choose window 1 | It can hold an image, a change in its colors, a file that scrolls whole in the card, or several parts one after another
@@ -3614,15 +3614,15 @@ see the other window has it too
 see True
 see "by":"@bob"'''
 guest = '''client window 9 | A guest who may only read is refused each word, question, command and stop, and his window says so
-model say("One")
+model say("The red door")
 model await bash("sleep 60")
 say Hello
-see/9 One
+see/9 The red door
 say Work
 state/9 sleep 60
 do {"do": "allow", "who": "@bob", "may": "read"}
 open 100x30 @bob
-see/9 One
+see/9 The red door
 see You can only read here
 send Hi there
 see You can only read here, so nothing was sent. @owner can allow more
