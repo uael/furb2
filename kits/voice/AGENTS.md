@@ -4,7 +4,7 @@ The server is one more client of the socket, so what is said stands in the log l
 
 | Question | Answer | Weight |
 |---|---|---|
-| Who answers | An agent of its own on a fast model, `voice`, which hands work to `main` by an ask that it does not await, and gives its own view at once | 88. The main agent (40): he waits while it works |
+| Who answers | An agent of its own, `voice`, with no view and no decision: it hands his words to `main` by an ask with no await, and gives the answer a form for the ear | 88. The main agent (40): he waits while it works. Its own view (0): unchecked |
 | What runs the server | A `bash` of that agent, and again after each end but an exit 0. `kits.voice.on` is the one switch | 90. A process of its own (60) outlives the kit |
 | How a word of his enters | As a message to the room of `voice`, with what he did not hear in `about` | 88. An ask for each piece (55) answers one thought twice |
 | When his turn ends | After 1.4 s of quiet when Smart Turn is over 0.97 and his words stop in no phrase, after 3.5 s when either says that he goes on, else after 2.2 s | 90. At once when the model is sure (45): he went on after 17 of 35 such pieces |
@@ -15,7 +15,7 @@ The server is one more client of the socket, so what is said stands in the log l
 | What a word of his does while the voice speaks | Any speech pauses it, a nod lets it go on, another word ends it. Near its first and last second and after a question a nod is an answer | 86. Each word ends it (40): who listens nods |
 | Whose words count | His alone: a voice far from his with under half of his level goes nowhere, the page shows it, and a tap takes it. `FAR` and `FAINT` were never set on real voices | 85. By the voice alone (40): two came as near as his own |
 | What counts as the voice itself, which a loudspeaker brings back | One run of more than two words that sounded as he began, and most of what was heard, of an answer that asked nothing. The page shows it, and a tap takes it | 88. How many of his words stand in the answer (0): his choice between two things that a question named went nowhere, and nothing said so. No filter (80): a page whose `<audio>` does not play hears itself |
-| What he hears of an answer that broke off | Of one that he spoke over nothing more. Of one in which the server ended the rest, by `left` | 92. All again (0): it came into his next sentence, and he refused it |
+| What he hears of an answer that broke off | What still matters after his new words, said anew by `voice`. Of one in which the server ended the rest, by `left` | 92. Nothing (0): he missed it. All again (0): he refused it |
 | What a new call hears of an answer in which he ended the last one | The rest of it by `left`, since the page threw its sound away. It calls with no epoch, and a line that comes back within one call keeps its own | 90. What the server had not sent yet (0): the sound that had left counted as heard, and the middle was gone |
 | What he heard | What played by the clock, up to the last word of the phone | 86. What the phone acknowledged (30): it has it long before |
 | When an answer waits | While he speaks, while a piece of his is not written down, and in the first second of a phone that is there again | 90. At once (0): it spoke into his sentence |

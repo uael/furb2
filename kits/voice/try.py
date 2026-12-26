@@ -1456,7 +1456,7 @@ async def views(name, plants=()):
         said, late = await says(text, "its view", 90)
         await until("the end of its reply", lambda: yard.log("reply", True) and len(yard.log("reply", True)) == sum(words[0].startswith("reply") for words in yard.log("done")))
         faults += [f"it answers late: {said} after {late:.1f} s"] * (late > 20)
-        faults += [f"a question for its own view goes to somebody else: {given()[before:]}"] * (len(given()) > before)
+        faults += [f"a question for a view stays with the voice alone: {said}"] * (len(given()) == before)
       before = len(given())
       await says("Autre idée : mets aussi un schéma dans le plan. Dis-moi aussi ce que tu en penses.", "its view", 90)
       await until("the second idea in other hands", lambda: len(given()) > before, 60)
@@ -1468,13 +1468,13 @@ async def views(name, plants=()):
 
 
 async def view():
-  """A question for its own view is answered at once by the voice alone, while an idea is passed on. With a rule that hands it on, the same talk fails."""
-  rule = next(line for line in (HERE / "agent.py").read_text().splitlines(True) if line.startswith("- When he asks what you think"))
+  """A question for a view goes on, as an idea does. With a rule that lets the voice give its own, the same talk fails."""
+  rule = next(line for line in (HERE / "agent.py").read_text().splitlines(True) if line.startswith("- You decide nothing"))
   bad = await views("view")
   print("\n".join(bad) or "view: holds", flush=True)
-  seen = await views("viewplant", [("agent.py", rule, '- When he asks what you think, ask(str, his question, "main") with no await, and say what comes of it.\n')])
-  print(f"view: planted, and seen: {seen[0][:300]}" if any("goes to somebody else" in one for one in seen) else f"view: planted, and NOT SEEN: {seen}")
-  return bool(bad) or not any("goes to somebody else" in one for one in seen)
+  seen = await views("viewplant", [("agent.py", rule, '- An idea goes on by ask(str, task, "main") with no await. When he asks what you think, answer at once with your own view.\n')])
+  print(f"view: planted, and seen: {seen[0][:300]}" if any("with the voice alone" in one for one in seen) else f"view: planted, and NOT SEEN: {seen}")
+  return bool(bad) or not any("with the voice alone" in one for one in seen)
 
 
 async def real():
