@@ -21,7 +21,6 @@ Take the largest real case and ten times that, not the case on your desk. A sess
 | He feels | Command |
 | --- | --- |
 | The start, a key, the memory and the disk while furb rests | `check/wall.py light never-lags`, as stories with a bound. `old:xtask/check/better.py --feel` gave the numbers themselves, and `--feel PROGRAM READY` those of another program in the same terminal |
-| What a window, its daemon with twenty agents and one alone take at rest | `old:xtask/check/rest.py` counted it in instructions, so a full machine changes little. Who does that little work says `sample <pid> 30 1`: count what stands outside the wait. 27 of 37 such samples answered a question that the window asked again each ten seconds |
 | What one thread of a living program does with its time, and who asks for it | `python3 .agents/skills/measure/loop.py <pid> 20`. A wait for the disk counts too: 12% of the loop of a session was one `fstat`, asked again at each round |
 | Which single calls held that thread, for how long and who asked | `python3 .agents/skills/measure/stands.py <pid> 30`, when somebody waits now and then and each share is small |
 | How long the largest session takes to open | `check/year.py --disk 14` |
@@ -86,7 +85,6 @@ When all is slow and nobody knows why, `python3 .agents/skills/measure/cores.py`
 
 When free space falls and no walk of the files finds what grows, look first at what the walk left out: a folder that met its bound of time held a cache of 37 GB, and it stood in the list of the unfinished. Then stop the suspects for three minutes, by `pause()` for the agents, and write down `df` each 20 s before, in and after it. That took ten minutes and named the writer, after three hours of walks, disk images and lists of open files. 
 When the work of all is slow, begin with `await where_time_goes()` of the skill `improve-work`: in half a minute it says for which commands the agents waited with nothing else to do. A list of slow commands, the load and the disk had named three other causes before it named the largest, a line in which one large job held 13 others.
-When one command that all use got slow, play it once with a body that does nothing, such as the door of that furb with `-- true`, and write down its youngest child process each 0.3 s with the time. It showed in one run that 284 of 291 s were a build of what others had landed, after an hour with the disk, the memory and the waits for a place had named no cause. Count first how such commands end: 35 of 70 had ended with 124, at a bound, and no median says so.
 For memory, on macOS `footprint <pid>` and never RSS, which misses the compressed pages: take the peak of the process and its growth over many repeats. It also holds buffers that the program freed and that macOS takes back only when memory is short: the same work read 147, 203 and 248 MB. So judge a repair by the rows of `vmmap -summary <pid>`, where these stand as `MALLOC_LARGE (empty)`. For allocations, the skill `rust-memory` says how to take one away. When a merge raises a count, find its new line before you move the bound.
 
 ## 5. Tokens and the cache are a cost
