@@ -46,7 +46,7 @@ def hear(t, event):
   elif step == "status": raise classed(words[1], words[0])
   elif step == "refused": raise Fault("refused", "a safety check stopped it")
   elif step == "end":
-    yield "used", {"out": 9}
+    yield "used", {"out": 9, "usd": 0.01}  # by the price of a list: a plan covers it
     yield "end", None
 
 
