@@ -201,7 +201,7 @@ class World:
     for name, code in {"pbcopy": f"cat > {self.at}/clip", "editor": """printf ' and more' >> "$1" """, **dict.fromkeys(("open", "xdg-open"), f'echo "$1" >> {self.at}/opened')}.items():
       (self.at / name).write_text(f"#!/bin/sh\n{code}\n")
       (self.at / name).chmod(0o755)
-    self.env = {"PATH": f"{self.at}:{FURB.parent}:{os.environ['PATH']}", "EDITOR": str(self.at / "editor"), "SSH_TTY": "/dev/null", "DOOR": os.environ["DOOR"], "TMPDIR": tempfile.gettempdir(), "XDG_RUNTIME_DIR": tempfile.gettempdir(), "HOME": str(self.at / "u"), "FURB_HOME": str(self.home), "FURB_ROOT": os.environ.get("STILL", str(root)), "TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "en_US.UTF-8", "SHELL": "/bin/sh"}
+    self.env = {"PATH": f"{self.at}:{FURB.parent}:{os.environ['PATH']}", "EDITOR": str(self.at / "editor"), "SSH_TTY": "/dev/null", "DOOR": os.environ["DOOR"], "TMPDIR": tempfile.gettempdir(), "XDG_RUNTIME_DIR": str(self.at / "u"), "HOME": str(self.at / "u"), "FURB_HOME": str(self.home), "FURB_ROOT": os.environ.get("STILL", str(root)), "TERM": "xterm-256color", "COLORTERM": "truecolor", "LANG": "en_US.UTF-8", "SHELL": "/bin/sh"}
     (self.model / "model.py").write_text(MODEL)
     outside = {named(kit): pathlib.Path(kit).expanduser().resolve() for kit in [*filter(None, os.environ.get("FURB_KITS", "").split(":")), *kits, *(beside() if way == "all" else ())]}
     (self.home / "kits").mkdir()
