@@ -1,0 +1,81 @@
+window-22: fails (134.1 s, 77 of processor)
+  side: FAULT 'Agents.* 1 working' did not come in 90 s:
+     ? review  asks you   1m
+     tests   waiting for main, review   30s
+     docs   idle   1m
+     Waiting for tests, review 30s   click to show all of the line
+    came and went: main    thinking
+    came and went: Working   click to show all of the line
+    came and went: ▸ tests to main  ask30 cannot go on: six replies brought nothing   04:45   ▐
+    came and went: main    writing code
+    came and went: tests   thinking                                                    1s
+    came and went: main    waiting for tests 1m, review 1m                             9s
+    came and went: tests   waiting for main, review                                    9s
+  ages: SKIPPED, no build from before /home/runner/work/furb2/furb2/target/builds/852188e4a/furb stands beside it
+  empties: holds (25.2 s)
+  homeward: holds (9.2 s)
+  one_sign: holds (3.7 s)
+  roomless: holds (6.0 s)
+  typing: holds (2.4 s)
+  shares: holds (3.4 s)
+  undoes: holds (3.5 s)
+  shows_branch: holds (3.9 s)
+  logo: holds (5.4 s)
+  reads_here: holds (1.8 s)
+  takes_points: holds (4.6 s)
+  import_takes: holds (6.8 s)
+  trust: sees what was planted:   furb  /tmp/furb-client-45_mwlui/room                                        1.0k  no price known
+      on #101014 the faintest signs have 1.0 to 1: e, #101014 on #101014, in ↑ ↓ move   esc close
+  colors: sees what was planted: ('#101014', (1.0, 'e, #101014 on #101014, in ↑ ↓ move   esc close'))
+  corrects: sees what was planted: 'Warn if Claude is silent for +soon' did not come in 15 s:
+  halts: sees what was planted: 'Working \\d' did not come in 15 s:
+  longs: sees what was planted: the word that changed stands on the ground of its line, 312228:   furb  /tmp/furb-client-u_wpgdux/room                  
+  refuses: sees what was planted: 'is not kept until the disk\\s+takes it' did not come in 15 s:
+  stuck: sees what was planted: '(?s)main cannot go on +try again.*no kit that' did not come in 15 s:
+  graph_fits: sees what was planted: (62, 40) with 1 agent:
+  weighs: sees what was planted: 'SQLite  recommended  one file, but one writer .* 82\\b' did not come in 15 s:
+  talks_at_lines: sees what was planted: 'Ask at src/log.py:2-4' did not come in 15 s:
+  differ: sees what was planted: '(?m)■ Saw the wood +cannot go on$' did not come in 15 s:
+  exports: sees what was planted: the copy lacks ```python:
+  goes_along: sees what was planted: 'Message main' did not come in 15 s:
+  takes_one: sees what was planted: 'Kits +\\d+ found' did not come in 15 s:
+window-13: fails (160.5 s, 78 of processor)
+      a new widget shows after 68 ms
+  widget: holds (6.5 s)
+  newer: holds (6.6 s)
+  confines: holds (1.8 s)
+  grounds: holds (5.6 s)
+  loads_once: holds (3.6 s)
+  refreshes: holds (2.7 s)
+  stops_own: holds (8.0 s)
+  wipes: FAULT '▸ Ran printf, wc' did not come in 90 s:
+    furb  /tmp/furb-client-6tu6wv38/room   1.0k  no price known
+    ▕ Count the shelf   04:44
+     ▸ Ran wc  2 times   4 shelf.csv
+     It is counted.
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     Done 1m ago   / commands   @ files   ⌃P palette
+    came and went: Done         / commands   @ files   ⌃P palette
+  puts_off: holds (5.0 s)
+  holds_tables: holds (4.8 s)
+  router_early: holds (4.8 s)
+  carried: holds (14.2 s)
+  another: holds (4.2 s)
+  bounded: holds (3.8 s)
+  visuals: holds (6.1 s)
+  palette: sees what was planted: 'Change the model.*/model' did not come in 15 s:
+  begins: sees what was planted:   furb  /tmp/furb-client-pm0hzswc/room
+  foot_says: sees what was planted: '(?m)^ +Working +\\d+s.*to the latest' did not come in 15 s:
+  leaves: sees what was planted: 'to main +script' did not come in 90 s:
+  plainly: sees what was planted: 'go +stopped +\\d\\d:\\d\\d' did not come in 15 s:
+  slips: sees what was planted: 'await bash' did not come in 15 s:
+  unseen: sees what was planted: '◆ main' did not come in 15 s:
+  plain: sees what was planted: 'Type a whole number' did not come in 15 s:
+  picks_files: sees what was planted: '○ f 5[.]txt' did not come in 15 s:
+  router_in: sees what was planted: 'openrouter/maker/one answers once you are signed in to OpenRouter' did not come in 15 s:
+  talks: sees what was planted:   furb  ▪ /tmp/furb-client-up3g8q3b/room                                                                                
+  steps: sees what was planted: '\\A[^\\n]*\\n\\W*question three' did not come in 15 s:
+  demo: sees what was planted: 'openrouter/maker/one answers once you are signed in to OpenRouter' did not come in 15 s:
+  replans: sees what was planted:   furb  /tmp/furb-client-0z93zgdp/room                            1.0k  no price known
+  29 scenarios, 1 faults
