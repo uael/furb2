@@ -1243,10 +1243,16 @@ do {"do": "end", "in": "old one"}
 begin two
 in two: say Hi
 say Hi
+$ mkdir -p ../far && cd ../far && furb begin far-one && furb begin far-two && furb run far-two 'pause()'
 open 160x40
 see Sessions
 see two
-gone old one'''
+see far-one
+see 1 paused
+gone far-two
+gone old one
+press 1 paused
+see far-two'''
 narrow = '''client window 6 | In a narrow window each panel has the look and the order of the one at the side of a wide one
 file ../h/kits/more/kit.toml title = "More"\nabout = "Two more hints"\ndefault = true\n
 file ../h/kits/more/window.py @draws("hints")\ndef _(below): return [*below(), ("ctrl+space", "dictates"), ("alt+enter", "after the work")]
