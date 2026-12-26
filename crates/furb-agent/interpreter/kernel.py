@@ -2,6 +2,7 @@
 
 It makes a heap a pure function of its events: the time comes with them, and a call is named by its row."""
 import ast, asyncio, base64, builtins, collections, contextvars, difflib, gc, importlib, inspect, io, itertools, json, linecache, pickle, re, sys, time, traceback, types, typing
+from posixpath import join, normpath
 
 out, verbs, turns = [], {}, itertools.count()
 main = sys.modules["__main__"] = types.ModuleType("__main__")
@@ -103,7 +104,9 @@ def written(a, text):
   at = max((m.start() for m in re.finditer(r"(?m)^(?!(?:else|elif|except|finally)\b)(?:\w+\W|[\"'(\[{@*])", a.rest)), default=0) if text else len(a.rest)
   try: text and ast.parse(a.rest[:at])
   except SyntaxError: return
-  if at: a.parts.put_nowait(a.rest[:at])
+  if at:
+    a.parts.put_nowait(a.rest[:at])
+    a.id[:3] == "run" or furb.history.append([f"program {a.id}", a.rest[:at]])
   if not text: a.parts.put_nowait("")
   a.rest = a.rest[at:]
 
@@ -169,7 +172,6 @@ def begin(engine, kits=(), *_):
   """Put furb into a heap, with its kits."""
   global furb, own
   furb = sys.modules["furb"] = types.ModuleType("furb")
-  vars(furb).update(globals() | vars(furb))
   define("furb", engine, vars(furb))
   own = furb.call
   sys.displayhook = lambda value: isinstance(value, (furb.Call, types.NoneType)) or furb.tell(furb.program.get(), value)

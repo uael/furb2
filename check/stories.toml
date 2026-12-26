@@ -369,6 +369,20 @@ see say("never")
 raw say\("never"\)'''
 
 [pauses]
+more = '''engine engine 3 | After a pause his agent knows that a program which still waits goes on, and from where, so it does not write it again
+model await bash("sleep 6.3")\nx = 1\nsay("through")
+model say("soon")
+say Go
+state sleep 6.3
+run pause()
+state paused
+say How far?
+wait 1
+unread How far?
+run resume()
+see soon
+read (goes on from line 1), bash
+see/20 through'''
 agent = '''engine real 3 | /pause holds the agent: what runs may end, its result waits, and nothing begins until /resume
 run pause()
 state paused
@@ -1139,6 +1153,11 @@ key right
 see Again'''
 
 [past-fits]
+one-bound = '''engine real 3 | What one reply shows has one bound, however much it looks at, so his past does not fill at once
+model for n in range(9): print(f"{n} " + "x" * 15000 + f" deep{n} " + "x" * 24000)
+say Go
+read/30 deep0
+unread deep8'''
 takes-any-form = '''engine real 3 | Whatever form a model gives to what stays of its past, the past is cut at the first answer, and he reads no fault of it
 say Hello
 see heard: Hello
@@ -3325,6 +3344,23 @@ see two
 see heard: Which color?'''
 
 [strong-hands]
+never-ran = '''engine real 4 | When he speaks while a program waits, the agent knows all that it wrote there, and what of it has not run yet
+model await bash("sleep 60")\nx = 1\npause 2\nprint("never" + "more")\npass
+say Go
+see/30 sleep 60
+wait 5
+say And you?
+read/30 print("never" + "more")'''
+prose = '''engine real 6 | An agent whose model writes prose in place of programs stops soon and asks him, whatever that prose says
+model I think that one is right
+model I think that two is right
+model I think that three is right
+model I think that four is right
+model I think that five is right
+model I think that six is right
+say Go
+see/60 My last replies brought nothing new
+unread five is right'''
 twice = '''engine real 3 | What an agent has read already is named to it and not given again, so its past stays small
 $ seq 1000 1400 > long.txt
 model await bash("cat long.txt", show=span())
