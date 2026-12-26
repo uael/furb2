@@ -90,7 +90,7 @@ def _(below):
   used, whole_ = sum(filling()[1].values()), s.get("window", 0)
   return column(show("sessions", inner), show("work", inner), column(grow=True), show("accounts", inner),
     text(("Context", "bold"), (" ▸", "faint"), right=[(size(used), "dim"), (f" of {size(whole_)}" if whole_ else "", "faint")], on="view context"), text(*context_bar(inner), on="view context"),
-    text((f"${s.get('cost', 0):,.2f}" if s.get("cost") else "", "faint"), right=(s.get("model", ""), "faint", "view model"), cut=True), w=wide, left=2, inset=2)
+    text((f"${s['cost']:,.2f}" if s.get("cost") else "", "faint", "orders /usage"), right=(short(s.get("model", ""), 18), "faint", "view model"), cut=True), w=wide, left=2, inset=2)
 @key("ctrl+b")
 def _():
   """Show or hide what stands beside the talk."""
