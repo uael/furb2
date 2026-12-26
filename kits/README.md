@@ -77,7 +77,7 @@ _again()
 
 ## What the agent reads of it
 
-The docstring of the module, and the head and the docstring of each def and class that has one. Nothing else: no body, no comment, no setting. So a def without a docstring works and is not shown, and one that begins with `_` is yours alone. All that is shown stands in front of the past of every agent, so write it as `engine.py` is written: what it gives, and what one cannot guess from the name. A kit has 1,000 tokens for it at most, and a good one takes 100.
+The docstring of the module, and the head and the docstring of each def and class that has one. No body, no comment, no setting. A def without a docstring works unshown, and one that begins with `_` is yours alone. What is shown stands in front of the past of every agent, so write what it gives and what one cannot guess from the name, as `engine.py` does. A kit has 1,000 tokens for it at most, and a good one takes 100.
 
 ## What `agent.py` may bind
 
@@ -87,13 +87,13 @@ The docstring of the module, and the head and the docstring of each def and clas
 | `COMMANDS = {"watch": "Run a command .."}` | these defs are commands of people too, with the words that they read. `/watch ls` runs `watch("ls")` as a program of that person, and he sees its value or what it prints. It can be an `async def` |
 | `FIRST = ["watched()"]` | programs that run whenever the agent begins, before a model is asked: at its birth and after each compact. What they show stands in its past from there on, so show what is so now, and nothing when there is nothing |
 | `BEFORE` | a def with no argument. The text that it gives stands in the question by which the kit compact lets the agent choose what stays. `""` asks nothing |
-| a def with a name of `engine.py`, as `write` | takes its place for programs. `return below["write"](path, text)` goes on to the one before it, of another kit or of the engine, and `raise Refused(why)` forbids. A name of another kit is refused |
+| a def with a name of `engine.py`, as `write` | takes its place for programs. `return below["write"](path, text)` goes on to the one before it, and `raise Refused(why)` forbids. A def `call(kind, *words, **k)` stands before all that begins, `bash()` and a reply too. A name of another kit is refused |
 
 The words of a person fill the arguments in their order, and the last one takes all that is left: `/remind 20 Call Ann` is `remind(20, 'Call Ann')`. A number is a number unless the argument says `str`, yes and no are True and False, and `every=5` at the end goes by its name.
 
 An argument with few values says them, `on: typing.Literal["on", "off"] = "on"`, and the window offers them. A type in quotes is a kind of thing that the window can complete: `"session"`, `"run"` for what runs, `"path"`, `"folder"`, `"model"`, `"kit"`, or one that your own `window.py` completes.
 
-You get `settings`, the values of now, and `folder`, the place of your kit. When your text or a setting changes, `agent.py` runs anew from its top: its hooks and its tasks from before are gone by then, and what it bound too.
+You get `settings`, the values of now, and `folder`, the place of your kit. When your text or a setting changes, `agent.py` runs anew from its top: its hooks, its tasks and what it bound before are gone by then.
 
 ## What you can do
 
@@ -220,7 +220,7 @@ That is a word at the top, a list, `/branches other`, a completion behind `/bran
 | Door | What the function below it does |
 |---|---|
 | `@draws("top")` | `f(below, *x)` gives what stands in that part, and `below()` is what stands there without you. The parts are below |
-| `class Mine(Sheet)` | a list in the place of the talk: `rows()` gives each `item()`. Arrows, a search by typing and esc are there already. `show_view("Mine")` opens it |
+| `class Mine(Sheet)` | a list in the place of the talk: `rows()` gives each `item()`. Arrows, a search by typing and esc are there already. `show_view("Mine")` opens it. `item(name, left, right, does, below=.., find=..)` has rows that show while he stands on it, and more words by which he finds it. `self.asks("New name?", then, text=name)` asks a text there, `those=[(value, words)]` one of some, `hidden=True` a key |
 | `class Mine(Page)` | one long thing that scrolls: `body()` gives its widgets from the top |
 | `class Mine(View)` | rows over the input that stand as long as `stands()` says so. `draw()` gives them, `keys()` its keys while it has them, by `keys.on = "Mine"` |
 | `@command` | `def name(words)` is `/name`, and its docstring the line in the list. `"path"`, `"folder"`, `"session"`, `"run"`, `"model"`, `"kit"` or a kind of your own as the type completes a word |
@@ -241,8 +241,12 @@ A function that raises shows as one line with its place in your file, and what s
 | `session, s, wide` | the pieces behind the name of a session in each list |
 | `context, wide` | rows in `/context` under the bar |
 | `model` | the pieces behind the name of the model under his input: `[*below(), ("  plan", "accent", "plan")]` |
-| `question, q, n` | the card of a question that waits. What your agent gave as `form` is in `q.form` |
-| `call search, b` | all that a call of your kind `search` gave, once he opens it |
+| `question, q, n` | the card of a question that waits. What your agent gave as `form` is in `q.form`. Its parts are `asked, q`, the text, and `choices, q`, the answers |
+| `questions` | the questions to him, in their order: the first is on the card, and one that you leave out waits elsewhere |
+| `gave search, b` | what came of a call of your kind `search`, at the right end of its row: `("3 found", "dim")`, or several such pieces |
+| `call search, b` | all that such a call gave, once he opens it |
+| `accounts, wide` | rows of the side above its bar, for what is left of something |
+| `skills` | what `$` offers, each as `[name, what it is]` |
 | `fence chart, text, wide` | a fence of that name in any Markdown |
 | `inks, dark` | the colors, a dict by name: change some of `below()` |
 

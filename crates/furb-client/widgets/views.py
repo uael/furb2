@@ -177,7 +177,7 @@ class Model(Sheet):
       of_ = m.get("version") or m.get("by") or m["kit"]
       efforts_ = [] if m.get("why") else [(f" {one_} ", "bold mark" if one_ == self.level(m) else "faint", f"model {m['name']} {one_}") for one_ in m["efforts"]]
       wide = me.width >= 100  # else the efforts stand below the one row where he is
-      made.append(item(m["name"], [(f"{m['name']:<{24 if wide else 16}}", "dim" if m.get("why") else "bold" if m["name"] == now_ else ""), (f"  {size(m['window'])} tokens" * bool(m.get("window")), "faint"), (f"  {m.get('why') or of_}", "faint")],
+      made.append(item(m["name"], [(f"{m['name']:<{24 if wide else 16}}", "dim" if m.get("why") else "bold" if m["name"] == now_ else ""), (f"  {size(m['window'])} tokens" * bool(m.get("window")), "faint"), (f"  {m['why'].split('. ')[0] if m.get('why') else of_}", "faint")],
         efforts_ if wide else [], self.does(m), [text(*efforts_)] if efforts_ and not wide else None, find=f"{of_} {m.get('by', '')}"))
     return made
   def does(self, m):
@@ -287,7 +287,7 @@ def in_words(k, value):
   if type(value) is int and value >= 10_000 and not value % 1000: return size(value)
   if isinstance(value, dict): return told(value) or "none"
   if type(value) is bool: return "yes" if value else "no"
-  return "none" if value in (None, "") else f"{value} seconds" if k["type"] == "seconds" else str(value)
+  return "none" if value in (None, "") else f"{value} seconds" if k["type"] == "seconds" and "econds" not in (k.get("title") or "") else str(value)
 def ended_(said, most):
   """A value cut to its row. A path or a model tells more by its end."""
   return short(said, most) if "/" not in said or ", " in said or len(said) <= most else "…" + said[1 - most:]
