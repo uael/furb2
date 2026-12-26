@@ -358,7 +358,7 @@ def pick(all_, settings, ask, soonest):
   listing, warm = settings["order"] == "list", {way.model: Try(ask, way).warm().get("account") for way in {way.model: way for way in all_}.values()} if len(all_) > 1 else {}
   for pause in 1800, soonest:
     able = [way for way in all_ if way.account.ready(way.name, pause)]
-    for way in sorted(able, key=lambda way: (way.rank, cold(way) and way.account.lacks(way.name), not listing and (cold(way) or "key" in way.account.given), 0 if listing else way.account.lost())):
+    for way in sorted(able, key=lambda way: (way.rank, cold(way) and way.account.lacks(way.name), not listing and ("key" in way.account.given, cold(way)), 0 if listing else way.account.lost())):
       if way.account.takes(way.name, pause): return way
 
 

@@ -212,12 +212,15 @@ def holds(so, *more): assert so, " ".join(map(str, more))
 
 @play("quill", "codex", "desk")
 def limit(world):
-  """The next account answers the same ask, says so, and serves until the limit of the first one ends."""
-  w = world(a="limit 5", b="")
+  """The next account answers the same ask, says so, and serves until the limit of the first one ends. Where the order is `reset`, a past that it has in its cache then stays with it."""
+  w = world(a="\n\nlimit 5", b="")
+  for _ in range(2): w.goes_on(w.ask().done(), ["@ada", "On"])
   one = w.ask().done()
   holds(one.text == 'say("b")\n' and "b goes on" in one.waits and "limit" in one.waits, one.rows)
-  holds(w.ask().done().text == 'say("b")\n' and len(w.asked("a")) == 1, "a was asked at its limit")
+  w.goes_on(one, ["@ada", "On"])
+  holds(w.ask().done().text == 'say("b")\n' and len(w.asked("a")) == 3, "a was asked at its limit")
   time.sleep(5)
+  holds(w.ask(order="reset").done().text == 'say("b")\n', "the past left the cache that it was in")
   holds(w.ask().done().text == 'say("a")\n', "a did not come back")
 
 
@@ -460,7 +463,7 @@ def newer(world):
 
 @play()
 def stays(world):
-  """A past stays with the account that has it in its cache, also when the rest of another one is lost sooner. A new past takes that one."""
+  """A past stays with the account that has it in its cache, also when the rest of another one is lost sooner, but with no key while a subscription answers. A new past takes that one."""
   w = world(a="", b="")
   ends = lambda name, seconds: save("%s/home/models/accounts/%s_%s.json" % (w.at, w.of, name), {"resets": time.time() + seconds})
   ends("a", 99), ends("b", 50)
@@ -468,6 +471,10 @@ def stays(world):
   w.goes_on(one, ["@ada", "On"])
   ends("a", 9)
   holds(one.text == w.ask(order="reset").done().text == 'say("b")\n', "the past went to another account")
+  b = w.settings["accounts"][1]
+  b["key"] = b["token"]
+  holds(w.ask(order="reset").done().text == 'say("a")\n', "a past stays with a key while a subscription is free")
+  del b["key"]
   w.history = [["@ada", "Another"], ["turn", "0"]]
   holds(w.ask("b", order="reset").done().text == 'say("a")\n', "a new past did not take the account whose rest is lost first")
   both, w.settings["accounts"] = w.settings["accounts"], w.settings["accounts"][1:]
@@ -682,6 +689,9 @@ def login(world):
 # Each breaks one place, and the play of that name has to see it.
 FAULTS = [
   ("limit", "common.py", 'full=dict(known.get("full")', 'x=dict(known.get("full")'),
+  ("limit", "ask.py", '("key" in way.account.given, cold(way))', '(cold(way) or "key" in way.account.given)'),
+  ("stays", "ask.py", '("key" in way.account.given, cold(way))', '(cold(way), "key" in way.account.given)'),
+  ("limit", "ask.py", "for place in reversed(self.places) if", "for place in self.places if"),
   ("full", "common.py", 'if mine: known["tried"] = time.time()', "pass"),
   ("cut", "ask.py", "if program.text or no.kind in FINAL:", "if no.kind in FINAL:"),
   ("disk", "common.py", "tidy(lambda: save(path, known) or held.clear())", "save(path, known)"),
