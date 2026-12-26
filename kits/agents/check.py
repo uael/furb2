@@ -123,7 +123,13 @@ def copied(w):
   w.settle()
   assert not w.furb.did("end"), w.furb.lines
 
+def named(w):
+  """A copy reads its own name, in the line that gives it"""
+  w.go("await fork('twin')")
+  assert any("me.name, " in line["code"] and "'twin'" in line["code"] for line in w.furb.did("run")), w.furb.lines
+
 prove("kits/agents", {
+  named: ("me.name, me.by, me.deep, me.began = {got['name']!r}, ", "me.by, me.deep, me.began = "),
   waits: ('kind in ("pause", "stop")', 'kind == "pause"'),
   copied: ('vars(me).get("of") == of and ', ""),
   knows: ("itertools.islice(those, 3)", "those"),

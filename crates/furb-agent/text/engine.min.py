@@ -44,7 +44,7 @@ class Call(Future):
 	def __repr__(self):return self.id
 	def __await__(self):self.heard=True;return(yield from super().__await__())
 	def cancel(self,msg=None):
-		if self.id in calls and not self.done():self.heard=True;send('stop',self.id)
+		if not self.done():self.heard=True;send('stop',self.id)
 		return super().cancel(msg)
 def call(kind,*words,made=None,show=None):id=send(kind,*words);calls[id]=names[id]=a=Call(id,made,show);return a
 def bash(command,stdin='',timeout=600,ok=(0,),show=None):'A shell command in me.cwd, for its Out. A code that ok lacks raises with the output, but for a search that finds nothing. ok=None takes each.';return call('bash',''+command,stdin,float(timeout),me.cwd,ok,made=Out,show=show)
@@ -108,7 +108,7 @@ def load(name,code='',**given):
 	for fs in hooks.values():fs[:]=[f for f in fs if f.__module__!=name]
 	for t in asyncio.all_tasks():
 		if t.get_name()==name:t.cancel()
-	old=face(name)if name in kits else{};kits[name]={'__name__':name,'__builtins__':verbs,**given};define(name,code,kits[name]);new=face(name)
+	old=face(name);kits[name]={'__name__':name,'__builtins__':verbs,**given};define(name,code,kits[name]);new=face(name)
 	if new!=old:transcript.append([f"kit {name}",'\n'.join([f"# The kit {name} from here on",*[one for(k,one)in new.items()if old.get(k)!=one],*[f"del {k}"for k in old if k and k not in new]])if code else ran(f"kits.pop({name!r}, 0)")]);send('told',*transcript[-1])
 	share()
 def receive(kind,*words):

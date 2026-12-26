@@ -86,7 +86,7 @@ class Call(Future):
     self.heard = True
     return (yield from super().__await__())
   def cancel(self, msg=None):
-    if self.id in calls and not self.done():
+    if not self.done():
       self.heard = True
       send("stop", self.id)
     return super().cancel(msg)
@@ -230,7 +230,7 @@ def load(name, code="", **given):
   for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]
   for t in asyncio.all_tasks():
     if t.get_name() == name: t.cancel()
-  old = face(name) if name in kits else {}
+  old = face(name)
   kits[name] = {"__name__": name, "__builtins__": verbs, **given}
   define(name, code, kits[name])
   new = face(name)

@@ -59,7 +59,7 @@ def pack():
   for k, v in [*names.items(), *((f"me.{k}", v) for k, v in vars(furb.me).items())]:
     if k[:2] == "__" or k == "_" or isinstance(v, furb.Call) and v.done() and k == v.id: continue
     mine = getattr(v, "__module__", "") == "__main__" and getattr(v, "__qualname__", "") == k
-    try: rows[k] = (inspect.getsource(v) if mine else f"{k} = {literal(v)}", "") if mine or small(v) else (f"{k} = loaded(_)", dump(v))
+    try: rows[k] = (inspect.getsource(v) if mine else f"{k} = {literal(v)}", "") if mine or small(v) else (f"{k} = _", dump(v))
     except BaseException: rows[k] = "raise", ""
   return dump({k: vars(furb)[k] for k in ("asks", "news", "held", "calls")}), rows
 
@@ -73,14 +73,14 @@ def unpack(state="", rows={}):
   if state: vars(furb).update(loaded(state))
   share()
   told, lost = {}, []
-  for k, (code, names["_"]) in rows.items():
+  for k, (code, data) in rows.items():
     mine = re.match("@|def |async def |class ", code)
     try:
-      define(f"furb://__main__/{k}", code, names, None if mine else Sure("_"))
+      names["_"] = loaded(data) if data and k != "me.history" else data
+      define(f"furb://__main__/{k}", code, names, Sure("_"))
       if k[:3] == "me." or isinstance(v := names[k], furb.Call): continue
-      told[k] = ast.unparse(shown(ast.parse(code).body[0])) if mine else f"{k}: {type(v).__name__}" + (f"  # {len(v)} long" if hasattr(type(v), "__len__") else "") if names["_"] else code
+      told[k] = ast.unparse(shown(ast.parse(code).body[0])) if mine else f"{k}: {type(v).__name__}" + (f"  # {len(v)} long" if hasattr(type(v), "__len__") else "") if data else code
     except Exception: lost.append(k)
-  if furb.history: furb.transcript[:] = [[t[0], python(t[1]) if t[0][:8] == "program " else furb.line(*t)] for t in furb.history if t[0][-5:] != "first"]  # an older furb kept these alone
   old = [*told][:-60]
   return [f"# {len(old)} older names are bound too: {', '.join(old[-300:])}"] * bool(old) + [*told.values()][-60:] + [f"# These could not cross: {', '.join(lost)}"] * bool(lost)
 
@@ -118,7 +118,7 @@ def shown(node):
 def share():
   """Where Python looks for each name that a program or a kit does not bind."""
   verbs.clear()
-  verbs.update(vars(builtins) | vars(furb) | {"call": own, "came ": came, "loaded": loaded})  # with a space no program can bind it
+  verbs.update(vars(builtins) | vars(furb) | {"call": own, "came ": came})  # with a space no program can bind it
   for kit in furb.kits.values():
     kit["below"] = {**verbs}
     verbs.update(kit)
@@ -210,6 +210,7 @@ def step(data):
 def begin(engine, kits=(), *_):
   """Put furb into a heap, with its kits."""
   global furb, own
+  source("kernel", sys._getframe(1).f_locals.get("text", ""))  # boot() of interpreter.c holds it, so a program can read each def that the engine takes from here
   furb = sys.modules["furb"] = types.ModuleType("furb")
   define("furb", engine, vars(furb))
   own = furb.call

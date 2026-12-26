@@ -22,8 +22,9 @@ sys.unraisablehook = lambda what: None  # an old heap goes with its programs
 def heap(kits=()):
   linecache.clearcache()
   one = sys.modules["kernel"] = types.ModuleType("kernel")
-  exec(compile(TEXTS[1], "kernel", "exec"), vars(one))
-  one.begin(TEXTS[0], kits)
+  engine, text = TEXTS  # text: as boot() of interpreter.c names it
+  exec(compile(text, "kernel", "exec"), vars(one))
+  one.begin(engine, kits)
   return one
 
 class World:
@@ -485,17 +486,12 @@ def _():
   assert "now 6 7 True" in w.past() and w.all("page") == ["there"]
 law("After a cut each kit stands there once, and its verbs work at the first call", ' if t[0] not in ("first", "names")]', "]")(LAWS[-1][1])
 
-@law("What an older furb kept of a past, as texts alone, goes on as Python", 'python(t[1]) if t[0][:8] == "program " else ', "")
+@law("Each row of the past is Python, also what a model wrote as prose", "part = python(a.rest[:at])", "part = a.rest[:at]")
 def _():
-  w, _ = start("big = {n: 'v' * 50 for n in range(90)}\n")
-  state, names = w.heap.pack()
-  names["me.history"] = "history[:] = _", [["program first", "look()"], ["first", "old rules"], ["@ada", "Go"], ["program reply3", "x ="], ["program reply4", "y = 2\n"], ["reply4", "2"]]
-  w.born(state, names)
-  w.done()
-  w.say("On")
-  assert ["program reply3", "# x =\n"] in w.sent and ["program reply4", "y = 2\n"] in w.sent and "Go\n" in w.read and "old rules" not in w.read
-  assert len(w.heap.names["big"]) == 90 and "could not cross" not in str(w.sent), w.read
-law("Each name of a session of an older furb is there in this one", ', "loaded": loaded}', "}")(LAWS[-1][1])
+  w, _ = start()
+  w.reply("This is no program.\nx = = 1\n")
+  w.say("Go on")
+  assert "# This is no program.\n" in w.past("program"), w.past("program")
 
 @law("A text stands as Python with nothing changed", "|{q[0]}\\Z|", "|")
 def _():
@@ -636,6 +632,16 @@ def _():
   nodes = [*ast.walk(ast.parse(TEXTS[0]))]
   there = {getattr(n, "name", None) or getattr(n, "arg", None) or getattr(n, "id", 0) for n in nodes if not isinstance(getattr(n, "ctx", 0), ast.Load)}
   assert not (gone := {n.id for n in nodes if isinstance(n, ast.Name)} - there - {*dir(builtins)}), gone
+
+@law("A program reaches each name that the engine and the start bind, and finds no other one there", "| vars(furb) |", "| {k: v for k, v in vars(furb).items() if k != 'transcript'} |")
+def _():
+  w, _ = start()
+  told = ast.parse("\n".join([TEXTS[0], *(line for who, line in w.heap.furb.transcript if who == "first")]))
+  there = {getattr(n, "asname", 0) or n.name for one in told.body for n in [one, *getattr(one, "names", ())] if hasattr(n, "name")} | {n.id for one in told.body if isinstance(one, ast.Assign) for n in ast.walk(one) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+  w.reply(f"got = [{', '.join(sorted(there))}]\nread_ = [inspect.getsource(v) for v in got if inspect.isfunction(v)]\n")
+  assert len(w.heap.names["got"]) == len(there) and len(w.heap.names["read_"]) > 50, w.read
+  hidden = {k for k in w.heap.verbs if k.isidentifier()} - there - {*dir(builtins)}.union(*w.heap.furb.kits.values())
+  assert not hidden, hidden
 
 @law("Who stops all ends the work and waits, and what furb asks for itself goes on", "current_task().cancelling()", "current_task().done()")
 def _():

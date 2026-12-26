@@ -4904,7 +4904,9 @@ see/30 Shut it softly.
 say Again
 see/30 heard: Again
 read Shut it softly.
-read del opens'''
+read del opens
+run print(len([ast.parse(line) for _, line in transcript]) > 20, 'and all of it is Python')
+see True and all of it is Python'''
 offers = '''engine real 9 | The skills, commands, prompts, plugins and rules that he has in Claude Code and Codex are offered
 file ../u/.claude/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it softly.\n
 say $tone Hello
