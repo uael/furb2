@@ -316,9 +316,22 @@ def _():
   w, _ = start()
   w.say("Do it", "ask0", "bool")
   for _ in range(9): w.replies() and w.reply("print('same')\n")
-  assert w.all("ask") == ["@people"] and not w.replies()
+  assert w.open[w.last("ask")][3] == "My last replies brought nothing new: same. What now?" and not w.replies()
   w.end(w.last("ask"), "Try b")
   assert w.replies()
+
+@law("A reply that reached no model is not asked for again: the people read its error, and each word of theirs is one more try", "if mute or ", "if ")
+def _():
+  w, _ = start()
+  for word in ["yes", "yes", "yes", ""]:
+    w.end(w.last(), None, "no such program: python3")
+    assert w.open[w.last("ask")][3] == "No model answers: no such program: python3. Try again?" and not w.replies()
+    word and w.end(w.last("ask"), word)
+  w.say("Well?")
+  assert w.replies() and not w.all("ask")
+  for why in ["cut: the maker left", "refused: by a safety check"]:
+    w.end(w.last(), None, why)
+    assert w.replies() and not w.all("ask"), "what the model did it hears itself"
 
 @law("A reply that writes one statement again and again ends", "five[:1] * 5", "five[:1] * 6")
 def _():

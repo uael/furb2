@@ -16,11 +16,10 @@ calls, asks, running, kits = {}, {}, {}, {}  # by name: what is open outside, th
 news, held, hooks = set(), set(), collections.defaultdict(list)  # the names in history that wake you, as @reply12 when a person awaits its word, and of what is paused
 program = contextvars.ContextVar("program", default="")
 
-class Refused(Exception):
-  """What you asked cannot be, and why."""
+class Refused(Exception): pass
 
 class Text(str):
-  """A file as you hold it: a str with its path. Each change gives a new Text for write()."""
+  """A str with its path. Each change gives a new Text for write()."""
   def __new__(cls, path, text="", disk=None, *_):
     self = super().__new__(cls, text)
     self.path, self.disk = path, text if disk is None else disk
@@ -35,7 +34,6 @@ class Text(str):
       raise Refused(f"{self.path}: this stands there {n} times: {old[:200]!r}. The nearest lines: {near}")
     return Text(self.path, super().replace(old, new), self.disk)
   def edit(self, lo, hi, text):
-    """Put text in place of the lines lo to hi."""
     rows = self.lines
     if not 1 <= lo <= hi + 1 <= len(rows) + 1: raise Refused(f"{self!r}, and not {lo} to {hi}")
     rows[lo - 1:hi] = Text("", text).lines
@@ -53,7 +51,6 @@ def span(lo=1, hi=-1):
   return lambda rows: range(1, len(rows) + 1)[lo - (lo > 0):hi if hi > 0 else hi + 1 or None]
 
 def grep(pattern, around=0):
-  """The lines that a regular expression finds, with so many around each."""
   return lambda rows: {m for n, row in enumerate(rows, 1) if re.search(pattern, row) for m in range(n - around, n + around + 1)}
 
 def defined(*names):
@@ -180,7 +177,6 @@ def shorten(text, most=40000):
   return text if len(text) <= most else f"[A PART: the first and last {half} of {len(text)} characters. Its [{half}:{-half}] is the rest]\n{text[:half]}\n[..]\n{text[-half:]}"
 
 def tell(who, what, by=""):
-  """Put a text into your past. What came of a reply wakes you."""
   text = shorten(repr(what) if isinstance(what, Text) else str(what))
   history.append([who, text])
   if (by or who)[:5] == "reply": news.add(who)
@@ -239,7 +235,6 @@ def receive(kind, *words):
   for f in hooks[kind]: start(f, *words)
 
 def ask_model():
-  """One reply at a time, one beside it for a person."""
   for a in [a for a in calls.values() if a.done() and a.program not in running]:
     del calls[a.id]
     if not a.heard and (got := a.exception() or a.result()) is not None: tell(a.id, got, a.program)
@@ -247,14 +242,16 @@ def ask_model():
   new = {who for who in news if who.strip("@") not in running}
   outside = {a.id: a for a in calls.values() if a.program and not a.done() and a.id not in asks}
   replies = [id for id in outside if id[:5] == "reply"]
-  if "" in held or "first" in "".join(running) or len(replies) > any(re.match("@|reply", who) for who in new): return
-  if not new and (outside or sleeps() or not {*asks, *running} - held): return
+  if "" in held or "first" in "".join(running) or len(replies) > any(re.match("@|reply", who) for who in new) or not new and (outside or sleeps() or not {*asks, *running} - held): return
   for id in replies: source(id) or running[id].cancel()  # it wrote nothing yet
   news.intersection_update({"@" + id for id in running})
   me.why = new
+  for a in outside.values(): a.program == "reply" and a.cancel()  # the question of before
+  who, last = history[-1]
+  mute = who[:5] == "reply" and not source(who) and last[:3] not in "cut too refused"  # nothing reached a model
   me.idle += 1
-  if me.idle % 4 == 0:
-    ask(str, "My last replies brought nothing new. What now?", "@people").program = "reply"
+  if mute or me.idle % 4 == 0:
+    ask(str, f"No model answers: {last}. Try again?" if mute else f"My last replies brought nothing new: {last[-300:]}. What now?", "@people").program = "reply"
     return
   history.append(["turn", f"{time.strftime('%c %z', time.localtime(loop.time()))}, in {me.cwd}. You owe: {', '.join([*asks, *['a person a word'] * ('@' in str(new))]) or 'nothing'}. What runs: {', '.join(running | outside) or 'nothing'}"])
   loop.create_task(run(a := call("reply", me.model, me.sent, history[me.sent:])))
