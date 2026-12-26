@@ -49,9 +49,9 @@ def sign(s):
 def doing(s):
   """What a session does, in a few words."""
   if s["does"] == "opens": return f"opens {s.get('why', '')}"
-  return short(unmarked(s.get("question") or ""), 60) if s["does"] == "asks" else s["does"] if s["does"] in ("paused", "ended") else short(s.get("why", ""), 60) if s["does"] in ("halted", "waits") else ""
+  return short(unmarked(s.get("question") or ""), 60) if s["does"] == "asks" else s["does"] if s["does"] in ("paused", "ended") else short(bared(s.get("why", "")), 60) if s["does"] in ("halted", "waits") else ""
 QUIET = 1200  # seconds with no row, from which on what works has a mark
-def since(s): return f"quiet {seconds(me.now - s['last'])}" if s["does"] in ("works", "waits") and me.now - s.get("last", me.now) > setting("quiet", QUIET) else "" if not s.get("since") else seconds(int(me.now - s["since"])) if s["does"] in ("works", "waits", "asks", "opens") and me.now - s["since"] < 86400 else clock(s.get("last") or s["since"])
+def since(s): return f"quiet {seconds(me.now - s['last'])}" if s["does"] in ("works", "waits") and me.now - s.get("last", me.now) > setting("quiet", QUIET) else "" if not s.get("since") else seconds(int(me.now - s["since"])) if s["does"] in ("works", "waits", "asks", "opens") and me.now - s["since"] < 86400 else clock(s["since"])
 draws("session", "elsewhere", "model")(lambda below, *x: [])  # kits put theirs into these lists
 def session_row(s, deep=0):
   """One row of the list of sessions: how it stands, its name, what it does and since when."""
@@ -86,11 +86,16 @@ def _(below, wide):
 @draws("accounts")
 def _(below, wide):
   """What each account has left, by the limit that comes first."""
-  those = [(a, max(a["limits"], key=lambda one_: one_[1])) for a in me.accounts if a.get("limits")]
+  those = [(a, max(a.get("limits") or [], key=lambda one_: one_[1], default=None), show("account", a)) for a in me.accounts]
+  those = [one_ for one_ in those if any(one_[1:])]
   if not those: return None
-  first = min(max(len(a["name"]) for a, _ in those), wide // 3)
+  first = min(max(len(a["name"]) for a, *_ in those), wide // 3)
   line = wide - first - 20
-  return column(text(("Accounts", "bold"), right=("used", "faint")), *[text(f"{short(a['name'], first):<{first}}  ", *(bar([(share, "bad" if share >= 1 else "warn" if share > 0.8 else "accent")], line) if line > 3 else []), right=[(f"  {clock(until)}" if until and share > 0.8 else "", "faint"), (f"  {min(share, 1):.0%}", "warn" if share > 0.8 else "dim")], cut=True) for a, (_, share, until) in those], "")
+  def left_(most, says):
+    if not most: return text(says)
+    _, share, until = most
+    return text(*(bar([(share, "bad" if share >= 1 else "warn" if share > 0.8 else "accent")], line) if line > 3 else []), right=[(f"  {clock(until)}" if until and share > 0.8 else "", "faint"), (f"  {min(share, 1):.0%}", "warn" if share > 0.8 else "dim")], cut=True)
+  return column(text(("Accounts", "bold"), right=("used", "faint")), *[row(text(short(a["name"], first), w=first + 2), left_(most, says)) for a, most, says in those], "")
 @draws("side")
 def _(below):
   """What stands at the right of a wide window."""
@@ -172,9 +177,9 @@ class Sessions(Sheet):
       [(f"{size(s['used'])}  " if s.get("used") else "", "faint"), (since(s), "warn" if since(s)[:5] == "quiet" else "dim")],
       [*acts_on(s, chosen), ("tab", "choose", lambda: self.chooses(s["id"])), ("ctrl+n", "new session there", lambda: begins_in(top))], lambda: self.told(s), find=f"{s.get('first', '')} {said} {s['folder']} {s['does']}")
   def told(self, s):
-    """Who began it and for what, and where it works on which model."""
+    """Who began it, and for what when its row says something newer, and where it works on which model."""
     who = called(stands[s["by"]]) if s["by"] in stands else "you" if s["by"] == me.who else s["by"]
-    return [text((f"“{s['first']}”", "dim"), cut=True) if s.get("first") else None, text((f"{who} began it {clock(s['born'])}   {homed(s['folder'])}   {s['model']}" + f"   ${s['cost']:,.2f}" * bool(s.get("cost")), "faint"), cut=True)]
+    return [text((f"“{s['first']}”", "dim"), cut=True) if s.get("first") and s.get("name") and doing(s) else None, text((f"{who} began it {clock(s['born'])}   {homed(s['folder'])}   {s['model']}" + f"   ${s['cost']:,.2f}" * bool(s.get("cost")), "faint"), cut=True)]
   def chooses(self, id):
     """One more of those for which the next key counts, or one less."""
     self.chosen = [k for k in self.chosen if k != id] + [id] * (id not in self.chosen)
@@ -260,24 +265,28 @@ def takes_model(name, level=""):
   else: send("say", text="Go on")
 class Model(Sheet):
   empty, levels = "Looking which models there are", {}
-  def level(self, m):
-    now_, level = model_now()
+  def level(self, m, now=None):
+    now_, level = now or model_now()
     return self.levels.get(m["name"], level if m["name"] == now_ or level in m["efforts"] else "")
   def steps(self, m, by):
     those = ["", *m["efforts"]]
     self.levels = {**self.levels, m["name"]: those[max(0, min(those.index(self.level(m)) + by, len(those) - 1))]}
   def rows(self):
-    those, (now_, _), made, of = given("models", 60) or [], model_now(), [], None
+    those, now, made, of = given("models", 60) or [], model_now(), [], None
+    now_, _ = now
     those = [*those, *({**a, "efforts": [], "window": 0} for a in me.accounts if a.get("why") and a["name"] not in {m.get("by") for m in those})]  # an account with which nobody can sign in yet names no model
     if those and now_ and now_ not in [m["name"] for m in those]: those.append({"name": now_, "kit": "", "efforts": [], "window": 0})  # one that he wrote by hand
-    for m in sorted(those, key=lambda m: (m["name"] != now_, bool(m.get("why")))):
+    wide = me.width >= 100  # else the efforts stand below the one row where he is
+    first = min(max((len(m["name"]) for m in those), default=0), 36 if wide else 28)
+    for m in sorted(those, key=lambda m: (m["name"] != now_, bool(m.get("why")), m["name"].count("/"))):  # his own, by the shortest name, stand before all that a market sells
       group = "In use" if m["name"] == now_ else "Not ready" if m.get("why") else "Ready"
       if group != of: made.append(item("", (group, "bold"))); of = group
-      of_ = m.get("version") or m.get("by") or m["kit"]
-      efforts_ = [] if m.get("why") else [(f" {one_} ", "bold mark" if one_ == self.level(m) else "faint", f"model {m['name']} {one_}") for one_ in m["efforts"]]
-      wide = me.width >= 100  # else the efforts stand below the one row where he is
-      made.append(item(m["name"], [(f"{m['name']:<{24 if wide else 16}}", "dim" if m.get("why") else "bold" if m["name"] == now_ else ""), (f"  {size(m['window'])} tokens" * bool(m.get("window")), "faint"), (f"  {m['why'].split('. ')[0] if m.get('why') else of_}", "faint")],
-        efforts_ if wide else [], self.does(m), [text(*efforts_)] if efforts_ and not wide else None, find=f"{of_} {m.get('by', '')}"))
+      by_ = m.get("by") or m["kit"]
+      of_ = m.get("version") or f"by {by_}" * bool(by_ and by_ not in m["name"].split("/"))
+      level = self.level(m, now)
+      efforts_ = [] if m.get("why") else [(f" {one_} ", "" if one_ == level else "faint", f"model {m['name']} {one_}") for one_ in m["efforts"]]
+      made.append(item(m["name"], [(f"{ended_(m['name'], first):<{first}}", "dim" if m.get("why") else "bold" if m["name"] == now_ else ""), (f"  {size(m['window'])} tokens" * bool(m.get("window")), "faint"), (f"  {m['why'].split('. ')[0] if m.get('why') else of_}", "faint")],
+        efforts_ if wide else [], self.does(m), [text(*efforts_)] if efforts_ and not wide else None, find=f"{of_} {by_}"))
     return made
   def does(self, m):
     if m.get("why"): return [("enter", "make it ready", lambda: self.readies(m))]
@@ -297,7 +306,7 @@ key("f2")(lambda: show_view("Model"))
 
 # What fills the context.
 
-KINDS = {"What people said": "you", "Programs": "keyword", "What came of them": "call", "Files": "number", "Skills": "rose", "furb and its kits": "faint"}
+KINDS = {"What people said": "you", "Programs": "keyword", "What came of them": "good", "Files": "number", "Skills": "rose", "furb and its kits": "faint"}
 def kind_of(name):
   first = name.split(" ")[0]
   if first[:1] == "@" or first in (s["name"] for s in stands.values()): return "What people said"
@@ -306,9 +315,12 @@ was_full = types.SimpleNamespace(at=None)
 def filling():
   """What the model read last, as [its place, its name, its kind, its tokens, its first words], and how much each kind has. What the parts leave of the whole is what stands before them: the engine and the instructions."""
   now_ = view.id, view.talk.state.get("used"), view.talk.state.get("read")
-  parts = []
+  parts, ran_ = [], None
   for n, p in enumerate(given("context", 1 << 30 if now_ == was_full.at else 0) or []):
+    if p["name"][:11] == "program run" and (who_ := re.match(r"# (@\S+)", p.get("head", ""))): ran_ = who_[1], p["size"]; continue  # who ran it stands in a row of its own there
     name, head = part_named(p["name"], p.get("head", ""))
+    if ran_ and p["name"][:11] == "program run": name = f"{ran_[0]} ran"; p = {**p, "size": p["size"] + ran_[1]}
+    ran_ = None
     parts.append([n, name, kind_of(p["name"] if p["name"][:8] == "program " else name), p["size"] / 4, head])
   if me.linked: was_full.at = now_
   used, told_ = view.talk.state.get("used", 0), sum(p[3] for p in parts)
@@ -316,7 +328,16 @@ def filling():
   all_ = dict.fromkeys(KINDS, 0)
   for _, _, kind, n, _ in parts: all_[kind] += n
   all_["furb and its kits"] += max(0, used - told_)
+  if cut_ := fresh_cut():
+    parts = [p for p in parts if p[2] in STAYS and p[1] not in ("what holds now", "fault")] + [[-1, "what it kept", "What came of them", len(cut_.more) / 4, short(cut_.more, 120), cut_.more]]
+    all_ = {kind: n if kind in STAYS else 0 for kind, n in all_.items()} | {"What came of them": len(cut_.more) / 4}
   return parts, all_
+STAYS = ("What people said", "furb and its kits")
+def fresh_cut():
+  """The cut of the past after which no reply was asked yet: what the last one read is gone by then."""
+  for x in reversed(view.talk.log):
+    if x.row <= view.talk.state.get("read", 0): return None
+    if isinstance(x, Said) and x.sort == "cut": return x
 def most_():
   """How many tokens the past can hold: the last reply said it, and before the first one the list of models."""
   s = view.talk.state
@@ -327,11 +348,11 @@ def context_bar(wide):
 @draws("filled")
 def _(below):
   """How full the past is, in the row under the input of a window with no side."""
-  s = view.talk.state
-  return [("  ", ""), *[(*one_, "view context") for one_ in context_bar(8)], (f" {s.get('used', 0) / most_():.0%}" if most_() else f" {size(s.get('used', 0))}", "dim", "view context")]
+  used = sum(filling()[1].values())
+  return [("  ", ""), *[(*one_, "view context") for one_ in context_bar(8)], (f" {used / most_():.0%}" if most_() else f" {size(used)}", "dim", "view context")]
 def part_named(name, head):
   """What a part of the past is, and its first words. What came before the first reply has one name, and its text says whose it is."""
-  if name != "first": return {"furb": "furb itself", "turn": "what holds now", "program first": "ran at the start"}.get(name, name), head.strip("'\"")
+  if name != "first": return {"furb": "furb itself", "turn": "what holds now", "program first": "ran at the start"}.get(name, name), head.strip("'\"").partition("\\n")[0]
   if of_ := re.match(r'"""(\w+): ?(.*)', head): return f"the kit {of_[1]}", of_[2].rstrip('"')
   return (head, "") if re.fullmatch(r"\S*/\S+", head) else ("at the start", head)
 class Context(Sheet):
@@ -339,7 +360,7 @@ class Context(Sheet):
   heads = property(lambda self: 9 if me.height > 34 else 3)
   def head(self):
     s, (parts, all_) = view.talk.state, filling()
-    used, whole_, cached = s.get("used") or sum(all_.values()), most_(), s.get("cached", 0)
+    used, whole_, cached = sum(all_.values()), most_(), 0 if fresh_cut() else s.get("cached", 0)
     kinds = [text(("■ ", KINDS[kind]), (kind, "bold" if kind == self.kind else ""), right=(f"  {size(n)}", "dim"), on=f"kind {kind}", w=min(40, me.width - 8)) for kind, n in all_.items() if n >= 1]
     return column(text(("Context", "bold"), (f"  {size(used)}" + f" of {size(whole_)}" * bool(whole_) + " tokens", ""), (f"  {used / whole_:.0%}" if whole_ else "", "dim"), (f"  {cached / used:.0%} of it from the cache" if cached and used else "", "dim"), (f"  “{self.sought}”" * bool(self.sought), "accent"), left=2, cut=True),
       box(column(text(*context_bar(min(100, me.width - 8))), *kinds * (me.height > 34), show("context", me.width - 8)), edge="none", left=2))
@@ -347,15 +368,15 @@ class Context(Sheet):
     return item(str(n), [("■ ", KINDS[kind]), (name, ""), (f"  {unmarked(head)}", "dim")], (size(max(1, tokens)), "dim"), [("enter", "read it", lambda: show_view("Part", number=n, title=name, said=said)), ("tab", "one kind", self.steps)], find=f"{kind} {head}")
   def rows(self):
     """In the order in which the model reads them: each past that became shorter, what the last reply read, and what came since."""
-    s, late = view.talk.state, []
+    s, late, cut_ = view.talk.state, [], fresh_cut()
     for x in view.talk.log:
-      if x.row <= s.get("read", 0): continue
+      if x.row <= (cut_.row if cut_ else s.get("read", 0)): continue
       if isinstance(x, Act): late += [(f"program {x.name}", x.code)] + [(f"from {x.name}", x.printed)] * bool(x.printed)
       elif x.sort == "talk" and not x.own: late.append((x.who, x.text))
     pasts = [] if self.kind else [item(f"past {row_}", [icon("back"), (f"the past until {clock(at)}", "")], does=[("enter", "go there", lambda row_=row_: jumps(row_))]) for row_, at in s.get("cuts") or []]
     now_ = [self.row(*p) for p in filling()[0] if self.kind in ("", p[2])]
     next_ = [self.row(f"late {n}", name, kind_of(name), len(said) / 4, short(said, 120), said) for n, (name, said) in enumerate(late) if self.kind in ("", kind_of(name))]
-    return [item("", ("Before", "bold")), *pasts] * bool(pasts) + [item("", ("What the last reply read", "bold"))] * bool(pasts or next_) + now_ + [item("", ("Comes with the next reply", "bold")), *next_] * bool(next_)
+    return [item("", ("Before", "bold")), *pasts] * bool(pasts) + [item("", ("What stays of it" if cut_ else "What the last reply read", "bold"))] * bool(pasts or next_) + now_ + [item("", ("Comes with the next reply", "bold")), *next_] * bool(next_)
   def steps(self):
     those = ["", *(kind for kind, n in filling()[1].items() if n >= 1)]
     self.kind = those[(those.index(self.kind) + 1) % len(those)] if self.kind in those else ""
@@ -594,7 +615,7 @@ class Help(Sheet):
       name, _, what = line.partition("|")
       known.add(name)
       made.append(item(name, [(f"{name:<15}", ""), (f"  {what}", "dim")], does=[("enter", "press it", lambda name=name: presses_(name))]) if what else item("", (name, "bold")))
-    own = [(name, those[-1][1].__doc__) for (sort, name), those in doors.items() if sort == "key" and name not in known and those[-1][0] != "furb" and those[-1][1].__doc__]
+    own = [(name, those[-1][1].__doc__) for (sort, name), those in doors.items() if sort == "key" and name not in (*known, "paste") and those[-1][0] != "furb" and those[-1][1].__doc__]
     if own: made += [item("", ("From kits", "bold")), *[item(name, [(f"{name:<15}", ""), (f"  {what.splitlines()[0]}", "dim")], does=[("enter", "press it", lambda name=name: presses_(name))]) for name, what in own]]
     kits_of = {}
     for c in all_commands(): kits_of.setdefault(c.get("kit", ""), []).append(c)

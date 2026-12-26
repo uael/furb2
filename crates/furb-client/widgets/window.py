@@ -15,7 +15,7 @@ import ast, base64, bisect, collections, difflib, functools, inspect, itertools,
 
 me = types.SimpleNamespace(who="", at="", may="command", people=[], home="", root="", folder="", offset=0, id="", opens="", begins=None, width=80, wide=80, height=24, room=18, now=0.0, due=None, linked=False, why="", since=0.0, began=0.0,
   near=0.0, drawn=0.0, saved=0.0, told=0.0, focused=True, paper="#16161c", cell=None, releases=False, count=0, late=None, seq=0, did=0.0, dirty=False, acting=False, rests="", rests_at=(0, 0), rows=[0], skip=0, hits=0, laid={}, theme=None,
-  status=None, asked="", barred="", accounts=[], settings=[], wrong=[], unkept="", kits={}, notes={}, newer="")
+  status=None, asked="", barred="", accounts=[], settings=[], wrong=[], unkept="", kits={}, notes={}, newer="", own="")
 out, made, doors, notices = [], [], {}, []
 loading, files = "furb", {"furb"}  # whose code is read now, and the names of the code that a fault can name
 
@@ -272,7 +272,7 @@ def markdown(said, wide=0, base="", deep=0):
   """A text as people and models write it. A row that is ![name](shot.png) shows that image, and a press opens what stands in <details>."""
   if deep > 8: return text(("nested too deep to show", "faint"))
   made, late = marked(said, base), {"picture": picture, "part": part, "quote": quoted, "drawn": by_kit}
-  return [*made[:2], [late[x[0]](*x[1:], wide, deep + 1) if x[0] in late else x for x in beside_(made[2], wide or me.width - 2 * edge() - 6)]] if "![" in said or ">" in said or "```" in said or "|" in said else made
+  return [*made[:2], [late[x[0]](*x[1:], wide, deep + 1) if x[0] in late else x for x in beside_(made[2], wide or me.width - 2 * edge() - 6)]] if "![" in said or ">" in said or "```" in said or "~~~" in said or "|" in said else made
 def by_kit(name, said, below, above, more, wide, deep):  # a kit draws a fence of its name, and "rows" is each table. All words are given
   if made := show(f"fence {name}", said, wide): return column(*[""] * above, made, *[""] * more)
   return below if name == "rows" else aired(fenced(said, name, below, (wide or me.width - 2 * edge() - 6) - 4), "quiet", edge="none", pad=2)
@@ -608,7 +608,7 @@ def item(name, left, right="", does=(), below=None, find=""):
   return types.SimpleNamespace(name=name, left=pieces(left), right=pieces(right), does=[*does], below=below, find=f"{name} {find} {''.join(p[0] for p in pieces(left))}".lower())
 class Sheet(Page):
   """A list in the place of the talk: rows() gives its items. The arrows move, letters find, enter does the first thing of a row."""
-  at, sought, empty, field, heads, opens = "", "", "Nothing here", None, 1, 0  # heads: how many rows its head() has. opens: the row where he stands first, as -1 for the last
+  at, sought, empty, field, heads, opens, seen = "", "", "Nothing here", None, 1, 0, None  # heads: how many rows its head() has. opens: the row where he stands first, as -1 for the last. seen: its rows as he sees them, until his next key
   def rows(self): return []
   def asks(self, said, then, text=None, those=(), pick=0, hidden=False):
     """Ask something under the row where he stands: a text, one of those, each as (value, words), or with neither a yes by enter. then(value) takes it, and a ValueError of it says what is wrong.
@@ -631,11 +631,11 @@ class Sheet(Page):
     for word_ in self.sought.lower().split(): those = [i for i in those if i.name and word_ in i.find]
     return those
   def here(self, those=None):
-    those = [i for i in (self.found() if those is None else those) if i.name]
+    if self.seen is None or those is not None: self.seen = self.found() if those is None else those
+    those = [i for i in self.seen if i.name]
     return next((i for i in those if i.name == self.at), those[self.opens] if those else None)
   def moves(self, by):
-    those = [i.name for i in self.found() if i.name]
-    if those: self.at = those[max(0, min(those.index(self.here().name) + by, len(those) - 1))]
+    if one_ := self.here(): those = [i.name for i in self.seen if i.name]; self.at = those[max(0, min(those.index(one_.name) + by, len(those) - 1))]
   def wheel(self, rows): self.moves(1 if rows > 0 else -1)
   def head(self): return text((self.title or self.name, "bold"), ("   " + (self.sought or "type to find"), "" if self.sought else "faint"), *[("▏", "accent")] * bool(self.sought), left=2)
   def draw(self):
@@ -659,7 +659,7 @@ class Sheet(Page):
     if f:
       steps = lambda by: setattr(f, "pick", (f.pick + by) % len(f.those))
       return [("enter", "take it" if f.those else "yes" if f.text is None else "save", self.takes), *[("up", "", lambda: steps(-1)), ("down", "", lambda: steps(1))] * bool(f.those), ("esc", "leave it", self.leaves), ("ctrl+c", "", self.leaves)]
-    return [(name, word_, f) for name, word_, f in (i.does if i else []) if len(name) > 1 or not self.sought] + [("up", "", lambda: self.moves(-1)), ("down", "", lambda: self.moves(1)), ("pageup", "", lambda: self.moves(-9)), ("pagedown", "", lambda: self.moves(9)),
+    return [(name, word_, f) for name, word_, f in (i.does if i else []) if len(name) > 1 or not self.sought] + [("up", "", lambda: self.moves(-1)), ("down", "", lambda: self.moves(1)), ("pageup", "", lambda: self.moves(-9)), ("pagedown", "", lambda: self.moves(9)), ("home", "", lambda: self.moves(-1 << 20)), ("end", "", lambda: self.moves(1 << 20)),
       ("esc", "back" if not self.sought else "all", self.ends), ("ctrl+c", "", self.ends)]
   def type(self, name, said):
     if not self.field: self.sought = edit_by(self.sought, len(self.sought), name, said)[0]
@@ -690,7 +690,9 @@ def strikes(name, said=""):
   if not view.id and (early or name in ("enter", "tab")): early.append((name, said)); return
   if emit("strikes", name, said): return  # a kit takes it before any view
   v = holder()
-  if guarded(v.kit, said or name, struck, v, name, said) is not FAILED or not keys.on: return
+  did = guarded(v.kit, said or name, struck, v, name, said)
+  v.seen = None
+  if did is not FAILED or not keys.on: return
   keys.on = ""  # a view that fails closes, so the window stays, and what he types is not lost
   if name in ("type", "paste"): one("Input").type(name, said)
 def struck(v, name, said):
@@ -740,6 +742,9 @@ class Talk:
     self.orders = []  # commands from before it knew any
   @property
   def name(self): return self.state.get("name") or stands.get(self.id, {}).get("name", "")
+  def itself(self, ask_):
+    """The word for whom a question names, when the agent or a kit of it asked the agent itself."""
+    return "itself" * bool(re.fullmatch(r"ask\d+", ask_))
   def hear(self, r):
     """A row of its past, in any order: what is told of a call that is not here yet waits for it."""
     row, at, did = r["row"], r["at"], r["did"]
@@ -749,22 +754,24 @@ class Talk:
     if s := sent.get(r.get("key")):
       s.row = row
       if s.line["do"] == "say": del sent[r["key"]]
-    if did == "said": self.log.append(Said(self, row, at, r["who"], re.sub(r"\n\[[^\n]* asks[^\n]*\]\Z", "", r["text"]) if r.get("ask") else r["text"], about=r.get("about", ""), ask=r.get("ask", ""), left=r.get("left", 0)))  # without what tells the model how to answer
+    if did == "said": self.log.append(Said(self, row, at, self.name if self.itself(r["who"]) else r["who"], re.sub(r"\n\[[^\n]* asks[^\n]*\]\Z", "", r["text"]) if r.get("ask") else r["text"], about=r.get("about", ""), to=self.itself(r["who"]), ask=r.get("ask", ""), left=r.get("left", 0)))  # without what tells the model how to answer
     elif did == "call": self.calls(r)
-    elif did == "cut": self.log.append(Said(self, row, at, "", "The past was cut, and the agent goes on with what it kept", sort="note", more=r["text"]))
+    elif did == "cut": self.log.append(Said(self, row, at, "", "The past was cut, and the agent goes on with what it kept", sort="cut", sign="next", more=r["text"]))
     elif did == "back": self.away.append((r["to"], row)); self.log.append(Said(self, row, at, "", "Went back, and what stood here since then is no part of the past any more", sort="note", sign="back"))
     elif a := self.acts.get(r["name"]): self.goes(a, r)
     elif did != "told" or re.match(r"(reply|run)\d+$", r["name"]): self.loose[r["name"]].append(r)
-    elif r["name"] != "first" and r["name"][:4] != "kit " and r["name"][:1] != "@": 
-      file = r["name"][:1] == "/"  # of a file its name says enough, and a press shows it
-      self.log.append(Said(self, row, at, "", f"Read {inside(r['name'])}" if file else f"{r['name']}: {short(r['text'], 160)}", sort="note", sign="failed" if r["name"] == "fault" else "came", more=r["text"] if file or len(r["text"]) > 160 else ""))
+    elif r["name"] not in ("first", "past") and r["name"][:4] != "kit " and r["name"][:1] != "@":
+      file, fault_ = r["name"][:1] == "/", r["name"] == "fault"  # of a file its name says enough, and a press shows it
+      by_ = next((name for name in reversed(re.findall(r'File "([\w-]+)", line', r["text"])) if name in me.kits), "")
+      said = f"Read {inside(r['name'])}" if file else f"{f'The kit {by_}' if by_ else 'furb'} failed: {short(r['text'].strip().rpartition(chr(10))[2], 160)}" if fault_ else f"{r['name']}: {short(r['text'], 160)}"
+      self.log.append(Said(self, row, at, "", said, sort="note", sign="failed" if fault_ else "came", more=r["text"] if file or fault_ or len(r["text"]) > 160 else ""))
   def calls(self, r):
     kind, w, row, at, by = r["kind"], r["words"], r["row"], r["at"], r["by"]
     if kind == "say" and w[1] == "/":  # an agent gives a command to the window that is open on it. What only a person can do is refused there
       self.log.append(Said(self, row, at, "", f"{self.name} gave this window {short(w[2], 80)}", sort="note", sign="gave", on=f"orders {w[2]}"))
       return guarded("furb", w[2].split(" ")[0], order, w[2]) if self.come and row == self.last and self.id == view.id else None
     if kind == "say": return self.log.append(Said(self, row, at, self.name, w[2], own=True, to=w[0], about=w[1], by=by, left=r.get("left", 0)))
-    if kind == "answer": return self.log.append(Said(self, row, at, self.name, f"It cannot be done: {w[2]}" if w[2:] else told(w[1]), own=True, to=w[0].rpartition(".")[0].removeprefix("@") and w[0].rpartition(".")[0], by=by))
+    if kind == "answer": return self.log.append(Said(self, row, at, self.name, f"It cannot be done: {w[2]}" if w[2:] else told(w[1]), own=True, to=self.itself(w[0]) or w[0].rpartition(".")[0].removeprefix("@") and w[0].rpartition(".")[0], by=by))
     if kind in CONTROLS and (had := next((s for s in self.log[-50:] if isinstance(s, Said) and s.sort == kind and s.cause == r["cause"]), None)): had.text = ""; had.names += w[:1]; return  # one act of his is one row, whatever it ends
     if kind in CONTROLS: return self.log.append(Said(self, row, at, "", w[0] if w else "", sort=kind, cause=r["cause"], by=by, names=w[:1]))
     a = self.acts[r["name"]] = Act(self, r["name"], kind, by, r.get("line"), w, at, row)
@@ -902,6 +909,7 @@ def pages(page_):
   t = talks.setdefault(page_["in"], Talk(page_["in"]))
   if not t.come: me.near = me.now  # what he opened shows at once
   for r in page_["rows"]: guarded("furb", "a row", t.hear, r); emit("row", t, r)
+  t.log.sort(key=lambda one_: one_.row)  # an older page comes after a newer one
   t.come, t.whole = True, t.whole or page_.get("first", False)
   t.stand()
 
@@ -977,7 +985,12 @@ def hears(said):
   """One line of the daemon."""
   (kind, x), = said.items()
   match kind:
-    case "hello": me.who, me.home, me.root, me.offset, me.newer = x["you"], x["home"].rstrip("/"), x["root"], x["zone"], ""; me.folder = me.folder or me.home; marked.cache_clear()  # on another machine he begins at his home there
+    case "hello":
+      me.who, me.home, me.root, me.offset = x["you"], x["home"].rstrip("/"), x["root"], x["zone"]
+      me.own = me.own or me.root
+      me.newer = me.root * (me.root != me.own)  # a newer furb was installed below this window
+      me.folder = me.folder or me.home  # on another machine he begins at his home there
+      marked.cache_clear()
     case "state":
       stands[x["id"]] = x
       t = talks.setdefault(x["id"], Talk(x["id"]))

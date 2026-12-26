@@ -39,6 +39,11 @@ class Accounts(Sheet):
     if d and d.key: send("types", "", of=d.key, text="")
   def ends(self): self.leaves() if self.doing else super().ends()
 
+@draws("account")
+def _(below, a):
+  """What the side says of an account whose limits nobody told yet."""
+  return ("not asked yet", "faint") if a["of"] in ("claude", "codex") and not a.get("why") and not a["limits"] else None
+
 @on("signs")
 def _(x):
   v = one("Accounts")

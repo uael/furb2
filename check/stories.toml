@@ -1006,8 +1006,15 @@ see keep this
 key f7
 wait 1
 see/3 keep this
+$ mkdir ../new && cp -R $R/crates $R/kits ../new && ln -s $R/interpreter ../new/interpreter && d=$(lsof -t "$FURB_HOME/socket") && w=$(lsof -t -a -c furb -d cwd "$PWD" | grep -v -x "$d") && kill -STOP $w && kill $d; sleep 0.5; (cd ../new && FURB_ROOT=$PWD furb sessions); kill -CONT $w
+window 1
+see/9 a newer furb is here
+press take it
+wait 1
+see/3 keep this
 key ctrl+u
-send Hello
+type Hello
+key enter
 see heard: Hello'''
 progress = '''tui window 9 | While a long session is read the window says within a second that it opens, and takes what he types
 say Hello
@@ -2050,11 +2057,21 @@ see 42'''
 
 [any-model]
 changes = '''client window 2 | He changes model and effort of any agent by a press or /model, and its next reply takes it
+$ python3 -B $R/kits/models/try.py home login= && mkdir -p $FURB_HOME/models/lists && python3 -c 'import json; print(json.dumps({f"gpt-9-made-{n}": {"model": f"gpt-9-made-{n}", "reads": 200000, "price": [1, 5, 0.1, 1.25]} for n in range(500)}))' > $FURB_HOME/models/lists/codex.json && printf '[kits.scripted]\non = true\n' >> $FURB_HOME/furb.toml
 open
-send /model
-see scripted/echo
+type /model
+key enter
+see/20 of 51
+type gpt-9-made-499
+see/2 gpt-9-made-499
+gone gpt-9-made-498
+key esc
+see/5 of 51
+type echo
+see/2 scripted/echo
 press scripted/echo
-send Bare words
+type Bare words
+key enter
 see Bare words
 gone heard: Bare words'''
 fault = '''client window 9 | At a fault that no new try mends a press beside it leads to another model, and the agent goes on

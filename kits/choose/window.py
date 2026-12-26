@@ -61,7 +61,9 @@ def _(below, q, n):
   """The other questions stand by their numbers over the card: one message can answer several, as 1 red, 2 blue."""
   those = numbers()
   if len(those) < 2: return below()
-  return column(row(*[text((f"{k}  ", "warn" if one_.key == q.key else "faint"), (short(unmarked(one_.text), 24) + "    ", "bold" if one_.key == q.key else "dim"), on=f"turns {one_.key}") for k, one_ in those.items()]), "", below())
+  tabs, at = [[(f"{k}  ", "warn" if one_.key == q.key else "faint", f"turns {one_.key}"), (short(unmarked(one_.text), 24) + "    ", "bold" if one_.key == q.key else "dim", f"turns {one_.key}")] for k, one_ in those.items()], [*those.values()].index(q)
+  while at and sum(map(measured, tabs[:at + 1])) > me.width - 2 * edge() - 6: tabs, at = tabs[1:], at - 1  # the one that he sees always has its place
+  return column(text(*sum(tabs, []), cut=True), "", below())
 def numbers(): return dict(enumerate(sorted(questions(), key=lambda q: (q.at, q.key)), 1))
 def turns(to):
   card.key, card.read = to, 0
