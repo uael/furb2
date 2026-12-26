@@ -100,7 +100,7 @@ What is outside goes through a call, so the daemon does it, a stop reaches it, a
 
 A call that a hook makes belongs to no program, so its `program` is `""`. A fault in a hook goes into the past under `fault` and stops nothing: the agent reads it, and the same one once.
 
-- A hook on the `done` of a call begins while the program that awaited it still goes on. Let that end first, by `while running: await asyncio.wait([*running.values()])`, and look at your state only then, as `_rests` in the kit `tasks`. Return above that loop when nothing of yours is open.
+- A hook on the `done` of a call begins while the program that awaited it still goes on. Let that end first, by `while running: await asyncio.wait([*running.values()])`, and look at your state only then, as `_rests` in the kit `tasks`. Return above that loop when nothing of yours is open. A program of a person brings no `done` at its end, so one that sets something after its last call says it itself, by `start(_rests)`.
 
 Ask three things at each hook:
 1. **Whose event is it?** `calls[id].program` is `reply12` for a call of the agent, `run12` for one of a person and `""` for one of a kit. `_wrote` looks there, else each file that a kit writes for itself would run the tests.
