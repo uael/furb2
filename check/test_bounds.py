@@ -4,32 +4,40 @@ import pathlib, shutil, subprocess, sys, tempfile
 
 here = pathlib.Path(__file__).resolve().parent
 words, rows = lambda n: "#" + " word" * (n - 1), lambda n: "let a = 1;\n" * n
-ENGINE, KERNEL, RUST, TESTS = "crates/furb-agent/text/engine.py", "crates/furb-agent/interpreter/kernel.py", "crates/furb-daemon/src/a.rs", "#[cfg(test)]\nmod tests {\n  fn a() {}\n}\n"
-loose = (here / "bounds.py").read_text().replace("4_000, 2_000", "9_000, 9_000")
+doc = lambda n: "'word" + " word" * (n - 3) + "'"  # Python that no minifier makes smaller
+ENGINE, MIN, KERNEL, RUST, TESTS = "crates/furb-agent/text/engine.py", "crates/furb-agent/text/engine.min.py", "crates/furb-agent/interpreter/kernel.py", "crates/furb-daemon/src/a.rs", "#[cfg(test)]\nmod tests {\n  fn a() {}\n}\n"
+loose = (here / "bounds.py").read_text().replace("4_000, 2_300", "9_000, 9_000")
 def kit(says, body="pass"): return {"kits/web/agent.py": f"'web'\ndef page():\n  '{says}'\n  {body}\n"}
 CASES = [  # what it is, the commits as files, and a word of the refusal of the last one: "" is for one that passes
-  ("an engine at its bound", [{ENGINE: words(4000)}], ""),
-  ("an engine above it", [{ENGINE: words(4001)}], "engine whole, tokens: 4,001 of 4,000"),
-  ("an engine in two files", [{ENGINE: words(3000), "crates/furb-agent/text/more.md": words(1100)}], "engine whole"),
-  ("a kernel in two files", [{KERNEL: words(1500), "crates/furb-agent/interpreter/more.py": words(600)}], "kernel whole"),
-  ("a kernel that moves beside its folder", [{"crates/furb-agent/src/more.py": words(2100)}], "kernel whole"),
-  ("another number beside other files", [{"check/bounds.py": loose, ENGINE: words(5000)}], "only by itself"),
-  ("another number with no terminal", [{"check/bounds.py": loose}], "word of Abel"),
-  ("an open edit of the bounds", [{ENGINE: words(5000), "open:check/bounds.py": loose}], "engine whole"),
+  ("an engine at its bound", [{ENGINE: doc(4000)}], ""),
+  ("an engine above it", [{ENGINE: doc(4001)}], "engine whole, tokens: 4,001 of 4,000"),
+  ("an engine in two files", [{ENGINE: doc(3000), "crates/furb-agent/text/more.md": words(1100)}], "engine whole"),
+  ("a kernel in two files", [{KERNEL: doc(1500), "crates/furb-agent/interpreter/more.py": doc(900)}], "kernel whole"),
+  ("a kernel that moves beside its folder", [{"crates/furb-agent/src/more.py": doc(2400)}], "kernel whole"),
+  ("another number beside other files", [{"check/bounds.py": loose, ENGINE: doc(5000)}], "only by itself"),
+  ("another number by itself", [{"check/bounds.py": loose}], ""),
+  ("an open edit of the bounds", [{ENGINE: doc(5000), "open:check/bounds.py": loose}], "engine whole"),
+  ("an engine with many comments", [{ENGINE: doc(3900) + "\n" + words(900)}], ""),
+  ("an engine beside what is made of it", [{ENGINE: doc(3900) + "\n" + words(90), MIN: doc(3900)}], ""),
+  ("what is made of an older engine", [{ENGINE: doc(3900), MIN: doc(3800)}], "engine whole"),
+  ("the notes beside an engine", [{ENGINE: doc(4000), "crates/furb-agent/text/AGENTS.md": words(900)}], ""),
+  ("a size that main weighed again", [{"check/given.toml": "[sizes]\nkernel = 2500\nwhy = 'a'\n"}, {KERNEL: doc(2450)}], ""),
+  ("a size with no reason", [{"check/given.toml": "[sizes]\nkernel = 2500\n"}], "says why"),
+  ("an engine above the word of the owner", [{"check/given.toml": "[sizes]\nengine = 6001\nwhy = 'a'\n"}], "at most 6,000"),
   ("Rust at its bound, with tests", [{RUST: rows(9000) + TESTS, "crates/furb-daemon/tests/b.rs": rows(500)}], ""),
   ("Rust behind its tests", [{RUST: TESTS + rows(9001)}], "daemon, lines: 9,001"),
   ("Rust in long lines", [{RUST: ("/" * 141 + "\n") * 4501}], "daemon, lines"),
   ("documentation is read too", [{RUST: "/// a\n" * 9001}], "daemon, lines"),
   ("a kit that says too much", [kit(words(1100))], "kit web"),
   ("a kit whose bodies are long", [kit("Read.", words(1100))], ""),
-  ("files of nobody", [{"more/a.md": words(36000)}], "reserve, tokens"),
+  ("files of nobody", [{"more/a.md": words(160000)}], "reserve, tokens"),
   ("lines of kits", [{"kits/web/agent.py": "a = 1\n" * 3051}], "reserve, lines"),
   ("what main gave", [{"check/given.toml": "[daemon]\nlines = 100\nwhy = 'a'\n"}, {RUST: rows(9100)}], ""),
-  ("more than main has", [{"more/a.md": words(30000)}, {"check/given.toml": "[daemon]\ntokens = 9000\n"}], "reserve, tokens"),
+  ("more than main has", [{"more/a.md": words(150000)}, {"check/given.toml": "[daemon]\ntokens = 9000\n"}], "reserve, tokens"),
   ("a gift beside other files", [{"check/given.toml": "[daemon]\nlines = 100\n", RUST: rows(9100)}], "only by itself"),
-  ("less, though still above", [{"force": "", ENGINE: words(6000)}, {ENGINE: words(5000)}], ""),
-  ("elsewhere, though above here", [{"force": "", ENGINE: words(6000)}, {"docs/a.md": "a"}], ""),
-  ("more, and above before", [{"force": "", ENGINE: words(6000)}, {ENGINE: words(6001)}], "engine whole"),
+  ("less, though still above", [{"force": "", ENGINE: doc(6000)}, {ENGINE: doc(5000)}], ""),
+  ("elsewhere, though above here", [{"force": "", ENGINE: doc(6000)}, {"docs/a.md": "a"}], ""),
+  ("more, and above before", [{"force": "", ENGINE: doc(6000)}, {ENGINE: doc(6001)}], "engine whole"),
 ]
 
 def main():
