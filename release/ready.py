@@ -16,11 +16,10 @@ TARGET = platform.machine().replace("arm64", "aarch64") + {"Darwin": "-apple-dar
 LEFT = {"kits/providers/claude.py": "furb-subscription"}
 # Without these he stands before a closed door.
 FIRST = "work-day.thin", "work-day.window", "comes-back.place", "comes-back.build", "never-lost.newest", "hands-on.writes", "makes-it-his.tried"
-OVER = """daemon real 1 | Who works in the furb of before goes on in this one
-$ old="env -u FURB_ROOT OLD"; $old begin one; $old run one 'kept = 41; b = bash("sleep 6; echo it ended")'; furb restart; furb run one 'print("it kept", kept + 1)'; furb ask one "What is it?"; furb run one 'print(await b)'; furb log one
-see it kept 42
-see heard: What is it?
-see it ended"""
+OVER = """daemon real 1 | Who works in the furb of before goes on in this one, and a home of another form stays as it is and says what to do
+$ old="env -u FURB_ROOT OLD"; $old begin one; $old run one 'kept = 41; b = bash("sleep 6; echo it ended")'; furb restart; said=$(furb run one 'print("it kept", kept + 1)' 2>&1; furb ask one "What is it?" 2>&1; furb run one 'print(await b)' 2>&1; furb log one 2>&1); case "$said" in *"it kept 42"*"heard: What is it?"*"it ended"*) echo "it went on";; *"Nothing was changed. To begin anew with your settings, move"*) $old run one 'print("it kept", kept + 1)' | grep -q "it kept 42" && echo "it is as it was";; *) echo "neither: $said";; esac
+see it
+gone neither"""
 
 # In a program of its own, since what plays goes behind the door of check/door.py, from where nothing reaches his furb. Twice: a full machine is slow
 PLAYS = """import concurrent.futures, play, sys
