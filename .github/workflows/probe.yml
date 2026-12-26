@@ -1,0 +1,21 @@
+name: probe
+on: { push: { branches: [probe] } }
+permissions: { contents: read, actions: read }
+env: { UV_NO_PROJECT: "1", UV_PYTHON: "3.14", PYTHONDONTWRITEBYTECODE: "1" }
+jobs:
+  one:
+    strategy: { fail-fast: false, matrix: { machine: [ubuntu-latest] } }
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - run: curl -LsSf https://astral.sh/uv/install.sh | sh
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          gh run download 51945014805 -n "furb-$RUNNER_OS" -D "$RUNNER_TEMP"
+          tar xzf "$RUNNER_TEMP/furb.tar.gz" -C ~ .cache .cargo && tar xzf "$RUNNER_TEMP/furb.tar.gz" target && ln -s ~/.cache/furb/interpreter interpreter
+      - env: { FURB_PLAYED: "${{ github.workspace }}/target/debug/furb", WALL: "4" }
+        run: sh check/year_disk.sh
+      - if: failure() && hashFiles('target/wall.json') != ''
+        run: jq -r 'to_entries[] | "### \(.key)\n\(.value[0])\n````\n\(.value[1])\n````"' target/wall.json
