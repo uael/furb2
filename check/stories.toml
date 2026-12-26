@@ -2378,6 +2378,18 @@ see heard: Fresh
 unread Hello'''
 
 [many-agents]
+unready = '''engine real 7 | When the program that prepares a new agent fails, that agent ends and is asked nothing, and who began it reads why
+run await consult(bool, "Is it red?", start_agent("judge", first="1/0"))
+see its first program failed
+see ZeroDivisionError
+holds ! furb sessions --json | grep -q '"name": *"judge"''''
+alike = '''engine real 9 | Agents of one folder read the same up to their own name, so the maker of the model bills that beginning once
+begin two
+say Hello
+see heard: Hello
+in two: say Hello
+holds/20 furb log two | grep "heard: Hello"
+holds python3 -c 'import glob, json; a, b = [json.load(open(p)) for p in sorted(glob.glob("../m/ask*.json"))[-2:]]; n = next(n for n, (x, y) in enumerate(zip(a["history"], b["history"])) if x != y); print("they part at", n, a["history"][n], b["history"][n]); assert a["system"] == b["system"] and "You are " in a["history"][n][1] and len(json.dumps(a["history"][n])) < 200''''
 free = '''engine real 5 | Long work goes to another agent, and the one that he talks with stays free
 model bash("sleep 0")\nv = await ask(str, "A long work", await start_agent("long"))\nsay("it came: " + v)
 model pause 3\nanswer("a door", [*asks][0])
