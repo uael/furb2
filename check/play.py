@@ -5,8 +5,8 @@ uv run -q --no-project -p 3.14 --with pyte python -B check/play.py work-day.besi
 A play is the lines below the head of a story in check/stories.toml. Each line is a step, and /9 behind its verb gives it 9 seconds in place of 5:
   model CODE            the next reply of the model, with \n between its lines. A line `pause 2`, `thinks why`, `waits why` as one that is held up, or `done cut: why` is no code. With none left it says "heard: " and the words
   open [120x40]         a window of furb in the folder of the project, beside those that are open, and a second to look at it: with open/0 he types at once. `window 1` takes the first one again. `open 120x40 kitty(0.41.1)` is a terminal that draws images, as raw \\x1b_G sees, `open 120x40 light` one with light paper, and `open 120x40 @bob` that of a guest
-  type, key, press, wheel   TEXT, NAMES as `ctrl+c up`, the TEXT under the pointer, `up 3`. `menu` is the right button, `point` none, `drag` takes TEXT by the mouse, and `paste TEXT` and `size 70x28` are there too
-  say, run, do          words, a program or {"do": ..} by a face with no window
+  type, key, press, wheel   TEXT, NAMES as `ctrl+c up`, the TEXT under the pointer, `up 3`. `send TEXT` types it and presses enter. `menu` is the right button, `point` none, `drag` takes TEXT by the mouse, and `paste TEXT` and `size 70x28` are there too
+  say, run, do          words, a program or {"do": ..} by a face with no window. `begin NAME` begins another session in the folder
   $ COMMAND             in a shell of that folder
   see, once, state, gone  TEXT stands there, stands there one time, stands in how it is now, or no more: on the screen, or in the rows and the state, or in what the command wrote, whichever acted last
   still/3 TEXT, reads   in each frame of three seconds the text stands there and goes one way alone, or each letter has a contrast of 3 to its paper
@@ -247,6 +247,8 @@ class World:
         time.sleep(min(seconds, 1))  # as a person looks first. open/0 types at once
       case "window": self.face = self.windows[int(rest) - 1]
       case "type": self.windows[-1:] and self.face.put(rest)
+      case "send": self.step(f"type {rest}"), time.sleep(0.06), self.step("key enter")  # in one read with the words it is no key
+      case "begin": self.step(f"do {json.dumps({'do': 'begin', 'folder': str(self.folder), 'name': rest})}")
       case "paste": self.face.put(f"\x1b[200~{rest}\x1b[201~")
       case "key":
         for name in rest.split():

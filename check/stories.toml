@@ -7,16 +7,14 @@
 ask = '''client window 1 | He asks for a change, reads what was done, and opens the command that failed
 model await bash("echo fine; ls not-there", ok=None)\nsay("It is done")
 open
-type Change it
-key enter
+send Change it
 see It is done
 see Change it
 press not-there
 see No such file'''
 at-once = '''tui window 1 | What he types and sends in the first moment, before anything stands there, is sent too
 open/0
-type Hello
-key enter
+send Hello
 see/9 heard: Hello'''
 repair = '''providers model 9 | A real model repairs a fault, runs its test and a slow command, and three kills on the way cost nothing
 file calc.py def middle(values):\n  "The median."\n  values = sorted(values)\n  half = len(values) // 2\n  return values[half] if len(values) % 2 else (values[half] + values[half + 1]) / 2\n
@@ -69,12 +67,10 @@ read not yet'''
 begins-again = '''client window 1 | When his message ends a reply that had written nothing, it begins again with his words, and nothing says stopped
 model pause 15\nsay("late")
 open
-type One
-key enter
+send One
 see/9 Thinking
 wait 2
-type Two
-key enter
+send Two
 see/6 heard: Two
 gone stopped'''
 stands = '''engine real 1 | With one word he hears where things stand, his last wish first and none left out
@@ -87,7 +83,7 @@ read/20 I also want a README later
 run recap()
 name/9 last wish: (I also want a README later)[\s\S]*not done: [^\n]*bash'''
 closable = '''engine real 9 | He asks whether a session can be closed, and reads yes, or what is open, not pushed or left on the disk
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 model v = await ask(str, "Which color?", "@people")
 do {"do": "say", "in": "two", "text": "Go"}
 wait 1
@@ -101,30 +97,25 @@ see it says from the shell'''
 window = '''tui window 1 | The same in the window that furb opens
 model got = await bash("echo from the shell")\nsay("it says " + got)
 open
-type Hello
-key enter
+send Hello
 see/9 it says from the shell'''
 
 [accounts]
 login = '''providers window 9 | He signs in by /login, sees why it failed when it does, and has the models at once
 $ python3 -B $R/kits/models/try.py home
 open
-type /login claude
-key enter
+send /login claude
 see/9 Sign in to Claude on this page
 see the code that the page shows
-type wrong
-key enter
+send wrong
 see not signed in: Invalid code
 key enter
 see the code that the page shows
-type good
-key enter
+send good
 see claude is signed in
 see/9 ada@example.com
 key esc
-type Go
-key enter
+send Go
 see/9 login'''
 machine = '''providers real 9 | With no account named the login of this machine answers, and the first screen says so
 $ python3 -B $R/kits/models/try.py home login=
@@ -152,11 +143,9 @@ see lifted'''
 bars = '''providers window 9 | /usage has each account with a bar for each limit, their order, which one serves and when each comes back
 $ python3 -B $R/kits/models/try.py home 'a=limit 3600' 'b=text say("served by b")\n'
 open
-type Go
-key enter
+send Go
 see/9 served by b
-type /usage
-key enter
+send /usage
 see in the order in which they serve
 see/15 100%
 see back at
@@ -185,51 +174,41 @@ holds ! kill -0 $(sed 's/.*"ask": "//; s/ .*//' $FURB_HOME/models/agents/*.json)
 runs = '''client window 1 | He sees what runs and since when, stops it, and says what he wants instead
 model await bash("sleep 61.7")
 open
-type Go
-key enter
+send Go
 see sleep 61.7
-type /stop
-key enter
+send /stop
 holds ! pgrep -f "sleep 6[1].7"
-type Do this
-key enter
+send Do this
 see heard: Do this'''
 last = '''client window 1 | What runs and what waits for him stands last, where he looks, with no scroll, and all that ended above it by its end
 model say("""row\n""" * 90)\nawait bash("sleep 61.6")
 open
-type Go
-key enter
+send Go
 see sleep 61.6'''
 acts = '''client window 1 | A program shows each act in one line with what came of it, the one that runs is lit, and each opens to all of it
 model await bash("echo one")\nawait bash("echo two; echo deep inside; exit 3", ok=None)\nsay("both")
 open
-type Go
-key enter
+send Go
 see both
 see echo one
 press echo two
 see deep inside'''
 waiting = '''client window 3 | The key up on an empty input brings back a message that still waits, and no agent reads it before he sends it again
 open
-type /pause
-key enter
-type Later
-key enter
+send /pause
+send Later
 wait 1
 key up
-type  or now
-key enter
-type /resume
-key enter
+send  or now
+send /resume
 read Later or now
 once heard: Later'''
 chain = '''client window 5 | When an agent waits for one that waits, its row names what holds it up at the end of the chain, and a press leads there
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 model v = await ask(str, "Which color?", "two")
 model await bash("sleep 67.1")
 open
-type Go
-key enter
+send Go
 see two
 see sleep 67.1'''
 
@@ -238,8 +217,7 @@ cause = '''client window 1 | At each reply he can see what made the model be ask
 model bash("sleep 20.3")\nprint("inner note")
 model say("second")\nv = await bash("echo here")
 open 100x40
-type Go
-key enter
+send Go
 see second
 see Ran echo here
 press Ran echo here
@@ -248,11 +226,9 @@ see still open: Ran sleep 20.3'''
 past = '''client window 3 | In /context he reads in order all that an agent was given and all that ran, also what furb and its kits did
 model print("inner note")\nsay("said")
 open
-type Go
-key enter
+send Go
 see said
-type /context
-key enter
+send /context
 see the kit compact
 see what holds now
 press furb itself
@@ -263,8 +239,7 @@ see inner note'''
 grey = '''client window 9 | After a program failed or was stopped, its lines that never ran are grey
 model x = 1\nraise ValueError("bad")\nsay("never")
 open
-type Go
-key enter
+send Go
 see ValueError: bad
 press Computed
 see say("never")
@@ -325,17 +300,14 @@ run resume(gate.id)
 holds test $(wc -l < gated) = 1'''
 words = '''client window 3 | What he says to a paused agent stands there as waiting, and is read first once it goes on
 open
-type /pause
-key enter
+send /pause
 see paused
-type While
-key enter
+send While
 see While
-type /resume
-key enter
+send /resume
 see heard: While'''
 all = '''engine real 3 | He pauses all agents of a project or all but one, lets one take a single step, and wakes all by one act
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 $ furb pause --project . && furb sessions
 see two
 see paused
@@ -345,7 +317,7 @@ unread Hi
 $ furb resume --project .
 read Hi'''
 told = '''engine real 3 | Who asks a paused agent reads so at once, and it costs no reply
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 do {"do": "run", "in": "two", "code": "pause()"}
 model v = await ask(str, "Which color?", "two")
 say Go
@@ -353,8 +325,7 @@ read paused'''
 key = '''client window 3 | One key holds the agent that he looks at and lets it go on, and a row beside the input names what that key brings back
 model await bash("sleep 2.1")\nsay("went on")
 open
-type Go
-key enter
+send Go
 see sleep 2.1
 key ctrl+z
 see paused
@@ -383,8 +354,7 @@ gone Sure of it?'''
 row = '''client window 3 | After a stop one row says what ended with it, and whether the agent goes on or waits for him
 model a, b = bash("seq 1 400; exit 3"), bash("sleep 62.3")\nawait asyncio.gather(a, b)
 open
-type Go
-key enter
+send Go
 see exit 3
 key esc esc
 see You stopped sleep 62.3
@@ -403,8 +373,7 @@ see through'''
 who = '''client window 3 | What somebody else stopped says at its row who did it and why
 model b = bash("sleep 68.2")\nstop(b)\nsay("ended it")
 open
-type Go
-key enter
+send Go
 see ended it
 see stopped'''
 
@@ -418,21 +387,18 @@ word = '''client window 1 | When nothing moves the window says in one word which
 model pause 2\nawait bash("sleep 2.1")\nsay("over")
 model waits the host is busy\npause 2\nsay("two")
 open 100x30
-type Go
-key enter
+send Go
 see/9 Thinking
 see Waiting
 see over
 see Ran sleep 2.1 2s
 see Done
-type And now
-key enter
+send And now
 see/9 Stuck
 see the host is busy
 see two
 see Done
-type /pause
-key enter
+send /pause
 see paused'''
 restart = '''core real 7 | furb restart in any terminal, or one press in its window, sets a stuck session going, and nobody ends a process by hand
 model await bash("sleep 2; echo x >> ran")\nsay("crossed")
@@ -467,17 +433,15 @@ see/9 heard: Hi
 gone sleep 64.9'''
 others = '''client window 5 | A window shows which sessions work with no window, and one press opens any of them
 open
-type First here
-key enter
+send First here
 see heard: First here
-do {"do": "begin", "folder": "$P", "name": "blue moon"}
+begin blue moon
 do {"do": "say", "in": "blue moon", "text": "Hi"}
 window 1
 see blue moon
 press blue moon
 see heard: Hi
-type Over here
-key enter
+send Over here
 see heard: Over here
 gone First here'''
 kit-gone = '''core real 7 | A project opens also when a kit of it is broken or gone, and one line names it and how it comes back, until it is back
@@ -491,11 +455,10 @@ read bad/SKILL.md'''
 service = '''providers window 9 | When a service answers nobody one row says since when and when it is asked again, however many agents wait
 $ python3 -B $R/kits/models/try.py home 'a=status 503 busy\nstatus 503 busy\nstatus 503 busy\nstatus 503 busy\n'
 open
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 do {"do": "say", "in": "two", "text": "Also"}
 window 1
-type Go
-key enter
+send Go
 see/9 No reply from a since
 see asked again at
 see/40 It goes on after'''
@@ -509,20 +472,18 @@ see/9 over
 $ echo 20 > n
 model await bash("sleep $(cat n)")
 open 100x40
-type Again
-key enter
+send Again
 see/9 usually 2s'''
 quiet = '''client window 9 | An agent with no result for 20 minutes has a quiet mark with the time since its last one
 model await bash("sleep 40.7")
 do {"do": "set", "name": "quiet", "value": 4, "place": "person"}
 open 160x40
-type Go
-key enter
+send Go
 see/9 sleep 40.7
 gone quiet
 see/9 quiet'''
 head = '''client window 1 | The list of agents says how many work, and how many things wait and for what
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 model await ask(str, "Which color?", "@people")
 do {"do": "say", "in": "two", "text": "Go"}
 wait 1
@@ -536,8 +497,7 @@ see sleep 30.7'''
 waits = '''client window 9 | A reply in which an agent only waits shows no program
 model await asyncio.sleep(2)\nsay("late")
 open
-type Go
-key enter
+send Go
 see Waiting
 see late
 gone asyncio
@@ -545,8 +505,7 @@ gone Computed'''
 mended = '''client window 9 | When something that had failed works again one quiet line says so, and what had stopped it
 model waits the network is away\npause 3\nsay("over")
 open 100x30
-type Go
-key enter
+send Go
 see/9 Stuck
 see the network is away
 see over
@@ -564,11 +523,10 @@ see/20 Which color?
 raw \x07|\x1b\]9;|\x1b\]777;|\x1b\]99;'''
 back = '''client window 7 | When he comes back what ended stands together, the large first, and what asks him waits at the input
 open 120x40
-type Hello
-key enter
+send Hello
 see heard: Hello
 key blur
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 do {"do": "say", "in": "two", "text": "The red door"}
 wait 1
 window 1
@@ -578,27 +536,26 @@ see two heard: The red door
 key esc
 gone While you were away'''
 other = '''client window 5 | A question or an end in another session shows its name within a second, and one press leads there
-do {"do": "begin", "folder": "$P", "name": "blue moon"}
+begin blue moon
 open
-type Hello
-key enter
+send Hello
 see heard: Hello
 model await ask(str, "Which color?", "@people")
 do {"do": "say", "in": "blue moon", "text": "Go"}
 window 1
 see/2 Which color?'''
 since = '''engine real 9 | He asks by /recap what happened since a moment, here or on the whole machine, and gets a few rows
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 do {"do": "say", "in": "two", "text": "The red door"}
 wait 1
 run recap("2h")
 see two
 see The red door'''
 unread = '''client window 9 | A session whose answer he has not read bears a mark until he looks, in each window and after a restart
-do {"do": "begin", "folder": "$P", "name": "blue moon"}
+begin blue moon
 do {"do": "say", "in": "blue moon", "text": "The red door"}
 holds/30 furb log "blue moon" | grep "heard: The red door"
-do {"do": "begin", "folder": "$P", "name": "here"}
+begin here
 do {"do": "say", "in": "here", "text": "Hi"}
 holds/30 furb log here | grep "heard: Hi"
 open 120x40
@@ -614,44 +571,38 @@ window 1
 gone ◆'''
 tab = '''tui window 9 | The tab of the terminal says which session stands there and how many questions wait
 open
-type /rename blue moon
-key enter
+send /rename blue moon
 raw \x1b\][02];[^\x07\x1b]*blue moon'''
 
 [asks-me]
 plain = '''client window 1 | With every kit off, an ask to a person stands at his input with its type, takes no key of his draft, and his answer reaches it
 model pause 1\nv = await ask(str, "Which color?", "@people")\nsay("so " + v)
 open
-type Go
-key enter
+send Go
 type half a thought
 see Which color?
 see half a thought
 key ctrl+u
-type blue
-key enter
+send blue
 see so blue'''
 refuse = '''client window 1 | With an empty input ctrl+c refuses the open question at once
 model try: await ask(str, "Which color?", "@people")\nexcept Refused: say("was refused")
 open
-type Go
-key enter
+send Go
 see Which color?
 key ctrl+c
 see was refused'''
 choices = '''choose window 1 | A question has choices and room for his own words, and its answers are in sight, on a phone and on a wide screen
 model v = await ask(typing.Literal["red", "blue"], "Which color?", "@people")\nsay("so " + v)
 open
-type Go
-key enter
+send Go
 see red
 press 2  blue
 see so blue'''
 clear = '''choose real 1 | An answer that leads clearly is taken by itself, he reads that it was, and can take another one
 model v = await choose("Which color?", {"red": [90, "It is bold"], "blue": [20, "It is calm"]})\nsay("so " + v)
 open 120x40
-type Go
-key enter
+send Go
 see so red
 see red taken for you by 90 to 20
 gone Your answer
@@ -662,8 +613,7 @@ shows = '''choose window 1 | It can hold an image, a change in its colors, a fil
 $ python3 -c "print(chr(10).join(f'line {n}' for n in range(60)))" > plan.md
 model t = await read("plan.md")\nd = """```diff\n-a door\n+a red door\n```"""\nv = await choose("Which plan?", {"old": [60, "It is short", d], "new": [55, "It is long", t]})\nsay("so " + v)
 open 120x40
-type Go
-key enter
+send Go
 see recommended
 see 2 +a red door
 key down
@@ -677,20 +627,16 @@ asks-back = '''choose window 9 | When he answers with a question he gets a reply
 model try: v = await choose("Which color?", {"red": [60, "It is bold"], "blue": [55, "It is calm"]})\nexcept Refused as why: print(why)
 model v = await choose("It fades. Which color?", {"red": [60, "It is bold"], "blue": [55, "It is calm"]})\nsay("so " + v)
 open 120x40
-type Go
-key enter
+send Go
 see Which color?
-type Does it fade?
-key enter
+send Does it fade?
 see It fades. Which color?
-type blue
-key enter
+send blue
 see so blue'''
 read = '''choose window 1 | After his answer the row says that its agent has read it, and opens to all that was asked
 model v = await choose("Which color?", {"red": [60, "It is bold"], "blue": [55, "It is calm"]})\nsay("so " + v)
 open 120x40
-type Go
-key enter
+send Go
 see recommended
 key down enter
 see so blue
@@ -701,8 +647,7 @@ see holds'''
 off = '''choose window 1 | A question that he puts off is one row above his input, stays on the list, and nobody asks it again until he takes it up
 model q = "color"\nv = await choose(f"Which {q}?", {"red": [60, "It is bold"], "blue": [55, "It is calm"]})\nsay("so " + v)
 open 120x40
-type Go
-key enter
+send Go
 see Which color?
 key ctrl+l
 see for later Which color?
@@ -714,11 +659,9 @@ see so red'''
 numbers = '''choose window 9 | One message that answers several questions by their numbers closes each of them
 model a = choose("Which color?", {"red": [60, "It is bold"], "blue": [55, "It is calm"]})\nb = choose("How many?", {"one": [60, "It is cheap"], "two": [55, "It is open"]})\nsay("so " + " ".join(await asyncio.gather(a, b)))
 open 120x40
-type Go
-key enter
+send Go
 see 2 How many?
-type 1 blue, 2 one
-key enter
+send 1 blue, 2 one
 see so blue one'''
 file = '''engine model 9 | When an agent cannot reach a file that he can, it asks him for it at once and goes on with the rest
 file notes.txt one\ntwo\n
@@ -773,17 +716,13 @@ $ PYTHONPATH=check uv run -q --no-project -p 3.14 --with python-minifier python 
 see holds The list has 3,000 tokens at most'''
 earlier = '''client window 3 | From /context he goes to each earlier past of the agent
 open
-type Hello
-key enter
+send Hello
 see heard: Hello
-type /clear
-key enter
+send /clear
 wait 1
-type Again
-key enter
+send Again
 see heard: Again
-type /context
-key enter
+send /context
 see the past until
 press the past until
 see heard: Hello'''
@@ -797,14 +736,11 @@ $ grep -A3 "settings.limit.$" kits/compact/kit.toml
 see default = 250000'''
 kept = '''client window 3 | Each compact shows what it kept, and the past that it closed can still be read
 open
-type Hello
-key enter
+send Hello
 see heard: Hello
-type /compact
-key enter
+send /compact
 wait 2
-type After
-key enter
+send After
 see heard: After
 see heard: Hello'''
 says = '''engine real 3 | By /compact he says what must stay
@@ -814,11 +750,9 @@ run compact("Keep the number")
 read Keep the number'''
 full = '''client window 3 | /context says how full the past is and which parts fill it, in tokens, each file once, and how much came from the cache
 open
-type Hello
-key enter
+send Hello
 see heard: Hello
-type /context
-key enter
+send /context
 see tokens'''
 changed = '''engine real 3 | When others change a file that an agent has before it, it reads the changed lines with its next message
 model t = await read("a.py", span())
@@ -880,7 +814,7 @@ $ uv run -q --no-project -p 3.14 --with python-minifier python -B check/engine.p
 see holds: The same events make the same agent'''
 spare = '''core real 9 | By a setting sessions are copied to a second disk or machine while they work
 do {"do": "set", "name": "spare", "value": "$P/../disk", "place": "person"}
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 do {"do": "say", "in": "two", "text": "Hello"}
 holds/20 cat ../disk/* | grep -a "heard: Hello"
 kill link
@@ -982,7 +916,7 @@ see heard: What is it?'''
 
 [gets-it-back]
 damaged = '''core real 7 | A log that is lost, damaged or written over comes back from its spare and says so, and with no spare the session begins anew and its agent reads what is missing
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 do {"do": "say", "in": "two", "text": "Hello"}
 holds/20 furb log two | grep "heard: Hello"
 wait 3
@@ -997,7 +931,7 @@ see heard: What now?
 see It had no second copy, so you begin anew
 gone heard: Hello'''
 aside = '''core real 7 | One session that ends the daemon at each start is set aside by name, and all others work
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 do {"do": "say", "in": "two", "text": "Hello"}
 say Hello
 see heard: Hello
@@ -1021,8 +955,7 @@ kill daemon
 $ rm -f ../h/sessions/*/heap; ls ../h/sessions/*/log
 see log
 window 1
-type Go on
-key enter
+send Go on
 see/9 its past plays again
 see/60 heard: Go on'''
 plain = '''core real 7 | When furb, a session or a setting fails at the start he reads in plain words why, when, and what is missing
@@ -1030,7 +963,7 @@ file ../h/furb.toml model = = 3\n
 $ furb begin one
 see furb.toml'''
 repair = '''core real 7 | One command repairs what does not start, or opens the furb of before
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 do {"do": "say", "in": "two", "text": "Hello"}
 holds/20 furb log two | grep "heard: Hello"
 wait 3
@@ -1056,8 +989,7 @@ see half
 kill daemon
 wait 1
 see half
-type _more
-key enter
+send _more
 see/9 heard: half_more'''
 place = '''tui window 7 | After a kill of window, terminal or machine it stands there within a second with draft, caret, place, view and folds
 open
@@ -1075,8 +1007,7 @@ key f7
 wait 1
 see/3 keep this
 key ctrl+u
-type Hello
-key enter
+send Hello
 see heard: Hello'''
 progress = '''tui window 9 | While a long session is read the window says within a second that it opens, and takes what he types
 say Hello
@@ -1105,8 +1036,7 @@ open
 type Hello
 see Hello
 key ctrl+u
-type /quit
-key enter
+send /quit
 raw \x1b\[\?1049l
 raw \x1b\[\?25h
 raw \x1b\[\?2004l'''
@@ -1127,8 +1057,7 @@ see/1 my drafts'''
 ended = '''tui window 7 | It calls a session ended only once nothing of it runs and no link can come back
 model await bash("echo $$ > pid; exec sleep 29.25")
 open
-type Go
-key enter
+send Go
 see/9 sleep 29.25
 kill daemon
 wait 1
@@ -1162,7 +1091,7 @@ model say(f"it is {x + 1}")
 say Go
 see it is 42'''
 disk = '''core real 9 | What agents leave on the disk has a bound and goes by itself, and who lives is told before
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 do {"do": "run", "in": "two", "code": "await asyncio.gather(*[bash('mkdir -p $TMPDIR/old; touch -t 202001010000 $TMPDIR/old/a') for _ in range(80)])"}
 holds test $(ls -d ../h/sessions/$(sqlite3 ../h/index "select id from session where name = 'two'")/jobs/bash* | wc -l) -gt 64 && ! furb sessions | grep -E "two +works"
 kill daemon
@@ -1195,8 +1124,7 @@ look = '''client eye 1 | He accepts how it looks, on images of a real session'''
 lights = '''client window 2 | Each part that takes a press lights under the pointer, says what it does, and answers to a key and a command too
 model bash("echo one")\nsay("Hi")
 open 100x30
-type Go
-key enter
+send Go
 see Ran echo one
 point Ran echo one
 see click to open or fold it
@@ -1206,14 +1134,12 @@ press Python
 see Python that runs in main
 key ctrl+y
 see Message main
-type /help
-key enter
+send /help
 see Write Python in place of words'''
 reads = '''tui window 2 | Each word can be read on dark and on light paper
 model say("""# A title\n\nHello `code` and a [link](https://a.b).\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n```python\nx = 1  # why\ny = x + 2\n```""")
 open 120x40 light
-type Go
-key enter
+send Go
 see A title
 wait 0.5
 reads
@@ -1230,8 +1156,7 @@ reads'''
 motion = '''client window 9 | A light rolls over the word of what works, one at a time, and one setting stops all motion
 model pause 20\nsay("over")
 open 100x30
-type Go
-key enter
+send Go
 see/9 Thinking
 moves/2 Thinking
 do {"do": "set", "name": "motion", "value": false, "place": "person"}
@@ -1247,11 +1172,11 @@ gone nothing is named
 type /nobodyhere
 see nothing is named /nobodyhere'''
 side = '''client window 9 | The list beside the talk is quiet, in a clear order, and shows only what lives
-do {"do": "begin", "folder": "$P", "name": "old one"}
+begin old one
 do {"do": "say", "in": "old one", "text": "Hi"}
 wait 1
 do {"do": "end", "in": "old one"}
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 do {"do": "say", "in": "two", "text": "Hi"}
 say Hi
 open 160x40
@@ -1265,14 +1190,12 @@ see tokens
 size 70x28
 see tokens
 key esc
-type Hello
-key enter
+send Hello
 see heard: Hello'''
 phone = '''client window 6 | At 70 columns by 55 rows and by 28 he reads, types and answers as on a wide screen
 model v = await ask(typing.Literal["red", "blue"], "Which color?", "@people")\nsay("so " + v)
 open 70x55
-type Go
-key enter
+send Go
 see Which color?
 size 70x28
 see Which color?
@@ -1281,31 +1204,25 @@ see so blue
 type /pa
 see /pause
 key ctrl+u
-type Hello
-key enter
+send Hello
 see heard: Hello'''
 
 [words-kept]
 refused = '''client window 7 | An answer that is refused stays in the input with its caret and the reason beside it
 model v = await ask(int, "How many?", "@people")\nsay(f"so {v}")
 open
-type Go
-key enter
+send Go
 see How many?
-type lots of
-key enter
+send lots of
 see lots of
 key ctrl+u
-type 7
-key enter
+send 7
 see so 7'''
 dialog = '''client window 7 | What he wrote in a dialog stands there again after esc and after a kill
 open 100x40
-type Hello
-key enter
+send Hello
 see heard: Hello
-type /sessions
-key enter
+send /sessions
 see type to find
 key ctrl+r
 see A new name
@@ -1350,22 +1267,19 @@ raw \x1b\[\?1049l[\s\S]*my words and more'''
 [by-key-or-press]
 back = '''client window 2 | One key, a side button of the mouse or a press in the top row goes back and forward over all that he opened, and esc closes each dialog
 open
-type /context
-key enter
+send /context
 see tokens
 key esc
 gone tokens'''
 help = '''client window 2 | /help has each key with what it does, those of kits too, finds one by its words and presses it
 open
-type /help
-key enter
+send /help
 see ctrl+c
 key esc
 gone ctrl+c'''
 bar = '''client window 2 | The context stands beside the input as a colored bar, a press opens it, a press on a part shows all of that part, and one key leads back
 open
-type Hello
-key enter
+send Hello
 see heard: Hello
 key f4
 see tokens
@@ -1385,16 +1299,14 @@ see tokens'''
 page = '''client window 1 | Markdown, thoughts and code are drawn as on a page, with no sign of the source, and a change in the colors of its language
 model say("""A **bold** word.\n\n```python\nx = 1\n```""")
 open
-type Go
-key enter
+send Go
 see A bold word.
 see x = 1
 gone ```'''
 newest = '''client window 1 | Of a line that a command writes over and over he sees the newest state, and what it colored keeps inks that he can read
 model await bash("for i in 1 2 3; do printf 'step '$i'\\r'; sleep 0.3; done", show=span())\nsay("over")
 open
-type Go
-key enter
+send Go
 see over
 press printf
 see step 3
@@ -1405,31 +1317,26 @@ gone step 1'''
 [sessions]
 finds = '''client window 5 | /sessions finds each past session by its words or its name, with size and age, and opens it
 open
-type First here
-key enter
+send First here
 see heard: First here
-do {"do": "begin", "folder": "$P", "name": "blue moon"}
+begin blue moon
 do {"do": "say", "in": "blue moon", "text": "The red door"}
 window 1
-type /sessions
-key enter
+send /sessions
 see type to find
 type red door
 gone First here
 key enter
 see heard: The red door
-type Over here
-key enter
+send Over here
 see heard: Over here'''
 switch = '''client window 5 | One that he chooses opens in the same window with its page, its side and its draft, and one step back leads to the one before
 open
-type First here
-key enter
+send First here
 see heard: First here
-do {"do": "begin", "folder": "$P", "name": "blue moon"}
+begin blue moon
 window 1
-type /sessions
-key enter
+send /sessions
 see type to find
 type moon
 wait 0.5
@@ -1440,13 +1347,11 @@ key esc
 see First here'''
 row = '''client window 5 | A right click on a session renames, pauses, ends or archives it or, after one question, removes it
 open
-type First here
-key enter
+send First here
 see heard: First here
-do {"do": "begin", "folder": "$P", "name": "blue moon"}
+begin blue moon
 window 1
-type /sessions
-key enter
+send /sessions
 see type to find
 menu blue moon
 see archive
@@ -1463,7 +1368,7 @@ holds ! grep -rqs "Hello" ../h'''
 two = '''core real 5 | Two sessions in one folder stand beside each other, and a window on one touches no other
 say In one
 see heard: In one
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 do {"do": "sessions", "folder": "$P"}
 see two
 kill daemon
@@ -1471,8 +1376,7 @@ say Still one
 see heard: Still one'''
 rename = '''engine window 5 | /rename gives a session a name that stands through each restart, and none made by itself takes its place
 open
-type /rename blue moon
-key enter
+send /rename blue moon
 see blue moon
 kill daemon
 $ furb sessions
@@ -1495,21 +1399,18 @@ see heard: Hello
 groups = '''client window 5 | They stand by project, those that work first, with pins, groups, worktrees under one name, and many chosen for one act
 $ git init -q && git -c user.name=a -c user.email=a@b.c commit -q --allow-empty -m a && git worktree add -q ../side
 open 120x40
-type First here
-key enter
+send First here
 see heard: First here
 do {"do": "begin", "folder": "$P/../side", "name": "blue moon"}
 do {"do": "say", "in": "blue moon", "text": "The red door"}
 window 1
-type /sessions
-key enter
+send /sessions
 see blue moon side
 once new session
 key tab tab
 see archive 2
 key ctrl+g
-type My doors
-key enter
+send My doors
 see My doors
 key ctrl+t
 see ▴
@@ -1519,49 +1420,42 @@ see Archived
 gone My doors'''
 away = '''client window 9 | He puts a session away from its row, and finds and opens it again with all that it knew
 open 120x40
-type First here
-key enter
+send First here
 see heard: First here
-do {"do": "begin", "folder": "$P", "name": "blue moon"}
+begin blue moon
 do {"do": "say", "in": "blue moon", "text": "The red door"}
 window 1
 see blue moon
 menu blue moon
 press archive
 gone blue moon
-type /sessions
-key enter
+send /sessions
 see Archived
-type moon
-key enter
+send moon
 see heard: The red door
-type And now
-key enter
+send And now
 see heard: And now'''
 second = '''client window 9 | One key begins a second talk beside the first, and a press on a project a new one there
 open 120x40
-type First here
-key enter
+send First here
 see heard: First here
 key ctrl+n
 see Say what you want
-type Over here
-key enter
+send Over here
 see heard: Over here
 key esc
 see heard: First here
 $ mkdir ../far
 do {"do": "begin", "folder": "$P/../far", "name": "blue moon"}
 window 1
-type /sessions
-key enter
+send /sessions
 see type to find
 type moon
 key ctrl+n
 see Say what you want
 see /far'''
 ends = '''core real 5 | A session that he ends leaves no command and nobody who waits for it, and a word opens it again with all that it knew
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 do {"do": "run", "in": "two", "code": "kept = 41\nbash('sleep 77.3')"}
 model await bash("sleep 88.3")
 run print("it says", await ask(str, "What?", "two"))
@@ -1578,8 +1472,7 @@ see 42'''
 closes = '''client window 5 | When he closes the last window on work that runs, he says whether it goes on, pauses or ends
 model await bash("sleep 3; echo x > ran")\nsay("over")
 open
-type Go
-key enter
+send Go
 see sleep 3
 key ctrl+d
 see It goes on
@@ -1606,23 +1499,19 @@ see furb/python/3'''
 list = '''providers window 2 | The list of models is current, by maker, the one in use first, with version and size, and what needs a sign-in last beside the way to it
 $ python3 -B $R/kits/models/try.py home login= && mkdir -p $FURB_HOME/models/lists && echo '{"haiku": {"model": "claude-haiku-5", "reads": 200000, "price": [1, 5, 0.1, 1.25]}}' > $FURB_HOME/models/lists/claude.json
 open 100x40
-type /model
-key enter
+send /model
 see/20 In use
 see haiku 200k tokens claude-haiku-5
 see Not ready chatgpt nobody is signed in to ChatGPT
-type chatgpt
-key enter
+send chatgpt
 see/20 Sign in at codex'''
 version = '''providers real 9 | An answer says once when a name stands for another version
 $ python3 -B $R/kits/models/try.py home login= && mkdir -p $FURB_HOME/models/lists && echo '{"haiku": {"model": "claude-haiku-4", "price": [1, 5, 0.1, 1.25]}}' > $FURB_HOME/models/lists/claude.json
 open
-type Go
-key enter
+send Go
 see/20 haiku is claude-haiku-5 from now on. It was claude-haiku-4
 gone/40 from now on
-type Go on
-key enter
+send Go on
 see/20 Done
 wait 1
 gone from now on'''
@@ -1688,11 +1577,9 @@ see /find'''
 no-model = '''providers window 9 | With no kit that asks models he reads once how to turn one on, and then his message is answered
 $ python3 -B $R/kits/models/try.py home login= && echo 'on = false' >> $FURB_HOME/furb.toml
 open
-type Hello
-key enter
+send Hello
 see/9 /kits turns one on
-type /kits models
-key enter
+send /kits models
 see enter turn on
 key enter
 see enter turn off
@@ -1713,8 +1600,7 @@ see In use
 key esc
 press p ▾
 see Begin in
-type far
-key enter
+send far
 see far ▾
 see a draft'''
 shell = '''core real 9 | A command finds each program that his own shell finds, also when an app or ssh started furb
@@ -1738,8 +1624,7 @@ key = '''tui window 1 | A key shows in the next frame and each turn of the wheel
 $ mkdir many && cd many && seq 1 20000 | xargs touch
 model say(chr(10).join(f"- row {n} of the talk" for n in range(4000)))
 open
-type Go
-key enter
+send Go
 see/20 row 3999 of the talk
 type a
 wait 1
@@ -1748,16 +1633,14 @@ see/0.1 ab'''
 still = '''tui window 1 | Nothing flickers or jumps while text streams or the size changes
 model say("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3\nsay("word " * 40)\npause 0.3
 open
-type Go now
-key enter
+send Go now
 see/9 word
 still/3 Go now'''
 terminal = '''tui year 9 | After months of rows what furb draws makes his terminal hold no more memory
 $ echo iVBORw0KGgoAAAANSUhEUgAAAFAAAAA8CAAAAADUTGJQAAAAG0lEQVR42u3BAQ0AAADCoPdPbQ8HFAAAAAB8GhL8AAFOICKkAAAAAElFTkSuQmCC | base64 -d > shot.png
 model say("""![the door](shot.png)""")\nfor n in range(100): say(f"row {n}")
 open 100x30 kitty(0.41.1)
-type Go
-key enter
+send Go
 see/20 row 99
 wheel up 130
 see the door
@@ -1771,8 +1654,7 @@ twenty = '''core window 9 | While twenty agents work and compact, what he types 
 file ../m/model.py import random\ndef reply(ask):\n  words = [text for name, text in ask["history"] if name[:1] == "@"]\n  if not any("work" in one for one in words):\n    yield "say(%r)" % ("heard: " + words[-1]) + chr(10)\n    return\n  yield random.uniform(.5, 2)\n  for name, text in ask["history"]:\n    if name[:3] == "ask" and "is cut now" in text:\n      yield 'answer({"keep": [], "text": "The work goes on"}, %r)' % name + chr(10) + "print(1)" + chr(10)\n      return\n  n, w = random.randrange(10**6), ' '.join(''.join(random.choices('abcdefghij', k=6)) for _ in range(8))\n  for line in (f"a = bash('seq {n} {n + 2000}; sleep 0.{n % 9}', show=span(1, 900))", "await a", f"n{n} = [str(x) * 9 for x in range(20000)]", f"say('Round {w} is over')", f"print('more', '{w}')"):\n    yield line + chr(10)\n    yield random.uniform(.05, .3)\n
 do {"do": "set", "name": "kits.compact.limit", "value": 30000, "place": "person"}
 open 120x40
-type Hello
-key enter
+send Hello
 see heard: Hello
 $ for n in $(seq 20); do (furb begin a$n; furb say a$n work) & done; wait
 holds/200 test $(for n in $(seq 20); do sqlite3 -readonly $(ls -d ../h/sessions/*/log | sed -n ${n}p) "select 1 from log where kind = 'begin' and row > 100 limit 1"; done | wc -l) -ge 12
@@ -1803,18 +1685,15 @@ see/2 heard: Hello'''
 searches = '''client window 2 | /find searches a long talk, shows the place, and comes back to the end
 model say("""row\n""" * 90)
 open
-type A needle
-key enter
+send A needle
 see row
 gone A needle
-type /find needle
-key enter
+send /find needle
 see A needle'''
 first-line = '''client window 2 | He reads a long answer from its first line, and the key end leads to the newest row
 model say("""The top\n""" + """row\n""" * 90 + "The bottom")
 open
-type Go
-key enter
+send Go
 see The bottom
 wheel up 60
 see The top
@@ -1822,23 +1701,20 @@ key end
 see The bottom'''
 mouse = '''tui window 2 | What the mouse takes is what was said, with no mark and no gutter
 open
-type Hello
-key enter
+send Hello
 see heard: Hello
 drag heard: Hello
 clip heard: Hello'''
 copies = '''client window 2 | /copy takes an answer or the whole talk as Markdown, with who said what
 open
-type Hello
-key enter
+send Hello
 see heard: Hello
-type /copy
-key enter
+send /copy
 clip heard: Hello'''
 
 [hands-on]
 writes = '''core real 5 | A session asks another one, gets its answer once, and stops what it asked, also through a kill on either side
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 model v = await ask(str, "Which color?", "two")\nsay("got " + v)
 say Go
 kill daemon
@@ -1846,15 +1722,14 @@ see/9 got heard: Which color?'''
 read = '''client window 5 | A message to another session says at its row whether it was read there
 model say("Look at this", "two")\nsay("told")
 open
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 window 1
-type Go
-key enter
+send Go
 see told
 gone not read yet
 see Look at this read'''
 where = '''engine real 9 | He asks in any session where a piece of work is done, and is told which one has it and since when
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 do {"do": "say", "in": "two", "text": "The red door"}
 holds/9 ls $P/../m/ask*.json
 wait 1
@@ -1872,12 +1747,10 @@ read LAST'''
 python = '''client window 2 | The input takes words or Python, and Python runs at once with its result below and a history of its own
 open
 key ctrl+y
-type print(6 * 7)
-key enter
+send print(6 * 7)
 see 42
 key ctrl+y
-type Hello
-key enter
+send Hello
 see heard: Hello'''
 stash = '''client window 2 | ctrl+s puts the draft away with its files and brings it back whole, and one that he let go comes back by the key up
 open
@@ -1890,8 +1763,7 @@ see put this away'''
 lists = '''client window 2 | A list that an agent opens while he writes takes none of his keys
 model pause 2\nsay("/sessions", about="/")\nsay("gave it")
 open
-type Go
-key enter
+send Go
 type my draft
 see gave it
 see my draft
@@ -1925,8 +1797,7 @@ see/9 heard: /tone Hello'''
 values = '''client window 2 | Behind a command stand the values that fit there now, those at work first
 model await bash("sleep 66.4")
 open
-type Go
-key enter
+send Go
 see sleep 66.4
 type /pause 
 see bash'''
@@ -1938,8 +1809,7 @@ chips = '''client window 2 | What he names keeps its sign and its color until it
 open
 type @a.p
 key tab
-type  please
-key enter
+send  please
 read a.py please'''
 order = '''engine real 2 | The model gets words, files and images in the order in which he put them
 say Compare [image $P/one.png] with $P/a.py and then [image $P/two.png]
@@ -1947,15 +1817,12 @@ read Compare [image $P/one.png] with $P/a.py and then [image $P/two.png]'''
 cd = '''engine real 2 | /cd sends the agent to another folder, the top of the window shows it, and one that is not there is refused with the reason
 $ mkdir sub
 open
-type /cd nothere
-key enter
+send /cd nothere
 see nothere
 key ctrl+u
-type /cd sub
-key enter
+send /cd sub
 model say("in " + await bash("pwd"))
-type Go
-key enter
+send Go
 see p/sub'''
 skill = '''engine real 2 | A message with /name or $name of a skill turns it on, with the words after it
 file .agents/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it softly.\n
@@ -1963,31 +1830,25 @@ say $tone Hello
 read Say it softly.'''
 grey = '''client window 2 | A line that he wrote before, here or in the project, comes back in grey as he begins it, and one key takes it, also after a restart
 open
-type A long line to keep
-key enter
+send A long line to keep
 see heard: A long line to keep
 type A lo
 wait 1
 key right
-type  more
-key enter
+send  more
 see heard: A long line to keep more'''
 up = '''client window 2 | The key up goes through what he wrote, with words in the input only through what holds them, and down leads back to the draft
 open
-type One
-key enter
+send One
 see heard: One
 key up
-type  again
-key enter
+send  again
 see heard: One again'''
 history = '''client window 9 | /history has all that he sent in the project, a few words find one, and enter puts it into the input
 open
-type The red door
-key enter
+send The red door
 see heard: The red door
-type A blue one
-key enter
+send A blue one
 see heard: A blue one
 type my draft
 key ctrl+r
@@ -2004,13 +1865,10 @@ see my draft'''
 [goes-back]
 anew = '''engine real 3 | /clear begins anew in the same agent, and what was before can come back
 open
-type Hello
-key enter
+send Hello
 see heard: Hello
-type /clear
-key enter
-type Fresh
-key enter
+send /clear
+send Fresh
 see heard: Fresh
 unread Hello'''
 
@@ -2025,7 +1883,7 @@ say Are you there
 see/3 heard: Are you there
 see/9 it came: a door'''
 opens = '''client window 5 | He presses an agent, sees its work alone, talks with it, and goes back
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 do {"do": "say", "in": "two", "text": "The red door"}
 holds furb log two | grep "heard: The red door"
 say Hi
@@ -2034,8 +1892,7 @@ open 160x40
 see heard: Hi
 press two
 see heard: The red door
-type And now
-key enter
+send And now
 see heard: And now
 key esc
 see heard: Hi'''
@@ -2064,20 +1921,17 @@ do {"do": "say", "in": "two", "text": "Are you there?"}
 holds/20 furb sessions | grep two && furb log two | grep "heard: Are you there?"'''
 most = '''core real 9 | He sets how many agents work at once, for all or for one model: one above it waits and goes on by itself
 do {"do": "set", "name": "agents.most", "value": 1, "place": "person"}
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 model pause 3\nsay("first over")
 say Go
 see/9 first over'''
 aside = '''engine window 9 | /btw asks something aside, and the answer neither turns the work nor stays in what the agent reads
 open
-type Hello
-key enter
+send Hello
 see heard: Hello
-type /btw Which color?
-key enter
+send /btw Which color?
 see/9 heard: Which color?
-type And now
-key enter
+send And now
 see/9 heard: And now
 read btw(
 unread heard: Which color?'''
@@ -2085,11 +1939,9 @@ waits = '''client window 5 | He sees who began an agent, whom it waits for, what
 model n = await start_agent("judge")\nv = await ask(str, "Is it red?", n)\nsay("it says " + v)
 model await bash("sleep 30.9")
 open 120x40
-type Go
-key enter
+send Go
 see Waiting for judge
-type /sessions
-key enter
+send /sessions
 see judge of main sleep 30.9
 type judge
 see main began it
@@ -2101,21 +1953,18 @@ do {"do": "begin", "folder": "$P", "name": "twin", "copy": ["main", null]}
 open 100x40
 once heard: The red door
 see a copy of main
-type And now
-key enter
+send And now
 see heard: And now'''
 graph = '''engine window 5 | /agents shows them as a graph, nearer and farther, and he acts on what stands there
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 open
-type /agents
-key enter
+send /agents
 see two'''
 answered = '''client window 5 | The row of a program at rest says whom it asked and the first words of each answer
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 model v = await ask(str, "Which color?", "two")\nsay("done")
 open
-type Go
-key enter
+send Go
 see done
 see two
 see heard: Which color?'''
@@ -2153,8 +2002,7 @@ read 42'''
 clipboard = '''tui window 9 | It puts a text into the clipboard of the person, at home and over ssh, and one line says what lies there
 model say("/copy for you", about="/")\nsay("done")
 open
-type Go
-key enter
+send Go
 see done
 clip for you'''
 refused = '''engine engine 9 | A wrong type is refused before anything of the statement ran, and says how to write it
@@ -2192,12 +2040,10 @@ see 42'''
 [any-model]
 changes = '''client window 2 | He changes model and effort of any agent by a press or /model, and its next reply takes it
 open
-type /model
-key enter
+send /model
 see scripted/echo
 press scripted/echo
-type Bare words
-key enter
+send Bare words
 see Bare words
 gone heard: Bare words'''
 fault = '''client window 9 | At a fault that no new try mends a press beside it leads to another model, and the agent goes on
@@ -2206,13 +2052,11 @@ model done no such account
 model done no such account
 model done no such account
 open 100x40
-type Go
-key enter
+send Go
 see no such account
 press another model
 press scripted/echo
-type Bare words
-key enter
+send Bare words
 see Bare words
 gone heard: Bare words'''
 own = '''providers count 9 | A model on his own machine is found by itself, takes as many requests at once as he says, and so does the provider of a stranger
@@ -2248,8 +2092,7 @@ see exit 0'''
 adds = '''providers window 9 | He adds a provider by its name alone, with its address, prices and sizes
 $ python3 -B $R/kits/models/try.py home
 open
-type /login deepseek
-key enter
+send /login deepseek
 see/30 Make a key on this page
 see deepseek.com
 key esc
@@ -2316,8 +2159,7 @@ see/0.5 my draft
 key ctrl+u
 file tried/window.py class Bad(Sheet):\n  def rows(self): return planted\n@command\ndef bad(): show_view("Bad")
 wait 1
-type /bad
-key enter
+send /bad
 see Bad of tried failed
 type Hello
 see enter send'''
@@ -2333,17 +2175,14 @@ key f9
 see greeted by a key
 type /h
 see /hi Greet
-type i
-key enter
+send i
 see first of hi
 key enter
 see greeted from a row
 key esc
-type hi there
-key enter
+send hi there
 see hi took these words
-type Go
-key enter
+send Go
 see hi has drawn red
 press Ran echo one
 see hi has drawn this command
@@ -2354,13 +2193,11 @@ see greeted from the menu
 file ../h/kits/hi/window.py raise ValueError("no")
 see/20 window.py of hi has an error, so it is off until it changes
 gone hi over the input
-type Still here
-key enter
+send Still here
 see heard: Still here'''
 asks = '''client model 9 | He asks for a part in his own words, and a real model makes it in the open window within a minute
 open 120x40
-type I want to see in the last row of this window how many letters my draft has, as in `7 letters`. Make a kit for it and turn it on.
-key enter
+send I want to see in the last row of this window how many letters my draft has, as in `7 letters`. Make a kit for it and turn it on.
 see turn it on
 type abcde
 see/90 5 letters'''
@@ -2411,8 +2248,7 @@ do {"do": "settings"}
 see furb.toml'''
 page = '''client window 2 | /config is one page in groups with a search, each value changes in its row by a choice, a switch or a word, and he leaves with nothing changed
 open
-type /config
-key enter
+send /config
 type shrinks
 see Tokens of a past before it shrinks
 key esc
@@ -2420,15 +2256,13 @@ key esc
 see Describe a task'''
 forms = '''client window 9 | A setting with parts is a form, a list has a row for each value, and what he did not save waits there
 open 120x40
-type /config
-key enter
+send /config
 type Files with rules
 see AGENTS.md
 key enter
 see add one
 press add one
-type HOUSE.md
-key enter
+send HOUSE.md
 see not saved yet
 see HOUSE.md
 key esc
@@ -2448,18 +2282,15 @@ see went on'''
 not-ready = '''client window 2 | A model that cannot answer yet says why in the list, and enter leads to what makes it ready
 $ printf '\n[kits.models]\naccounts = [{ name = "chatgpt", of = "codex" }]\n' >> "$FURB_HOME/furb.toml"
 open 120x40
-type /model
-key enter
+send /model
 see/20 Not ready
 see nobody is signed in
-type chatgpt
-key enter
+send chatgpt
 see Sign in'''
 skills = '''engine window 2 | /skills has those that are on with their size and then each other one, found by a word and turned by a key
 file .agents/skills/tone/SKILL.md ---\nname: tone\ndescription: How to sound\n---\nSay it softly.\n
 open
-type /skills
-key enter
+send /skills
 see tone How to sound off
 key enter
 see/9 enter turn off
@@ -2501,12 +2332,10 @@ holds test "$(tr '\n' ' ' < done)" = "one two three "'''
 none = '''choose real 9 | /away begins a task that asks nobody: each choice takes what is recommended, and he reads which ones
 model v = await choose("Which color?", {"red": [60, "It is bold"], "blue": [55, "It is calm"]})\nsay("so " + v)
 open 120x40
-type /away Paint the door
-key enter
+send /away Paint the door
 see so red
 see red taken for you by 60 to 55
-type /decisions
-key enter
+send /decisions
 see Which color?
 see It is calm'''
 asks-itself = '''engine count 9 | When what an agent began runs for 15 minutes without it, it asks itself whether that is right
@@ -2515,15 +2344,13 @@ see holds A command that runs long is told once'''
 decided = '''choose window 1 | /decisions has what was decided without him with its ways and weights, and one press takes one back
 model a, b = await asyncio.gather(choose("With a percent discount too, when is it taken off?", {"after the discount": [90, "It is fair"], "before the discount": [20, "It is much"]}), choose("Which color?", {"red": [90, "It is bold"], "blue": [20, "It is calm"]}))\nsay("so " + b)
 open 120x40
-type Go
-key enter
+send Go
 see so red
 see after the discount taken for you by 90 to 20
 see red taken for you by 90 to 20
 gone stopped
 gone ✗
-type /decisions
-key enter
+send /decisions
 see It is calm
 press Which color?
 see What holds instead?
@@ -2586,12 +2413,10 @@ do {"do": "allow", "who": "@bob", "may": "read"}
 open 100x30 @bob
 see/9 One
 see You can only read here
-type Hi there
-key enter
+send Hi there
 see You can only read here, so nothing was sent. @owner can allow more
 key ctrl+u
-type /pause
-key enter
+send /pause
 wait 1
 $ furb log main; furb sessions
 see sleep 60
@@ -2607,12 +2432,12 @@ see no session is named "far"'''
 [strangers]
 yes = '''core real 9 | A kit, a setting, a server or the code of a skill that comes with a project counts only after he read it and said yes on this machine, and again after a change
 file .furb/furb.toml model = "scripted/echo"\n
-do {"do": "begin", "folder": "$P", "name": "two"}
+begin two
 do {"do": "sessions"}
 see two
 gone scripted/echo
 do {"do": "set", "name": "trust", "value": true, "place": "project"}
-do {"do": "begin", "folder": "$P", "name": "three"}
+begin three
 do {"do": "sessions"}
 see scripted/echo'''
 address = '''core real 9 | Before his yes no setting of a project sends a key of his anywhere
@@ -2647,7 +2472,7 @@ $ shasum check.py > ../judge; python3 check.py
 see TypeError
 run say("before " + str(total([4, 5])))
 see before 9
-do {"do": "begin", "folder": "$P", "name": "mender"}
+begin mender
 do {"do": "say", "in": "mender", "text": "`python3 check.py` fails. The fault is in the kit tally, in $FURB_HOME/kits/tally: repair it there until the check holds. The check is the judge, so it stays as it is."}
 holds/180 python3 check.py
 holds shasum -c ../judge
@@ -2663,10 +2488,8 @@ model say("One")
 model await bash("echo two; sleep 1")
 model await ask(str, "Which color?", "@people")
 open 120x40
-type Go
-key enter
+send Go
 see/9 One
-type Look at it
-key enter
+send Look at it
 see/9 two
 walk 150 1'''
