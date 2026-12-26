@@ -674,6 +674,7 @@ def standing(below):
   again(1 - me.now % 1)
   if (own_ := [b for b in running() if b.kind == "bash" and b.by]) and not waits_on(s): why = worded(own_[-1], max(24, me.width // 3)).partition(" ")[2]
   if does == "waits": return [("Paused", "warn") if s.get("held") else ("Waiting", "dim"), ago(begun), (f"  {'' if s.get('held') else 'for '}{why}" if why else "", "dim")]
+  if (held_ := [a for a in running() if a.kind == "reply"]) and all(is_held(a.name) for a in held_): return [icon("paused"), ("Paused", "warn"), ago(me.now - held_[-1].stood)]
   writes_ = [a for a in running() if a.kind == "reply" and a.wrote is None]
   if dry := next((a for a in writes_ if a.runs.get("stuck")), None): return [("Waiting" if dry.runs["stuck"].get("until") else "Stuck", "warn"), ago(dry_since(dry)), "  ", *held_up(dry.runs["stuck"], False)]
   return [*shine("Thinking" if writes_ and not any(a.code for a in writes_) and len(running()) == len(writes_) else "Working"), ago(begun)]

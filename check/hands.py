@@ -1154,9 +1154,9 @@ def once_each(hand):
   for path, at in (("shop/cart.py", "/home/ada/room"), ("cart.py", "/home/ada/room/shop"), ("/home/ada/room/shop/cart.py", "/home/ada")): h.ends(h.begins("write", path, "x", at, "", by=one, line=1), lines=2, gone=1)
   h.ends(one); h.rests(); assert "Changed  1 file" in h.page and h.page.count("cart.py") == 2 and h.page.count("+6 −3") == 3, h.page
 
-@law((INPUT, 'how = "Stopped" if halted_(last_) else', "how ="), (INPUT, '"Failed" if wrong(those[0]) or fault_in(those[0]) else "Done"', '"Done"'), (INPUT, "return begun + waited_,", "return begun,"))
+@law((INPUT, 'how = "Stopped" if halted_(last_) else', "how ="), (INPUT, '"Failed" if wrong(those[0]) or fault_in(those[0]) else "Done"', '"Done"'), (INPUT, "return begun + waited_,", "return begun,"), (INPUT, "if (held_ := [", "if 0 and (held_ := ["))
 def how_ended(hand):
-  """The foot says how the work ended: done, stopped or failed. The time in which it waited for him is none of its own."""
+  """The foot says how the work ended: done, stopped or failed, and that he paused it, also while its model still writes. The time in which it waited for him is none of its own."""
   h = hand(); foot = lambda: h.page.rstrip().rpartition("\n")[2]
   def works(code, **ended):
     one = h.begins("reply"); h.writes(one, code); h.rests(5)
@@ -1165,6 +1165,7 @@ def how_ended(hand):
   h.rests(5); one = works("await bash('make')"); h.makes("told", name=one, text="stopped by run9", left=0); h.tells(); h.ends(one); h.rests(); assert "Stopped after" in foot() and "Done" not in foot(), foot()
   h.rests(5); one = works("await bash('make')"); h.makes("told", name=one, text="ValueError: no", left=0, fault={"why": "ValueError: no", "line": 1}); h.tells(); h.ends(one); h.rests(); assert "Failed after" in foot(), foot()
   h.rests(5); one = works("await ask(..)"); q = h.begins("ask", "@people", "str", "Which one?", {}, by=one, line=1); h.rests(40); h.ends(q, value="red", who="@ada"); h.ends(one); h.rests(); assert re.search(r"Done in [4-9]s", foot()), foot()
+  h.rests(5); one = works("say('It is"); h.state(held=[one]); h.rests(); assert "Paused" in foot() and "Working" not in foot(), foot()
 
 @law((WORK, "return None if (by := ended_by(a)) and found_none(by) else raised_in(a)", "return raised_in(a)"), (WORK, "return still_red(b) if ok is None else", "return True if ok is None else"), (WORK, "return still_red(b) if ok is None else", "return False if ok is None else"))
 def only_tried(hand):
