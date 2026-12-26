@@ -242,7 +242,11 @@ key enter
 see said
 type /context
 key enter
-see tokens
+see the kit compact
+see what holds now
+press furb itself
+see This is the code that runs under you
+key esc
 press program
 see inner note'''
 made-up = '''reader window 9 | When a model made up a result, one row says so at that place'''
@@ -359,13 +363,15 @@ name (reply\d+)
 run stop("$1")
 gone Sure of it?'''
 row = '''tui window 3 | After a stop one row says what ended with it, and whether the agent goes on or waits for him
-model await bash("sleep 62.3")
+model a, b = bash("seq 1 400; exit 3"), bash("sleep 62.3")\nawait asyncio.gather(a, b)
 open
 type Go
 key enter
-see sleep 62.3
+see exit 3
 key esc esc
-see stopped
+see You stopped sleep 62.3
+see It waits for you
+gone failed:
 holds ! pgrep -f "sleep 6[2].3"'''
 again = '''daemon real 3 | What he paused goes on after one press, each program and ask where it stood
 model for n in "ab": await bash(f"sleep 1; echo {n} >> ran")\nsay("through")
@@ -1431,7 +1437,10 @@ see it says heard: What is it?'''
 acp = '''acp real 9 | An editor that speaks ACP drives furb'''
 
 [first-minutes]
-install = '''daemon real 9 | One command installs it from a release on a Mac or on Linux, and says what changed'''
+install = '''knowledge real 9 | One command installs it from a release on a Mac or on Linux, and says what changed
+$/120 sh $R/release/try.sh
+see a newer one says what changed
+see his sessions stay, and nothing else'''
 screen = '''tui window 1 | The first screen shows what furb can do, and the first useful thing
 open
 see Say what you want

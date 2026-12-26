@@ -288,7 +288,7 @@ def controlled(below, s):
   by, of = s.talk.acts.get(s.by), s.talk.acts.get(s.text)
   if of and not of.by and of.kind not in ("reply", "run"): return None  # what furb asked for itself
   who = "You" if by and by.who == me.who else by and by.who or s.talk.name or "furb"
-  ended = [b for b in s.talk.acts.values() if s.sort == "stop" and b.cause == s.cause and b.by and stopped(b)]
+  ended = [b for b in map(s.talk.acts.get, s.names) if s.sort == "stop" and b and b.by and stopped(b)]
   what = ", ".join(worded(b, 60).partition(" ")[2] for b in ended[:3]) + f" and {len(ended) - 3} more" * (len(ended) > 3) or (named_(s) if s.text else "all that ran" if s.sort == "stop" else "the agent")
   then = "" if s.text or s.sort == "resume" or who != "You" else "  It waits for you" if s.sort == "stop" else "  What runs may end, and nothing new begins"
   return column("", text((f"{who} {dict(stop='stopped', pause='paused', resume='resumed')[s.sort]} ", "dim"), (what, "dim"), (then, "faint"), lead=icon({"stop": "stopped", "pause": "paused", "resume": "next"}[s.sort]), right=[(clock(s.at), "faint")], left=2, inset=2))
@@ -418,7 +418,8 @@ def ran(below, those):
 @press("open", tip="click to open or fold it")
 def opens_it(name):
   """Open or close a run of programs, a program, one of its lines or a call, and keep its row under the pointer."""
-  own = name.removeprefix("run ").partition("|")[0]
+  own, _, in_ = name.removeprefix("run ").partition("|")
+  if in_.isdigit(): folds[f"{own}|"] = True  # a program opened itself while it ran, and with a line of it opened it stays so
   holds(next((key_of(row_) for row_ in page() if any(s.key == own for s in (row_ if isinstance(row_, list) else [row_]))), own), name)
 def asked_of(those):
   """Whom some questions ask, and what holds each of them up."""
@@ -456,6 +457,7 @@ def program(below, a):
     what = [*shine("Running" if commands_ else "Waiting"), (f" {many(len(commands_), 'command')}" if commands_ else f" for {asked_of(asks_)}", ""), (f", {done} done" * bool(done), "dim"), (f", asking {asked_of(asks_)}" if asks_ and commands_ else "", "")]
   else: what = [(summed([odd[-1]] if odd and not bad and len(those) == 1 else those) or ("Printed " + short(a.printed.strip().split("\n")[-1], 90) if a.printed.strip() and not bad else "Computed"), "" if open_ else "dim")]
   each = [] if open_ or not 1 < len(those) < 6 else [act_row(a, b) for b in those]
+  if bad and any(wrong(b) and plain(b.error).rstrip().endswith(bad[1]) for b in those) and (each or len(those) == 1): bad = None  # the row of the call says it
   result = ("", "dim") if open_ or each else ("stopped", "dim") if those and stopped(those[-1]) else gave(those[0], me.width // 3) if len(those) == 1 and not bad else ("", "")
   right = [("  ", ""), result, (f"  {seconds(took)}" if took >= 1 and not runs_ else "", "dim"), *(controls(a.name) if runs_ else []), *[icon(" open")] * bool(open_)]
   sign = icon("failed") if bad else icon("failed", "dim") if failed else icon("stopped") if those and stopped(those[-1]) else "  " if open_ else icon("folded")

@@ -607,7 +607,7 @@ def item(name, left, right="", does=(), below=None, find=""):
   return types.SimpleNamespace(name=name, left=pieces(left), right=pieces(right), does=[*does], below=below, find=f"{name} {find} {''.join(p[0] for p in pieces(left))}".lower())
 class Sheet(Page):
   """A list in the place of the talk: rows() gives its items. The arrows move, letters find, enter does the first thing of a row."""
-  at, sought, empty, field, heads = "", "", "Nothing here", None, 1  # heads: how many rows its head() has
+  at, sought, empty, field, heads, opens = "", "", "Nothing here", None, 1, 0  # heads: how many rows its head() has. opens: the row where he stands first, as -1 for the last
   def rows(self): return []
   def asks(self, said, then, text=None, those=(), pick=0, hidden=False):
     """Ask something under the row where he stands: a text, one of those, each as (value, words), or with neither a yes by enter. then(value) takes it, and a ValueError of it says what is wrong.
@@ -631,10 +631,10 @@ class Sheet(Page):
     return those
   def here(self, those=None):
     those = [i for i in (self.found() if those is None else those) if i.name]
-    return next((i for i in those if i.name == self.at), those[0] if those else None)
+    return next((i for i in those if i.name == self.at), those[self.opens] if those else None)
   def moves(self, by):
     those = [i.name for i in self.found() if i.name]
-    if those: self.at = those[max(0, min((those.index(self.at) if self.at in those else 0) + by, len(those) - 1))]
+    if those: self.at = those[max(0, min(those.index(self.here().name) + by, len(those) - 1))]
   def wheel(self, rows): self.moves(1 if rows > 0 else -1)
   def head(self): return text((self.title or self.name, "bold"), ("   " + (self.sought or "type to find"), "" if self.sought else "faint"), *[("▏", "accent")] * bool(self.sought), left=2)
   def draw(self):
@@ -724,7 +724,7 @@ class Act:
   def place(self): return (1 << 60) + self.row if self.end is None or any(b.end is None and b.by for b in self.acts) else max(self.last, self.row, *[b.last for b in self.acts], 0)
 class Said:
   """What somebody said, or one line that tells what happened."""
-  sort, about, to, ask, by, sign, more, on, left, plain = "talk", "", "", "", "", "notice", "", "", 0, False
+  sort, about, to, ask, by, sign, more, on, left, cause, names, plain = "talk", "", "", "", "", "notice", "", "", 0, 0, (), False
   def __init__(self, talk, row, at, who, text, **more):
     self.talk, self.key, self.row, self.place, self.at, self.who, self.text = talk, str(row), row, row, at, who, text
     vars(self).update(more)
@@ -763,7 +763,7 @@ class Talk:
       return guarded("furb", w[2].split(" ")[0], order, w[2]) if self.come and row == self.last and self.id == view.id else None
     if kind == "say": return self.log.append(Said(self, row, at, self.name, w[2], to=w[0], about=w[1], by=by, left=r.get("left", 0)))
     if kind == "answer": return self.log.append(Said(self, row, at, self.name, f"It cannot be done: {w[2]}" if w[2:] else told(w[1]), to=w[0].rpartition(".")[0].removeprefix("@") and w[0].rpartition(".")[0], by=by))
-    if kind in CONTROLS and (had := next((s for s in self.log[-50:] if getattr(s, "cause", 0) == r["cause"] and s.sort == kind), None)): had.text = ""; had.names += w[:1]; return  # one act of his is one row, whatever it ends
+    if kind in CONTROLS and (had := next((s for s in self.log[-50:] if isinstance(s, Said) and s.sort == kind and s.cause == r["cause"]), None)): had.text = ""; had.names += w[:1]; return  # one act of his is one row, whatever it ends
     if kind in CONTROLS: return self.log.append(Said(self, row, at, "", w[0] if w else "", sort=kind, cause=r["cause"], by=by, names=w[:1]))
     a = self.acts[r["name"]] = Act(self, r["name"], kind, by, r.get("line"), w, at, row)
     a.cut = r.get("left", 0)
@@ -791,6 +791,8 @@ class Talk:
       case "ended":
         a.error, a.value, a.exit, a.lines, a.gone, a.cause, a.last = r.get("error", ""), r.get("value"), r.get("code"), r.get("lines", 0), r.get("gone", 0), r["cause"], r["row"]
         a.left, a.who = r.get("left") or a.left, r.get("who") or a.who
+        if raised := re.match(r"(?:Refused: )?exit (\d+): ", a.error): a.exit = int(raised[1])
+        if had := next((s for s in self.log[-50:] if isinstance(s, Said) and s.sort == "stop" and a.name in s.names), None): had.place = r["row"] + 0.5  # it stands below what it ended
         if a.kind in ("reply", "run"): a.wrote = r["at"]
         else: a.end = r["at"]
         if a.kind in ("bash", "write"): me.did = me.now
@@ -830,7 +832,7 @@ def send(do_, to=None, then=None, **words_):
   if do_ in SPEAKS and me.may == "read": emit("not taken", words_, ""); return notice(f"You can only read here, so nothing was sent. {' or '.join(p['name'] for p in me.people if p['may'] == 'command')} can allow more", "warn")
   me.count += 1
   line = {"key": f"{me.id}.{me.count}", "do": do_, **({"in": to} if (to := view.id if to is None else to) else {}), **words_}
-  if do_ not in ("close", "here"): sent[line["key"]] = types.SimpleNamespace(line=line, at=me.now, got=False, row=0, then=then)
+  if do_ not in ("close", "here"): sent[line["key"]] = types.SimpleNamespace(line=line, at=me.now, got=False, row=0, then=then, acted=me.acting)
   if me.linked: do("send", line)
 def run(code, to=None, then=None, **values):
   """Run a program in the session, in the name of this person. Each {name} of values becomes that value as Python writes it, and a tuple a command line with each word quoted:
@@ -990,7 +992,10 @@ def hears(said):
   emit(kind, x)
 def answered(key_, value, why=""):
   if not (s := sent.pop(key_, None)): return
-  if s.then: s.then(value, why)
+  if s.then:  # what follows from a press of his is his too
+    was, me.acting = me.acting, s.acted
+    try: s.then(value, why)
+    finally: me.acting = was
   elif why: emit("not taken", s.line, why); notice(f"not done: {why}", "bad", 30)
 def lists(those):
   """How sessions stand that changed. One that asks this person is followed, so that its question stands here whole."""

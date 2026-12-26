@@ -206,7 +206,10 @@ was_full = types.SimpleNamespace(at=None)
 def filling():
   """What the model read last, as [its place, its name, its kind, its tokens, its first words], and how much each kind has. What the parts leave of the whole is what stands before them: the engine and the instructions."""
   now_ = view.id, view.talk.state.get("used"), view.talk.state.get("read")
-  parts = [[n, p["name"], kind_of(p["name"]), p["size"] / 4, p.get("head", "")] for n, p in enumerate(given("context", 1 << 30 if now_ == was_full.at else 0) or [])]
+  parts = []
+  for n, p in enumerate(given("context", 1 << 30 if now_ == was_full.at else 0) or []):
+    name, head = part_named(p["name"], p.get("head", ""))
+    parts.append([n, name, kind_of(p["name"] if p["name"][:8] == "program " else name), p["size"] / 4, head])
   if me.linked: was_full.at = now_
   used, told_ = view.talk.state.get("used", 0), sum(p[3] for p in parts)
   if used and told_ > used: parts = [[*p[:3], p[3] * used / told_, p[4]] for p in parts]
@@ -222,8 +225,13 @@ def _(below):
   """How full the past is, in the row under the input of a window with no side."""
   s = view.talk.state
   return [("  ", ""), *[(*one_, "view context") for one_ in context_bar(8)], (f" {s['used'] / s['window']:.0%}" if s.get("window") else f" {size(s.get('used', 0))}", "dim", "view context")]
+def part_named(name, head):
+  """What a part of the past is, and its first words. What came before the first reply has one name, and its text says whose it is."""
+  if name != "first": return {"furb": "furb itself", "turn": "what holds now", "program first": "ran at the start"}.get(name, name), head.strip("'\"")
+  if of_ := re.match(r'"""(\w+): ?(.*)', head): return f"the kit {of_[1]}", of_[2].rstrip('"')
+  return (head, "") if re.fullmatch(r"\S*/\S+", head) else ("at the start", head)
 class Context(Sheet):
-  kind, empty, heads = "", "Nothing yet: the model reads this at its first reply", 9
+  kind, empty, heads, opens = "", "Nothing yet: the model reads this at its first reply", 9, -1
   def head(self):
     s, (parts, all_) = view.talk.state, filling()
     used, whole_, cached = s.get("used") or sum(all_.values()), s.get("window", 0), s.get("cached", 0)
@@ -231,20 +239,18 @@ class Context(Sheet):
     return column(text(("Context", "bold"), (f"  {size(used)}" + f" of {size(whole_)}" * bool(whole_) + " tokens", ""), (f"  {used / whole_:.0%}" if whole_ else "", "dim"), (f"  {cached / used:.0%} of it from the cache" if cached and used else "", "dim"), (f"  “{self.sought}”" * bool(self.sought), "accent"), left=2, cut=True),
       box(column(text(*context_bar(min(100, me.width - 8))), *kinds * (me.height > 34), show("context", me.width - 8)), edge="none", left=2))
   def row(self, n, name, kind, tokens, head="", said=None):
-    return item(str(n), [("■ ", KINDS[kind]), ({"first": "at the start", "turn": "what holds now", "program first": "at the start"}.get(name, name), ""), (f"  {unmarked(head)}", "dim")], (size(tokens), "dim"), [("enter", "read it", lambda: show_view("Part", number=n, title=name, said=said)), ("tab", "one kind", self.steps)], find=f"{kind} {head}")
+    return item(str(n), [("■ ", KINDS[kind]), (name, ""), (f"  {unmarked(head)}", "dim")], (size(max(1, tokens)), "dim"), [("enter", "read it", lambda: show_view("Part", number=n, title=name, said=said)), ("tab", "one kind", self.steps)], find=f"{kind} {head}")
   def rows(self):
-    """The newest first. What came since the last reply began stands over what that one read."""
-    read_, late = view.talk.state.get("read", 0), []
+    """In the order in which the model reads them: each past that became shorter, what the last reply read, and what came since."""
+    s, late = view.talk.state, []
     for x in view.talk.log:
-      if x.row <= read_: continue
+      if x.row <= s.get("read", 0): continue
       if isinstance(x, Act): late += [(f"program {x.name}", x.code)] + [(f"from {x.name}", x.printed)] * bool(x.printed)
       elif x.sort == "talk" and x.who != view.talk.name: late.append((x.who, x.text))
-    rows_ = [self.row(f"late {n}", name, kind_of(name), len(said) / 4, short(said, 120), said) for n, (name, said) in reversed([*enumerate(late)]) if self.kind in ("", kind_of(name))]
-    return [item("", ("Comes with the next reply", "bold")), *rows_, item("", ("What the last one read", "bold"))] * bool(rows_) + [self.row(*p) for p in reversed(filling()[0]) if self.kind in ("", p[2])] + self.before()
-  def before(self):
-    """Each past that this agent had before it became shorter. It still stands in the talk."""
-    those = [] if self.kind else view.talk.state.get("cuts") or []
-    return [item("", ("Before that", "bold"))] * bool(those) + [item(f"past {row_}", [icon("back"), (f"the past until {clock(at)}", "")], does=[("enter", "go there", lambda row_=row_: jumps(row_))]) for row_, at in reversed(those)]
+    pasts = [] if self.kind else [item(f"past {row_}", [icon("back"), (f"the past until {clock(at)}", "")], does=[("enter", "go there", lambda row_=row_: jumps(row_))]) for row_, at in s.get("cuts") or []]
+    now_ = [self.row(*p) for p in filling()[0] if self.kind in ("", p[2])]
+    next_ = [self.row(f"late {n}", name, kind_of(name), len(said) / 4, short(said, 120), said) for n, (name, said) in enumerate(late) if self.kind in ("", kind_of(name))]
+    return [item("", ("Before", "bold")), *pasts] * bool(pasts) + [item("", ("What the last reply read", "bold"))] * bool(pasts or next_) + now_ + [item("", ("Comes with the next reply", "bold")), *next_] * bool(next_)
   def steps(self):
     those = ["", *(kind for kind, n in filling()[1].items() if n >= 1)]
     self.kind = those[(those.index(self.kind) + 1) % len(those)] if self.kind in those else ""
