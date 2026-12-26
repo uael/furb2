@@ -72,6 +72,7 @@ To change a tool here, take first what costs most over a day: the seconds of a r
 ## A session in a play
 
 - An end that nobody awaits, each `print` and each word of another agent ask a scripted model again: let its words act once for each message and else do nothing. Two replies that bring nothing end in a question to the people.
+- `main` is born with the first word: before `say Hello` and its `see` each `furb run main` finds no session. Each session has run a command of its own by then, so `jobs/bash*` names two folders and a test on the first bytes of both holds at once: take the newest, `ls -t .. | head -1`. And `say(TEXT, TO)` takes one text, so build it before.
 - One reply is for all that an agent owes. So a scripted model that answers only the newest ask leaves the others open for ever.
 - What a program awaits is sought by a text that the command does not hold, as `echo a red door | tr a-z A-Z`, since the program stands in the log and in the window too.
 - A client that asks from the first row gets the whole past first: wait for the name of the ask that the play made.
