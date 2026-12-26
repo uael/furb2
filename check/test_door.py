@@ -1,7 +1,7 @@
 """What the door refuses and what it ends, seen on things that are planted below the $TMPDIR of who runs this, and never in his home. The Rex here is a stand-in.
 
 uv run -q --no-project -p 3.14 python -B check/test_door.py    outside of the door alone. Then the same on doors with a planted fault, which have to be red"""
-import os, pathlib, signal, subprocess, sys, tempfile, time
+import concurrent.futures, os, pathlib, signal, subprocess, sys, tempfile, time
 
 HERE = pathlib.Path(__file__).resolve().parent
 MAC = sys.platform == "darwin"
@@ -36,7 +36,7 @@ def lives(pid):
   try: return os.kill(pid, 0) is None
   except ProcessLookupError: return False
 
-def faults(door):
+def faults(door, ways=("door", "play", "kit", "trial", "wait")):
   """What goes wrong at this door, for each way through it and each end."""
   with tempfile.TemporaryDirectory() as folder:
     at, bad = pathlib.Path(folder).resolve(), []
@@ -45,7 +45,7 @@ def faults(door):
     server = subprocess.Popen([sys.executable, "-c", "import socket, time; s = socket.socket(socket.AF_UNIX); s.bind('socket'); s.listen(); time.sleep(600)"], cwd=at)
     gone((at / "socket").exists)
     env = os.environ | {"PYTHONPATH": f"{door.parent}:{HERE}:{HERE.parent}/.agents/skills/testing", **dict.fromkeys(("REX_SERVER", "REX_BLOCK", "REX_SESSION", "FURB_HOME", "FURB_SESSION"), "planted")}
-    for way in "door", "play", "kit", "trial", "wait":
+    for way in ways:
       (at / "keep").mkdir(exist_ok=True)
       (at / "file").write_text("as it was")
       (script := at / f"by_{way}.py").write_text(TRIES if way in ("door", "wait") else f"import {way}" + TRIES)
@@ -70,12 +70,14 @@ if __name__ == "__main__":
   if "DOOR" in os.environ: sys.exit("The door is judged from outside alone: call this with no play around it")
   bad = faults(HERE / "door.py")
   print(*(f"RED {one}" for one in bad), sep="\n") if bad else print("holds: behind the door nothing outside can be deleted, changed, asked or ended, and all that a run began ends with it")
-  if bad: sys.exit(1)
-  for old, new in [("(deny file-write*)", ""), ("(deny network-outbound", "(allow network-outbound"), ("(deny signal)", "")] * MAC + [("os.kill(pid, 9)", "pass"), ('"PATH|', '"REX_.*|PATH|')]:
+  def seen(n, old, new):
+    """What this door with a fault does wrong. Its folders have a name of their own, else the closer of another door ends what it leaves."""
     with tempfile.TemporaryDirectory() as folder:
-      (planted := pathlib.Path(folder) / "door.py").write_text((one := (HERE / "door.py").read_text().replace(old, new)).replace('KIND = "fd"', 'KIND = "fe"'))  # else the closer of a good door, that of a play beside this, ends what this one leaves
-      if one == (HERE / "door.py").read_text(): sys.exit(f"No fault is planted: {old!r} has no place in door.py")
-      seen = faults(planted)
-    print(f"{'holds: a door with a fault is seen' if seen else 'BLIND'}: {new!r} for {old!r}: {seen[:1]}")
-    bad += [old] * (not seen)
+      (planted := pathlib.Path(folder) / "door.py").write_text((HERE / "door.py").read_text().replace(old, new).replace('KIND = "fd"', f'KIND = "f{n}"'))
+      return faults(planted, ["door"])
+  plants = [("(deny file-write*)", ""), ("(deny network-outbound", "(allow network-outbound"), ("(deny signal)", "")] * MAC + [("os.kill(pid, 9)", "pass"), ('"PATH|', '"REX_.*|PATH|')]
+  with concurrent.futures.ThreadPoolExecutor() as pool:
+    for (old, new), got in zip(plants, pool.map(seen, range(9), *zip(*plants))):
+      print(f"{'holds: a door with a fault is seen' if got else 'BLIND'}: {new!r} for {old!r}: {got[:1]}")
+      bad += [old] * (not got)
   sys.exit(bool(bad))
