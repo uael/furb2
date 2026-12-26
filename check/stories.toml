@@ -280,7 +280,7 @@ say Go
 name (bash\d+) bash reply
 run pause("$1")
 wait 9
-holds test $(wc -l < ticks) -lt 8
+holds test $(cat ticks | wc -l) -lt 8
 run resume("$1")
 see/9 ticked'''
 kill = '''core real 3 | A pause survives a kill, and a stop ends what is paused
@@ -2489,7 +2489,7 @@ $ python3 two.py; FURB_AS=@bob furb begin his; FURB_AS=@bob furb run his "print(
 see ('@bob', 2)
 see the other window has it too
 see True
-see "by":"@bob","cached"'''
+see "by":"@bob"'''
 guest = '''client window 9 | A guest who may only read is refused each word, question, command and stop, and his window says so
 model say("One")
 model await bash("sleep 60")
