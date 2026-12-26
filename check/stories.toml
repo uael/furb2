@@ -1045,6 +1045,22 @@ see heard: Hello
 file five.py import json, os, socket\nlink = socket.socket(socket.AF_UNIX)\nlink.connect(os.environ["FURB_HOME"] + "/socket")\nsays = lambda **line: link.sendall(json.dumps(line).encode() + bytes([10]))\nsays(key="b", do="begin", name="two", folder=os.getcwd(), copy=["main", None])\nfor line in link.makefile():\n  if json.loads(line).get("given", {}).get("key") == "b": break\n[says(key=str(n), do="say", text=f"word {n}", **{"in": "two"}) for n in range(5)]\nlink.close()\n
 $ python3 five.py
 holds/30 test $(furb log two | grep -c "@owner: word [0-4]") = 5'''
+stopped = '''core real 9 | A write that is stopped while it waits for its turn changes no file, also when a kill comes between
+say Hello
+see heard: Hello
+$ mkdir sub two; echo "a red door" > sub/a.txt; echo "a brown door" > two/b.txt; echo "import fcntl, os, sys, time; fcntl.flock(os.open(sys.argv[1], os.O_RDONLY), fcntl.LOCK_EX); time.sleep(10)" > ../holds.py
+$ (python3 ../holds.py sub > /dev/null 2>&1 &); sleep 1; furb run main 't = await read("sub/a.txt"); w = write(t.replace("red", "blue"))'; sleep 1; furb run main 'stop(w.id)'
+holds/40 furb log main | grep "it was stopped before its text came to its place"
+$ (python3 ../holds.py two > /dev/null 2>&1 &); sleep 1; furb run main 't = await read("two/b.txt"); w = write(t.replace("brown", "blue"))'; sleep 1; furb run main 'stop(w.id)'; sleep 1
+kill daemon
+say Again
+see heard: Again
+holds/40 test $(furb log main | grep -c "it was stopped") = 2
+$ sleep 10; cat sub/a.txt two/b.txt; ls -A sub two; grep -l blue sub/a.txt two/b.txt || echo none is blue; furb run main 't = await read("sub/a.txt"); await write(t.replace("red", "green"))'; sleep 2; cat sub/a.txt
+see a red door
+see a brown door
+see none is blue
+see a green door'''
 
 [arrives-once]
 pipe = '''core real 7 | A long text by a pipe arrives whole, and who waits for an answer gets it however often the daemon begins anew
