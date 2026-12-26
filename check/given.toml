@@ -13,9 +13,13 @@ tokens = 89200
 lines = 3500
 why = "The window was written anew in 6,412 lines where the one before had 17,079 with the views of its kits, and it lost much of what made the person like it. On 26 December at 07:20 he gave 5,000 lines more so that the best of both comes back: the pickers, the context, how each part is drawn, what moves and answers. A line of it is some 20 tokens. What is not needed for that goes back to the reserve. Its half of kits/README.md, 2,800 tokens, counts at engine, where the page stands"
 
+[texts]
+tokens = -20000
+why = "At 10:32 on 26 December all pages and skills held 237,600 of 300,000 tokens. An agent reads them, so they are to become shorter and not longer. 10,000 of it went to the plays of the days of work and of the faults of makers, and 10,000 to the reserve, since four kits that every person has from the first start came into kits/"
+
 [proofs]
-tokens = -10000
-why = "The area held 62,567 of 60,000 tokens at 01:40 on 26 December. The stories grew by their plays, which nobody had written before: 71 more of them are green than at 00:30, and seven of the list of sessions follow. The stories of the kits outside have left it. 4,000 of it, weighed at 02:32, are 1,900 for 14 more laws of the engine, 600 for the bounds and their test, and the plays of 9 stories and 18 laws that nothing holds yet. 300, at 04:00, are one play with all kits on at once: the first real trial found two kits that wrote over each other, which no check of one kit can see. 600, at 06:05, are the plays of three repairs of the window and of a write that keeps the changes of others"
+tokens = 4000
+why = "The area held 62,567 of 60,000 tokens at 01:40 on 26 December. The stories grew by their plays, which nobody had written before: 71 more of them are green than at 00:30, and seven of the list of sessions follow. The stories of the kits outside have left it. 4,000 of it, weighed at 02:32, are 1,900 for 14 more laws of the engine, 600 for the bounds and their test, and the plays of 9 stories and 18 laws that nothing holds yet. 300, at 04:00, are one play with all kits on at once: the first real trial found two kits that wrote over each other, which no check of one kit can see. 600, at 06:05, are the plays of three repairs of the window and of a write that keeps the changes of others. 4,000 went back at 10:28: one command that says in half a minute what an open change breaks, two stories that hold it and what a killed play leaves, a key that is seen before its commit, and room for the next stories. 10,000 more came from texts, for the plays of the days of work and of each way in which a maker fails"
 
 [daemon]
 tokens = 5200
