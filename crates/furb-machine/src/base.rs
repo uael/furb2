@@ -33,7 +33,7 @@ pub(crate) fn now() -> f64 {
 
 pub(crate) fn zone(at: f64) -> i32 {
   #[expect(clippy::cast_possible_truncation, reason = "a moment of the clock is no larger")]
-  let at = at as libc::time_t;
+  let at = at as i64;
   let mut told = MaybeUninit::<libc::tm>::zeroed();
   #[expect(unsafe_code, reason = "the standard library does not know the zone")]
   // SAFETY: both point to values of this function.
