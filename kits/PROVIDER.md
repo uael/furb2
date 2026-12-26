@@ -77,6 +77,6 @@ accounts = [
   { name = "main", of = "claude", token = { file = "~/.config/furb/main.token" } },
   { name = "second", of = "claude", folder = "~/.claude-second" },
   { name = "chatgpt", of = "codex", login = { file = "~/.config/furb/chatgpt.json" } },
-  { name = "openrouter", key = { file = "~/.config/furb/openrouter.key" } },
+  { name = "openrouter", of = "openrouter", key = { file = "~/.config/furb/openrouter.key" } },
 ]
 ```

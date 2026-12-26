@@ -1,4 +1,4 @@
-"""A model that costs nothing, for proofs and for who tries furb with no account. It holds all of kits/PROVIDER.md.
+"""A model that costs nothing, for proofs alone. It holds all of kits/PROVIDER.md.
 
 scripted/echo    runs what stands between two lines ``` in the newest words to the agent, and says words without them back
 scripted//x.py   asks reply(ask) of that file: a str that it yields is text, a number a pause in seconds, a dict a line as it stands
