@@ -298,11 +298,17 @@ def down(world):
 
 @play("quill", "codex", "desk")
 def hangs(world):
-  """Silence is told and ends the ask, before the first line, where it is asked again, and in the middle, where what ran stays."""
+  """Silence is told and ends the ask, before the first line, where it is asked again, and in the middle, where what ran stays. Signs of life of the service are no word of the model."""
   one = world(a="pause 60").ask(quiet=1, stall=2).done()
   holds("No word from a" in one.waits and one.text, one.rows)
   one = world(a="text x = 1\\ny | pause 60").ask(quiet=1, stall=2).done("cut: no word for 2 seconds")
   holds("No word from a" in one.waits and one.text == "x = 1\n", one.rows)
+  lives = "stray | pause 0.4 | "
+  w = world(a="text x = 1\\n | " + lives * 9 + "text y = 2\\n\n" + lives * 30)
+  one = w.ask(quiet=1, stall=2).done()
+  holds("No word from a" in one.waits and one.text == "x = 1\ny = 2\n", one.rows)
+  holds(not world(a="text x = 1\\n | pause 1.2 | " * 3 + "text y = 2\\n").ask(quiet=2).done().waits, "a model that writes is called silent")
+  holds("no word for 6 seconds" in w.ask(quiet=9, stall=1).done().waits, "it is waited for without end:", w.replies[-1].rows)
 
 
 @play("quill", "codex", "desk")
@@ -321,7 +327,7 @@ def signed_out(world):
   both = [w.ask(name, code="import common; common.min = max; import ask; ask.main()").until(lambda one: one.last("waits")) for name in "ab"]  # so it looks again in 600 seconds
   holds(all(re.match("/login %s a[.] a: ." % w.of, one.waits) for one in both), both[0].rows)
   with open(w.at + "/a", "w"): pass
-  save(w.known, {"signed": time.time()})
+  w.runs("login", w.of, "a", said="good\n" if w.of == "quill" else "sk-a\n") if w.of in ("quill", "desk") else save(w.known, {"signed": time.time()})  # the others sign in by a page
   for one in both: one.done()
 
 
@@ -462,6 +468,12 @@ def stays(world):
   holds(one.text == w.ask(order="reset").done().text == 'say("b")\n', "the past went to another account")
   w.history = [["@ada", "Another"], ["turn", "0"]]
   holds(w.ask("b", order="reset").done().text == 'say("a")\n', "a new past did not take the account whose rest is lost first")
+  both, w.settings["accounts"] = w.settings["accounts"], w.settings["accounts"][1:]
+  w.goes_on(w.replies[-1])
+  w.ask("b").done()
+  w.settings["accounts"] = both
+  w.history[-1] = ["turn", "a fork"]
+  holds(w.ask("c", order="reset").done().text == 'say("b")\n', "a fork did not go to the account that answered there last")
 
 
 @play("desk")
@@ -476,6 +488,28 @@ def images(world):
     body = json.dumps(w.asked()[-1]["body"])
     holds([body.count(base64.b64encode(name.encode() * 900).decode()[8:]) > 0 for name in "abcd"] == [name in goes for name in "abcd"] and "[image a.png]" in body, "not the oldest went:", goes, len(body))
     holds("image/jpeg;base64,/9j/" in body and "image/png;base64,/9j/" not in body, "a jpeg goes out by another name")
+
+
+@play("quill", "codex", "desk")
+def unseen(world):
+  """An image that is refused goes no more, and he and the model hear it. The others still go, until none is taken."""
+  w = world(a="\nstatus 400 messages.1.image: image could not be processed\n\n\nstatus 404 No endpoints found that support image input")
+  def goes(*those):
+    one = w.ask().done()
+    body = json.dumps(w.asked()[-1]["body"])
+    holds([name for name in "ab" if base64.b64encode(name.encode() * 900).decode()[8:] in body] == [*those], "it goes with other images than", those)
+    w.goes_on(one, ["@ada", "On"])
+    return one.waits, len(w.asked()), body.count("which you cannot see")
+  for name in "ab":
+    with open("%s/%s.png" % (w.at, name), "wb") as file: file.write(b"\x89PNG" + name.encode() * 2000)
+  w.history[0][1] = "[image a.png]"
+  goes("a")
+  w.history[-2][1] = "[image b.png]"
+  told, asked, marks = goes("a")
+  holds("does not see b.png: messages.1" in told and (asked, marks) == (3, 1), told, asked, marks)
+  holds(goes("a") == ("", 4, 1), "it is refused again")
+  told, asked, marks = goes()
+  holds("does not see a.png: " in told and (asked, marks) == (6, 2), told, asked, marks)
 
 
 @play("quill", "codex", "desk")
@@ -520,19 +554,20 @@ def keeps(world):
   w.ask().done()
   time.sleep(3)
   holds(len(w.asked()) == 7, "a keeper went on beside the next reply")
-  with open(w.at + "/a", "w") as file: file.write("text x = 1\\n | pause 7 | text y = 2\\n")
+  with open(w.at + "/a", "w") as file: file.write("text x = 1\\n | pause 9 | text y = 2\\n")
   one = w.ask(code=short, keep=1).done()
-  holds(one.text == "x = 1\ny = 2\n" and len(w.asked()) > 8 and one.last("used")["kept"], "a reply that is longer than the cache lives lets go of its past:", len(w.asked()), one.rows)
+  holds(one.text == "x = 1\ny = 2\n" and len(w.asked()) > 10 and one.last("used")["kept"], "a reply that is longer than the cache lives lets go of its past:", len(w.asked()), one.rows)
 
 
 @play()
 def unused(world):
   """The account whose rest is lost first answers, and one that its maker shut is never asked again."""
-  w = world(a="", b="", c="status 403 Your organization has been disabled")
-  for name, resets in ("a", 99), ("b", 50), ("c", 9): save("%s/home/models/accounts/%s_%s.json" % (w.at, w.of, name), {"resets": time.time() + resets})
-  for name in "de":  # a new agent, since a past stays with the account that has it in its cache
+  w = world(a="", b="", c="status 403 Your organization has been disabled", d="status 403 Your account is on hold")
+  for name, resets in ("a", 99), ("b", 50), ("c", 9), ("d", 8): save("%s/home/models/accounts/%s_%s.json" % (w.at, w.of, name), {"resets": time.time() + resets})
+  for name in "ef":  # a new agent, since a past stays with the account that has it in its cache
     w.history[0] = ["@ada", name]
-    holds(w.ask(name, order="reset").done().text == 'say("b")\n' and len(w.asked("c")) == 1, name, w.asked())
+    holds(w.ask(name, order="reset").done().text == 'say("b")\n' and len(w.asked("c")) == len(w.asked("d")) == 1, name, w.asked())
+  holds(load(w.known.replace("_a", "_d")).get("shut"), "an account on hold counts as one that is signed out")
 
 
 @play()
@@ -576,6 +611,8 @@ def renews(world):
   open(w.at + "/go", "w").close()
   for one in three: one.done()
   with open(w.at + "/renewed") as file: holds(file.read() == "x", "renewed more than once")
+  w = world(a="status 401 it was taken back\n")
+  holds(not w.ask().done().waits and os.path.exists(w.at + "/renewed"), "one that OpenAI refuses before its end is not renewed")
 
 
 @play("desk")
@@ -642,11 +679,19 @@ FAULTS = [
   ("disk", "common.py", "      held.update(known)\n", ""),
   ("disk", "ask.py", "tidy(lambda: save(t.places[-1],", "(lambda *_: None)(save(t.places[-1],"),
   ("down", "ask.py", 'known["since"] if time.time() - known.get("last", 0) < 900 else t.since', "t.since"),
-  ("hangs", "ask.py", "if told or quiet >= stall: raise", "if False: raise"),
-  ("hangs", "ask.py", "if told or quiet >= stall: raise", "if (told or quiet >= stall) and not t.heard: raise"),
+  *[("hangs", "ask.py", old, new) for old, new in (("if time.time() >= end: raise", "if time.time() >= end and not t.heard: raise"), ("t.spoke = time.time()\n        if", "if"), ("min(came + stall, t.spoke + 6 * stall)", "t.spoke + stall"), ("min(came + stall, t.spoke + 6 * stall)", "came + stall"), ("      came = time.time()\n", "      came = t.spoke = time.time()\n"))],
+  *[("unseen", "ask.py", old, new) for old, new in (("known.update(self.way.unseen)", "pass"), (" or [*self.pictures]\n", "\n"), ("if name in self.pictures] or", "if False] or"), ('("refused", "person") and not', '("refused",) and not'), ("""it[0] if it[1] not in self.unseen""", "it[0] if True"))],
   ("stray", "ask.py", 'if line.startswith(b"{"): yield line', "yield line"),
   *[("in_words", "common.py", words, other) for words, other in (("(usage|spend)[", "(spend)["), ("(usage|spend)[", "(usage)["), ("credit balance", "$^"), ("out of (extra )?usage", "$^"), ("limit.*resets", "$^"))],
   ("signed_out", "common.py", 'at > known.get("signed", 0)', "True"),
+  ("signed_out", "ask.py", "kept.update(signed=time.time(), ", "kept.update("),
+  ("unused", "common.py", "account is on hold|", ""),
+  ("renews", "chatgpt.py", ' and one["access"] != refused', ""),
+  ("fallback", "common.py", 'name if no.only != "all" else "all"', '"all"'),
+  ("fallback", "ask.py", "digest(2, way.service, way.name, ", "digest(2, way.service, "),
+  ("missed", "ask.py", "time.time() - touched(place) < (self.maker.KEEPS or 3600)", "os.path.exists(place)"),
+  ("stays", "ask.py", '"model": self.used.get("model"), **kept, "account": self.account.name', '"model": self.used.get("model"), "account": self.account.name, **kept'),
+  ("keeps", "ask.py", "left and left - 1", "left - 1 if left else 0"),
   ("cache", "openai.py", "/chat/completions", "/completions"),
   ("cache", "chatgpt.py", "/codex/responses", "/responses"),
   ("cache", "ask.py", "t.thought.append(value)", "t.thought[:] = [value]"),

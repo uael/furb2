@@ -70,7 +70,7 @@ def ways(models, settings):
   for rank, model in enumerate(models):
     service, name, effort = named(model)
     for account in accounts(service, settings):
-      yield types.SimpleNamespace(rank=rank, model=model, service=service, name=name, effort=effort, account=account, maker=maker(service), without=set())
+      yield types.SimpleNamespace(rank=rank, model=model, service=service, name=name, effort=effort, account=account, maker=maker(service), without=set(), unseen={})
 
 
 def turns(history):
@@ -103,10 +103,12 @@ class Try:
     warm = self.warm()
     self.model = warm.get("model") if warm.get("account") == self.account.name else None  # its whole name while the cache lasts, since a newer one behind a short name reads none of it
     self.used, self.thought, self.kept, self.since, self.heard, self.first, self.shown, self.stop = {}, [], 0, time.time(), False, None, set(), lambda: None
+    self.blind = stands("unseen", "%s %s" % (way.service, way.name))
+    self.unseen = dict(load(self.blind), **way.unseen)
     self.read, self.pictures, total, most = self.since, {}, 0, 20 << 20
     for name in dict.fromkeys(name for _, read in self.turns for _, text in read for name in IMAGE.findall(text)):
       path = os.path.join(ask["images"], name)
-      if os.path.exists(path):
+      if name not in self.unseen and os.path.exists(path):
         with open(path, "rb") as file: self.pictures[name] = base64.b64encode(file.read()).decode()
         total += len(self.pictures[name])
       while total > most:  # a request holds 32 MB. The oldest 10 MB go at once, so what was cached changes seldom
@@ -165,17 +167,26 @@ class Try:
 
   def pieces(self, rows):
     """What the model reads, as texts and (kind, base64) of the images that they name, each where it is named first: a maker asks once for each row. The row `first` is a piece of its own, so that a mark can stand at its end."""
-    told = ["#%s\n%s" % (name, HEAD.sub(" #", text)) for name, text in rows]
+    told = ["#%s\n%s" % (name, HEAD.sub(" #", IMAGE.sub(lambda it: it[0] if it[1] not in self.unseen else "[image %s, which you cannot see: it was refused]" % it[1], text))) for name, text in rows]
     text, at = "\n\n".join(told), len("\n\n".join(told[:sum(name == "first" for name, _ in rows)]))
     if at: yield text[:at]
     for line in IMAGE.finditer(text, at):
-      if line[1] in self.pictures and line[1] not in self.shown and "image" not in self.way.without:
+      if line[1] in self.pictures and line[1] not in self.shown:
         self.shown.add(line[1])
         yield text[at:line.end()]
         data = self.pictures[line[1]]
         yield {"iVBO": "png", "/9j/": "jpeg", "R0lG": "gif", "UklG": "webp"}.get(data[:4], "png"), data
         at = line.end()
     if text[at:].strip(): yield text[at:]
+
+  def unsees(self, why):
+    """Whether an image was refused. Those that came last go no more to this model, since it took the ones before them, and at the next refusal none does. He hears it now, and the model reads it in each past."""
+    names = [name for _, text in self.turns[-1][1] for name in IMAGE.findall(text) if name in self.pictures] or [*self.pictures]
+    if not names or not re.search("image", why, re.I): return False
+    self.way.unseen.update(dict.fromkeys(names, why))
+    with changes(self.blind, {}) as known: known.update(self.way.unseen)
+    tells("%s does not see %s: %s" % (self.name, ", ".join(names), why))
+    return True
 
   def cost(self):
     """The line `used`."""
@@ -229,7 +240,7 @@ class Program:
 
 
 def patient(t):
-  """Each line that comes. Silence is told, and a long one is a fault."""
+  """Each line that comes. A model that gives no word for long is told, also while its service sends signs of life. It is a fault once nothing at all came for `stall`, or no word for six times as long, since a thought that nobody shows looks the same."""
   box, told, quiet, stall = queue.Queue(), False, t.settings["quiet"], t.settings["stall"]
 
   def pump():
@@ -239,16 +250,17 @@ def patient(t):
       box.put(None)
     except Exception as no: box.put(no)
   threading.Thread(target=pump, daemon=True).start()
+  came = t.spoke = time.time()
   try:
     while True:
-      try: line = box.get(timeout=max(0.01, stall - quiet if told else min(quiet, stall)))
+      end = min(came + stall, t.spoke + 6 * stall)
+      if time.time() >= t.spoke + quiet: told = not tells("No word from %s for %d seconds" % (t.account.name, quiet), t.spoke + (6 if came > t.spoke else 1) * stall, turn=True)
+      elif told: told = tells("")
+      try: line = box.get(timeout=max(0.01, (end if told else min(end, t.spoke + quiet)) - time.time()))
       except queue.Empty:
-        if told or quiet >= stall: raise Fault("hangs", "no word for %d seconds" % stall)
-        told = True
-        tells("No word from %s for %d seconds" % (t.account.name, quiet), time.time() + stall - quiet)
+        if time.time() >= end: raise Fault("hangs", "no word for %d seconds" % (time.time() - t.spoke))
         continue
-      if told: tells("")
-      told = False
+      came = time.time()
       if line is None: return
       if isinstance(line, Exception): raise line
       if line.startswith(b"{"): yield line
@@ -270,6 +282,7 @@ def listen(t, program):
       try: event = json.loads(line)
       except ValueError: raise Fault("cut", "a line of the reply came torn")
       for what, value in t.maker.hear(t, event):
+        t.spoke = time.time()
         if ended: break
         if what == "text":
           tells("")
@@ -282,7 +295,7 @@ def listen(t, program):
           if not t.heard:
             t.heard, missed = True, t.missed()
             tidy(lambda: t.account.answers(t.since), lambda: os.path.exists(down) and os.remove(down), t.shares)
-            tells(missed)  # with "" the wait is over, and what the accounts said is looked at anew
+            tells(missed, **{"turn": True} if missed else {})  # with "" the wait is over, and what the accounts said is looked at anew
             if t.maker.KEEPS and t.settings["keep"]: threading.Thread(target=keeps, args=(t, None, over), daemon=True).start()
         elif what == "end": program.add("", last=True)
         if what == "end" or program.over == "made up":
@@ -370,7 +383,7 @@ def main():
     program, t = Program(), Try(ask, way)
     try:
       if t.waits(): continue  # its past is in the cache now, of the account that asked first
-      if lost and before is not way: tells("%s goes on with %s. %s: %s" % (way.account.name, way.model, before.account.name, lost))
+      if lost and before is not way: tells("%s goes on with %s. %s: %s" % (way.account.name, way.model, before.account.name, lost), turn=True)
       before, t.kept = way, kept
       efforts = (listed(way.service).get(way.name) or {}).get("efforts")
       if way.effort and efforts and way.effort not in efforts: raise Fault("person", "%s has no effort %s. There are: %s" % (way.name, way.effort, ", ".join(efforts)))
@@ -382,7 +395,7 @@ def main():
       if no is None: continue  # it is asked in another way at once
     except Fault as fault: no = fault
     except LOST as fault: no = far(way.account.name, fault)
-    if no.kind == "again": continue
+    if no.kind == "again" or no.kind in ("refused", "person") and not program.text and t.unsees(str(no)): continue
     if no.kind not in ("limit", "person", "shut") or way.account.fails(no, way.name): lost = str(no)
     if program.text or no.kind in FINAL:
       others = [one for one in all_ if one.rank > way.rank]

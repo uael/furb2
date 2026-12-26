@@ -556,7 +556,7 @@ pub struct Stuck {
   pub why: String,
   /// When it tries again.
   pub until: Option<f64>,
-  /// Whether nothing is wrong, and it only waits until other agents are done.
+  /// Whether nothing is wrong yet, and it only waits: until other agents are done, or for a model that thinks without a word.
   #[serde(default)]
   pub turn: bool,
 }

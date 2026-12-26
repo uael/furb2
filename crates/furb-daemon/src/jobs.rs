@@ -263,7 +263,7 @@ impl Job {
         }
         thinks.extend(said.get("thinks").and_then(Value::as_str));
         if let Some(why) = said.get("waits").and_then(Value::as_str) {
-          let stuck = (!why.is_empty()).then(|| Stuck { why: why.to_owned(), until: said.get("until").and_then(Value::as_f64), turn: false });
+          let stuck = (!why.is_empty()).then(|| Stuck { why: why.to_owned(), until: said.get("until").and_then(Value::as_f64), turn: said.get("turn").and_then(Value::as_bool).unwrap_or(false) });
           self.tell(Happened::Stuck { id: self.info.id.clone(), name: name.to_owned(), stuck });
         }
         all.used = said.get("used").cloned().unwrap_or(all.used.take());

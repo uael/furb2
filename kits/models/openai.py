@@ -159,8 +159,8 @@ def joined(blocks, piece):
 
 
 def refuses(t, status, body, headers):
-  """A model that takes no effort, no thought back, no image or no tool is asked at once without it."""
-  for what, words in ("effort", "reasoning_effort|reasoning value|support thinking") if t.effort else ("", "$^"), ("thought", "reasoning|thinking|signature|thought"), ("image", "image"), ("tool", "tool"):
+  """A model that takes no effort, no thought back or no tool is asked at once without it."""
+  for what, words in ("effort", "reasoning_effort|reasoning value|support thinking") if t.effort else ("", "$^"), ("thought", "reasoning|thinking|signature|thought"), ("tool", "tool"):
     if status in (400, 404, 422) and what not in t.way.without and re.search(words, body): return t.way.without.add(what)
   no = refusal(status, body, headers)
   if no.kind != "person" or status not in (400, 401, 404): return no

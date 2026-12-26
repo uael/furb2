@@ -1840,6 +1840,13 @@ try home 'a=limit 3600' 'b=limit 7200'
 $ furb begin one; furb ask one "What is it?" < /dev/null
 see/20 no model answers: 
 see exit 1'''
+quiet = '''core real 9 | A script waits as long as its model thinks without a word, and says so
+try home 'a=pause 9 | text answer("so it is", [*asks][0])'
+set kits.models.quiet 2
+$ furb begin one; furb ask one "What is it?" < /dev/null; echo "it ended with $?"
+see/20 No word from a
+see/20 so it is
+see it ended with 0'''
 search = '''core real 8 | A search that finds nothing is no fault, and what failed before it in the same line is told
 model await bash("echo a | grep b")\nprint("no", "fault")\nawait bash("false | grep FAILED")
 say Go
