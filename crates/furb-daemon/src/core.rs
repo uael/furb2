@@ -442,7 +442,8 @@ impl Core {
         self.watched(kits);
         let was = mem::replace(&mut self.limits, limits);
         if was.full && !self.limits.full {
-          for id in self.sessions.keys().cloned().collect::<Vec<_>>() {
+          let all: Vec<String> = self.sessions.keys().cloned().collect();
+          for id in all {
             self.begins(&id);
           }
         }
