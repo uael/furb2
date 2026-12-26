@@ -1,0 +1,73 @@
+window-1: fails (133.2 s, 103 of processor)
+      ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^
+    File "/usr/lib/python3.14/shutil.py", line 721, in _rmtree_safe_fd
+      _rmtree_safe_fd_step(stack, onexc)
+      ~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^
+    File "/usr/lib/python3.14/shutil.py", line 802, in _rmtree_safe_fd_step
+      onexc(func, path, err)
+      ~~~~~^^^^^^^^^^^^^^^^^
+    File "/usr/lib/python3.14/shutil.py", line 753, in _rmtree_safe_fd_step
+      os.rmdir(name, dir_fd=dirfd)
+      ~~~~~~~~^^^^^^^^^^^^^^^^^^^^
+  OSError: [Errno 39] Directory not empty: PosixPath('/tmp/furb-client-5f41p2lz/home/sessions/1691cfc22ef1')
+  answers: holds (5.4 s)
+  failed: holds (10.1 s)
+  idles: holds (24.6 s)
+  outage: holds (5.2 s)
+  settles: holds (8.1 s)
+  unknowns: holds (3.2 s)
+  pauses: holds (8.6 s)
+  picks: holds (5.7 s)
+  reads_changes: holds (5.9 s)
+  starts: holds (7.8 s)
+  rewinds: holds (5.3 s)
+  goes_along: holds (6.8 s)
+  takes_newer: holds (9.3 s)
+  paused: sees what was planted: '‖ paused  go on  by .*: the tests are red' did not come in 15 s:
+      streams: 184 frames, 16 rows jump, 79 cells flash, 40 inputs show after 18.2 ms at the median and 51.1 ms at most
+  streams: sees what was planted: jump: 16 rows moved where none may, as (seconds, rows down, how many, one of them): [(0.11, 1, 9, 'Part 1 of the start t
+  dries: sees what was planted: '(?m)kid .*no news' did not come in 15 s:
+  heads: sees what was planted: '(?m)^ +Running 1 command, read a\\.txt' did not come in 15 s:
+  names_it: sees what was planted: '(?s)Find “theme”.*\\n +Files\\n.*src/theme\\.rs' did not come in 15 s:
+  rescues: sees what was planted: 'ended with a fault' did not come in 15 s:
+  touches: sees what was planted: a bar does not touch its box: [('334455', '334455'), ('default', '29292e'), ('default', '29292e'), ('default', '29292e')
+  tells_heard: sees what was planted: 'Red +(main read it and goes on|read)' did not come in 15 s:
+  keeps: sees what was planted: '1 Where shall.* 2 Which col' did not come in 15 s:
+  shows_branch: sees what was planted: '\\A[^\\n]*\\S {3}side\\b' did not come in 15 s:
+  holds_all: sees what was planted: '(?m)Paint the door( ▴)? +asks you$' did not come in 15 s:
+  rewinds_slow: sees what was planted: 'esc again to rewind' did not come in 15 s:
+  looked: sees what was planted: '(?m)^ +photo[.]png *$' did not come in 15 s:
+  tasks: sees what was planted:   furb  /tmp/furb-client-736zcfff/room                                        1.0k  no price known
+  29 scenarios, 1 faults
+alone-47: fails (153.8 s, 68 of processor)
+  none: left out are 112 of 280 cases and 232 of 357 scenarios, which are of a kit
+  none: breaks shown holds (3.0 s)
+  none: breaks notes holds (3.7 s)
+  none: window widget holds (7.5 s)
+  strangers: breaks keys holds (3.1 s)
+  strangers: breaks afterlife holds (9.0 s)
+  strangers: breaks keystays holds (2.1 s)
+  strangers: breaks renamed holds (2.7 s)
+  strangers: window keys holds (8.1 s)
+  strangers: window finds holds (8.1 s)
+  strangers: window rewrites holds (4.1 s)
+  strangers: window puts_off holds (5.9 s)
+  none: window otherform is red, and plays again (50.1 s):   came and went: ┃   Prompt    Python   ⌃Y      to main   script  default effort
+  strangers: window holds_all holds (40.4 s)
+  strangers: window import_takes holds (5.1 s)
+  none: window otherform: FAULT:   came and went: ┃   Prompt    Python   ⌃Y      to main
+  otherform: FAULT '[┃▕] half' did not come in 45 s:
+    /tmp/furb-client-r_x36xaf/room
+     ▄▀▀   █
+     █▀▀ █  █ █▀▀ █▀▀█
+     █   █▄▄█ █   █▄▄█
+     What shall we do in room?
+     ▕ Describe a task, or ask anything
+     ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     / commands   @ files   ⌃P palette
+     ● this window lost what it kept: its file was torn, or of a furb that keeps it
+     in another form, and is kept beside
+     /tmp/furb-client-r_x36xaf/home/sessions/1f9b30188be7/slot.1.json
+     Work continues after you close this window.
+    came and went: ┃   Prompt    Python   ⌃Y      to main
+  2 worlds, 14 plays, 1 faults
