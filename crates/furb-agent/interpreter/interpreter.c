@@ -9,11 +9,8 @@
 #include <Python.h>
 #define EXPORT(name) __attribute__((export_name(#name))) name
 #define SHUT(error, name, ...) int32_t __imported_wasi_snapshot_preview1_##name(__VA_ARGS__) { return error; }
-#define GIVE(name, one, two) int32_t __imported_wasi_snapshot_preview1_##name(I a, I b) { *(int32_t *)a = one; *(int32_t *)b = two; return 0; }
-#define I int32_t
-#define L int64_t
-#define BADF 8
-#define NOSYS 52
+typedef int32_t I; typedef int64_t L;
+enum { BADF = 8, NOSYS = 52 };
 
 SHUT(BADF, fd_advise, I a, L b, L c, I d) SHUT(BADF, fd_allocate, I a, L b, L c) SHUT(BADF, fd_close, I a) SHUT(BADF, fd_datasync, I a)
 SHUT(BADF, fd_fdstat_get, I a, I b) SHUT(BADF, fd_fdstat_set_flags, I a, I b) SHUT(BADF, fd_filestat_get, I a, I b)
@@ -28,7 +25,7 @@ SHUT(NOSYS, path_remove_directory, I a, I b, I c) SHUT(NOSYS, path_rename, I a, 
 SHUT(NOSYS, path_symlink, I a, I b, I c, I d, I e) SHUT(NOSYS, path_unlink_file, I a, I b, I c) SHUT(NOSYS, poll_oneoff, I a, I b, I c, I d)
 SHUT(NOSYS, sock_accept, I a, I b, I c) SHUT(NOSYS, sock_recv, I a, I b, I c, I d, I e, I f) SHUT(NOSYS, sock_send, I a, I b, I c, I d, I e)
 SHUT(NOSYS, sock_shutdown, I a, I b) SHUT(NOSYS, environ_get, I a, I b) SHUT(0, sched_yield, void)
-GIVE(environ_sizes_get, 0, 0)
+int32_t __imported_wasi_snapshot_preview1_environ_sizes_get(I count, I size) { *(I *)count = *(I *)size = 0; return 0; }
 int32_t __imported_wasi_snapshot_preview1_clock_res_get(I clock, I at) { *(int64_t *)at = 1; return 0; }
 _Noreturn void __imported_wasi_snapshot_preview1_proc_exit(I code) { __builtin_trap(); }
 
@@ -37,6 +34,14 @@ void __wasm_call_ctors(void);
 extern char __stack_low, __stack_high;
 static char *lent;
 static PyObject *answer, *start;
+static long ahead; /* me.zone: how many seconds the clock of the person is ahead of UTC. The libc knows UTC alone. */
+
+struct tm *localtime_r(const time_t *at, struct tm *into) {
+  time_t there = *at + ahead;
+  gmtime_r(&there, into);
+  into->tm_gmtoff = ahead; into->tm_zone = "local"; return into;
+}
+time_t mktime(struct tm *at) { return timegm(at) - ahead; }
 
 void *EXPORT(room)(int size) { free(lent); if (!(lent = malloc((size_t)size + 1))) __builtin_trap(); return lent; }
 const char *EXPORT(said)(void) { return PyBytes_AS_STRING(answer); }
@@ -76,12 +81,11 @@ static const char START[] =
   "  sys.meta_path.remove(Early)\n"
   "  kernel.seal()\n"
   "  return b''\n"
+  "def zone(): return int(sys.modules['furb'].me.zone)\n"
+  "def step(data): return sys.modules['kernel'].step(data)\n"
   "def fault(x):\n"
-  "  try:\n"
-  "    import traceback\n"
-  "    text = ''.join(traceback.format_exception(x))\n"
-  "  except Exception: text = repr(x)\n"
-  "  return text.encode(errors='backslashreplace')\n";
+  "  import traceback\n"
+  "  return ''.join(traceback.format_exception(x)).encode(errors='backslashreplace')\n";
 
 static int say(PyObject *got) {
   int sign = 1;
@@ -94,7 +98,6 @@ static int say(PyObject *got) {
   Py_XSETREF(answer, got);
   return sign * (int)PyBytes_GET_SIZE(got);
 }
-static int refuse(PyStatus status) { if (!PyErr_Occurred()) PyErr_SetString(PyExc_SystemError, status.err_msg ? status.err_msg : "Python left"); return say(NULL); }
 
 int EXPORT(boot)(int size) {
   __wasm_call_ctors();
@@ -107,15 +110,14 @@ int EXPORT(boot)(int size) {
   PyUnstable_ThreadState_SetStackProtection(PyThreadState_Get(), &__stack_low, &__stack_high - &__stack_low);
   start = PyImport_AddModuleRef("start");
   PyObject *asked = PyBytes_FromStringAndSize(lent, size); /* the first import takes lent */
-  PyObject *got = PyRun_String(START, Py_file_input, PyModule_GetDict(start), PyModule_GetDict(start));
-  if (!got) return say(got);
-  Py_DECREF(got);
+  if (!PyRun_String(START, Py_file_input, PyModule_GetDict(start), PyModule_GetDict(start))) __builtin_trap();
   status = _Py_InitializeMain();
-  if (PyStatus_Exception(status)) return refuse(status);
+  if (PyStatus_Exception(status)) __builtin_trap();
   return say(PyObject_CallMethod(start, "boot", "N", asked));
 }
 int EXPORT(step)(int size) {
-  PyObject *kernel = PyImport_AddModuleRef("kernel"), *got = PyObject_CallMethod(kernel, "step", "y#", lent, (Py_ssize_t)size);
-  Py_DECREF(kernel);
-  return say(got);
+  PyObject *zone = PyObject_CallMethod(start, "zone", NULL);
+  ahead = zone ? PyLong_AsLong(zone) : 0;
+  Py_XDECREF(zone); PyErr_Clear();
+  return say(PyObject_CallMethod(start, "step", "y#", lent, (Py_ssize_t)size));
 }

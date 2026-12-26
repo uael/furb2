@@ -8,6 +8,14 @@ def begins(w):
   past = w.past("first")
   assert past.count("Root rule") == past.count("Imported rule") == 1 and "Deep rule" not in past and "deep/er/AGENTS.md" in past, past
 
+def whole(w):
+  """Each file comes once and whole, also when they are long and somebody speaks at the birth"""
+  for name in "AGENTS.md", "CLAUDE.md": w.put(name, f"{name} says\n" * 1500 + f"The end of {name}")
+  w.born()
+  w.say("Hello")
+  w.settle()
+  assert w.past().count("The end of AGENTS.md") == w.past().count("The end of CLAUDE.md") == 1 and "A PART" not in w.past(), len(w.past())
+
 def refuses(w):
   """The first write in a folder is refused once, with the rules of the nearest folder"""
   got = w.go("await write('deep/er/b.txt', 'x')")
@@ -58,6 +66,7 @@ def away(w):
   assert "2 h went by" in w.go("@Back")
 
 prove("kits/memory", {
+  whole: ('if "first" in running: return', "pass"),
   away: ("away > 3600", "away > 36000"),
   begins: ("if not text or text in seen", "if not text"),
   refuses: ("if not last:", "if not near:"),

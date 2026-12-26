@@ -43,6 +43,11 @@ def broken(w):
   got = w.go("await skill('torn')")
   assert "torn/SKILL.md, is broken: its head has no end" in got and "Text" in got, got
 
+def finds(w):
+  """Each word counts, the nearest one stands first, and none that fits is said"""
+  got = w.go("print(await skills('red more speak how'))")
+  assert got.index("tone: ") < got.index("red: ") and "ship" not in got and "No skill is about zebra" in w.go("await skills('zebra')"), got
+
 def bound(w):
   """The list has 3,000 tokens at most, and names each skill"""
   for n in range(150): w.put(f"home/.claude/skills/far{n}/SKILL.md", skill(f"far{n}", "Far " * 60, "x"))
@@ -50,6 +55,7 @@ def bound(w):
   assert "far149" in got and len(got) < 12000, len(got)
 
 prove("kits/skills", {
+  finds: ("-fits[name]", "0"),
   bound: ("if room > 0 else name", ""),
   broken: ("bool(wrong)}\\n{text}", "0}\\n{text}"),
   lists: ("found.setdefault(", "found.__setitem__("),

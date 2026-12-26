@@ -6,14 +6,15 @@ vars(me).update({"skills": [], "trusts": {}} | vars(me))
 def _look(name, *words): return call("look", "skills", name, [*words])
 
 async def skills(find=""):
-  """What each skill is for, the nearest first."""
-  rows, room = [], 9000
-  for name, (_, about, _) in (await _look("skills", me.cwd, folder)).items():
-    if find.lower() in f"{name} {about}".lower():
-      row = f"{name}{' (on)' * (name in me.skills)}: {about}"
+  """What each skill is for. With words, those that hold one of them, the nearest first."""
+  rows, room, found = [], 9000, await _look("skills", me.cwd, folder)
+  fits = {name: sum(word in f"{name} {found[name][1]}".lower() for word in find.lower().split()) for name in found}
+  for name in sorted(found, key=lambda name: -fits[name]):
+    if fits[name] or not find:
+      row = f"{name}{' (on)' * (name in me.skills)}: {found[name][1]}"
       room -= len(row)
       rows.append(row if room > 0 else name)
-  return "\n".join(rows + ["skills('a word') says more of the last ones"] * (room < 0)) or None
+  return "\n".join(rows + ["skills('a word') says more of the last ones"] * (room < 0)) or f"No skill is about {find}" * bool(find) or None
 
 async def skill(name: "skill", on=True):
   """Turn a skill on: you read it, and its code runs. It is there after each compact, as its file is by then, until on=False."""

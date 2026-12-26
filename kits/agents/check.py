@@ -8,7 +8,7 @@ class Furb:
     self.lines.append(line)
     row = {"name": "red", "does": "works", "since": 0, "last": 5, "by": "main", "model": "opus/high", "cost": 1.5, "first": "Paint the door", "said": None}
     if line["do"] == "begin": return row | {"name": line["name"] or "new"}
-    if line["do"] == "models": return [{"name": "opus"}, {"name": "gone", "why": "no account"}]
+    if line["do"] == "models": return [{"name": "gone", "why": "no account"}, *({"name": f"router/maker/long-name-{n}", "by": "router"} for n in range(400)), {"name": "opus", "by": "own"}]
     if line["do"] == "sessions": return [row, row | {"name": "blue", "does": "asks", "question": "Which blue?", "last": 9000, "first": "Paint the wall"}]
   def did(self, do): return [line for line in self.lines if line["do"] == do]
 
@@ -95,10 +95,11 @@ def rests(w):
 
 @play
 def knows(w):
-  """It knows from its start who it is, by which model, and which ones it can ask"""
+  """It knows from its start who it is, by which model, and the first ones of each account that it can ask, in 150 tokens"""
   w.go("forget()")
   past = w.past("first")
-  assert "You are main, by scripted/echo. Models: opus" in past and "gone" not in past and "uname" in past, past
+  assert "You are main, by scripted/echo. Models: opus, router/maker/long-name-399, router" in past and "gone" not in past and "uname" in past, past
+  assert "name-39" not in past.replace("name-39", "", 3) and "name-377" in w.go("await models('377')"), past
 
 @play
 def told(w):
@@ -110,7 +111,7 @@ def told(w):
   assert line["in"] == "main" and "paused" in line["code"], line
 
 prove("kits/agents", {
-  knows: ('if not one.get("why")', ""),
+  knows: ("itertools.islice(those, 3)", "those"),
   told: ('and "" in held', 'and "" not in held'),
   consults: ("finally: retire(who)", "finally: pass"),
   bounds: ("me.began.append(name)", "pass"),

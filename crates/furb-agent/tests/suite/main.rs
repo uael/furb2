@@ -13,8 +13,8 @@ struct Agent(Sandbox, i64);
 
 impl Agent {
   fn new(folder: &Path) -> Self {
-    let built = env::var_os("FURB_INTERPRETER").map_or_else(|| env::home_dir().unwrap().join(".cache/furb-v2/interpreter"), PathBuf::from);
-    let interpreter = Interpreter::new(&built, &built.join("cache")).unwrap().with_fuel(4_000_000_000);
+    let built = env::var_os("FURB_INTERPRETER").map_or_else(|| env::home_dir().unwrap().join(".cache/furb/interpreter"), PathBuf::from);
+    let interpreter = Interpreter::new(&built, &built.join("cache")).unwrap().with_fuel(20_000_000_000);
     let start = Start { memory: None, snapshot: &folder.join("snapshot"), kernel: KERNEL, engine: ENGINE, chance: 7 };
     Self(interpreter.open(&start).unwrap(), 0)
   }

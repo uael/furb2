@@ -8,9 +8,11 @@ def _furb(do, who="", **words):
   a.heard = True
   return a
 
-async def models():
-  """The models that start_agent() can take."""
-  return f"You are {me.name}, by {me.model}. Models: " + ", ".join(one["name"] for one in await _furb("models") if not one.get("why"))
+async def models(find=""):
+  """The models that start_agent() can take: the first ones of each account, or those that find names."""
+  rows = [one for one in reversed(await _furb("models")) if not one.get("why") and find in one["name"]]  # by name, so the newest is the last one
+  few = rows[:60] if find else [one for _, those in itertools.groupby(rows, key=lambda one: one.get("by")) for one in itertools.islice(those, 3)]
+  return f"You are {me.name}, by {me.model}. Models: {', '.join(one['name'] for one in few)}" + f". models('word') tells more of {len(rows)}" * (len(rows) > len(few))
 
 async def start_agent(name, model="", first="", copy=False):
   """Begin an agent, for its name: await ask(str, brief, await start_agent("judge", "cheap")). first is a program that runs there before, such as "me.cwd = 'crates/log'". It stays for more until retire(name)."""

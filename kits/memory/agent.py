@@ -1,12 +1,13 @@
 """memory: the AGENTS.md and CLAUDE.md of your folder and those above, and what others change in the files that you read."""
-import furb, hashlib, posixpath
+import hashlib, posixpath
 FIRST = ["await rules()"]
 vars(me).update({"rules": {}, "had": {}, "wrote": [], "below": [], "last": 1e12} | vars(me))
 
 async def rules():
   """The rules that hold in me.cwd. Those of a folder below come with your first write there, which is refused once."""
   me.rules = await _new({})
-  return "\n\n".join([f"{path}\n{text}" for path, text in me.rules.items()] + [f"Folders below have rules too: {', '.join(one.removeprefix(me.cwd + '/') for one in me.below)}"] * bool(me.below)) or None
+  for path, text in me.rules.items(): print(f"{path}\n{text}")
+  return f"Folders below have rules too: {', '.join(one.removeprefix(me.cwd + '/') for one in me.below)}" if me.below else None
 
 async def _new(known):
   new, me.below = await call("look", "memory", "now", [me.cwd, me.wrote, settings["files"], {path: hashlib.sha256(text.encode()).hexdigest() for path, text in known.items()}])
@@ -18,7 +19,7 @@ def write(path, text=None):
   at, whole = posixpath.dirname, _whole(getattr(path, "path", path))
   near = [one for one in me.below + me.wrote if whole.startswith(at(one) + "/")]
   last = [one for one in near if one in me.below and at(one) == max(map(at, near), key=len)]
-  if not last: return furb.write(path, text)
+  if not last: return below["write"](path, text)
   me.wrote = [*me.wrote, *last][-6:]
   start(_changed)
   raise Refused(f"Nothing is written: {', '.join(last)} says how to work there, and you read it now. Then write again")
@@ -29,6 +30,7 @@ def _reads(id, value, *_):
 
 @on("say")
 async def _changed(*_):
+  if "first" in running: return  # rules() reads them all now
   running["first memory"] = asyncio.current_task()  # so no model is asked before it
   away, me.last = loop.time() - me.last, loop.time()
   if away > 3600: tell("away", f"{away / 3600:.0f} h went by since somebody spoke")

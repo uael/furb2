@@ -81,7 +81,7 @@
 "A kit that is off leaves no verb, no hook and no job" = "engine: A kit brings verbs and hooks, and takes all back"
 "An agent that ends leaves no command and no asker behind" = ""
 "What an agent began to do for one answer ends with it" = "kit: One that is consulted begins, answers and ends"
-"A second stop ends a program that catches everything" = ""
+"A second stop ends a program that catches everything" = "engine: A second stop ends a program that catches everything"
 "A person is answered beside a reply that runs" = "engine: A person is answered beside a reply"
 "A pause survives a kill, and a stop ends what is paused" = "story: pauses.kill"
 
