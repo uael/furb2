@@ -1,5 +1,5 @@
 """Look at the window of furb: plays steps of check/play.py on the real program, in a home of its own, and prints the screen at each `look` and at the end. `png /tmp/a.png` keeps it as an image too, as a person sees it: look at that before you call a view good. `film /tmp/f.png`
-in front of the steps judges how it goes from one image to the next, and `diff /tmp/d.png` what differs from the last look, png or diff.
+behind `open` and in front of the steps judges how it goes from one image to the next, and `diff /tmp/d.png` what differs from the last look, png or diff.
 
 uv run -q --no-project -p 3.14 --with pyte --with pillow python -B check/look.py [KIT] 'open 70x28' 'wait 1' look 'type /branches' 'key enter' 'png /tmp/a.png' past
 KIT is a folder with a kit.toml, wherever it lies: it is on beside the kits of furb. `past` prints what the model read last. The steps stand at the top of check/play.py, and the model says "heard: .." unless a step `model` gives its program, or FURB_ACCOUNTS names the furb.toml of a real one."""
@@ -36,6 +36,7 @@ def drawn(face, screen=None):
     for x in range(screen.columns):
       cell, many = screen.buffer[y][x], 1 + (x + 1 < screen.columns and not screen.buffer[y][x + 1].data)
       ink, paper = (color(cell.fg, face.ink), color(cell.bg, face.paper))[::-1 if cell.reverse else 1]
+      if cell.blink: ink = "#" + "".join(f"{(int(ink[n:n + 2], 16) + int(paper[n:n + 2], 16)) // 2:02x}" for n in (1, 3, 5))  # play.py: half as bright
       box = [x * wide, y * high, (x + many) * wide - 1, (y + 1) * high - 1]
       if cell.data and paper != "#" + face.paper: draw.rectangle(box, fill=paper)
       if cell.underscore: draw.rectangle([box[0], box[1] + up + 6, box[2], box[1] + up + 8], fill=ink)

@@ -1,4 +1,5 @@
-"""commit.py 'TITLE' PATH[:FROM-TO] ..: commits these open files on the last commit, and of a file with lines only the open changes that touch FROM to TO as it stands now.
+"""commit.py 'TITLE' PATH[:FROM-TO | :NAME] ..: commits these open files on the last commit, and of a file with lines only the open changes that touch FROM to TO as it stands now,
+or with a name those of this function, class or value of a Python file, whose lines move while others write.
 
 What others have open stays open, and so does what they have in the index. The hook judges it as each other commit, and when somebody else commits meanwhile it begins again."""
 import difflib, os, pathlib, re, subprocess, sys, tempfile
@@ -19,16 +20,27 @@ def mine(path, first, last, env):
   if not took: sys.exit(f"{path} has no open change at the lines {first} to {last}")
   return "".join(out).encode()
 
+def lines_of(path, name):
+  """Where a definition stands now, with its decorators. By its lines, since the python3 of a Mac cannot read each file."""
+  rows = pathlib.Path(path).read_text().splitlines()
+  at = next((n for n, row in enumerate(rows) if re.match(rf"((async )?def|class) {name}\b|{name}\b[^(]*=", row)), None)
+  if at is None: sys.exit(f"{path} defines no {name}")
+  first, last = at, next((n for n in range(at + 1, len(rows)) if rows[n][:1] not in ("", " ", ")", "]", "}")), len(rows))
+  while first and rows[first - 1][:1] == "@": first -= 1
+  while not rows[last - 1].strip(): last -= 1
+  return first + 1, last
+
 def main():
   if len(sys.argv) < 3: sys.exit(__doc__)
-  title, those = sys.argv[1], [re.fullmatch(r"(.+?)(?::(\d+)-(\d+))?", one).groups() for one in sys.argv[2:]]
+  title, those = sys.argv[1], [re.fullmatch(r"(.+?)(?::(?:(\d+)-(\d+)|([A-Za-z_]\w*)))?", one).groups() for one in sys.argv[2:]]
   os.chdir(git("rev-parse", "--show-toplevel"))
   hook = pathlib.Path(git("config", "core.hooksPath") or "check/hooks") / "pre-commit"
   for _ in range(9):
     with tempfile.TemporaryDirectory() as folder:
       env, head = os.environ | {"GIT_INDEX_FILE": folder + "/index"}, git("rev-parse", "HEAD")
       git("read-tree", head, env=env)
-      for path, first, last in those:
+      for path, first, last, name in those:
+        if name: first, last = lines_of(path, name)
         if first is None: git("add", "-A", "--", path, env=env); continue
         mode, blob = git("ls-tree", head, "--", path).split()[0], git("hash-object", "-w", "--stdin", input=mine(path, int(first), int(last), env))
         git("update-index", "--cacheinfo", f"{mode},{blob},{path}", env=env)

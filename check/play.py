@@ -111,6 +111,7 @@ class Window:
   """furb in a terminal of its own."""
   def __init__(self, world, size="120x40", *how):
     import pyte
+    pyte.graphics.TEXT[2] = "+blink"  # half as bright, for which it has no word
     self.world, (self.wide, self.high), self.rest, self.wrote, self.watch, self.went = world, map(int, size.split("x")), b"", b"", "", []
     self.paper, self.ink = ("f8f8f8", "181818") if "light" in how else ("101010", "d4d4d4")
     self.brand, who = ("".join(one for one in how if one != "light" and (one[0] == "@") == guest) for guest in (False, True))
