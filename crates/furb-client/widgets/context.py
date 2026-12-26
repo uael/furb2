@@ -36,21 +36,22 @@ FILE = re.compile(r"(?!\$ |https?:)([^\s,]*[./][^\s,]*), (\d+ of )?\d+ lines")
 ROW = re.compile(r'''(history\.append\(\[(?:'.*?'|".*?"), |[\w.]+(?:\[.*?\])? = )(r?("""|\'\'\'|"|'))(.*)''', re.S)  # a row of the past as the Python that it is: what stands before its words, the quotes, and they
 def says_in(head): return row_[4] if (row_ := ROW.match(head)) else head  # the words of a row, out of its Python
 def told_as(name, head):
-  """Of what kind a part is, under a name that a person would say, what it did and in which language the words of its row are. None stands for a program."""
+  """Of what kind a part is, under a name that a person would say, what it did and in which language the words of its row are. None is Python to its end, as a program and what furb itself binds or says."""
   first, at = name.split(" ")[0], lambda one_: f"  {clock(view.talk.acts[one_].at)}" if one_ in view.talk.acts else ""
   if name == "first" and (of_ := re.match(r'"""([\w-]+):', head)) or first == "kit": return "Engine", f"The kit {of_[1] if name == 'first' else name[4:]}", "", None
   if name == "first":  # what a kit bound at the start: a name, or one thing in it
     what, key_ = re.match(r"([\w., ]*)(?:\[['\"](.*?)['\"]\])?", head).groups()
     if "/" in (path := key_ or what or head.partition("\n")[0]): return "Memory files", homed(path), "", "md"
-    return "Skills" if "skill" in what else "Engine", f"The skill {key_}" if key_ else "Where it works" if what[:3] == "me." else what.strip().replace("_", " ").capitalize(), "", "md"
+    if key_ and "skill" in what: return "Skills", f"The skill {key_}", "", "md"
+    return "Skills" if "skill" in what else "Engine", "Where it works" if what[:3] == "me." else what.strip().replace("_", " ").capitalize(), "", None
   if first in ("skill", "skills"): return "Skills", f"The skill {name[6:]}", "", "md"
   if by_ := re.match(r"by the hand of (\S+), not yours", name): return "Talk", f"{by_[1]} ran", "", None
   if first == "program": return "Talk", "Program", at(name[8:]), None
-  if first[:1] == "@" or first in (s["name"] for s in stands.values()): return "Talk", first, "", "md"
-  if name in ("turn", "past", "names"): return "Talk", {"turn": "Whose turn it is", "past": "Summary of the earlier past", "names": "Its own names"}[name], "", "md"
+  if re.match(r"[^/]*@", first) or re.sub(r"\.ask\d+$", "", first) in [s["name"] for s in stands.values()]: return "Talk", first, "", "md"  # somebody, one of another project as core@~/shop, or his question
+  if name in ("turn", "past", "names"): return "Talk", {"turn": "Whose turn it is", "past": "Summary of the earlier past", "names": "Its own names"}[name], "", "md" if name == "past" else None
   if re.fullmatch(r"[a-z_]+\d+", first): return ("Files", file_[1], at(first), file_[1].rpartition(".")[2]) if (file_ := FILE.match(says_in(head))) else ("Results", "Output of a program", at(first), "")
   if "/" in name or re.search(r"\.\w+$", name): return "Memory files" if name.endswith(".md") else "Files", homed(inside(name)), "", name.rpartition(".")[2]
-  return "Engine", name, "", ""
+  return "Engine", name, "", None
 def python_row(who, said):
   """What somebody said as the row that the model gets of it, with its lines as they stand where three quotes can hold them."""
   whole_ = '"""' not in said and said[-1:] not in ('"', "\\") and not re.search(r"[\0\r]", said)

@@ -970,6 +970,17 @@ def shows_python(hand):
   assert [p.title for p in parts][:7] == ["How to work in furb", "The engine", "Where it works", "The kit agents", "Known skills", "~/room/AGENTS.md", "Its own names"], [p.title for p in parts]
   h.press("Everything"); h.rests(); assert "known_rules = {}" in h.page and 'history.append([\'@ada\', r"""Repair the total"""])' in h.page and "/home/ada/room" in h.page and [ast.parse(p.said).body[0].value.args[0].elts[1].value for p in parts[-2:]] == [*said_], h.page
 
+@law((CONTEXT, 'capitalize(), "", None', 'capitalize(), "", "md"'), (CONTEXT, '"md" if name == "past" else None', '"md"'), (CONTEXT, 'return "Engine", name, "", None', 'return "Engine", name, "", ""'), (CONTEXT, 're.match(r"[^/]*@", first)', 'first[:1] == "@"'), (CONTEXT, 're.sub(r"\\.ask\\d+$", "", first)', "first"), (CONTEXT, 'if key_ and "skill" in what: return "Skills", f"The skill {key_}", "", "md"', 'if key_ and "skill" in what: return "Skills", f"The skill {key_}", "", None'))
+def inks_what_it_binds(hand):
+  """What furb binds or says itself has the ink of a string of Python to its last line. A file, a skill that is on and what somebody said have the colors of their own language inside of their quotes."""
+  h = filled(hand); said_ = '"""# Each `price`\nis in cents"""'; own = h.own
+  h.gives["context"] = [h.gives["context"][0], *[part_in("first", f"{name} = {said_}") for name in ("machine", "known_models", "known_skills", "crew_pages", "known_rules['/home/ada/room/AGENTS.md']", "skills_on['tone']")],
+    *[part_in(name, f"history.append([{name!r}, {said_}])") for name in ("turn", "memory", "@ada", "main.ask7", "core@~/shop", "past", "docs/a.md", "bash9")]]
+  h.state(used=21000); h.rests(); [own["said_of"](p) for p in own["parts_read"]()]; h.rests(); parts = own["parts_read"]()[2:]
+  looks = {p.title: next(look for line in own["inked"]((own["said_of"](p),), p.lang) for word, look, *_ in line if "Each" in word) for p in parts}
+  assert looks["docs/a.md"] not in ("", "string") and [title for title in looks if looks[title] == "string"] == ["Machine", "Known models", "Known skills", "Crew pages", "Whose turn it is", "memory"], looks
+  assert [title for title in looks if looks[title] == looks["docs/a.md"]] == ["~/room/AGENTS.md", "The skill tone", "@ada", "main.ask7", "core@~/shop", "Summary of the earlier past", "docs/a.md"], looks
+
 def looks_of(h, on): return [look for row in drawn(h.tree) for _, word, look in row if word == on]
 
 @law((CONTEXT, "*(panel(wide) if open_ else [])", "*[]"), (CONTEXT, "rows += paid + [", "rows += paid or ["))
