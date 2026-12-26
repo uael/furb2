@@ -1312,6 +1312,25 @@ say Hi
 read y = 33'''
 
 [never-lost]
+old-home = '''core real 5 | A session that an older furb left opens in the newest with its names, its words and what it waits for, takes the newest engine once it begins anew, and the ask between two of them still gets its answer
+$ tar -xJf $R/check/old-home.txz -C "$FURB_HOME" && furb sessions
+see shop
+see helper
+open 120x40
+see shop
+press shop
+see The red door is shut
+$ furb run shop@p 'print(doors(), me.cwd)'
+see 42
+$ furb run helper@p 'answer("nine lamps", "shop.ask46")'
+holds/20 furb log shop@p | grep '^nine lamps'
+$ furb say shop@p 'The green door is new'
+holds/20 furb log shop@p | grep 'say.*The green door is new'
+$ furb run shop@p 'forget([], "Two doors were told.")'
+$ furb run shop@p 'print(got, doors())'
+see nine lamps 42
+holds/20 test "$(sqlite3 "$FURB_HOME/sessions/39b91c346c02626c/log" "select count(*) from text where text = cast(readfile('$R/crates/furb-agent/text/engine.min.py') as text)")" = 1
+'''
 torn = '''tui window 9 | What a killed window left and nobody can read any more stays on the disk, and the next window says so
 $ mkdir -p "$FURB_HOME/waits" && printf '[{"do": "say", "te' > "$FURB_HOME/waits/x.json"
 open 100x40

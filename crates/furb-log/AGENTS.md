@@ -27,7 +27,7 @@ Why one agent is one file, what a step keeps and how a call is named stands in t
 - A query of several lines stands in a `.sql` file, by `include_str!`, as `tables.sql` and `follow.sql`: play it on a real log with `mode=ro` before a build.
 - What cannot be read is no empty value: only what is not there counts as none.
 - A save writes the whole memory of an agent into `heap`: 40 of 180 MB took 14 s at GitHub. Before you call a check with large memories red, look at `Dirty` in `/proc/meminfo`.
-- A test of a change starts from a log that the older build made. One changed byte in `heap` gives a wrong answer with no fault.
+- A test of a change starts from a log that the older build made: the story `never-lost.old-home` opens the home that a furb of 26 December 2026 left in `check/old-home.txz`, and the index too. One changed byte in `heap` gives a wrong answer with no fault.
 
 ## From outside the daemon
 
