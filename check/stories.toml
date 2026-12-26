@@ -625,14 +625,16 @@ send /rename blue moon
 raw \x1b\][02];[^\x07\x1b]*blue moon'''
 
 [asks-me]
-plain = '''client window 1 | With every kit off, an ask to a person stands at his input with its type, takes no key of his draft, and his answer reaches it
+plain = '''client window 1 | With every kit off, an ask to a person stands at his input with its type, what he was writing goes as his message, and only what he writes then answers it
 model pause 1\nv = await ask(str, "Which color?", "@people")\nsay("so " + v)
 open
 send Go
 type half a thought
 see Which color?
 see half a thought
-key ctrl+u
+key enter
+see heard: half a thought
+wait 1
 send blue
 see so blue'''
 refuse = '''client window 1 | With an empty input ctrl+c refuses the open question at once

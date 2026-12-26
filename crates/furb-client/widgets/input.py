@@ -51,7 +51,9 @@ def _(told):
   if not draft.text.startswith(other_): draft["beside"] = other_  # it is no change of his here, so this window has nothing to say
 def picked(): return tuple(sorted((draft.start, draft.caret))) if draft.start is not None and draft.start != draft.caret else None
 def change(lo, hi, new=""):
-  if not draft.text: draft.asked = q.key if (q := asked_here()) else ""  # for whom he begins to write
+  if not draft.text:  # for whom he begins to write. What he begins just as a question comes was no answer to it
+    if (q := asked_here()) and hasty(q): came[q.key][1], q = True, None
+    draft.asked = q.key if q else ""
   draft.text, draft.caret, draft.start, hand.pick, hand.shut = draft.text[:lo] + new + draft.text[hi:], lo + len(new), None, 0, ""
 
 def dropped(said):
