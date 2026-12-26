@@ -21,7 +21,7 @@ After `kill daemon` the link of the play starts the next one at once. What needs
 Wait for what shows that it is so, never for a time: a session reads its kits before its first reply, so after `wait 1` on a full machine the second message joins the first, and the play judges something else.
 $P is the folder of the project and $R that of furb. The play of a number runs there, with the home of who runs it. One of the way `model` asks a real model, by the settings in FURB_ACCOUNTS, which costs something.
 """
-import base64, contextlib, difflib, fcntl, functools, json, os, pathlib, random, re, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, tomllib
+import base64, concurrent.futures, contextlib, difflib, fcntl, functools, json, os, pathlib, random, re, shutil, signal, socket, struct, subprocess, sys, tempfile, termios, threading, time, tomllib
 
 root = pathlib.Path(__file__).resolve().parents[1]
 FURB = pathlib.Path(os.environ.get("FURB_PLAYED") or root / "target/debug/furb")  # not FURB, which each command of an agent has: that is the furb in which he works
@@ -259,13 +259,13 @@ class World:
         words = json.loads(rest) if verb == "do" else {"do": verb, {"say": "text", "run": "code"}[verb]: rest.replace("\\n", "\n")}
         self.link.ask(**words)
       case "$":
-        got = subprocess.run(rest, shell=True, cwd=self.folder, env=self.env, capture_output=True, text=True, timeout=400)
+        got = subprocess.run(rest, shell=True, cwd=self.folder, env=self.env, capture_output=True, text=True, errors="replace", timeout=400)
         wrote = f"{got.stdout}{got.stderr}\nexit {got.returncode}"
         self.face = type("Shell", (), {"text": lambda _: wrote, "now": lambda _: wrote, "once": lambda _, text: wrote.count(text)})()
       case "holds":
         ran = []
         def holds():
-          ran[:] = [subprocess.run(rest, shell=True, cwd=self.folder, env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=60)]
+          ran[:] = [subprocess.run(rest, shell=True, cwd=self.folder, env=self.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", timeout=60)]
           return not ran[0].returncode
         try: self.until(holds, seconds, f"it never holds: {rest}")
         except Red:
@@ -383,10 +383,10 @@ def tells(name, says, why="", as_="RED"):
   print(f"{as_ if why else 'holds:'} {name} | {says}" + f"\n{why}" * bool(why), flush=True)
 
 def prove(kit, laws):
-  """The stories of a kit that only the real furb shows: {name: (`KIT way hour | words` and its steps, (old, new))}. Each is green as the kit stands, and red once old is new in a copy of it. All are played, and the end is exit 1 when one fell."""
-  bad = 0
-  for name, (text, (old, new)) in laws.items():
-    story, as_ = Story(name, text), "RED"
+  """The stories of a kit that only the real furb shows: {name: (`KIT way hour | words` and its steps, (old, new))}. Each is green as the kit stands, and red once old is new in a copy of it. All are played, or those that the command names, and the end is exit 1 when one fell."""
+  def law(name):
+    (text, (old, new)), as_ = laws[name], "RED"
+    story = Story(name, text)
     with tempfile.TemporaryDirectory(dir="/tmp") as at:
       copy = shutil.copytree(pathlib.Path(kit).expanduser(), pathlib.Path(at, named(kit)), ignore=shutil.ignore_patterns(".git", "node_modules", "target"))
       if why := play(story, kits=[copy]): why = "\n".join(why)
@@ -394,8 +394,8 @@ def prove(kit, laws):
       else:
         for one in there: one.write_text(one.read_text().replace(old, new))
         if not play(story, kits=[copy]): why, as_ = f"it is green with {new!r} for {old!r} too", "BLIND"
-    tells(name, story.says, why, as_)
-    bad += bool(why)
+    return name, story.says, why, as_
+  with concurrent.futures.ThreadPoolExecutor(3) as pool: bad = [one[0] for one in pool.map(law, [name for name in laws if not sys.argv[1:] or name in sys.argv[1:]]) if tells(*one) or one[2]]
   if bad: sys.exit(1)
 
 if __name__ == "__main__":

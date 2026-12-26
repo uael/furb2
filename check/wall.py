@@ -69,7 +69,8 @@ def main():
   except OSError: print("Another wall runs, and this one begins at its end", flush=True), fcntl.flock(turn, fcntl.LOCK_EX)
   still = pathlib.Path(tempfile.mkdtemp(prefix="fw", dir="/tmp"))
   if built:  # the program and its texts as they stand now, whatever others write or build meanwhile
-    for one in ("crates/furb-agent", "crates/furb-client/widgets", "kits"): shutil.copytree(play.root / one, still / one)
+    shutil.copytree(play.root, still, symlinks=True, ignore=shutil.ignore_patterns("target", ".git"), dirs_exist_ok=True)
+    (still / "interpreter").unlink(missing_ok=True)
     shutil.copytree(pathlib.Path.home() / ".cache/furb/interpreter", still / "interpreter", ignore=lambda _, names: {*names} - {"interpreter.wasm", "library.json"})  # where a release has it
     play.FURB = pathlib.Path(shutil.copy2(play.FURB, still / "furb"))
     os.environ |= {"FURB_PLAYED": str(play.FURB), "STILL": str(still)}
