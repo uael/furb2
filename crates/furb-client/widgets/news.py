@@ -13,17 +13,16 @@ def unseen():
   rows = page()
   at = next((n for n, one_ in enumerate(rows) if (speaks(one_) and not is_one(news.past, one_) if isinstance(one_, Act) else born(one_) > place.seen and not is_his(one_))), len(rows))
   return rows[at:]
-def rows_in(those): return sum(me.laid.get(key_of(one_), 4) for one_ in those)
 def under():
   """How many rows stand below the screen."""
   keys = page_keys()
   return place.skip + sum(me.laid.get(k, 4) for k in keys[keys.index(place.key) + 1:]) if place.key in keys else 0
 def ahead():
-  """What he has not seen, how many rows of it there are, and whether it begins where he has not been: 1 below what he sees, -1 above it. It begins with up to three rows of air."""
+  """What he has not seen, how many rows of it there are with no air between them, and whether it begins where he has not been: 1 below what he sees, -1 above it. It begins with up to three rows of air."""
   those = unseen()
-  if not those: return those, 0, 0
-  many_, below_ = rows_in(those), under()
-  return those, many_, 1 if many_ <= below_ else -1 if many_ > below_ + me.room + 3 and not any(is_one(name, those[0]) for name in (news.met, news.past)) else 0
+  tall_, below_ = [n for one_ in those if (n := me.laid.get(key_of(one_)))], under()  # what no frame has measured yet counts with the next one
+  been = not those or any(is_one(name, those[0]) for name in (news.met, news.past))
+  return those, sum(tall_) - len(tall_), 0 if been else 1 if sum(tall_) <= below_ else -1 if sum(tall_) > below_ + me.room + 3 else 0
 
 def to_end():
   """To the newest row, which he follows from here on."""
@@ -60,7 +59,7 @@ def first_row(rows):
   if news.first: return news.first
   if place.key or not those: return ""
   if news.opens: return news.start
-  return next((key_of(one_) for one_ in those if says_it(one_) and not is_one(news.past, one_) and me.laid.get(key_of(one_), 1 << 30) > me.room), "")
+  return next((key_of(one_) for one_ in those if says_it(one_) and not is_one(news.past, one_) and (speaks(one_) or me.laid.get(key_of(one_), 1 << 30) > me.room)), "")
 def with_line(key_, node): return column("", text(("new ", "accent"), rest=("─", "line"), left=2), node) if key_ == news.line else node
 @on("view")
 def _(_): news.__dict__.update(first="", met="", past="", line="", start="", opens=True)
@@ -75,5 +74,5 @@ def _(*_):
 def new_rows(below):
   """In the free row over the input: how much came that he has not seen, and where."""
   those, many_, way_ = ahead()
-  n = max(1, many_ - len(those)) if way_ else under() * bool(those)
+  n = many_ if way_ else under() * bool(those)
   if n: return row(middle(), text((f" {'↑' if way_ < 0 else '↓'} {many(n, 'new line' if way_ else 'more line')} ", "accent tab"), on="new"), middle())

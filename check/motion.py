@@ -219,11 +219,30 @@ def hovers(kit=""):
     frames, keys = film.cut()
     return judged("hovers", frames, keys, waits(frames, moved), loose=film.loose)
 
-SCENARIOS = {f.__name__: f for f in (streams, resizes, wheels, hovers)}
+def reads(kit=""):
+  """An answer that comes while he reads further up moves no row there. One that is taller than the screen goes up until its first row is at the top, and stays so."""
+  said = lambda of: f'# slowly\nsay("""{parts(9, of)}""")'
+  with opened(said("first"), said("second"), said("third"), kit=kit, size="70x28", steps=("send go", "see/20 of the first tells", "see/20 Done", "key end", "see Part 9 of the first", "send more", "see/20 of the second tells", "key end", "wheel up 9", "wait 0.5")) as (world, w):
+    told, broke, film = [], [], Film(w)
+    world.step("see/40 Done")
+    frames, keys = film.cut()
+    a, b = judged("reads further up", frames, keys, [0.0], loose=film.loose)
+    told.append(a); broke += b
+    for step in ("key end", "see Part 9 of the second", "wait 0.5"): world.step(step)
+    film.cut()
+    for step in ("send again", "see/40 Part 1 of the third", "see/40 Done"): world.step(step)
+    frames, keys = film.cut()
+    a, b = judged("reads from the first row", frames, keys, [0.0], lambda down: down < 0, film.loose)
+    stood = [next((y for y, text in enumerate(f.texts) if "Part 1 of the third" in text), 0) for f in frames]
+    if not all(stood[next(n for n, y in enumerate(stood) if y):]) or not 0 < stood[-1] < 9: b.append("jump: the first row of the answer went off the screen, or does not stand at its top:\n" + "\n".join(frames[-1].texts))
+    return "\n".join([*told, a]), broke + b
+
+SCENARIOS = {f.__name__: f for f in (streams, resizes, wheels, hovers, reads)}
 PLANTS = {  # each fault as the window.py of a kit, and the law that must see it
   "streams": ("jump", '@draws("top")\ndef grows(below): return column(below(), text("one row more")) if running() and int(me.now * 2) % 2 else below()\n'),  # a part above the room that comes and goes
   "resizes": ("jump", 'seen = []\n@draws("top")\ndef twice(below):\n  if not seen or seen[-1][0] != me.width: seen.append((me.width, me.now))\n  if me.now - seen[-1][1] < 0.15: again(0.05); return column(below(), text("one row too many"))\n  return below()\n'),
   "wheels": ("late", 'were = []\n@draws("screen")\ndef old(below):\n  were.append((me.now, below())); again(0.02)\n  while len(were) > 1 and were[1][0] <= me.now - 0.25: were.pop(0)\n  return were[0][1]\n'),
+  "reads": ("jump", '@draws("top")\ndef grows(below): return column(below(), text("one row more")) if running() and int(me.now * 2) % 2 else below()\n'),
   "hovers": ("flash", '@draws("foot")\ndef blinks(below):\n  again(0.1); n = int(me.now * 10) % 4\n  return text("") if n == 1 else text("something else that stands there for a moment") if n == 2 else below()\n'),
 }
 
