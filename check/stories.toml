@@ -868,7 +868,11 @@ kill daemon
 $ mv "$P" "$P.moved" && mkdir "$P"
 do {"do": "sessions"}
 see p.moved'''
-opens = '''daemon year 9 | The largest session opens in 15 seconds with 500 MB at most'''
+opens = '''daemon count 9 | The largest session opens in 15 seconds with 500 MB at most
+$ uv run -q --no-project -p 3.14 --with python-minifier python -B check/year.py --disk 14
+see green a start with no saved memory
+see green memory, MB
+gone RED'''
 same = '''core count 9 | The same events give the same agent, also from a memory that is made anew
 $ uv run -q --no-project -p 3.14 --with python-minifier python -B check/engine.py 50
 see holds: The same events make the same agent'''
@@ -935,7 +939,17 @@ $ furb say two Hi; furb repair && furb ask two "What is it?"
 see two stands aside
 see may open again
 see heard: What is it?'''
-replay = '''daemon year 9 | The largest session opens with no saved memory too, and the window shows from the first second how far it is'''
+replay = '''daemon window 9 | The largest session opens with no saved memory too, and the window shows from the first second how far it is
+say Hello
+see heard: Hello
+kill daemon
+$ rm -f ../h/sessions/*/heap; ls ../h/sessions/*/log
+see log
+open
+see heard: Hello
+type Go on
+key enter
+see heard: Go on'''
 plain = '''daemon real 7 | When furb, a session or a setting fails at the start he reads in plain words why, when, and what is missing
 file ../h/furb.toml model = = 3\n
 $ furb begin one

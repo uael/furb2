@@ -25,6 +25,7 @@ jobs:
       - run: python3 -B docs/check.py
       - run: uv run -q --with python-minifier==3.4.0 python check/engine.py 3000
       - run: uv run -q python check/year.py
+      - run: uv run -q --with python-minifier==3.4.0 python check/year.py --disk 100
       - run: for one in kits/*/check.py; do PYTHONPATH=check uv run -q python "$one"; done
   furb:
     strategy: { fail-fast: false, matrix: { machine: [macos-15, ubuntu-latest] } }

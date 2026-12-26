@@ -1,8 +1,9 @@
 """A year of one agent in one run, under the real engine with no furb. The time is a value of each event, so a year takes minutes.
 Each day a person speaks some twelve times. The model works in programs that bind names, commands end late or fail, a kit watches by the clock, and the kit compact cuts the past once it is long.
 A bound holds on every day, so what grows with the days breaks one: each line shows its worst in every quarter.
-uv run -q --no-project -p 3.14 python -B check/year.py [days] [seed]"""
-import collections, gc, json, random, re, resource, sys, time, tomllib
+uv run -q --no-project -p 3.14 python -B check/year.py [--disk] [days] [seed]
+--disk plays it in the closed Python of furb, with its log on the disk, and kills it each ten days: 40 days take two minutes."""
+import collections, contextlib, ctypes, gc, json, os, pathlib, random, re, resource, sqlite3, subprocess, sys, tempfile, time, tomllib, types
 import engine
 
 DAY, KIT = 86400, engine.HOME.parent.parent / "kits/compact"
@@ -16,6 +17,13 @@ BOUNDS = {  # the worst that a day may show, in this Python: that of the closed 
   "a new memory, ms": 400,
   "one step, ms": 80,
   "memory, MB": 400,
+}
+DISK = {  # the time is that of the processor
+  "a start with no saved memory, ms": 4_000,
+  "one step, ms": 150,
+  "a new memory, ms": 2_500,
+  "memory, MB": 200,
+  "what a day adds to the disk, kB": 14_000,
 }
 
 class Year(engine.World):
@@ -100,13 +108,70 @@ class Year(engine.World):
       self.sees("steps that a start plays", len(self.log))
       self.sees("memory, MB", resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (1 << (20 if sys.platform == "darwin" else 10)))
 
+def used(pid):
+  """The milliseconds of the processor that a process took, and the bytes of memory that are its own."""
+  if sys.platform != "darwin":
+    at = pathlib.Path(f"/proc/{pid}")
+    return sum(map(int, (at / "stat").read_text().rpartition(")")[2].split()[11:13])) * 1000 / os.sysconf("SC_CLK_TCK"), int((at / "statm").read_text().split()[1]) * os.sysconf("SC_PAGE_SIZE")
+  told = (ctypes.c_uint64 * 12)()
+  ctypes.CDLL(None).proc_pid_rusage(pid, 0, told)  # behind two words of its name: user, system, .., footprint
+  return (told[2] + told[3]) / 24_000, told[9]
+
+class Disk(Year):
+  """The same year in `examples/year.rs` of furb-daemon, which answers each event with what came of it."""
+  def __init__(self, seed):
+    self.gone = tempfile.TemporaryDirectory(prefix="fy")
+    self.home, self.child, self.row, self.again, self.size, self.looks = pathlib.Path(self.gone.name), None, 0, 0, 0, {}
+    self.root = engine.HOME.parent.parent
+    subprocess.run(["cargo", "build", "-q", "--example", "year", "-p", "furb-daemon"], cwd=self.root, check=True)
+    (kit := self.home / "kits/watch").mkdir(parents=True)
+    (kit / "agent.py").write_text(engine.KITS["watch"])
+    (kit / "kit.toml").write_text('title = "Watch"\nabout = "It looks again by the clock."\ndefault = true\n')
+    for path in (self.root / "kits").glob("*/look.py"):
+      self.looks[path.parent.name] = one = types.ModuleType(path.parent.name)
+      exec(compile(path.read_text(), str(path), "exec"), vars(one))
+    super().__init__(seed)
+  def born(self): self.heap = types.SimpleNamespace(furb=types.SimpleNamespace(history=[], asks={}))
+  def starts(self):
+    if self.child: self.child.kill(), self.child.wait()
+    env = os.environ | {"FURB_HOME": str(self.home), "FURB_ROOT": str(self.root), "FURB_KITS": str(self.home / "kits/watch")}
+    self.child, self.spent, self.again = subprocess.Popen([self.root / "target/debug/examples/year", self.home], stdin=-1, stdout=-1, env=env), 0, self.day + 10
+    size = sum(one.stat().st_size for one in (self.home / "sessions").rglob("*") if one.is_file())
+    if self.day: self.sees("what a day adds to the disk, kB", (size - self.size) / 10240)
+    self.size = size
+  def step(self, *event):
+    if new := self.day >= self.again: self.starts()
+    self.child.stdin.write(json.dumps([self.now, event]).encode() + b"\n")
+    self.child.stdin.flush()
+    said = json.loads(self.child.stdout.readline())
+    assert not said["why"], f"{event}: {said['why']}"
+    (spent, memory), cut = used(self.child.pid), any(row["did"] == "cut" for row in said["rows"])
+    if not new or self.day: self.sees("a start with no saved memory, ms" if new else "a new memory, ms" if cut else "one step, ms", spent - self.spent)  # the first of all compiles the interpreter
+    self.sees("memory, MB", memory / (1 << 20))
+    stand = said["stand"]
+    self.spent, self.state = spent, {"asks": stand["owes"], "clock": stand["clock"]}
+    with contextlib.closing(sqlite3.connect(self.home / "sessions/0123456789abcdef/log")) as log:
+      calls = [(row, json.loads(call)) for row, call in log.execute("select row, json(said) from log where row > ? and by is not null order by row", [self.row])]
+    self.row = stand["row"]
+    for row, (kind, *words) in calls:
+      if str(row) in stand["open"]: self.open[f"{kind}{row}"] = [kind, *words]
+      if kind == "ask": self.heap.furb.asks[f"ask{row}"] = words
+      if kind == "reply": self.heap.furb.history[words[1]:] = words[2]
+    for id in [id for id in self.open if re.search(r"\d+", id)[0] not in stand["open"]]: del self.open[id]
+    for id, (kind, *words) in [*self.open.items()]:
+      if kind == "look" and id in self.open: self.step("done", id, getattr(self.looks[words[0]], words[1])(*words[2]), None)
+  def lives(self, days):
+    self.step("say", "@ada", "Hello")
+    super().lives(days)
+    self.child.kill()
+
 if __name__ == "__main__":
-  days, seed = [*map(int, sys.argv[1:]), 365, 1][:2] if len(sys.argv) < 3 else map(int, sys.argv[1:3])
-  one, begun = Year(seed), time.perf_counter()
+  days, seed = ([int(one) for one in sys.argv[1:] if one != "--disk"] + [365, 1][len(sys.argv) - 1 - ("--disk" in sys.argv):])[:2]
+  one, begun = (Disk if "--disk" in sys.argv else Year)(seed), time.perf_counter()
   one.lives(days)
   print(f"{days} days, {one.count} replies, {one.row} rows, {time.perf_counter() - begun:.0f} s. The worst of each quarter:")
   red = 0
-  for what, most in BOUNDS.items():
+  for what, most in (DISK if "--disk" in sys.argv else BOUNDS).items():
     quarters = [max((much for day, much in one.worst[what].items() if day * 4 // days == n), default=0) for n in range(4)]
     red += (bad := max(quarters) > most)
     print(f"{'RED  ' if bad else 'green'} {what:40} {' '.join(f'{much:12,.0f}' for much in quarters)}   at most {most:,}")

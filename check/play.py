@@ -259,7 +259,7 @@ class World:
         words = json.loads(rest) if verb == "do" else {"do": verb, {"say": "text", "run": "code"}[verb]: rest.replace("\\n", "\n")}
         self.link.ask(**words)
       case "$":
-        got = subprocess.run(rest, shell=True, cwd=self.folder, env=self.env, capture_output=True, text=True, timeout=60)
+        got = subprocess.run(rest, shell=True, cwd=self.folder, env=self.env, capture_output=True, text=True, timeout=400)
         wrote = f"{got.stdout}{got.stderr}\nexit {got.returncode}"
         self.face = type("Shell", (), {"text": lambda _: wrote, "now": lambda _: wrote, "once": lambda _, text: wrote.count(text)})()
       case "holds":
