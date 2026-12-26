@@ -16,8 +16,9 @@ def opened(kit):
   git = lambda *words: subprocess.run(["git", "-C", str(kit), *words], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True, errors="replace").stdout
   found = {name: {*range(1, 9999)} for name in git("ls-files", "-o", "--exclude-standard").splitlines()}
   for row in git("diff", "-U0", "--no-ext-diff", "--dst-prefix=b/", "--relative", "HEAD").splitlines():
-    if row[:6] == "+++ b/": lines = found.setdefault(row[6:], set())
+    if row[:6] in ("+++ b/", "+++ /d"): lines = found.setdefault(row[6:], set())
     elif at := re.match(r"@@ \S+ \+(\d+)(?:,(\d+))?", row): lines |= {*range(int(at[1]), int(at[1]) + max(1, int(at[2] or 1)))}
+  # of a file that went git says /dev/null, which is none here
   return {name: (git("show", f"HEAD:./{name}"), lines) for name, lines in found.items() if (kit / name).is_file() and not name.endswith(".md")}
 
 def pieces(text):

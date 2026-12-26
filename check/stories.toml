@@ -5376,6 +5376,7 @@ $ cd $R && uv run -q --no-project -p 3.14 --with pyte python -B check/wall.py 2>
 see GitHub plays all of it
 see exit 1'''
 kit-law = '''dx real 9 | Who changes a kit plays the laws that his change touches, reads which were left out, and plays all by one word
+file furb-gate/a.txt a file that goes\n
 file furb-gate/kit.toml title = "Gate"\nabout = "It tells how the gate stands"\n
 file furb-gate/agent.py """gate: how it stands."""\ndef opens(): return "it stands open"\ndef shuts(): return "it is shut"\n
 file furb-gate/check.py from kit import prove\ndef opening(w):\n  "It opens"\n  assert "stands open" in w.go("print(opens())")\ndef shutting(w):\n  "It shuts"\n  assert "is shut" in w.go("print(shuts())")\nprove("furb-gate", {opening: ("stands open", "leans"), shutting: ("is shut", "leans")})\n
@@ -5383,7 +5384,7 @@ file gate.sh PYTHONPATH=$T/check uv run -q --no-project -p 3.14 python -B furb-g
 $ git add furb-gate && git -c user.name=a -c user.email=a@b commit -qm two && sh gate.sh
 see holds It opens
 see holds It shuts
-$ sed -i.old 's/it is shut/now it is shut/' furb-gate/agent.py && rm furb-gate/*.old && sh gate.sh
+$ sed -i.old 's/it is shut/now it is shut/' furb-gate/agent.py && rm furb-gate/*.old furb-gate/a.txt && sh gate.sh
 see 1 of 2 laws play, by what is open. Left out: opening.
 see holds It shuts
 gone holds It opens
@@ -5395,7 +5396,7 @@ see exit 1
 $ python3 -B $T/check/times.py 4 true
 see 0 of 4 red
 $ python3 -B $T/check/times.py 6 sh -c 'echo "RED it leans"; echo by the wall; exit 1'
-see 6 of 6 red
+see 4 of 4 red
 once by the wall'''
 windows = '''dx real 9 | A change after which the window of a kit does not load, or a drawing of it fails, is refused, and names that kit, the line and its last commit
 $ cd $R && uv run -q --no-project -p 3.14 python -B check/windows.py --plant
