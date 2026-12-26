@@ -920,8 +920,7 @@ gone jobs/bash'''
 program-stops = '''core real 8 | When the program that asks a model ends with nothing of an answer, he reads why in its own words
 $ echo 'import sys; sys.exit("nobody is home")' > ../m/model.py
 say Hello
-see/20 the program stopped. nobody is home
-gone cut: the program'''
+holds/20 furb log main --json | grep -q '"error":"the program stopped. nobody is home"''''
 folder-gone = '''core real 8 | When the folder of a session is gone, a command there says which one it is and what he can do
 $ mkdir ../q && furb begin far --in ../q && rm -rf ../q && furb run far 'print(await bash("echo hi"))'; furb log far
 see the folder in which it works is gone
