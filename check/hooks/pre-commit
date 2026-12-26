@@ -4,3 +4,5 @@ export TIKTOKEN_CACHE_DIR="$HOME/.cache/furb-tiktoken"
 { git show HEAD:check/bounds.py 2>/dev/null || cat check/bounds.py; } | uv run -q --no-project -p 3.14 --with tiktoken --with python-minifier==3.4.0 python -B - --commit || exit 1
 # Rust that does not compile stops all who work in this tree, so it is asked of the index as it will stand, and not of what lies open
 if git diff --cached --name-only HEAD | grep -qE '\.(rs|sql)$|(^|/)Cargo\.(toml|lock)$|^rust-toolchain'; then python3 -B check/builds.py || exit 1; fi
+# A window of a kit that does not load stands in red above his input, so each one is drawn once with the widgets as they will stand
+if git diff --cached --name-only HEAD | grep -qE '^crates/furb-client/widgets/|^kits/[^/]*/(window\.py|kit\.toml)$|^check/(hands|windows)\.py$'; then uv run -q --no-project -p 3.14 python -B check/windows.py --commit || exit 1; fi
