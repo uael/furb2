@@ -512,8 +512,8 @@ def lines_of(a, those, runs_, bad, whole):
   if before < len(rows) and not whole and any(rows[before:]): made_.append(gap(before, len(rows) + 1))
   return made_
 def lately(b):
-  """The last three rows that a command wrote which still runs. One that ends at once shows none of them, or the page would jump."""
-  if b.lasted < QUICK: again(QUICK - b.lasted); return []
+  """The last three rows that a command wrote which still runs. One that ends at once, or right behind its first word, shows none of them, or the page would jump."""
+  if (early_ := max(QUICK - b.lasted, b.heard + 0.25 - me.now)) > 0: again(early_); return []
   rows = [r for r in rows_of(b.out[-3000:]) if plain(r).strip()][-3:] if b.kind == "bash" and b.end is None else []
   return [text(*r, lead=("     " if k else "  └  ", "faint aside"), role="code", cut=True) for k, r in enumerate(in_inks(rows, "dim"))]
 def came_of(b): return row(text(("  └  ", "faint aside"), w=5), box(detail(b), edge="none", grow=True))

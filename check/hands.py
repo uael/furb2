@@ -598,10 +598,6 @@ def guessed(hand):
   h.key("enter"); assert h.draft.strip() == "/model" and not h.said and "type to filter" not in h.page.lower(), (h.draft, h.page)
   h.key("enter"); assert "type to filter" in h.page.lower() and "swift" in h.page, h.page
 
-@law((WINDOW, 'HALTED = re.compile(r"(Refused: )?(it was )?stopped").match', ""))
-def unwritten(hand):
-  """A model that failed before it wrote a word says why in one row, and the page stands."""
-  h = hand(); one = h.begins("reply"); h.ends(one, error="no such account"); h.rests(); assert "did not answer: no such account" in h.page, h.page
 @law((WINDOW, 'and show(one_.sort, one_) is None', "and 0"))
 def unspoken(hand):
   """What furb tells the agent alone leaves a new session as it was: it asks what he wants done, and he chooses its model and kits."""

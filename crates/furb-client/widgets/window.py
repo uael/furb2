@@ -899,7 +899,7 @@ class Act:
   end = wrote = value = fault = exit = left = halted = None
   error = code = printed = out = thinks = who = ""
   times = 1  # so many replies that failed before a word, as one row
-  known = lines = gone = cause = last = cut = upto = 0  # known: so many letters of its code stand in rows. upto: so many bytes of its output are here. last: the row of its end. cut: what is left out of its words, as left is of its value
+  known = lines = gone = cause = last = cut = upto = heard = 0  # known: so many letters of its code stand in rows. upto: so many bytes of its output are here, and heard is when the first of them came. last: the row of its end. cut: what is left out of its words, as left is of its value
   def __init__(self, talk, name, kind, by, line, words, at, row):
     self.talk, self.name, self.kind, self.by, self.line, self.words, self.at, self.row, self.key, self.acts, self.parts, self.said, self.runs = talk, name, kind, by, line or 0, words, at, row, name, [], [], [], {}  # said: the keys of what it said
     self.rows = [row]  # each row of the past that tells of it
@@ -1042,7 +1042,7 @@ class Talk:
     if thinks: a.thinks = (a.thinks + more)[-20000:]
     elif a.kind == "reply": a.code = a.code.encode()[:since].decode(errors="ignore") + more
     else:  # what a window that opens gets of a running command can stand here already
-      had = a.out.encode()
+      had, a.heard = a.out.encode(), a.heard or me.now
       a.out, a.upto = (had[:max(0, len(had) - a.upto + since) if since <= a.upto else 0].decode(errors="ignore") + more)[-20000:], since + len(more.encode())
   def stand(self, now_=None):
     """Take what the daemon says of it: what runs is what it names, and all else that is as old has ended."""
