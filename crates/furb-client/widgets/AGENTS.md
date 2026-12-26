@@ -1,0 +1,86 @@
+# crates/furb-client/widgets/: the widgets of furb
+
+Load `window-widget` before you write a widget, and `window`, `window-feel` and `window-judge` before you change what a person sees or does.
+
+| File | It holds |
+|---|---|
+| `kernel.py` | the step of the sandbox, after `crates/furb-agent/interpreter/kernel.py` |
+| `window.py` | the doors, the nodes, the state, what comes from the session and what goes out. It draws nothing |
+| `widgets.py` | the widgets of the talk. `screen` puts them in their order, from `top` to `foot` |
+| `input.py` | the draft, the card of a question, the foot, what he seeks, and how a window closes |
+| `views.py` | the side, `/sessions`, `/model`, `/context`, `/config`, `/kits`, `/help`, what ctrl+p finds, and the menu of the right button |
+
+- All but `kernel.py` and `window.py` run in one space: a name that two files define is that of the later one.
+- Widgets see a copy of the names of `window.py`, without those that begin with `_`: change its lists in place, `notices[:] = ...`. A kit sees the names of `window.py` alone.
+- No kit has a name here: give a door. `show("gave search", b)` of a widget that nothing defines gives `None`, and `@draws("gave search")` in a kit fills it.
+- The first word of a press, as `part` in `on="part 3"`, is one for all files.
+- `hints()` puts `show("standing")` at the left of the foot and always keeps `esc`, the way out. At rest what the input takes stands before what a kit offers.
+- `show("side")` runs first and sets `me.width`. Each screen shows `top` and `foot`, since kits wrap these, and all but a view in place of the talk show `input`.
+- A `@draws` that raises gives what stood below it and says so in one line. What shall not stand is left out before `show()`.
+- `[words(x)] * bool(x)` works `words(x)` out also when nothing is there: write `*(words(x) for _ in [0] if x)`. So does `f"{hour(x)}" * bool(x)`: write `f".." if x else ""`.
+- A piece of a row has two parts or three: `for s, look_, *on_ in pieces(x)`. One with no press gives it to the row below it. `short()` takes the blanks in front away.
+- `text(right=.., w=9)` with nothing at its left cut `effort` to `effo`. A word that ends at the right edge stands behind a text with `grow=True`, in the `w` that `measured()` gives it.
+- A row that is one choice gets a `fill`, and lights whole. A ground that takes a press and has named rows in it gives them `on="tell NAME"`.
+- A place that can be pressed may have no call behind it: ask first whether `view.talk.acts.get(name)` is there.
+- What shuts a list that a press opened stands below its rows that scroll.
+- Between two things of a row `me.rests` is empty for 0.2 s: what stands only under the pointer stays half a second longer.
+- `place.skip` counts the rows below the screen of the last row that he sees, and an end that got shorter leaves empty ones there. `place` outlives a restart: set it to the end, `place.key, place.skip = "", 0`, only at an act of his, or the page falls.
+- What `do()` gets is written at the end of the step: give it a copy. What `state()` holds, and what a `Program` prints, comes back with its keys sorted as texts: sort by a value, or send a list.
+- What he just sent stands by `unsent()` until its row comes with the log, and says nothing of its way for 0.3 s.
+- `look()` asks again only when something draws, each ten seconds at most. Before its first answer a list has no rows: the keys that he strikes before a session stands wait in `early`.
+- What the session has not told yet is unknown and never none: "ended" only once `view.talk.come` is set, and `a.value` only once it is there. Of other sessions `talks` holds only what came since this window followed them.
+- A window hears what runs, in the state of the session, before the rows of its past: one that is here before its row waits for that row. A fault that no fresh session shows can need a rewind before it.
+- A call with no `by` is work of a kit for itself: what counts, stops or words the work of a person asks for `b.by`.
+- `wrote` of a reply is the end of its writing, and `end` that of its program. Which line made a call says its `line`.
+- The rows of the page stand by `place`: what runs last, what ended by its last act, so one moves. `at` is when it began.
+- `view.was` is where `esc` leads, by `goes_back()`.
+- A row that stands for a call inside of a program folds under `PROGRAM|LINE`, or under `PROGRAM|CALL` where one line made several.
+- What a word of a command can be stands by `@completes`, and the type of its argument names it.
+- `kits/choose` is on by default and draws the card of a question over `question`, `asked` and `choices`: play these with it and without.
+- What puts words into the input asks first whether a draft stands there.
+- A file is read once, into an image that each window with the same texts begins from: no session, no size and no state stand then, and `me.now` is 0. So nothing at its top is worked out from `kept`, and what needs them waits for `@on("open")`.
+- `keys.on` names the view that has the keys, and `holder()` gives it, or the input. One that stands without the keys, as the card of a question, is in `views()` too.
+- What the widgets may hold stands in `check/bounds.py`, which tells your count too. What is new goes into a kit, and a function here that takes only names of `window.py` can go there.
+- What is worked out from a text of the session has a bound by its size and is kept, as `differs()`. Lines go through `aligned()`, since `difflib` computes in the product of its input.
+
+## The sessions of a person, in the side and in `/sessions`
+
+- What the daemon does not know of a session stands in the notes of the person, which each window of his has: `pins`, `groups`, `seen.ID`, `side`.
+- The project of a session is its repository, so all worktrees stand under one name (88). A group that he names takes its place, since a session stands at one place only (80). In the side a session of another project takes one row, its name and then its project (86; a heading above it 60: two rows for one thing, with no reason to see).
+- A row keeps its place as others work, or a second press meets another one (90): those of this project stand by their birth. Those of his other projects stand by who asks and who works, so there a row can move.
+- Archive ends what runs in a session and takes it out of the list. `/sessions` finds it, and a word to it opens it again, so it asks nothing first. To remove one asks (90).
+- A session that an agent began takes the same acts, in the same order and words (90), and stands below the one that began it.
+- What he keeps at the top bears `▴` behind its name (78; `⤒` 55 is missing in some fonts). Over a narrow window the list stays through each act that arranges it.
+- `/sessions` groups by his groups and by project, those that ask first in each, and the archived last. Grouped by what he can do, as Waits for you, Working and Idle, with the archived as one row, it had 88, and below their projects 60: ten filled 21 rows of a phone. It names no command.
+- One that asks him keeps its row and its heading when the side has no place for all (92).
+- What he sent in the other sessions of the project comes by the line `sent` of the daemon (84), for the arrow up and the grey rest, and no key waits for it.
+- A new talk is a session of its own (88, an agent in the same session 60). It carries his draft, `begins_in()`.
+- A session that an agent of another project began has a row in the side only while it asks him (90; a row for each 20: 37 agents left no room).
+- A dot says that something came since he last looked (82; only what ended while a window was open 60). `unread()` takes `said` and not `last`, which moves by what furb does by itself (90).
+- ctrl+r opens the list of all that he sent, as each shell has it, so the key for Python is ctrl+y (84). A row is named by its hour, since two texts can begin with the same line.
+- Several that he chose by `tab` take one act together, and its word says how many: `pause 3`.
+- `esc` and the side button of a mouse lead to the session before, `view.was` (86), and who comes again has no older view of that session behind him.
+
+Decided before, and not here yet. Bring one back by its reason:
+
+- The name of a project opens it and its sign folds it (82; the name folds 40).
+- `f8` goes to the next session that asks him (75): first the one that the row above the input names, then by the ids, since an order with a memory would go to and fro.
+- The logo of a project is a file of its repository, `.furb/logo.png` first (86; the picture of its owner at GitHub 50). It is kept for a day, since to seek them takes seconds. It is two images, for dark and for light paper. A file named for that paper is taken (`mark-dark.svg`), unless only another one of that name is seen there: some name the paper and some the ink. With none, a logo of one ink takes the ink of the paper (90; a light plate behind it 30: a white box on a dark window), and only one of several colors gets a plate. Each image has just the pixels of its two cells, or the terminal blurs it.
+
+## See and prove it
+
+- `FURB_ROOT=<your tree> target/debug/furb` shows the widgets of your tree with no build. An open window begins anew with each saved file within 3 s, and goes on where you were. Leave none open so on the session of a person: it would start the next daemon with that `FURB_ROOT`.
+- Play while nobody saves a widget, a kit or a text: each one begins every open window anew and turns a play red. `FURB_PLAYED` and `STILL` name a program and its texts that stand still. Copy a program after an `rm`, as macOS kills one written over.
+- `uv run -q --no-project -p 3.14 python -B check/hands.py` plays keys, presses and drafts on these widgets alone, in 2 s: after each save, and for a fault that needs an odd moment, as a key right as a question comes. A law there holds with its planted fault, so one whose line you changed says so by `LookupError`.
+- Before a commit play your story and those beside it, then `check/wall.py client tui`, and `check/bounds.py`. For each kit that you changed run `check/look.py` with its folder, a program that runs and a `look`, and read the notices: a widget that raises tells it there.
+- A window that computes all the time: count first its steps by their events. What depends on nothing but what came is `@still`. When the fuel still ends it and nothing is named, it is one pattern of `re` in which two repeats can take the same signs.
+
+## How the draft of one window comes to stand in the next one
+
+The draft is a note of the person, `What::Note`, which each of his windows hears by `Told::Notes`. The daemon keeps and never merges, so what happens to two drafts is decided in `input.py`.
+
+- Each value is told whole (90, changes of letters that merge 45: he has one pair of hands, and a merge of two sentences is one that he never wrote).
+- What he wrote in two windows apart: the one here stands, the other waits one key up from here, `draft.beside`, and one that begins with the other takes its place (88, a question to him 40, the newest alone 0, since words of his would go).
+- A thing in the draft, as a picture, is a sign of its own with what it stands for beside it (`thing_at`). Older furbs wrote the draft out as its message would be sent (85, since another client would have to know what a chip of the terminal is).
+- He rests for a moment, or types for some seconds, before it is told (80, each key 50, since each is a write to the disk).
+- A message ends the draft that named it, also after a kill between the two (92, a second line behind the message 30).
