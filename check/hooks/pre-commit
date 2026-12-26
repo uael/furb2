@@ -1,4 +1,4 @@
 #!/bin/sh
 # Refuses a commit that goes above a bound. The bounds of the last commit judge it, so no open edit of them loosens anything.
 export TIKTOKEN_CACHE_DIR="$HOME/.cache/furb-tiktoken"
-{ git show HEAD:check/bounds.py 2>/dev/null || cat check/bounds.py; } | uv run -q --no-project -p 3.14 --with tiktoken python -B - --commit
+{ git show HEAD:check/bounds.py 2>/dev/null || cat check/bounds.py; } | uv run -q --no-project -p 3.14 --with tiktoken --with python-minifier==3.4.0 python -B - --commit
