@@ -107,7 +107,7 @@ def top(below):
   room_ = me.width - 2 * edge() - 14 - measured(back) - len(me.at + name) - measured(pieces(why)) - min(len(off) + 6, 30) * bool(off)
   folder, _, last = tailed(f"{folder}/{last}" if folder else last, room_).rpartition("/")
   return text(*[("furb  ", "bold accent")] * (not first), *back, (f"{me.at}  " * bool(me.at), "warn"), (name + "  " * bool(name), "bold", "view sessions"), (folder + "/" * bool(folder), "faint", "folder"), (last or "/", "" if name else "bold", "folder"), *[("   in ", "faint"), (tailed(off, 24), "dim")] * bool(off), right=why, cut=True)
-press("orders", tip="click to do it")(lambda line: order(line))
+press("orders", tip="click to do it", acts=True)(lambda line: order(line))
 press("newer", tip="click to take the newer furb. What runs goes on")(lambda _: reload())
 press("folder", tip="click to copy the path")(lambda _: copy(rooted()))
 press("view", tip="click to open it")(lambda name: show_view(name.capitalize()))
@@ -356,6 +356,8 @@ def controlled(below, s):
   who = "You" if by and by.who == me.who else by and by.who or s.talk.name or "furb"
   ended = [b for b in map(s.talk.acts.get, s.names) if s.sort == "stop" and b and b.by and stopped(b)]
   of_ = ended if s.sort == "stop" else [b for b in map(s.talk.acts.get, s.names) if b and b.by]
-  what = ", ".join("the question" if b.kind == "ask" else worded(b, 60).partition(" ")[2] for b in of_[:3]) + f" and {len(of_) - 3} more" * (len(of_) > 3) or ("the program" if s.text in s.talk.acts else s.text or "all that ran" if s.sort == "stop" else "the agent")
+  what = some_of([thing_of(b, 60) for b in of_], 3) or ("the program" if s.text in s.talk.acts else "its question" if re.fullmatch(r".+\.ask\d+", s.text) else s.text or "all that ran" if s.sort == "stop" else "the agent")
   then = "" if s.text or s.sort == "resume" or s.sort == "pause" and of_ or who != "You" else "  It waits for you" if s.sort == "stop" else "  What runs may end, and nothing new begins"
-  return column("", text((f"{who} {dict(stop='stopped', pause='paused', resume='resumed')[s.sort]} ", "dim"), (short(what, max(24, me.width - 30 - len(who + then))), "dim"), (then, "faint"), lead=icon({"stop": "stopped", "pause": "paused", "resume": "next"}[s.sort]), right=[(clock(s.at), "faint")], left=2, inset=2))
+  agent = next((helper(b) for b in ended if b.kind == "ask" and any(t["name"] == helper(b) for t in stands.values())), "")  # it keeps its past
+  if agent: then = f"  Open {agent} to go on from there"
+  return column("", text((f"{who} {dict(stop='stopped', pause='paused', resume='resumed')[s.sort]} ", "dim"), (short(what, max(24, me.width - 30 - len(who + then))), "dim"), (then, "faint", *[f"goes {agent}"] * bool(agent)), lead=icon({"stop": "stopped", "pause": "paused", "resume": "next"}[s.sort]), right=[(clock(s.at), "faint")], left=2, inset=2))

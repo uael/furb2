@@ -329,7 +329,7 @@ def faster():
 def goes_on(_=""):
   if a := faster(): del came[f"{view.id} {a.name}"]
   return a
-press("goeson", tip="click to go on")(goes_on)
+press("goeson", tip="click to go on", acts=True)(goes_on)
 def picks(q): return [{"value": True, "label": "yes"}, {"value": False, "label": "no"}] if q.form.get("kind") == "yes" else q.form.get("options") or []
 def meant(q, said):
   """The one value that his words are for this question, in a list, or none when they are no answer to it. What cannot be raises why."""
@@ -400,8 +400,8 @@ def choices(below, q):
   at, several, those = stands_at(q) if q.talk.id == view.id and not draft.text else -1, q.form.get("kind") == "many", picks(q)
   return column(*[text((str(o.get("label") or told(o["value"])), "bold"), lead=[numbered(n, n == at), *[icon("ticked" if n in choice.marks and choice.of == q.key else "unticked")] * several], fill="mark" if n == at else "", on=f"answer {q.key} {n + 1}") for n, o in enumerate(those)], own_words(q, len(those)))
 def weighed(q): return any(o.get("shows") or o.get("said") for o in picks(q))  # he looks at one before he gives it
-press("submits", tip="click to answer so")(lambda _: sends())
-@press("answer", tip="click to answer so")
+press("submits", tip="click to answer so", acts=True)(lambda _: sends())
+@press("answer", tip="click to answer so", acts=True)
 def _(rest_):
   """A press on a choice answers. Where several count it marks, and where one has more to read he turns to it first."""
   *key_, k = rest_.split(" ")

@@ -5,7 +5,7 @@ uv run -q --no-project -p 3.14 --with pyte python -B check/play.py work-day.besi
 A play is the lines below the head of a story in check/stories.toml. Each line is a step, and /9 behind its verb gives it 9 seconds in place of 5:
   model CODE            the next reply of the model, with \n between its lines. A line `pause 2`, `thinks why`, `waits why` as one that is held up, or `done cut: why` is no code. With none left it says "heard: " and the words
   open [120x40]         a window of furb in the folder of the project, beside those that are open, and a second to look at it: with open/0 he types at once. `window 1` takes the first one again. `open 120x40 kitty(0.41.1)` is a terminal that draws images, as raw \\x1b_G sees, `open 120x40 light` one with light paper, and `open 120x40 @bob` that of a guest
-  type, key, press, wheel   TEXT, NAMES as `ctrl+c up`, and `back` for the side button of a mouse, the TEXT under the pointer, `up 3`. `send TEXT` types it and presses enter. `menu` is the right button, `point` none, `drag` takes TEXT by the mouse, and `paste TEXT` and `size 70x28` are there too
+  type, key, press, wheel   TEXT, NAMES as `ctrl+c up`, and `back` for the side button of a mouse, the TEXT under the pointer, `up 3`. `press/0 TEXT` meets it in the moment when it comes. `send TEXT` types it and presses enter. `menu` is the right button, `point` none, `drag` takes TEXT by the mouse, and `paste TEXT` and `size 70x28` are there too
   say, run, do          words, a program or {"do": ..} by a face with no window. `begin NAME` begins another session in the folder, `in NAME: say Hi` or `run` speaks in it, and `set NAME VALUE` is a setting of the person
   $ COMMAND             in a shell of that folder. `try WORDS` runs kits/models/check.py there, the stand-in of a provider
   see, once, state, gone  TEXT stands there, stands there one time, stands in how it is now, or no more: on the screen, or in the rows and the state, or in what the command wrote, whichever acted last
@@ -299,7 +299,12 @@ class World:
           self.face.key(name)
           if name == "esc": time.sleep(0.06)  # in one read with the next letter it is alt with that letter, which no hand does
       case "press" | "menu" | "drag" | "point":
-        x, y = self.until(lambda: self.face.at(rest), seconds, f"nothing to press: {rest}")
+        where, since = self.until(lambda: self.face.at(rest), seconds or 5, f"nothing to press: {rest}"), time.monotonic()
+        for _ in range(60 * (verb == "press" and seconds > 0)):  # a person meets what stands still, and what came under his hand takes no press
+          if time.monotonic() - since > 0.45: break
+          time.sleep(0.05)
+          if (at := self.face.at(rest) or where) != where: where, since = at, time.monotonic()
+        x, y = where
         by, half = 2 * (verb == "menu"), len(rest) // 2
         if verb == "drag": self.face.put(f"\x1b[<0;{x - half};{y}M\x1b[<32;{x};{y}M\x1b[<32;{x - half + len(rest) - 1};{y}M\x1b[<0;{x - half + len(rest) - 1};{y}m")
         else: self.face.put(f"\x1b[<35;{x};{y}M" if verb == "point" else f"\x1b[<{by};{x};{y}M\x1b[<{by};{x};{y}m")

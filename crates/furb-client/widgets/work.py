@@ -432,10 +432,19 @@ def controls(name, runs_=()):
   """The two presses at the row of what runs. A pause holds the program, and each command of it that runs stands still."""
   if me.may != "command": return []
   way = "resume" if is_held(name) else "pause"
-  return [("  ", ""), (way, "faint", " ".join([way, name, *[b.name for b in runs_ if b.kind == "bash"]])), *stopping(f"stop {name}")]
-press("stop", tip="click to stop it")(lambda name: run("stop({name})", name=name))
-press("pause", tip="click to hold it until you resume it")(lambda names: run("; ".join(f"pause({name!r})" for name in names.split())))
-press("resume", tip="click to let it go on")(lambda names: run("; ".join(f"resume({name!r})" for name in names.split() if is_held(name))))
+  return [("  ", ""), (way, "faint", " ".join([way, name, *[b.name for b in runs_ if b.kind == "bash"]])), *stopping(f"stop {name}", ends_with(name))]
+def thing_of(b, most=24):
+  """Whom it asks or what it runs, by name."""
+  return ("the question" if helper(b)[:1] == "@" else helper(b)) if b.kind == "ask" else short(worded(b, most).partition(" ")[2], most)
+def some_of(those, most): return ", ".join(those[:most]) + f" and {len(those) - most} more" * (len(those) > most)
+def ends_with(name):
+  """What a stop of this would end by name: what it began, and what that began."""
+  those = [name]
+  for r in view.talk.state.get("runs", ()): those += [r["name"]] * (r["by"] in those)
+  return some_of([thing_of(b) for b in map(view.talk.acts.get, those) if b and b.kind not in ("reply", "run")], 2) or "the program"
+press("stop", tip="click twice to stop it", acts=True)(lambda name: run("stop({name})", name=name) if is_sure(f"stop {name}") else None)
+press("pause", tip="click to hold it until you resume it", acts=True)(lambda names: run("; ".join(f"pause({name!r})" for name in names.split())))
+press("resume", tip="click to let it go on", acts=True)(lambda names: run("; ".join(f"resume({name!r})" for name in names.split() if is_held(name))))
 
 def lines_of(a, those, runs_, bad, whole):
   """The lines of a program, each with what came of its call at its right, and below it what he opened or what runs."""
@@ -555,7 +564,7 @@ def writes(below, a):
   head = lambda word_, *on_: text(*[("Paused", "warn")] if is_held(a.name) else shine(word_), lead="  ", right=[(f"  {seconds(int(a.lasted))}", "dim"), *controls(a.name)] if a.lasted >= 1 else None, cut=True)
   if not code_.strip() and not says_:
     if (a.acts or texts_) and not waits_ and a.lasted < 1: return None
-    waits_ = stuck and [text(*held_up(stuck), lead="  ", right=[(f"  {seconds(int(a.lasted))}", "dim"), *stopping(f"stop {a.name}")], most=6)]
+    waits_ = stuck and [text(*held_up(stuck), lead="  ", right=[(f"  {seconds(int(a.lasted))}", "dim"), *stopping(f"stop {a.name}", ends_with(a.name))], most=6)]
     return column("", box(column(*waits_ or [head("Writing" if waits_ or a.code.strip() else "Thinking")]), edge="none", left=2, inset=2))
   rows = [(n, r) for n, r in enumerate(by_line(python.__wrapped__(code_)) if len(code_) < 20000 else [], 1) if r and "".join(p[0] for p in r).strip()]
   at = {b.line: b for b in a.acts if shown(b)}

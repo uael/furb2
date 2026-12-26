@@ -180,7 +180,7 @@ def turns(name, id):
 press("project", tip=lambda key_: "click to open it" if key_ in (me.notes.get("shut") or []) else "click to fold it")(lambda key_: turns("shut", key_))
 press("agents", tip=lambda id: "click to show fewer" if id in (me.notes.get("opened") or []) else "click to show each agent")(lambda id: turns("opened", id))
 press("renames", tip="click to give it another name")(lambda id: renames(stands[id]))
-press("archives", tip="click to put it away. A word opens it again")(lambda id: send("end", id))
+press("archives", tip="click to put it away. A word opens it again", acts=True)(lambda id: send("end", id))
 def told_of_session(name):
   """What a session is, before what a press on it does: its model, how full it is, who began it and what for."""
   s = next((s for s in stands.values() if name in (s["id"], s["name"])), None)

@@ -29,8 +29,8 @@ pub(super) struct Hand {
   rests: u32,
   /// It stood still since the feed moved under it, and stands on nothing until this moment.
   still: Option<f64>,
-  /// The name that stands where a button of the mouse went down.
-  held: Option<String>,
+  /// The name that stands where a button of the mouse went down, and for how long it stood there by then.
+  held: Option<(String, f64)>,
   /// The presses that came one after another in one place: how many, where and when.
   presses: (usize, (usize, usize), f64),
   /// What time alone brings, and when: the pointer rests on a thing, or a drag at an edge pulls the feed on.
@@ -63,7 +63,8 @@ impl Hand {
           return Ok(());
         }
         ("key", "enter" | "tab") if by && let Some((x, y)) = at => {
-          return events.add(&(if text == "enter" { "click" } else { "menu" }, painter.named(painter.at(x, y)), x / room.column, y));
+          let name = painter.named(painter.at(x, y));
+          return if text == "enter" { events.add(&("click", name, x / room.column, y, now() - painter.since(x, y))) } else { events.add(&("menu", name, x / room.column, y)) };
         }
         // The hand is at the keys, so nothing stays lit under a pointer that rests where it was left.
         _ => self.at = None,
@@ -89,7 +90,7 @@ impl Hand {
     let caret = name.strip_prefix("caret ").and_then(|at| at.parse::<usize>().ok());
     let held = if what == "up" { self.held.take() } else { self.held.clone() };
     let slips = self.presses.1.0 == y && self.presses.1.1.abs_diff(x) < 2 * room.column;
-    match (what, held.as_deref()) {
+    match (what, held.as_ref().map(|(name, _)| name.as_str())) {
       ("down", _) => {
         let (many, place, at) = self.presses;
         let many = if place.0 == y && place.1.abs_diff(x) < room.column && now() - at < TWICE { many % 3 + 1 } else { 1 };
@@ -98,7 +99,7 @@ impl Hand {
         if many > 1 && still(&name) {
           painter.take(y, x, many == 3);
         }
-        (self.held, self.redraw) = (Some(name), true);
+        (self.held, self.redraw) = (Some((name, now() - painter.since(x, y))), true);
         if let Some(at) = caret {
           events.add(&("caret", at, ["down", "word", "line"].get(many - 1)))?;
         }
@@ -125,7 +126,7 @@ impl Hand {
         }
         painter.mark(None);
         if slips {
-          events.add(&("click", from, x / room.column, y))?;
+          events.add(&("click", from, x / room.column, y, held.as_ref().map_or(0.0, |(_, stood)| *stood)))?;
         }
       }
       ("menu", _) => events.add(&("menu", name, x / room.column, y))?,

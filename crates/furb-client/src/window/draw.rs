@@ -82,6 +82,8 @@ pub(crate) struct Painter {
   pub(crate) moved: isize,
   /// The number of the name under the pointer, or 0.
   pub(crate) over: u32,
+  /// The number of the name at each column of each row of the screen, and since when it stands there.
+  stands: Vec<(u32, f64)>,
   drag: Option<Drag>,
   /// The cells of the last frame that change by themselves, the moment for which they are drawn, and the light that goes over them.
   alive: Vec<Run>,
@@ -303,6 +305,34 @@ impl Painter {
     found.map_or(0, |cell| cell.on)
   }
 
+  /// Since when the name at this place stands there.
+  pub(crate) fn since(&self, x: usize, y: usize) -> f64 {
+    let column = self.room.column.max(1);
+    self.stands.get(y * (self.room.wide / column) + x / column).map_or(0.0, |(_, since)| *since)
+  }
+
+  /// Keep since when each name stands where it does, now that the rows of a frame are in their places.
+  fn stand(&mut self) {
+    let column = self.room.column.max(1);
+    let wide = self.room.wide / column;
+    let mut names = vec![0; wide * self.room.high];
+    for row in &self.rows {
+      let (mut x, line) = (row.x, row.y * wide);
+      for cell in self.base.get(row.from..row.to).unwrap_or_default() {
+        let to = x + usize::from(cell.wide);
+        names.get_mut(line + x / column..line + (to / column).min(wide)).unwrap_or_default().fill(cell.on);
+        x = to;
+      }
+    }
+    if names.len() != self.stands.len() {
+      self.stands.clear();
+    }
+    self.stands.resize(names.len(), (u32::MAX, 0.0));
+    for (had, on) in self.stands.iter_mut().zip(names).filter(|(had, on)| had.0 != *on) {
+      *had = (on, self.time);
+    }
+  }
+
   fn id(&self, y: usize) -> Id {
     y.checked_sub(self.top).and_then(|at| self.ids.get(at)).copied().filter(|id| id.0 > 0).unwrap_or((0, y))
   }
@@ -469,6 +499,7 @@ impl Painter {
       self.over = 0;
     }
     self.place(&lines, bar, &floats);
+    self.stand();
     self.meet();
     let rolls = (self.top..self.top + self.ids.len(), self.across, self.moved);
     Ok(Page { rolls, ..self.again() })
@@ -1136,6 +1167,22 @@ mod tests {
   fn a_wide_sign_takes_two_columns_and_never_half_a_place() {
     let (_, rows) = drawn(&json!(["t", {}, [["日本語 ok 👩‍💻!", ""]]]), 5, 4);
     assert_eq!(rows, ["日本", "語 ok", "👩‍💻!", ""]);
+  }
+
+  /// A press met a row that had just moved under the hand, and stopped an agent.
+  #[test]
+  fn what_moves_under_the_hand_stands_there_since_then() {
+    let mut painter = Painter::default();
+    let mut step = |time: f64, words: &str, above: usize| {
+      painter.time = time;
+      let rows: Vec<_> = repeat_n(json!(["t", {}, [["new", "", "open a"]]]), above).chain([json!(["t", {}, [[words, "", "stop b"]]])]).collect();
+      framed(&mut painter, &json!(["c", {}, rows]), 10, 4);
+      [0, 1, 2].map(|y| (painter.named(painter.at(0, y)).to_owned(), painter.since(0, y)))
+    };
+    let said = |name: &str, since: f64| (name.to_owned(), since);
+    assert_eq!(step(1.0, "stop", 1), [said("open a", 1.0), said("stop b", 1.0), said("", 1.0)]);
+    assert_eq!(step(2.0, "stop it?", 1), [said("open a", 1.0), said("stop b", 1.0), said("", 1.0)], "its words change, and it stands still");
+    assert_eq!(step(3.0, "stop", 2), [said("open a", 1.0), said("open a", 3.0), said("stop b", 3.0)]);
   }
 
   /// Words on a ground that broke over two rows painted the blank at the end of the first one too.

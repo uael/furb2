@@ -484,6 +484,54 @@ see You stopped sleep 62.3
 see It waits for you
 gone failed:
 holds ! pgrep -f "sleep 6[2].3"'''
+asks = '''client window 3 | A press on stop asks first, in its place, and names what would end. After some seconds it stands there as before, and a second press in time ends it
+model a, b = bash("sleep 62.4"), bash("sleep 62.5")\nawait asyncio.gather(a, b)
+open 70x28
+send Go
+press ■ stop
+see stop sleep 62.4, sleep 62.5?
+gone/9 sleep 62.5?
+holds pgrep -f "sleep 6[2].4"
+press ■ stop
+press sleep 62.5?
+see You stopped sleep 62.4
+holds ! pgrep -f "sleep 6[2].4"'''
+moved = '''client window 3 | A press that meets a stop or an answer in the moment when it came under his hand does nothing and says so, and the next one takes it
+model a = bash("sleep 62.6")\nfor n in range(8): say(f"Line {n}."); await asyncio.sleep(0.3)\nawait a
+model v = await ask(typing.Literal["red", "blue"], "Which color?", "@people")\nsay("so " + v)
+open 70x28
+send Go
+see/30 Line 2.
+press/0 ■ stop
+see has just moved there
+gone sleep 62.6?
+see/30 Line 7.
+press ■ stop
+press sleep 62.6?
+see You stopped sleep 62.6
+send Ask me
+press/0 2  blue
+see has just moved there
+wait 1
+press 2  blue
+see so blue'''
+agent = '''client window 3 | After he stopped a question to another agent the row names that one, and a press on it leads there, where it goes on with what it knows
+model say("Hi there")
+model await ask(str, "Which bound holds?", "judge")
+model await bash("sleep 62.7")
+begin judge
+say Hello
+see Hi there
+open 70x28
+send Go
+press ■ stop
+see stop judge?
+press stop judge?
+see You stopped judge
+press Open judge to go on from there
+see Which bound holds?
+see main stopped its question
+holds ! pgrep -f "sleep 6[2].7"'''
 again = '''core real 3 | What he paused goes on after one press, each program and ask where it stood
 model for n in "ab": await bash(f"sleep 1; echo {n} >> ran")\nsay("through")
 say Go

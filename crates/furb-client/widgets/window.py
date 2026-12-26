@@ -2,7 +2,7 @@
 
 The page is made from facts: what the daemon says of each session, and what he folded or typed. A kit changes a named part of it by these doors:
   @draws("foot")        def f(below, *x) gives what stands there, and below() is what stands there without it
-  @press("word")        does what a press on a thing does whose `on` begins with that word. tip= is what the foot tells of it
+  @press("word")        does what a press on a thing does whose `on` begins with that word. tip= is what the foot tells of it, and acts=True is for one that sends, stops or answers
   @key("ctrl+f")        a key of the page, for all that the view with the keys does not take
   @command              def name(words) is /name
   @menu("issue")        def f(rest) gives what the right button offers on a thing whose `on` begins with that word, each as [its words, what it does]
@@ -144,7 +144,17 @@ def icon(name, ink=None):
   """A sign by what it says, as icon("failed"). Its name in the style lets each client draw its own. " open" has its blank before it."""
   glyph, of = ICONS[name.strip()]
   return f" {glyph}" if name[0] == " " else f"{glyph} ", f"{of if ink is None else ink} aside icon-{name.strip()}"
-def stopping(on, what=""): return [("  ", "", on), (*icon("stop"), on), (f"stop {what}".strip(), "faint", on)]  # and what it ends
+sure = types.SimpleNamespace(of="", until=0.0)
+def is_sure(of):
+  """Whether this press on what nobody can take back is the second one within some seconds. The first one asks."""
+  second = sure.of == of and sure.until > me.now
+  sure.of, sure.until = "" if second else of, me.now + 4
+  return second
+def stopping(on, what):
+  """The press that stops something. After the first one it asks in its place, and names what would end."""
+  if sure.of != on or sure.until <= me.now: return [("  ", "", on), (*icon("stop"), on), ("stop", "faint", on)]
+  again(sure.until - me.now)
+  return [("  ", "", on), (*icon("stop", "bad"), on), (f"stop {what}?", "bad", on)]
 def keyed(name):
   """A key as it stands on the keys."""
   if " " in name: return " ".join(map(keyed, name.split()))
@@ -393,7 +403,7 @@ def bring(sort, *names, **more):
     return f
   return put
 def draws(*names): return bring("draws", *names)
-def press(*names, tip=""): return bring("press", *names, tip=tip)
+def press(*names, tip="", acts=False): return bring("press", *names, tip=tip, acts=acts)
 def key(*names): return bring("key", *names)
 def menu(*names): return bring("menu", *names)
 def wheel(*names): return bring("wheel", *names)  # f(rows) turns what bears this name while the pointer is on it. False lets the talk have it
@@ -801,11 +811,14 @@ def struck(v, name, said):
   for kit, f, _ in reversed(doors.get(("key", name), [])):
     if guarded(kit, name, f) is not False: return
 
+STOOD = 0.4  # so many seconds stands in its place what sends, stops or answers something, before it takes a press: one that met it earlier was meant for what stood there before
 def presses(name, *how):
-  """A press on a thing: the first word of its name says who takes it."""
+  """A press on a thing: the first word of its name says who takes it, and the third of how for how long it stood there."""
   what, _, rest = name.removeprefix("tell ").partition(" ")
   if keys.on == "Menu" and what != "picks": return one("Menu").ends()  # one beside an open menu closes it and does nothing else
-  if what == "key": return strikes(rest)
+  acts = rest in ("enter", "esc esc", "ctrl+z", "ctrl+d") if what == "key" else any(more.get("acts") for *_, more in doors.get(("press", what), []))
+  if acts and how[2:] and how[2] < STOOD: return notice("it has just moved there: press again", "warn", 5)
+  if what == "key": return strikes(rest.partition(" ")[0])  # the first one of esc esc
   for kit, f, _ in reversed(doors.get(("press", what), [])):
     if guarded(kit, f"a press on {what}", f, *([rest, *how] if what == "caret" else [rest])) is not False: return
 
