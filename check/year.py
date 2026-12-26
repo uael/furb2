@@ -65,7 +65,7 @@ class Year(engine.World):
     text = f"Until day {self.day}: {'what was decided. ' * 200}"
     told = " ".join(text for who, text in self.heap.furb.history if who == "past")
     owed = "".join(f"names.pop({name!r}, None) and None\n" for name in re.findall(r"\('(\w+)', \d+\)", told.rpartition("largest first: ")[2]))
-    owed += "".join(f"answer({dict(keep=[], text=text) if 'keep' in str(self.heap.furb.asks[id]) else True!r}, {id!r})\n" for id in self.state["asks"])
+    owed += "".join(f"answer({text if 'str' in str(self.heap.furb.asks[id]) else True!r}, {id!r})\n" for id in self.state["asks"])
     return owed + self.chance.choice([
       f"out{n} = await bash('make part{n}')\nprint(out{n})\n",
       f"out = await bash('make part{n}')\nprint(out[-2000:])\nsay('Part {n} is made')\n",

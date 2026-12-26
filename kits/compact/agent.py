@@ -1,13 +1,17 @@
 """compact: you choose what stays of a past that grew too long. me.used says how many tokens it had at your last reply."""
-COMMANDS = {"compact": "Make the past of the agent shorter, and say what must stay"}
+COMMANDS = {"compact": "Make the past of the agent shorter, and say what must stay", "clear": "Begin anew: the agent forgets what stands here, and you can still read it"}
 vars(me).update({"used": 0, "window": 0} | vars(me))
-_must = []  # what must stay, while the agent is asked
+_must, _why = [], set()  # what must stay, and what woke the agent, while it is asked
 _KEY = re.compile(r"\b(?:sk|pk|hf|npm|glpat|gh[pousr]|github_pat|xox[abprs])[-_](?=[\w-]*\d)[\w-]{12,}|\b(?:AKIA|AIza|eyJ)[\w.-]{12,}")
 
 def compact(keep=""):
   """Make your past shorter: you are asked what stays, and keep says what must. It begins by itself near the limit."""
   _must.append(keep)
   if len(_must) == 1: start(_shrink)
+
+def clear():
+  history[:] = [t for t in history if t[0] in asks]
+  forget((), "A person began anew here by /clear. What was said before stands no more in your past, and past('words') finds it: look there before you say that something is not here.")
 
 def past(words, most=3):
   """The newest rows with these words of all that you ever read, also before a compact."""
@@ -32,19 +36,21 @@ async def _shrink():
     more, sizes = [text for kit in kits.values() if (text := kit.get("BEFORE", str)())], collections.Counter()
     for who, text in history: sizes[who.split()[-1]] += len(text) // 2.5
     room = settings["start"] - 20000 - sum(sizes[name] for name in ("first", *asks))
-    got = await ask({"keep": list[str], "text": str}, f"""Your past has {me.used:,} tokens and is cut now.{" This must stay: " * any(_must)}{"; ".join(filter(None, _must))}
-keep: the parts that you need word for word, such as "reply12", {room:,.0f} tokens at most. The largest: {", ".join(f"{name} {size:,.0f}" for name, size in sizes.most_common(12))}
-text: what you must know of all else: what is under way and its next step, each rule that somebody gave, exact paths, numbers and errors, what is not proved yet and what failed. Later past("words") finds the rest.
+    a = ask(str, f"""Your past has {me.used:,} tokens and is cut now.{" This must stay: " * any(_must)}{"; ".join(filter(None, _must))}
+Answer with one text. Its first line names the parts that you need word for word, as "keep: reply12 bash7", {room:,.0f} tokens at most. The largest: {", ".join(f"{name} {size:,.0f}" for name, size in sizes.most_common(12))}
+Below it stands what you must know of all else: what is under way and its next step, each rule that somebody gave, exact paths, numbers and errors, what is not proved yet and what failed. Later past("words") finds the rest.
 By themselves stay what you owe, the last words of people, and your defs, plain values and Texts.
 """ + "\n".join(more), me.name)
-    late = _must[1:]
-    news.update(who for who in me.why if who[:3] != "ask")
-    forget(_parts(got["keep"], room), _KEY.sub("[a key]", got["text"]) + "".join(f"\nSaid after that: {one}" for one in late))
-  finally: _must.clear()
+    got, late = await a, _must[1:]
+    news.update(who for who in _why | me.why if who[:3] != "ask" and a.id not in source(who.strip("@")))  # a try to answer this wakes nobody
+    keep = re.findall(r"[\w-]+", " ".join(re.findall(r"(?m)^\W*keep:(.*)", got)))
+    forget(_parts(keep, room), _KEY.sub("[a key]", re.sub(r"(?m)^\W*keep:.*\n?", "", got)) + "".join(f"\nSaid after that: {one}" for one in late))
+  finally: _must.clear(), _why.clear()
 
 @on("done")
 async def _full(id, value, error, *_):
   if id[:5] != "reply" or me.anew: return
+  if _must: _why.update(me.why)
   most = next((most for name, most in settings["limits"].items() if me.model.startswith(name)), settings["limit"])
   if str(error)[:8] == "too long": forget(_parts([t[0].split()[-1] for t in history], settings["start"] / 2), "Your past was too long for your model, so its older half is gone: past('words') finds it.")
   elif me.used > min(most, 0.6 * (me.window or 1e9)): compact()

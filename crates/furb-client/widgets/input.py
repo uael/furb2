@@ -721,10 +721,6 @@ def find_(words_=""):
   seeks()
   if words_: one("Search").type("type", words_)
 @command
-def clear():
-  """Begin anew: the agent forgets what stands here, and you can still read it."""
-  run("history[:] = [t for t in history if t[0] in asks]; forget()")
-@command
 def stop(name: "run" = ""):
   """Stop what runs: all of it here, or one by its name."""
   run("stop({name})", name=name) if name else run("stop()")

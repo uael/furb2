@@ -1,9 +1,9 @@
 """The laws of the kit compact, each with its planted fault"""
 from kit import prove
 
-def chosen(w, keep="[]", text="The number is 42"):
+def chosen(w, keep="", text="The number is 42"):
   [id] = w.state["asks"]
-  w.go(f"answer({{'keep': {keep}, 'text': {text!r}}}, {id!r})")
+  w.go(f"answer({f'keep: {keep}{chr(10)}{text}'!r}, {id!r})")
 
 def used(w, n):
   w.step("set", f"me.used, me.window = {n}, 1000000")
@@ -39,6 +39,21 @@ def goes_on(w):
   chosen(w)
   assert w.replies() and "again more" in w.read and "a person a word" in w.read
 
+def closed(w):
+  """A first try to answer the question that broke stands in no past, and wakes nobody for it"""
+  used(w, 260000)
+  [id] = w.state["asks"]
+  w.go(f"answer(42, {id!r})")
+  assert "is no answer" in w.past()
+  chosen(w)
+  assert "is no answer" not in w.past() and "work done" in w.past(), w.past()
+
+def anew(w):
+  """After /clear nothing of before is in the past, and the agent knows that there was a talk and how to find it"""
+  w.go("@Blue it is")
+  w.go("/clear()")
+  assert "Blue" not in w.past() and "past('words') finds it" in w.past("past"), w.past()
+
 def heavy(w):
   """Large names are told after a compact"""
   w.go("big = 'x' * 1200000\nforget()")
@@ -47,11 +62,12 @@ def heavy(w):
 def keeps(w):
   """A part that it names stays word for word, and what a person said must stay is in the question"""
   w.go("print('all', 'here')")
+  w.go("later = 1")
   part = [who for who, text in w.heap.furb.history if "all here" in text][-1]
   w.go("/compact('the color')")
   assert "This must stay: the color" in w.past("ask")
   w.go("/compact('the size')")
-  chosen(w, repr([part]))
+  chosen(w, part)
   assert "all here" in w.past() and "Said after that: the size" in w.past(), w.past()
 
 def people(w):
@@ -79,6 +95,8 @@ prove("kits/compact", {
   begins: ("> min(", "> 9 * min("),
   once: ("or me.anew", ""),
   goes_on: ("news.update(", "set("),
+  closed: (' and a.id not in source(who.strip("@"))', ""),
+  anew: ("history[:] = [t for t in history if t[0] in asks]", "pass"),
   heavy: ("> 1000000", "> 10000000"),
   keeps: ("stay.append(name)", "pass"),
   people: ("if said < 0: history.remove(t)", "pass"),

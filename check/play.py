@@ -45,8 +45,8 @@ def reply(ask):
     return
   turns = [n for n, (name, _) in enumerate(ask["history"]) if name == "turn"]
   new = [(name.split()[0], text) for name, text in ask["history"][turns[-2] if turns[1:] else 0:] if re.search(r"^@|ask\d+$", name)]
-  kept = {"keep": [], "text": "What was so far"}
-  yield "".join(f"answer({kept if 'keep: the parts' in text else 'heard: ' + text!r}, {name!r})\n" if re.search(r"ask\d+$", name) else f"say({'heard: ' + text!r})\n" for name, text in new) or "pass\n"
+  kept = "keep:\nWhat was so far"
+  yield "".join(f"answer({kept if 'Its first line names' in text else 'heard: ' + text!r}, {name!r})\n" if re.search(r"ask\d+$", name) else f"say({'heard: ' + text!r})\n" for name, text in new) or "pass\n"
 """
 KEYS = {"enter": "\r", "esc": "\x1b", "tab": "\t", "shift+tab": "\x1b[Z", "space": " ", "backspace": "\x7f", "up": "\x1b[A", "down": "\x1b[B", "right": "\x1b[C", "left": "\x1b[D", "home": "\x1b[H", "end": "\x1b[F",
   "pageup": "\x1b[5~", "pagedown": "\x1b[6~", "delete": "\x1b[3~", "shift+enter": "\x1b[13;2u", "alt+enter": "\x1b\r", "alt+left": "\x1b[1;3D", "alt+right": "\x1b[1;3C", "alt+up": "\x1b[1;3A", "alt+down": "\x1b[1;3B", "alt+pageup": "\x1b[5;3~", "alt+pagedown": "\x1b[6;3~", "f1": "\x1bOP", "f2": "\x1bOQ", "f3": "\x1bOR", "f4": "\x1bOS", **{f"f{n}": f"\x1b[{n + 10 + (n > 5) + (n > 10)}~" for n in range(5, 13)}, "blur": "\x1b[O", "focus": "\x1b[I"}
