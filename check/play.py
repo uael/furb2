@@ -124,7 +124,13 @@ class Window:
     self.sized()
     self.process = subprocess.Popen([own if (own := world.at / "furb").is_file() else FURB], cwd=world.folder, env=world.env | {"FURB_AS": who}, stdin=inner, stdout=inner, stderr=inner, start_new_session=True, preexec_fn=lambda: fcntl.ioctl(0, termios.TIOCSCTTY, 0))
     os.close(inner)
-    threading.Thread(target=self.hear, daemon=True).start()
+    self.ear = threading.Thread(target=self.hear, daemon=True)
+    self.ear.start()
+  def end(self):
+    """Its terminal goes with it, since a Mac has 511 for all that runs: a process of the wall held 80, and then no window opened anywhere, with `Device not configured`."""
+    self.process.kill()
+    self.ear.join(5)
+    if not self.ear.is_alive(): self.fd = os.close(self.fd) or -1
   def sized(self): fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", self.high, self.wide, *((self.wide * 10, self.high * 20) if self.brand else (0, 0))))
   def size(self, size):
     self.wide, self.high = map(int, size.split("x"))
@@ -231,7 +237,7 @@ class World:
         return struct.unpack("i", link.getsockopt(0, 2, 4))[0] if sys.platform == "darwin" else struct.unpack("3i", link.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[0]
       except OSError: return 0
   def kill(self, what="daemon"):
-    if what == "window": return self.windows.pop().process.kill()
+    if what == "window": return self.windows.pop().end()
     if what == "all": return self.sweep()
     if what == "link" and self.link_: self.link_.over, self.link_ = True, None  # so nobody begins the daemon again
     with contextlib.suppress(ProcessLookupError): (pid := self.serves()) and os.kill(pid, signal.SIGKILL)
@@ -383,7 +389,7 @@ class World:
   def end(self):
     """Nothing of it stays: neither a process nor a file."""
     if self.link_: self.link_.over = True
-    for one in self.windows: one.process.kill()
+    for one in self.windows: one.end()
     self.kill()
     self.sweep()
     own = {self.link_ and self.link_.session, *(one.stem for one in (self.home / "scripted").glob("*.json"))}
