@@ -56,7 +56,7 @@ class Kit(engine.World):
   def do_ask(self, id, to, kind, message, *form):
     if to != "main": self.asked.append([to, kind, message, *form])
   def do_look(self, id, kit, name, words):
-    got = subprocess.run([sys.executable, "-c", LOOK], input=json.dumps([str(self.kits[kit]), name, words]), cwd=self.folder, capture_output=True, text=True, timeout=10, env=self.env | {"HOME": str(self.folder / "home")})
+    got = subprocess.run([sys.executable, "-c", LOOK], input=json.dumps([str(self.kits[kit]), name, words]), cwd=self.folder, capture_output=True, text=True, timeout=60, env=self.env | {"HOME": str(self.folder / "home")})
     return (json.loads(got.stdout), None) if not got.returncode else (None, got.stderr[-2000:])
   def do_furb(self, id, line):
     try: return (self.furb(line), None) if self.furb else (None, "No daemon is here")
