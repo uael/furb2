@@ -1,0 +1,72 @@
+window-5: fails (139.8 s, 92 of processor)
+  palette: holds (8.3 s)
+  tall: holds (4.3 s)
+  bears: holds (34.8 s)
+  flips: holds (2.9 s)
+  large: FAULT a key over the files took [292.96325799999886, 533.377011999999, 608.266106000001, 2538.9093379999995] million instructions
+  placed: holds (2.3 s)
+  sleeps: holds (8.4 s)
+  unreads: holds (1.9 s)
+  led: holds (4.8 s)
+  accounts: holds (3.5 s)
+  full: holds (16.1 s)
+  holds_all: holds (14.5 s)
+  rewinds_slow: holds (12.0 s)
+  sees: holds (2.1 s)
+  marks: holds (3.5 s)
+  tilde: sees what was planted: 'Shall ~/src go' did not come in 15 s:
+  ages: SKIPPED, no build from before /home/runner/work/furb2/furb2/target/builds/0f1a22ba6/furb stands beside it
+  empties: sees what was planted: ['walrus'] stands there after /clear:
+  homeward: sees what was planted: 'ownroom' did not come in 15 s:
+  one_sign: sees what was planted: a number stands beside the sign:
+  roomless: sees what was planted: '(?m)kid +waits for room +cargo xtask' did not come in 15 s:
+  typing: sees what was planted: '┃ the' did not come in 15 s:
+  above_input: sees what was planted: 'asks you +Which store.*click to answer' did not come in 15 s:
+  signs_in: sees what was planted: 'opus answers once you are signed in to Claude' did not come in 15 s:
+  full: sees what was planted: 'CPU full +main, sleep 41 +\\d+ of \\d+' did not come in 25 s:
+  nowhere: sees what was planted: '▪ No folder.*\\n.* Sew a coat' did not come in 15 s:
+  rewinds_on: sees what was planted: 'esc again to rewind' did not come in 15 s:
+  features: sees what was planted: 'Spending +esc[\\s\\S]*?1 h 20 min from wish to done' did not come in 15 s:
+  added: sees what was planted: 'The theme Sunset stays as it was: acent=#' did not come in 15 s:
+  29 scenarios, 1 faults
+window-13: fails (169.4 s, 94 of processor)
+      a new widget shows after 459 ms
+  widget: holds (9.4 s)
+  newer: holds (8.3 s)
+  confines: holds (2.0 s)
+  grounds: holds (8.0 s)
+  loads_once: holds (4.6 s)
+  refreshes: holds (5.1 s)
+  stops_own: holds (9.4 s)
+  wipes: FAULT '▸ Ran printf, wc' did not come in 90 s:
+    furb  /tmp/furb-client-bnj3rt52/room   1.0k  no price known
+    ▕ Count the shelf   16:44
+     ▸ Ran wc  2 times   4 shelf.csv
+     It is counted.
+    ● Press a line of the work to see what it did   hide
+    ▕ Message main
+    ▕   Prompt   Python   ⌃Y   to main   script  default effort
+     Done 1m ago   / commands   @ files   ⌃P palette
+    came and went: Done         / commands   @ files   ⌃P palette
+  puts_off: holds (6.3 s)
+  holds_tables: holds (4.0 s)
+  router_early: holds (3.8 s)
+  carried: holds (15.2 s)
+  another: holds (5.5 s)
+  bounded: holds (3.4 s)
+  visuals: holds (5.9 s)
+  palette: sees what was planted: 'Change the model.*/model' did not come in 15 s:
+  begins: sees what was planted:   furb  /tmp/furb-client-51f4deny/room
+  foot_says: sees what was planted: '(?m)^ +Working +\\d+s.*to the latest' did not come in 15 s:
+  leaves: sees what was planted: 'to main +script' did not come in 90 s:
+  plainly: sees what was planted: 'go +stopped +\\d\\d:\\d\\d' did not come in 15 s:
+  slips: sees what was planted: 'await bash' did not come in 15 s:
+  unseen: sees what was planted: '◆ main' did not come in 15 s:
+  plain: sees what was planted: 'Type a whole number' did not come in 15 s:
+  picks_files: sees what was planted: '○ f 5[.]txt' did not come in 15 s:
+  router_in: sees what was planted: 'openrouter/maker/one answers once you are signed in to OpenRouter' did not come in 15 s:
+  talks: sees what was planted:   furb  ▪ /tmp/furb-client-vsvz0iqp/room                                                                                
+  steps: sees what was planted: '\\A[^\\n]*\\n\\W*question three' did not come in 15 s:
+  demo: sees what was planted: 'openrouter/maker/one answers once you are signed in to OpenRouter' did not come in 15 s:
+  replans: sees what was planted:   furb  /tmp/furb-client-49tfqtzp/room                            1.0k  no price known
+  29 scenarios, 1 faults
