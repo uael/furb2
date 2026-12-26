@@ -207,7 +207,7 @@ pub enum What {
   Models,
   /// Command, and of the owner alone. Signs in at a provider, and gives in words how that ended. What the person has to do meanwhile comes by [`Told::Signs`].
   Login {
-    /// The service, as `claude`, `codex` or `openrouter`.
+    /// The service, as `codex` or `openrouter`, or one that a kit brings.
     service: String,
     /// The account, as the settings name it, or an empty one for the first there.
     #[serde(default)]
@@ -793,7 +793,7 @@ pub struct Model {
 pub struct Account {
   /// Its name.
   pub name: String,
-  /// Its service, as `claude`.
+  /// Its service, as `codex`.
   #[serde(default)]
   pub of: String,
   /// Who is signed in there.

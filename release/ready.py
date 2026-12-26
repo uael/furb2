@@ -12,6 +12,8 @@ READY, AT = TREE / "target/ready", TREE / "target/ready/tree"
 KITS = pathlib.Path(os.environ.get("FURB_HOME") or "~/.furb/home").expanduser() / "kits"
 SHIPS = "crates", "kits", "Cargo.*", ".cargo", "rust-toolchain.toml", "LICENSE*", "README.md"
 TARGET = platform.machine().replace("arm64", "aarch64") + {"Darwin": "-apple-darwin", "Linux": "-unknown-linux-musl"}[platform.system()]
+# For one passage, from 26 December 2026: what left furb for a kit of its own, as a file that the furb before has and HEAD lacks, and the folder of that kit beside this tree. Without it his agents would have no model.
+LEFT = {"kits/models/claude.py": "furb-subscription"}
 # Without these he stands before a closed door.
 FIRST = "work-day.thin", "work-day.window", "comes-back.place", "comes-back.build", "never-lost.newest", "hands-on.writes", "makes-it-his.tried"
 OVER = """daemon real 1 | Who works in the furb of before goes on in this one
@@ -46,12 +48,12 @@ def newer(at):
   if not (head := git(source, "rev-parse", "HEAD", fails=True)): print(f"The kit {at.name} stays as it was: nothing is committed in {source}")
   return head and head != git(at, "rev-parse", "HEAD")
 
-def holds(kit):
+def holds(kit, source=""):
   """A kit as it is committed, where no session reads it, and why it cannot come."""
-  takes(git(KITS / kit, "config", "remote.origin.url"), new := READY / "kits" / kit)
-  if all(one.endswith(".md") for one in (git(new, "diff", "--name-only", git(KITS / kit, "rev-parse", "HEAD"), "HEAD", fails=True) or "?").split()): return 0  # a page alone changes nothing that runs
+  takes(source or git(KITS / kit, "config", "remote.origin.url"), new := READY / "kits" / kit)
+  if not source and all(one.endswith(".md") for one in (git(new, "diff", "--name-only", git(KITS / kit, "rev-parse", "HEAD"), "HEAD", fails=True) or "?").split()): return 0  # a page alone changes nothing that runs
   got = subprocess.run(["uv", "run", "-q", "--no-project", "-p", "3.14", "--with", "pyte", "--with", "python-minifier", new / "check.py"], cwd=AT, env=os.environ | {"PYTHONPATH": str(AT / "check"), "FURB_ROOT": os.environ["STILL"]}, capture_output=True, text=True)
-  return got.returncode and (got.stdout + got.stderr)[-2000:]
+  return got.returncode and (got.stderr + got.stdout)[-2000:]
 
 def stays_off(at):
   """Until 26 December 2026 a kit could say of itself that it is off. One of these that he never turned on is off for him by his own settings from here on."""
@@ -89,6 +91,8 @@ def main():
   with concurrent.futures.ThreadPoolExecutor(8) as pool: kits = [at.name for at, new in zip(those, pool.map(newer, those)) if new]
   if not core and not kits and not shipped: return print(f"Nothing new: {has} stays")
   still = READY / "still" if core else now.parent
+  left = {name.removeprefix("furb-"): TREE.parent / name for file, name in LEFT.items() if core and (now.parent / file).exists() and not (AT / file).exists() and not (KITS / name.removeprefix("furb-")).exists()}
+  if lacks := [str(source) for source in left.values() if not (source / ".git").exists() or git(source, "rev-parse", "HEAD", fails=True) is None]: sys.exit(f"HEAD takes out what {', '.join(lacks)} has to bring from here on, and nothing is committed there. So nothing changed for anybody")
   if core:
     page = subprocess.run([sys.executable, "-B", AT / "check/lives.py"], capture_output=True, text=True)
     print((page.stdout + page.stderr).strip()[-3000:], flush=True)
@@ -106,11 +110,18 @@ def main():
   import play
   first = [one for one in play.stories() if one.name in FIRST] + [play.Story("goes-over", OVER.replace("OLD", str(now)))] * bool(has) if core else []
   with concurrent.futures.ThreadPoolExecutor(5) as pool:
-    its = {kit: pool.submit(holds, kit) for kit in kits}
+    its, new = {kit: pool.submit(holds, kit) for kit in kits}, {kit: pool.submit(lambda *one: holds(*one) and holds(*one), kit, source) for kit, source in left.items()}
     red = [f"RED {one.name} {'\n'.join(why)}" for one, why in zip(first, pool.map(lambda one: play.play(one) and play.play(one), first)) if why]  # twice: a full machine is slow
+  red += [f"RED the kit {kit}, which brings what leaves furb here: {why}" for kit, one in new.items() if (why := one.result())]
   if red: sys.exit("\n".join([*red, "So nothing changed for anybody"]))
   for at in those: stays_off(at)
-  if core and subprocess.run(["sh", script]).returncode: sys.exit(1)
+  for kit, source in left.items():
+    git(TREE, "clone", "-q", READY / "kits" / kit, KITS / kit)  # what was checked, and no commit since then
+    git(KITS / kit, "remote", "set-url", "origin", source)
+  if core and subprocess.run(["sh", script]).returncode:
+    for kit in left if (pathlib.Path.home() / ".local/bin/furb").resolve() == now else (): shutil.rmtree(KITS / kit)  # once the link leads to the new furb that one needs them
+    sys.exit(1)
+  for kit in left: print(f"The kit {kit} came with it: {left[kit]} brings what left furb")
   for at in shipped: goes(at)
   for kit, why in its.items():
     if not (why := why.result()):

@@ -1,5 +1,5 @@
 title = "Models"
-about = "Claude by your subscription or a key, ChatGPT by your subscription, OpenRouter, each service that a key is enough for, and what Ollama, LM Studio or llama.cpp has on this machine."
+about = "ChatGPT by your subscription, OpenRouter, each service that a key is enough for, and what Ollama, LM Studio or llama.cpp has on this machine. Other kits can bring more."
 
 [provider]
 program = "ask.py"
@@ -9,13 +9,13 @@ models = ["*"]
 title = "Accounts"
 type = "list of tables"
 default = []
-about = "Who answers, in your order. /login writes it. With none, the sign-ins of Claude Code and Codex on this machine serve, and a key in the environment"
+about = "Who answers, in your order. /login writes it. With none, the sign-ins of this machine serve, and a key in the environment"
 
 [settings.accounts.fields]
 name = { type = "text", about = "What you call it" }
-of = { type = "text", about = "Its service, the first word of its models: claude, codex, openrouter, local, or another one, such as desk for desk/qwen3" }
-token = { type = "secret", about = "Claude: a token of `claude setup-token`, as { file = \"~/a.token\" }, { env = \"NAME\" } or { keychain = \"service\" }" }
-folder = { type = "text", about = "Claude: a folder where Claude Code is signed in" }
+of = { type = "text", about = "Its service, the first word of its models: codex, openrouter, local, one that another kit brings, or your own, such as desk for desk/qwen3" }
+token = { type = "secret", about = "Of a service that another kit brings: a token, as { file = \"~/a.token\" }, { env = \"NAME\" } or { keychain = \"service\" }" }
+folder = { type = "text", about = "The same: a folder where its program is signed in" }
 login = { type = "secret", about = "ChatGPT: the file of the sign-in" }
 key = { type = "secret", about = "Where a key stands, billed by use" }
 url = { type = "text", about = "The address of a service that furb does not know, up to the part before /chat/completions" }
@@ -35,24 +35,12 @@ type = "list of models"
 default = []
 about = "What goes on while each account of a model is at its limit, or when a safety check stops a reply. The model before comes back by itself. With none, the work waits"
 
-[settings.credits]
-title = "Use paid credits of Claude"
-type = "yes or no"
-default = false
-about = "Whether Claude goes on with credits that you pay once an account is at its limit"
-
-[settings.thoughts]
-title = "Show what Claude thinks"
-type = "yes or no"
-default = false
-about = "A summary of each thought, by which a reply begins about a second later"
-
 [settings.keep]
 title = "Keep the cache warm while idle"
 words = { "0" = "never", "*" = "* times" }
 type = "number"
 default = 2
-about = "How often the past of an agent at rest is read once more, so that Claude keeps it 4 minutes longer. That costs a twentieth of the input, and to write it again 25 times as much"
+about = "How often the past of an agent at rest is read once more, where the maker keeps it for minutes only, so that it stays 4 minutes longer. That costs a twentieth of the input, and to write it again 25 times as much"
 
 [settings.quiet]
 title = "Warn if a model is silent for"
@@ -69,8 +57,3 @@ title = "Local server ports"
 type = "list of numbers"
 default = [11434, 1234, 8080, 9931]
 about = "Where Ollama, LM Studio and llama.cpp are looked for"
-
-[settings.claude]
-title = "Claude Code command"
-type = "list of texts"
-default = ["claude"]

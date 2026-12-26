@@ -17,7 +17,7 @@ def offers(): return [] if page() else look("starters", "offers", here(), every=
 @draws("welcome")
 def welcome(below):
   rows = [text((words_, "accent"), lead="  ", on=f"writes {words_}", cut=True) for words_ in offers()]
-  if alone(): rows.insert(0, text(("Watch furb repair a program, with no account", "accent"), lead="  ", on="demo"))
+  if alone(): rows = [*(show("begins") or []), text(("Watch furb repair a program, with no account", "accent"), lead="  ", on="demo"), *rows]
   return column(below(), "", *rows, w=min(60, me.width - 4)) if rows else below()
 @on("strikes")
 def picks(name, said):
@@ -40,8 +40,6 @@ def demo():
   send("look", then=laid, kit="starters", name="shop", words=[])
 press("demo", tip="click to watch it. It costs nothing")(lambda _: demo())
 
-draws("checks")(lambda below: [])  # a kit adds what of it does not work, each as (name, why, words of the repair, repair)
-
 class Doctor(Sheet):
   def rows(self):
     made, off = [], lambda name: send("set", name=f"kits.{name}.on", value=False, place="person")
@@ -55,7 +53,7 @@ class Doctor(Sheet):
     for name, why in show("broken").items(): adds(f"The kit {name}", why, ("enter", "turn it off", lambda name=name: off(name)), ("r", "let the agent repair it", lambda name=name, why=why: writes(f"Repair the kit {name} in {me.kits[name]['folder']}: {why}")))
     machine = look("starters", "machine")
     for name, why, line in machine or []: adds(name, why, *[("enter", line, lambda line=line: run("await bash({line}, show=span())", line=line))] * bool(line))
-    for name, why, words_, does in show("checks"): adds(name, why, ("enter", words_, does))
+    for name, why, words_, does in show("checks") or []: adds(name, why, ("enter", words_, does))  # what a kit adds
     if me.newer: adds("A newer furb", "is here, and this one goes on as it was", ("enter", "take it", lambda: send("restart", "")))
     if made: return made
     if machine is None: return [item("", shine("Looking at what furb needs here"))]

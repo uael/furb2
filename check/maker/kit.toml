@@ -1,0 +1,12 @@
+title = "Quill"
+about = "A maker that nobody has: a play says what it answers"
+
+[provider]
+with = "models"
+maker = "quill.py"
+models = ["quill*"]
+
+[settings.plays]
+title = "Scripts"
+type = "text"
+about = "The folder with a script for each account"

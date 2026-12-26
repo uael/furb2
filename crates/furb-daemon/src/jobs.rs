@@ -1,6 +1,6 @@
 //! What a session has running outside: commands, replies and files. Each has a thread that waits for it and says what comes of it.
 
-use crate::{pool::held, core::Happened, site::{Info, Site}, work::Came};
+use crate::{pool::held, core::Happened, site::{Asks, Info, Site}, work::Came};
 use compio::{runtime::Runtime, time::sleep};
 use furb_log::{Entry, Log, Result, row_of};
 use furb_machine::{Fault, files::{self, there}, job::{self, End, How, Output, Spec, Supervisor, Tail}};
@@ -157,12 +157,12 @@ impl Job {
     if folder.exists() {
       return Ok(());
     }
-    let (model, kit, program, settings) = self.site.provider(&self.info, model)?;
+    let Asks { model, name, by, program, settings } = self.site.provider(&self.info, model)?;
     let born = log.born(call.row)?.ok_or_else(|| Fault("its log has no begin".to_owned()))?;
     let ask = json!({"agent": self.info.id, "model": model, "system": log.text(born.text(2))?, "history": log.sent(call.row)?, "settings": settings, "images": self.site.home.0.join("images")});
-    let program = ["python3", "-B", &kit.join(program).display().to_string()].map(str::to_owned).to_vec();
+    let program = ["python3", "-B", &program.display().to_string()].map(str::to_owned).to_vec();
     let spec = Spec { program, cwd: folder.to_owned(), env: self.site.env(&self.info), timeout: None, memory: Some(0.5), apart: true, tells: Vec::new() };
-    job::make(folder, &spec, &[("ask.json", &serde_json::to_vec(&ask)?)]).map_err(Fault::at(folder))
+    job::make(folder, &spec, &[("ask.json", &serde_json::to_vec(&ask)?), ("kit", format!("{name}\n{by}").as_bytes())]).map_err(Fault::at(folder))
   }
 
   /// Whether a reply can go on: its program has begun, or a stop made its folder, or a program of a kit answers for the model. Else it waits, and says for what.
@@ -227,10 +227,10 @@ impl Job {
     }
   }
 
-  /// Whether the kit whose program writes a reply was turned off meanwhile.
+  /// Whether the kit that answers for a reply, or the one by whose program it does, was turned off meanwhile. One whose folder is away for a moment was not.
   fn turned_off(&self, folder: &Path) -> bool {
-    let (counts, program) = (self.site.counts(&self.info), job::program(folder).ok().flatten().and_then(|words| words.last().cloned()));
-    program.is_some_and(|program| counts.kits.iter().any(|(name, (kit, _))| Path::new(&program).starts_with(kit) && !counts.on(name)))
+    let (counts, names) = (self.site.counts(&self.info), fs::read_to_string(folder.join("kit")).unwrap_or_default());
+    names.lines().all(|one| counts.kits.contains_key(one)) && names.lines().any(|one| !counts.on(one))
   }
 
   /// Hears what the program of a reply writes, to the line `done` or to its end. Once its kit is turned off nobody hears more of it.

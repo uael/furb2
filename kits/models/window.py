@@ -1,6 +1,8 @@
 """/usage and /login: what each account has left, and the sign-in in the same place."""
-KNOWN = [["claude", "Claude, by your subscription"], ["codex", "ChatGPT, by your subscription"], ["openrouter", "the models of all makers, by its page"]]
+KNOWN = [["codex", "ChatGPT, by your subscription"], ["openrouter", "the models of all makers, by its page"]]
 WIDE = 24
+outside = lambda: {name: (title, kit) for name, title, kit in look("models", "outside", every=60) or [] if kit.partition("/furb-")[2] not in me.kits}  # each program here that only a kit asks which he lacks
+services = lambda: KNOWN + [[name, f"{title} is on this machine, and the kit {kit} asks it"] for name, (title, kit) in outside().items()] + [[of, "another account beside yours"] for of in dict.fromkeys(a["of"] for a in me.accounts) if of not in dict(KNOWN)]  # those that a kit brings, and his own
 
 class Accounts(Sheet):
   title, empty, doing = "Accounts, in the order in which they serve", "No account yet", None  # doing: the sign-in that runs
@@ -17,12 +19,13 @@ class Accounts(Sheet):
         full, look_ = round(min(share, 1) * WIDE), "bad" if share >= 1 else "warn" if share > 0.8 else "accent"
         if limit == "free reset": made.append(item(f"{name} {limit}", [(f"{limit:<11}", ""), (f"until {clock(until)}", "good")], does=does)); continue
         made.append(item(f"{name} {limit}", [(f"{limit:<11}", ""), ("━" * full, look_), ("━" * (WIDE - full), "line"), (f" {share:>4.0%}", look_)], (f"new at {clock(until)}" if until else "", "faint"), does))
-    return [*made, item("", ("Sign in", "bold")), *[item("at " + name, [(f"{name:<11}", ""), (about, "faint")], does=[("enter", "sign in", lambda name=name: self.adds(name))]) for name, about in KNOWN],
+    return [*made, item("", ("Sign in", "bold")), *[item("at " + name, [(f"{name:<11}", ""), (about, "faint")], does=[("enter", "sign in", lambda name=name: self.adds(name))]) for name, about in services()],
       item("at", ("any other service: /login and its name", "faint"))]
   def adds(self, service):
     if any(a["of"] == service and not a.get("why") for a in me.accounts): self.asks("A name for the account beside the one that is there", lambda name: self.begins(service, name.strip()), text="")
     else: self.begins(service)
   def begins(self, service, name=""):
+    if service in outside(): return takes(outside()[service][1])
     self.leaves()
     self.doing = d = types.SimpleNamespace(at=f"{service} {name}".strip(), key="", page="", says="Asking for the page")
     send("login", "", then=lambda value, why: self.came(d, value, why), service=service, name=name)
@@ -40,10 +43,19 @@ class Accounts(Sheet):
     if d and d.key: send("types", "", of=d.key, text="")
   def ends(self): self.leaves() if self.doing else super().ends()
 
+@press("takes", tip="click to read what it can do")
+def takes(kit):
+  """The same as his command, so its question stands at his input."""
+  keys.on = ""
+  run("await install({kit})", kit=kit)
+
+@draws("begins")
+def _(below): return [*(below() or []), *[text((f"Let {title} answer, which is on this machine", "accent"), lead="  ", on=f"takes {kit}", cut=True) for title, kit in outside().values()]]
+
 @draws("account")
 def _(below, a):
   """What the side says of an account while no limit of it is known: why it does not answer, or just that."""
-  return None if a["limits"] else (short(a["why"], 60), "warn") if a.get("why") else ("limits unknown", "faint") if a["of"] in ("claude", "codex") else None
+  return None if a["limits"] else (short(a["why"], 60), "warn") if a.get("why") else ("limits unknown", "faint") if a.get("who") not in (None, "", "billed by use") else None
 
 @on("signs")
 def _(x):
@@ -58,8 +70,8 @@ def usage():
   show_view(show("usage") or "Accounts")
 @command
 def login(service: "service" = "", name=""):
-  """Sign in with Claude, ChatGPT, OpenRouter, or any service that gives a key."""
+  """Sign in with ChatGPT, OpenRouter, a service that a kit brings, or any one that gives a key."""
   show_view("Accounts")
   if service: one("Accounts").begins(service, name)
-completes("service")(lambda word: KNOWN)
+completes("service")(lambda word: services())
 completes("account")(lambda word: [[a["name"], a["of"]] for a in me.accounts])

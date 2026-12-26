@@ -15,7 +15,7 @@ The host makes a folder for the reply, writes `ask.json` there, and begins the p
 | `ask.json` | |
 |---|---|
 | `agent` | the id of the session, the same for its whole life |
-| `model` | what `me.model` holds, whole, as `opus/high`: the program alone knows its efforts |
+| `model` | what `me.model` holds, whole, as `codex/gpt-6.3-astra/high`: the program alone knows its efforts |
 | `system` | the engine and the instructions |
 | `history` | the whole past, `[[name, text], ..]`: the first `same` rows of the call `reply` before, then its new ones. The last row is a `turn` |
 | `settings` | the table `kits.<name>` as it is now, with the defaults of `kit.toml` |
@@ -29,7 +29,7 @@ The host makes a folder for the reply, writes `ask.json` there, and begins the p
 |---|---|---|
 | `{"text": "x = 1\n"}` | the next whole lines of the program | `["wrote", id, text]` |
 | `{"thinks": "First"}` | the next words of a thought, or `""` for one with no words | shows them to people, and to no model |
-| `{"waits": "why", "until": 1766700000}` | the reason alone, and when it goes on, or null. The window says before it that furb goes on by itself and when, or that it waits for him: then `why` begins with the command that he presses, as `/login claude a. `. `down` beside it is one moment for all replies that wait for the same cause. `""` says that the wait is over | shows the last one until another line comes |
+| `{"waits": "why", "until": 1766700000}` | the reason alone, and when it goes on, or null. The window says before it that furb goes on by itself and when, or that it waits for him: then `why` begins with the command that he presses, as `/login codex a. `. `down` beside it is one moment for all replies that wait for the same cause. `""` says that the wait is over | shows the last one until another line comes |
 | `{"used": {..}}` | what it cost so far. The last one counts, also of a reply that was stopped | keeps it |
 | `{"done": ""}` | the program is whole | `["done", id, used, null]` |
 | `{"done": "class: why"}` | it broke off, and what came stands | `["done", id, used, "class: why"]` |
@@ -54,9 +54,9 @@ Between two rows `turn` all rows `program ..` are the words of the model, joined
 `ask.py models` reads `{"settings": {..}}` from stdin and prints one object, within seconds, also with no network:
 
 ```json
-{"first": "opus/high", "names": {"cheap": "haiku"},
- "models": {"opus": {"efforts": ["low", "high"], "reads": 1000000, "by": "second", "why": null}},
- "accounts": [{"name": "second", "of": "claude", "who": "ada@example.com", "why": "at its weekly limit", "until": 1766700000, "limits": {"week": [1, 1766700000]}}]}
+{"first": "codex/gpt-6.3-astra/high", "names": {"cheap": "codex/gpt-6-luna"},
+ "models": {"codex/gpt-6.3-astra": {"efforts": ["low", "high"], "reads": 1000000, "by": "second", "why": null}},
+ "accounts": [{"name": "second", "of": "codex", "who": "ada@example.com", "why": "at its weekly limit", "until": 1766700000, "limits": {"week": [1, 1766700000]}}]}
 ```
 
 `by` is the account that would answer now, else null and `why`. The accounts of a service stand in the order in which they serve. `first` is the model of a person who chose none, and `names` says which one a word means while no setting does.
@@ -74,9 +74,23 @@ Between two rows `turn` all rows `program ..` are the words of the model, joined
 order = "reset"
 fallback = ["codex/gpt-6.3-astra"]  # goes on at a limit of all accounts, and after a safety stop
 accounts = [
-  { name = "main", of = "claude", token = { file = "~/.config/furb/main.token" } },
-  { name = "second", of = "claude", folder = "~/.claude-second" },
-  { name = "chatgpt", of = "codex", login = { file = "~/.config/furb/chatgpt.json" } },
+  { name = "main", of = "codex", login = { file = "~/.config/furb/main.json" } },
+  { name = "second", of = "codex", login = { file = "~/.config/furb/second.json" } },
   { name = "openrouter", of = "openrouter", key = { file = "~/.config/furb/openrouter.key" } },
 ]
 ```
+
+## A maker of your own
+
+A service with an API that `kits/models` does not speak needs no second program. A kit brings one file, its maker, which only translates, and `kits/models` asks by it: accounts, their order, limits, fallback, waits, cuts, the cache, `/login` and `/usage` are the same for it as for all others.
+
+```toml
+[provider]
+with = "models"           # the kit whose program asks
+maker = "quill.py"        # the file. Its name is that of the service, as in `of = "quill"` and `/login quill`
+models = ["quill-*"]      # the names that it answers. With no `/` in any of them they are called as they stand here, else `quill/<name>`
+```
+
+The head of `kits/models/ask.py` says each def of a maker, and `check/maker` is the smallest one. Its settings, the table `[kits.<name>]`, stand in its dict `OWN` before the first call, and `common.py` of `kits/models` is there to import. It is loaded with the first ask that needs it, so a fault in it stops no other service: the reply waits, says which kit does not begin and why, and goes on once the file is mended. While `models` is off your kit is off too, and says so.
+
+The `check.py` of such a kit adds its small model to `SMALL` and itself to `BROUGHT` of `kits/models/check.py`, and writes a stand-in for its service. Then each play there that is not of one maker is played on yours. https://github.com/uael/furb-subscription does so.

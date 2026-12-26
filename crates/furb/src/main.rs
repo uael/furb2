@@ -114,7 +114,7 @@ enum Command {
   },
   /// Sign in at a provider of models. Each session has them from then on.
   Login {
-    /// claude, codex for `ChatGPT`, openrouter, or any other service.
+    /// codex for `ChatGPT`, openrouter, one that a kit brings, or any other service.
     service: String,
     /// The account, when there are several.
     #[arg(default_value = "")]

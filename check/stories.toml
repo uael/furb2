@@ -131,15 +131,15 @@ see/9 it says from the shell'''
 login = '''providers window 9 | He signs in by /login, sees why it failed when it does, and has the models at once
 try home
 open
-send /login claude
-see/9 Sign in to Claude on this page
-see the code that the page shows
+send /login quill
+see/9 Sign in to Quill on this page
+see The code that the page shows
 send wrong
 see not signed in: Invalid code
 key enter
-see the code that the page shows
+see The code that the page shows
 send good
-see claude is signed in
+see quill is signed in
 see/9 ada@example.com
 key esc
 send Go
@@ -165,11 +165,11 @@ try home 'a=limit 3600\ntext say("a again")\n' 'b=text say("b goes on")\n'
 open
 send Go
 see/9 b goes on
-send /claude_accounts a
+send /first_account a
 see/9 a answers first
 send More
 see/9 a again
-send /claude_accounts a free=2099-12-31
+send /first_account a free=2099-12-31
 see/9 a has a free reset
 send /usage
 see/9 free reset'''
@@ -742,7 +742,7 @@ sign-in = '''providers window 9 | When a sign-in ends in the work he reads what 
 try home "a=$(printf 'status 401 OAuth token has expired\nstatus 401 OAuth token has expired\nstatus 401 OAuth token has expired\ntext say("I am here")')"
 open 140x42
 send Go
-see/20 It waits for you: /login claude a. a: OAuth token has expired
+see/20 It waits for you: /login quill a. a: OAuth token has expired
 see Stuck
 gone not asked yet
 send Are you there?
@@ -2800,19 +2800,19 @@ see furb/python/3'''
 
 [newest-models]
 list = '''providers window 2 | The list of models is current, by maker, the one in use first, with version and size, and what needs a sign-in last beside the way to it
-try home login= && mkdir -p $FURB_HOME/models/lists && echo '{"haiku": {"model": "claude-haiku-5", "reads": 200000, "price": [1, 5, 0.1, 1.25]}}' > $FURB_HOME/models/lists/claude.json
+try home login= && mkdir -p $FURB_HOME/models/lists && echo '{"quill-small": {"model": "quill-small-5", "reads": 200000, "price": [1, 5, 0.1, 1.25]}}' > $FURB_HOME/models/lists/quill.json
 open 100x40
 send /model
 see/20 current
-see haiku current claude-haiku-5, 200k context
+see quill-small current quill-small-5, 200k context
 see chatgpt not ready: nobody is signed in to ChatGPT
 send chatgpt
 see/20 Sign in at codex'''
 version = '''providers real 9 | An answer says once when a name stands for another version
-try home login= && mkdir -p $FURB_HOME/models/lists && echo '{"haiku": {"model": "claude-haiku-4", "price": [1, 5, 0.1, 1.25]}}' > $FURB_HOME/models/lists/claude.json
+try home login= && mkdir -p $FURB_HOME/models/lists && echo '{"quill-small": {"model": "quill-small-4", "price": [1, 5, 0.1, 1.25]}}' > $FURB_HOME/models/lists/quill.json
 open
 send Go
-see/20 haiku is claude-haiku-5 from now on. It was claude-haiku-4
+see/20 quill-small is quill-small-5 from now on. It was quill-small-4
 gone/40 from now on
 send Go on
 see/20 Done
@@ -2957,6 +2957,20 @@ open
 see What shall we do
 press commands
 see /find'''
+claude-code = '''providers window 9 | Who has only Claude Code on his machine takes the kit that asks it by one press and his yes, and then his message is answered
+$ python3 -B $R/kits/store/check.py github $P/../them > /dev/null 2>&1 & echo 'PATH=$P/..:$PATH' > ~/.profile; echo '#!/bin/sh' > ../claude; chmod +x ../claude
+holds/20 test -x ../python3
+$ mkdir ../them/uael && cp -R $R/check/maker ../them/uael/furb-subscription && cd ../them/uael/furb-subscription && git init -q && git add . && git -c user.name=them -c user.email=a@b.c commit -qm Quill
+$ mkdir ../plays && echo 'text say("served")' > ../plays/login && printf 'model = "quill-small"\n[kits.subscription]\nplays = "%s"\n' $P/../plays > $FURB_HOME/furb.toml
+open 100x40
+see/20 Let Claude Code answer
+press Let Claude Code answer
+see Install it
+wait 1
+press Install it
+see is on
+send Hello
+see/20 served'''
 no-model = '''providers window 9 | With no kit that asks models he reads once how to turn one on, and then his message is answered
 try home login= && echo 'on = false' >> $FURB_HOME/furb.toml
 open
@@ -3856,10 +3870,10 @@ own = '''providers count 9 | A model on his own machine is found by itself, take
 try local at_once limit.desk
 see exit 0'''
 cut = '''providers real 9 | A reply that the network cuts is asked again by itself, and nothing of it runs twice
-try home 'a=cut\nstatus 503 busy\ntext await bash("echo x >> ran")\n | cut\ntext say("whole again")\n'
+try home 'a=cut\nstatus 503 busy\ntext await bash("echo x >> ran")\\none = 1\\n | pause 1 | cut\ntext await bash("echo y >> ran")\\none = 2\\n | pause 1 | cut\ntext await bash("echo z >> ran")\\none = 3\\n | pause 1 | cut\ntext say("whole again")'
 say Go
-see/20 whole again
-holds test $(wc -l < ran) = 1'''
+see/30 whole again
+holds test "$(paste -sd , ran)" = x,y,z'''
 safety = '''providers real 9 | When a safety check refuses the same words again he is told so once, with a way on
 try home 'a=refused\ntext say("another way")\n'
 say Go
@@ -3872,13 +3886,53 @@ see begun
 set kits.scripted.on false
 wait 4
 holds test ! -e ran'''
+brought-off = '''providers real 9 | A service that another kit brings goes off alone: its reply is cut at once, that of another model goes on, and once it is on again the work that waited begins
+$ grep ^model $FURB_HOME/furb.toml | cut -d'"' -f2 > ../model
+try home 'a=text say("begun")\\n | pause 15 | text await bash("echo quill >> ran")\ntext say("it is back")' && printf '[kits.scripted]\nfrom = "%s"\n' $R/check/scripted >> $FURB_HOME/furb.toml
+model await bash("touch ../beside")\nx = 1\npause 12\nawait bash("echo other >> ran")
+say Go
+see begun
+$ furb begin two --model $(cat ../model)
+in two: say Go
+holds/20 test -e ../beside
+set kits.maker.on false
+state No kit that is on answers for quill-small
+holds/20 grep other ran
+set kits.maker.on true
+see/20 it is back
+holds test "$(cat ran)" = other'''
+brought-with = '''providers real 9 | A kit that brings a service says why it is off while the one that asks for it is off, and is on again with it
+try home 'a=text say("served")\ntext say("it is back")'
+open 200x42
+send Go
+see served
+set kits.models.on false
+window 1
+see the kit maker is off, since models has to ask for it
+set kits.models.on true
+window 1
+gone the kit maker is off
+send Again
+see/20 it is back'''
+brought-torn = '''providers real 9 | A service whose file does not begin says so and which kit it is, and answers as soon as it is mended
+try home 'a=text await bash("echo served > ran")' && echo 'def' >> $FURB_HOME/kits/maker/quill.py
+say Go
+state/20 the kit maker does not begin (SyntaxError
+$ cp $R/check/maker/quill.py $FURB_HOME/kits/maker/quill.py
+holds/20 grep served ran'''
+brought-anew = '''providers real 9 | A kit that is laid down anew while its service writes a reply cuts nothing of it, and the one that asks for it neither
+try home 'a=text say("begun")\\n | pause 9 | text await bash("echo quill >> ran")'
+$ cd $FURB_HOME/kits && cp -R $R/kits/models asks && sed -i.old 's/with = "models"/with = "asks"/' maker/kit.toml && sed -i.old 's/kits.models/kits.asks/' ../furb.toml
+set kits.models.on false
+say Go
+see begun
+$ cd $FURB_HOME/kits && for one in maker asks; do mv $one ../$one && sleep 2 && mv ../$one $one; done
+holds/20 grep quill ran
+holds test $(wc -l < ran) = 1'''
 loops = '''engine real 9 | A reply that writes the same statement again and again is cut after a few of them
 model x = 1\nx = 2\nx = 2\nx = 2\nx = 2\nx = 2\nx = 2\nx = 2\nsay("late")
 say Go
 read came five times'''
-key = '''providers count 9 | With only a key in the environment he uses Claude at once, and beside a subscription that key costs nothing until he says so
-try machine
-see exit 0'''
 limit = '''providers count 9 | He names what goes on while a model is at its limit, the first that is open again comes back by itself, and /agents says which limit and until when
 try fallback models
 see exit 0'''
@@ -3999,7 +4053,7 @@ see/20 The stock has 2000 rows
 say And doors?
 see/20 There are 9 doors
 anew 1 because shorter
-spends read 95 of 100
+spends read 90 of 100
 answers says There are 8 windows.
 say And windows?
 see/20 There are 8 windows
@@ -4303,7 +4357,7 @@ send Still there?
 see heard: Still there?
 gone log in'''
 no-key = '''core real 9 | A refusal of a wrong value shows no key that stands in it, and a value that cannot work is refused where it is written
-run key = "sk-" + "hidden"\nfor name, value in (("kits.models.accounts", key), ("kits.models.accounts", [{"name": "a", "of": "claude", "token": key}]), ("memory", -5), ("memory", key * 3)):\n  try: print("TAKEN", await call("furb", {"do": "set", "name": name, "value": value, "place": "person"}))\n  except Exception as x: print(x)
+run key = "sk-" + "hidden"\nfor name, value in (("kits.models.accounts", key), ("kits.models.accounts", [{"name": "a", "of": "openrouter", "key": key}]), ("memory", -5), ("memory", key * 3)):\n  try: print("TAKEN", await call("furb", {"do": "set", "name": name, "value": value, "place": "person"}))\n  except Exception as x: print(x)
 see kits.models.accounts takes list of tables, and not a text
 see never the key itself
 see memory takes number, and not -5
@@ -4426,11 +4480,11 @@ see/9 enter turn off
 gone How to sound off
 key enter
 see/9 How to sound off'''
-first = '''core real 9 | At the first start his model and effort are those that he set in Claude Code or Codex
+first = '''core real 9 | At the first start his model and effort are those that he set in another program of this machine, as Codex
 try home login= && grep -v '^model' ../h/furb.toml > new && mv new ../h/furb.toml
-file ../u/.claude/settings.json {"model": "fable", "effortLevel": "medium"}\n
+file ../u/.quill {"model": "quill-large/medium"}
 do {"do": "sessions"}
-state fable/medium'''
+state quill-large/medium'''
 
 [own-tools]
 told-anew = '''engine real 3 | A kit that changed tells an agent what is new in it and what is gone, and not all of it again
@@ -4467,7 +4521,7 @@ say three
 holds/30 grep three done
 wait 2
 say four
-state/30 /login claude a. a: invalid bearer token
+state/30 /login quill a. a: invalid bearer token
 holds test "$(tr '\n' ' ' < done)" = "one two three "'''
 none = '''choose real 9 | /away begins a task that asks nobody: each choice takes what is recommended, and he reads which ones
 model v = await choose("Which color?", {"red": [60, "It is bold"], "blue": [55, "It is calm"]})\nsay("so " + v)

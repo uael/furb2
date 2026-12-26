@@ -7,11 +7,14 @@
   refuses(t, status, body, headers)   the fault of an answer that is no reply, or None once t.way was changed for another try
   models(account, settings)      what it has, as listed() of common.py gives it
   tends(t)                       what it looks up beside a reply
-  login(name, account, settings)   signs in, and gives the account as the settings name it"""
+  login(name, account, settings)   signs in, and gives the account as the settings name it
+  first(), cheap(names)          if it has them: the model that he had set elsewhere, and the one for small work
+
+One that another kit brings comes in by brings(). It has OWN too, where the settings of its kit stand."""
 import copy, sys
 sys.dont_write_bytecode = True
-import base64, fcntl, hashlib, json, os, queue, re, threading, time, types, urllib.error
-import claude, chatgpt, openai
+import base64, fcntl, fnmatch, hashlib, importlib, json, os, queue, re, threading, time, types, urllib.error
+import chatgpt, openai
 from common import HOME, LOST, Account, Fault, changes, far, listed, load, save, say, seat, stands, tidy, touched
 
 FINAL = "too long", "too much", "refused"  # what the same ask would only meet again
@@ -25,14 +28,36 @@ TEXTS = re.compile(r"""#[^\n]*|(\"\"\"|\'\'\')(?:\\.|(?!\1).)*(\1|\Z)|"(?:\\.|[^
 CLOCK = lambda at: time.strftime("%H:%M" if at < time.time() + 43200 else "%a %H:%M", time.localtime(at))
 
 
+MAKERS, BROUGHT = {"codex": chatgpt}, {}  # by the service: each maker but openai, and what furb tells of one that another kit brings
+
+
+def brings(settings):
+  """Take in what other kits bring. Of two for one service the last counts, as for furb."""
+  for one in settings.get("makers") or (): BROUGHT[os.path.splitext(os.path.basename(one["path"]))[0]] = one
+
+
+def bare(service): return any("/" not in name for name in BROUGHT.get(service, {"models": ()})["models"])
+
+
 def named(model):
-  """The service, the name there and the effort of a model, as codex/gpt-6-luna/low. One of Claude stands without its service."""
+  """The service, the name there and the effort of a model, as codex/gpt-6-luna/low."""
   name, _, effort = model.rpartition("/")
   name, effort = (name, effort) if effort in EFFORTS and name else (model, "")
-  return ("claude", name, effort) if re.fullmatch(r"claude-[\w.-]+|haiku|sonnet|opus|fable", name) else (*name.partition("/")[::2], effort)
+  service = max(((len(one), at, service) for at, (service, told) in enumerate(BROUGHT.items()) for one in told["models"] if "/" not in name and fnmatch.fnmatchcase(name, one)), default=[""])[-1]
+  return (service, name, effort) if service else (*name.partition("/")[::2], effort)
 
 
-def maker(service): return {"claude": claude, "codex": chatgpt}.get(service, openai)
+def maker(service):
+  """Who translates for a service. One of another kit is loaded once it is needed, and where that fails its accounts say so, and all others go on."""
+  one = BROUGHT.get(service)
+  if one and service not in MAKERS:
+    sys.path.append(os.path.dirname(one["path"]))
+    try: made = importlib.import_module(service)
+    except Exception as no:
+      def fails(*_, why="the kit %s does not begin (%s: %s)" % (one["kit"], type(no).__name__, no)): raise Fault("person", why)
+      made = types.SimpleNamespace(KEEPS=0, accounts=lambda service, _: [{"name": service}], begin=fails, models=fails, login=fails)
+    made.OWN, MAKERS[service] = one["settings"], made
+  return MAKERS.get(service, openai)
 
 
 def accounts(service, settings):
@@ -120,6 +145,11 @@ class Try:
     kept = load(self.places[n - 1]) if n and "thought" not in self.way.without else {}
     return kept if kept.get("beside") == self.beside(n, *more) else {}
 
+  def marks(self):
+    """Behind which pieces a maker marks the past for its cache, as (turn, piece): the last one, and where others part from this past."""
+    end = len(self.turns) - 1
+    return [(end, -1), *[(end - 1, -1) if end else (0, 0)] * self.marked]
+
   def beside(self, n, *more):
     names = [name for _, read in self.turns[:n] for _, text in read for name in IMAGE.findall(text) if name in self.pictures]
     return digest(names, *more)
@@ -145,7 +175,7 @@ class Try:
     if usd is None and price and None not in price: usd = (sum(map(lambda a, b: a * b, price, tokens)) + self.kept * price[0]) / 1e6
     who = known.get("who")
     keeps = self.maker.KEEPS
-    return dict(used, kept=round(self.kept), lasts=round(self.read + keeps + (keeps - 50) * self.settings["keep"] - time.time()) if keeps else None, usd=usd, plan="key" not in self.account.given and self.way.service in ("claude", "codex", "local") and not known.get("billed"),
+    return dict(used, kept=round(self.kept), lasts=round(self.read + keeps + (keeps - 50) * self.settings["keep"] - time.time()) if keeps else None, usd=usd, plan="key" not in self.account.given and (self.maker is not openai or self.way.service == "local") and not known.get("billed"),
       by=self.account.name + (" (%s)" % who if who else ""), model=used.get("model") or self.name, was=was if was != used.get("model") else None, reads=used.get("reads") or one.get("reads"), limits=known.get("limits") or {})
 
 
@@ -279,7 +309,7 @@ def wait(why, until, sooner, **more):
 
 def helps(account, why):
   """What a person can do when nothing but he brings it back, as a command that he presses."""
-  return "/model" if re.search("has no effort|no model|selected model|tokens there", why) else "/login %s %s" % (account.of, account.name)
+  return "/kits" if why.startswith("the kit ") else "/model" if re.search("has no effort|no model|selected model|tokens there", why) else "/login %s %s" % (account.of, account.name)
 
 
 def pick(all_, settings, ask, soonest):
@@ -294,18 +324,19 @@ def pick(all_, settings, ask, soonest):
 def main():
   with open("ask.json") as file: ask = json.load(file)
   settings, agent = ask["settings"], stands("agents", ask["agent"])
+  brings(settings)
   with changes(agent, {}) as known: kept, known["ask"] = known.pop("kept", 0), START
   all_, tries, before, lost, soonest = [*ways([ask["model"], *settings["fallback"]], settings)], 0, None, None, 10  # a person who lifted a limit says something, and that begins a new reply
   while True:
     way, soonest = pick(all_, settings, ask, soonest), 60
     if not way:
       # The window says first from `until` that it goes on by itself, and when. With none he has to act, so the command stands first. The reason of the maker comes last, since that is what a narrow row cuts.
-      ends, whys, does = [end for end in (one.account.ends(one.name) for one in all_) if end > time.time()], {}, "/login"
+      ends, whys, does = [end for end in (one.account.ends(one.name) for one in all_) if end > time.time()], {}, "/login" if named(ask["model"])[1] else "/kits"
       for one in reversed(all_):
         why = one.account.out[2] or one.account.known().get("why") or "nobody is signed in"
         his, why = "" if one.account.ends(one.name) > time.time() else helps(one.account, why), re.sub(r"[.,]? /login( [\w.-]+){0,2}$", "", why)
         whys[one.account.name], does = "%s: %s%s" % (one.account.name, why, ", " + his if his and ends else ""), his or does
-      why = "; ".join(reversed(whys.values())) or "No account answers for %s" % ask["model"]
+      why = "; ".join(reversed(whys.values())) or "No %s answers for %s" % ("account" if named(ask["model"])[1] else "kit that is on", ask["model"])
       wait(why if ends else "%s. %s" % (does, why), min(ends, default=None), lambda: any(one.account.ready(one.name, 60) for one in all_), **{"down": round(min(ends) / 600) * 600} if ends else {})
       continue
     program, t = Program(), Try(ask, way)
@@ -355,6 +386,7 @@ def sweep():
 def models():
   """Print which models there are, who would answer for each, and what is known of each account."""
   settings, told, rows = json.load(sys.stdin)["settings"], {}, []
+  brings(settings)
 
   def look(service):
     own, all_ = accounts(service, settings), {}
@@ -370,25 +402,28 @@ def models():
       if account.free(): limits["free reset"] = 0, min(account.free())
       rows.append({"name": account.name, "of": service, "who": known.get("who"), "why": account.out[2] or end > time.time() and known.get("why") or known.get("no") or down, "until": end if end > time.time() else None, "limits": limits})
     for name, one in (all_ or listed(service)).items():
-      full = name if service == "claude" else "%s/%s" % (service, name)
+      full = name if bare(service) else "%s/%s" % (service, name)
       if named(full)[0] != service: continue  # a name that only another furb knows: nothing here could ask it
       able = [account for account in own if account.ready(name, 1e9)]
       told[full] = {"efforts": one.get("efforts") or [], "reads": one.get("reads"), "model": one.get("model"), "by": able[0].name if able else None, "why": None if able else "; ".join(account.out[2] or account.known().get("why") or "" for account in own)}
-  services = [*dict.fromkeys(["claude", "codex", *(one.get("of", one["name"]) for one in settings["accounts"]), *openai.here()])]
+  services = [*dict.fromkeys([*BROUGHT, "codex", *(one.get("of", one["name"]) for one in settings["accounts"]), *openai.here()])]
   work = [threading.Thread(target=look, args=(service,), daemon=True) for service in services]
   for one in work: one.start()
   until = time.time() + 15
   for one in work: one.join(max(0, until - time.time()))
-  able = [name for name in sorted(told, key=lambda name: services.index(named(name)[0])) if told[name]["by"]]
-  services_ = {named(name)[0] for name in able}
-  first = claude.first() if "claude" in services_ else "codex" in services_ and chatgpt.first() or next((name for name in able if named(name)[0] in ("codex", "local")), None)
-  cheap = "haiku" if "haiku" in able else min((name for name in able if name.startswith("codex/")), key=lambda name: (listed("codex").get(name[6:]) or {}).get("price") or [9e9], default=first)
+  told = {name: told[name] for name in sorted(told, key=lambda name: services.index(named(name)[0]))}  # whoever answered first, since each agent begins with this list: in another order all that it begins with is written into the cache anew
+  able = [name for name in told if told[name]["by"]]
+  serve = [maker(service) for service in services if any(named(name)[0] == service for name in able)]
+  says = lambda word, *of: next(filter(None, (getattr(one, word, lambda *_: "")(*of) for one in serve)), None)
+  first = says("first") or next((name for name in able if named(name)[0] in ("codex", "local")), None)
+  cheap = says("cheap", able) or first
   say(first=first, names={"cheap": cheap} if cheap else {}, models=told, accounts=sorted(rows, key=lambda row: services.index(row["of"])))
 
 
 def login(service, name=""):
   """Sign in, or take a key, and say what the settings have to hold from then on."""
   settings = json.loads(sys.stdin.readline())["settings"]
+  brings(settings)
   own, others = [dict(one.given, of=service) for one in accounts(service, settings)], [one for one in settings["accounts"] if one.get("of", one["name"]) != service]
   name = name or (own[0]["name"] if own else service)
   known = next((one for one in own if one["name"] == name), {"name": name, "of": service})

@@ -1,6 +1,6 @@
-"""The service of Claude, as the stories of the way `wire` meet it: it stands where Claude Code stands, answers what a play intends, and
-counts what is read from the cache, written into it and paid in full by the rules of Anthropic. So a story says what a person does, what
-the service answers and what time goes by, and is red once furb pays twice for a past that the service still held.
+"""The service of a model, as the stories of the way `wire` meet it. It answers what a play intends, and counts what is read from its
+cache, written into it and paid in full by the rules of Anthropic. So a story says what a person does, what the service answers and what
+time goes by, and is red once furb pays twice for a past that the service still held.
 
   service first second        the accounts that there are, in his order. `service full first 2 h` and `service free first` change one
   answers INTENTION           the next answer: run COMMAND, read PATH 1-40, change PATH: OLD -> NEW, make PATH: TEXT, skill NAME [off], says TEXT,
@@ -13,30 +13,28 @@ the service answers and what time goes by, and is red once furb pays twice for a
                               or late, when what should keep it warm came after its end
   spends read 95 of 100       what was read, as a share. `spends at most 90000` counts the input by its price, with 1 for a plain token, and `spends 1 request` the asks of each kind
 
-service.py FOLDER <words of Claude Code> is the stand-in itself, with a line in FOLDER/asked for each request."""
-import contextlib, fcntl, hashlib, json, os, pathlib, re, struct, subprocess, sys, time
+A maker asks it by steps() of kits/models/check.py, with all that it sends, one after the other: {"system": TEXT}, {"text": TEXT or
+[KIND, BASE64]} and {"wrote": TEXT, "thought": [{"thought": WORDS}]}, each with a `cache_control` where it marks the cache. Each request is
+a line of the file `asked` in the folder of the play."""
+import base64, contextlib, fcntl, hashlib, json, os, pathlib, re, struct, subprocess, sys, time
 
-# https://platform.claude.com/docs/en/build-with-claude/prompt-caching holds each of these.
-LIFE = {"5m": 300, "1h": 3600}  # from the start of the request that wrote or read it last
-BACK = 20                       # so many blocks a mark looks back for what an earlier request wrote at one of its own marks
-MARKS = 4                       # one more is refused
-LEAST = {"haiku-4": 4096}       # tokens before a mark counts, else 512, for the models in NOW
-WRITES = {"5m": 1.25, "1h": 2}
-READS = {"fable-5-": 0.025, "opus-5-5": 0.05, "opus-5-6": 0.05, "sonnet-5-5": 0.05, "sonnet-5-6": 0.05}  # else 0.1
-NOW = {"opus": "claude-opus-5-6", "sonnet": "claude-sonnet-5-6", "haiku": "claude-haiku-4-5", "fable": "claude-fable-5-2"}
-MARK = {"type": "ephemeral"}
-
-
-def of(table, model, other): return next((value for name, value in table.items() if name in model), other)
-def digest(*of_): return hashlib.sha256(json.dumps(of_, sort_keys=True).encode()).hexdigest()[:16]
+# https://platform.claude.com/docs/en/build-with-claude/prompt-caching holds each of these, for Opus and Sonnet 5.6.
+LIFE = 300              # seconds from the start of the request that wrote or read it last
+BACK = 20               # so many blocks a mark looks back for what an earlier request wrote at one of its own marks
+MARKS = 4               # one more is refused
+LEAST = 512             # tokens before a mark counts
+WRITES, READS = 1.25, 0.05
 
 
-def weighs(block):
+def digest(*of): return hashlib.sha256(json.dumps(of).encode()).hexdigest()[:16]
+
+
+def weighs(role, said):
   """Its tokens, near enough: a third of its bytes, and an image by its size."""
-  if block["type"] == "image":
-    wide, high = struct.unpack(">II", __import__("base64").b64decode(block["source"]["data"][:64])[16:24])
-    return min(4784, wide * high // 750)
-  return int(block["signature"].split()[3]) if block["type"] == "thinking" else len(block["text"].encode()) // 3 + 1
+  if role == "thought": return int(said.split()[3])
+  if isinstance(said, str): return len(said.encode()) // 3 + 1
+  wide, high = struct.unpack(">II", base64.b64decode(said[1][:64])[16:24])
+  return min(4784, wide * high // 750)
 
 
 @contextlib.contextmanager
@@ -51,92 +49,84 @@ def held(folder, name):
     part.rename(path)  # furb ends what keeps the cache warm at any moment, also at this one
 
 
-class Claude:
-  """Claude Code with the service behind it."""
-  def __init__(self, folder, words):
-    self.folder, after = folder, lambda word: words[words.index(word) + 1] if word in words else ""
-    self.who, self.model, self.effort = os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", "nobody"), NOW.get(after("--model"), after("--model")), after("--effort")
-    rows = [json.loads(row) for row in open(after("--resume"))] if "--resume" in words else []
-    said = [row.get("message") or {"role": "user", "content": [{"type": "text", "text": json.dumps(row["attachment"])}]} for row in [*rows, json.loads(sys.stdin.readline())]]
-    # Claude Code says who it is before the system text, marks both, and marks the last block. A line with its version stands before that, and real agents that begin otherwise share their start all the same.
-    parts = [("system", {"type": "text", "text": text}, MARK) for text in ("You are a Claude agent, built on Anthropic's Claude Agent SDK.", open(after("--system-prompt-file")).read())]
-    parts += [(one["role"], {key: value for key, value in block.items() if key != "cache_control"}, block.get("cache_control")) for one in said for block in one["content"]]
-    parts[-1] = *parts[-1][:2], parts[-1][2] or MARK
-    asks = pathlib.Path("../ask.json")
-    self.asked = {"at": time.time(), "agent": json.loads(asks.read_text()).get("agent") if asks.exists() else "", "who": self.who, "model": self.model, "effort": self.effort, "dropped": 0}
-    if sum(bool(mark) for *_, mark in parts) > MARKS: return self.no("refused", 400, "API Error: 400 A maximum of 4 blocks with cache_control may be provided. Found 5.")
-    self.counts(parts)
-    self.replies()
+def parts(asked):
+  """Each block with who said it, and whether it is marked."""
+  for block in asked:
+    mark = "cache_control" in block
+    if "wrote" not in block: yield ("system", block["system"], mark) if "system" in block else ("user", block["text"], mark)
+    elif block["wrote"]:
+      for one in block["thought"] or (): yield "thought", one["thought"], False
+      yield "assistant", block["wrote"], mark
 
-  def counts(self, parts):
-    """What of it comes from the cache, by the marks of this request and of those before it."""
-    now, total, chain, marks, bare, heads = self.asked["at"], [], [digest(self.who, self.model)], {}, [], []
-    for role, block, mark in parts:
-      if role != "system" and len(bare) == 2: chain[-1] = digest(chain[-1], self.effort)  # another effort leaves the system text in the cache, and none of the messages
-      if block["type"] == "thinking" and block["signature"].split()[:3] != [self.who, self.model, chain[-1]]:  # https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks
-        self.asked["dropped"] += 1
-        continue
-      chain.append(digest(chain[-1], role, block))
-      bare.append(digest(role, block))
-      heads.append(f"{role} {block.get('text', block['type'])[:70]!r}")
-      total.append((total or [0])[-1] + weighs(block))
-      if mark and total[-1] >= of(LEAST, self.model, 512): marks[len(total) - 1] = mark.get("ttl", "5m")
-    self.chain = chain.pop(0) and chain
-    with held(self.folder, "cache") as cache:
-      alive = lambda at: (one := cache.get(chain[at])) and one["ready"] <= now < one["until"]  # it can be read once the reply of who writes it began
-      hit = next((at for mark in sorted(marks, reverse=True) for at in range(mark, max(-1, mark - BACK), -1) if alive(at)), -1)
-      read, last = total[hit] if hit >= 0 else 0, max(marks, default=-1)
-      upto = total[last] if marks else 0
-    self.puts = {chain[at]: now + LIFE[marks.get(at, "5m")] for at in [*marks, *([hit] if hit >= 0 else [])]}
-    self.asked.update(read=read, written=max(0, upto - read), plain=total[-1] - max(upto, read), total=total[-1], weight=round(read * of(READS, self.model, 0.1) + max(0, upto - read) * WRITES[marks.get(last, "5m")] + total[-1] - max(upto, read)), bare=bare, heads=heads, until=now + LIFE[marks.get(last, "5m")])
 
-  def begins(self, kind, **more):
-    """What this request marks can be read once the reply begins. It is told behind that, since `passes` then moves the clock at once."""
-    at = time.time() + 0.2
-    with held(self.folder, "cache") as cache:
-      for one, until in self.puts.items(): cache[one] = {"ready": min(cache.get(one, {}).get("ready", 1e12), at), "until": max(cache.get(one, {}).get("until", 0), until)}
-    self.note(kind, **more)
-    time.sleep(0.2)
-    self.part("message_start", message={"model": self.model, "usage": {"cache_read_input_tokens": self.asked["read"], "cache_creation_input_tokens": self.asked["written"], "input_tokens": self.asked["plain"]}})
+def counts(cache, one, asked):
+  """What of a request comes from the cache, by its marks and those before it. It gives where the whole ends, and what stays in the cache."""
+  link, chain, sums, each, marks, bare, heads, before = digest(one["who"], one["model"]), [], [0], [], [], [], [], "system"
+  for role, said, mark in parts(asked):
+    if before == "system" != role: link = digest(link, one["effort"])  # another effort leaves the system text in the cache, and none of the messages
+    before = role
+    if role == "thought" and said.split()[:3] != [one["who"], one["model"], link]:  # https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks
+      one["dropped"] += 1
+      continue
+    link = digest(link, role, said)
+    each.append(weighs(role, said))
+    chain.append(link)
+    bare.append(digest(role, said))
+    heads.append(f"{role} {said[:70]!r}")
+    sums.append(sums[-1] + each[-1])
+    if mark and sums[-1] >= LEAST: marks.append(len(chain))
+  alive = lambda at: (was := cache.get(chain[at - 1])) and was["ready"] <= one["at"] < was["until"]  # it can be read once the reply of who writes it began
+  hit = next((at for mark in reversed(marks) for at in range(mark, max(0, mark - BACK), -1) if alive(at)), 0)
+  read, upto = sums[hit], sums[max([hit, *marks])]
+  one.update(read=read, written=upto - read, plain=sums[-1] - upto, total=sums[-1], weight=round(read * READS + (upto - read) * WRITES + sums[-1] - upto), until=one["at"] + LIFE, each=each, bare=bare, heads=heads)
+  return link, {chain[at - 1] for at in (*marks, hit) if at}
 
-  def tell(self, kind, **event): print(json.dumps(dict(event, type=kind)), flush=True)
-  def part(self, kind, **event): self.tell("stream_event", event=dict(event, type=kind))
-  def note(self, kind, **more):
-    with open(self.folder / "asked", "a") as file: file.write(json.dumps(dict(self.asked, kind=kind, **more)) + "\n")
-  def no(self, kind, code, why):
-    self.note(kind)
-    self.tell("result", is_error=True, result=why, api_error_status=code)
 
-  def replies(self):
-    with held(self.folder, "accounts") as accounts: until = accounts.get(self.who, 0)
-    if until > time.time():
-      self.note("full", read=0, written=0, plain=0, weight=0)
-      end = {"status": "rejected", "resetsAt": until}
-      return self.tell("rate_limit_event", rate_limit_info=dict(end, rateLimitType="five_hour", unifiedWindows={"five_hour": dict(end, utilization=1)}))
-    whole = digest(self.chain[-1])
-    with held(self.folder, "answered") as answered: again = whole in answered
-    took = "" if again else next((text for one in sorted(self.folder.glob("answer[0-9]*")) if (text := self.takes(one))), "")
-    fault, slow, text = json.loads(took or '["", 0, "pass\\n"]')
-    if fault == "busy": return self.note("busy", read=0, written=0, plain=0, weight=0) or self.tell("system", subtype="api_retry", error="overloaded", error_status=529)
-    self.begins("kept" if again else "reply", more=not took and not again)
-    if fault == "refuses": return self.part("message_delta", delta={"stop_reason": "refusal"})
-    self.tell("assistant", message={"content": [{"type": "thinking", "thinking": "", "signature": f"{self.who} {self.model} {self.chain[-1]} 300"}]})
-    begun, lines = time.time(), text.splitlines(True)
-    if fault == "cut": lines[-1] = lines[-1][:len(lines[-1]) // 2]
-    for n, line in enumerate(lines):
-      self.part("content_block_delta", delta={"type": "text_delta", "text": line})
-      while not n and time.time() < begun + slow: time.sleep(0.05)
-    if fault == "cut": return
-    with held(self.folder, "answered") as answered: answered[whole] = 1
-    self.part("message_delta", delta={"stop_reason": "end_turn"}, usage={"output_tokens": 300 + len(text) // 3})
-    self.tell("result", total_cost_usd=0.01, modelUsage={"x": {"contextWindow": 1000000}})
-    self.tell("rate_limit_event", rate_limit_info={"status": "allowed", "rateLimitType": "five_hour", "resetsAt": time.time() + 3600})  # a line behind the end, which ends or begins nothing
+def steps(folder, who, asked, model, effort, agent):
+  """The next answer of this account, in the steps of kits/models/check.py. What was read and written comes before the first one."""
+  folder, one = pathlib.Path(folder), {"at": time.time(), "agent": agent, "who": who, "model": model, "effort": effort, "dropped": 0}
 
-  def takes(self, one):
-    """What stands in this answer, for the one that takes it first."""
-    with contextlib.suppress(FileNotFoundError):
-      one.rename(mine := self.folder / f"took{os.getpid()}")
-      return mine.read_text()
+  def note(kind, **more):
+    with open(folder / "asked", "a") as file: file.write(json.dumps({**one, "kind": kind, **more}) + "\n")
+  if sum("cache_control" in block for block in asked) > MARKS:
+    note("refused")
+    return (yield "status", 400, "A maximum of 4 blocks with cache_control may be provided. Found 5.")
+  with held(folder, "accounts") as accounts: until = accounts.get(who, 0)
+  if until > time.time():
+    note("full")
+    return (yield "limit", until, False)
+  with held(folder, "cache") as cache: end, stays = counts(cache, one, asked)
+  whole = digest(end)
+  with held(folder, "answered") as answered: again = whole in answered
+  took = "" if again else next((text for path in sorted(folder.glob("answer[0-9]*")) if (text := takes(path))), "")
+  fault, slow, text = json.loads(took or '["", 0, "pass\\n"]')
+  if fault == "busy":
+    note("busy")
+    return (yield "status", 529, "overloaded")
+  ready = time.time() + 0.2  # what this request marks can be read once the reply begins. It is told behind that, since `passes` then moves the clock at once
+  with held(folder, "cache") as cache:
+    for at in stays: cache[at] = {"ready": min(cache.get(at, {}).get("ready", ready), ready), "until": max(cache.get(at, {}).get("until", 0), one["until"])}
+  note("kept" if again else "reply", more=not took and not again)
+  time.sleep(0.2)
+  yield "begins", one["read"], one["written"], one["plain"]
+  if fault == "refuses": return (yield "refused", "")
+  yield "thinks", f"{who} {model} {end} 300"
+  begun, lines = time.time(), text.splitlines(True)
+  if fault == "cut": lines[-1] = lines[-1][:len(lines[-1]) // 2]
+  for n, line in enumerate(lines):
+    yield "text", line
+    while not n and time.time() < begun + slow: time.sleep(0.05)
+  if fault == "cut": return
+  with held(folder, "answered") as answered: answered[whole] = 1
+  yield "end", ""
+  yield "told", ""  # a line behind the end, which ends or begins nothing
+
+
+def takes(path):
+  """What stands in this answer, for the one that takes it first."""
+  with contextlib.suppress(FileNotFoundError):
+    path.rename(mine := path.with_name(f"took{os.getpid()}"))
+    return mine.read_text()
 
 
 def writes(intention):
@@ -173,9 +163,13 @@ def writes(intention):
 class Service:
   """What a play says to it, and what it says to a play: each step gives why it is red, or nothing."""
   writes = staticmethod(writes)
+  maker, model = "quill", "quill-large/high"  # the check.py of another maker names its own
+  sets = staticmethod(lambda folder: f'[kits.maker]\nfrom = "{pathlib.Path(__file__).resolve().with_name("maker")}"\nplays = "{folder}"\n')
+
   def __init__(self, world):
     self.world, self.folder, self.said, self.seen, self.looked, self.skipped = world, world.at / "s", 0, 0, False, 0
     self.folder.mkdir()
+    (self.folder / "service.py").symlink_to(pathlib.Path(__file__).resolve())
     (self.folder / "skipped").write_bytes(struct.pack("d", 0))
     clock = self.folder / ("clock.dylib" if sys.platform == "darwin" else "clock.so")
     subprocess.run(["cc", "-O1", "-shared", "-fPIC", *["-arch", "arm64", "-arch", "arm64e"] * (os.uname().machine == "arm64"), "-o", clock, pathlib.Path(__file__).with_name("clock.c")], check=True)  # the programs of a Mac are arm64e
@@ -183,7 +177,6 @@ class Service:
     (world.at / "python3").write_text("#!/bin/sh\n" + "".join(f"export {name}='{value}'\n" for name, value in loads.items()) + f"exec '{sys.executable}' \"$@\"\n")  # that of a Mac takes no library
     (world.at / "python3").chmod(0o755)
     (world.at / "u/.profile").write_text(f"PATH='{world.env['PATH']}'\n")  # else the login shell puts the folders of the system before it
-    self.command = [sys.executable, "-B", os.path.abspath(__file__), str(self.folder)]
 
   def service(self, words):
     what, *rest = words.split()
@@ -194,7 +187,7 @@ class Service:
     self.knows(what, *rest)
 
   def knows(self, *names):
-    (self.world.home / "furb.toml").write_text(f'model = "opus/high"\n[kits.models]\nclaude = {json.dumps(self.command)}\n' + "".join(f'[[kits.models.accounts]]\nname = "{name}"\nof = "claude"\ntoken = {{ file = "{self.folder}/{name}.token" }}\n' for name in names))
+    (self.world.home / "furb.toml").write_text(f'model = "{self.model}"\n{self.sets(self.folder)}' + "".join(f'[[kits.models.accounts]]\nname = "{name}"\nof = "{self.maker}"\ntoken = {{ file = "{self.folder}/{name}.token" }}\n' for name in names))
 
   def answers(self, words):
     if self.looked: self.seen, self.looked = len(self.asked()), False
@@ -241,14 +234,14 @@ class Service:
     return those
 
   def why(self, was, one):
+    """Why it did not read what it shares with the one before, or what of that is no more there."""
     if not was: return "first", ""
-    if one["read"] >= 0.98 * was["total"] - was["plain"]: return "", ""
-    if was["who"] != one["who"]: was, one = ({**it, **{key: [value for value, head in zip(it[key], it["heads"]) if head != "assistant 'thinking'"] for key in ("bare", "heads")}} for it in (was, one))  # what one account thought, the service drops for another
+    if was["who"] != one["who"]: was, one = ({**it, **{key: [value for value, head in zip(it[key], it["heads"]) if head[:7] != "thought"] for key in ("each", "bare", "heads")}} for it in (was, one))  # what one account thought, the service drops for another
     at = next((n for n, (a, b) in enumerate(zip(was["bare"], one["bare"])) if a != b), len(was["bare"]))
     differs = f"block {at} of {len(was['bare'])} was {was['heads'][at]} and is {(one['heads'][at:] or ['gone'])[0]}" if at < len(was["bare"]) else ""
     if was["model"] != one["model"] or was["effort"] != one["effort"]: return "model", ""
-    if differs: return "system" if at < 2 else "shorter" if one["total"] < 0.8 * was["total"] else "changed", differs
-    return "account" if was["who"] != one["who"] else "rest" if one["at"] >= was["until"] else "lost", ""
+    if one["read"] < 0.98 * sum(was["each"][:at]): return "account" if was["who"] != one["who"] else "rest" if one["at"] >= was["until"] else "lost", differs
+    return "system" if differs and was["heads"][at][:6] == "system" else "shorter" if differs and one["total"] < 0.8 * was["total"] else "changed" if differs else "", differs
 
   def told(self, those): return "\n".join(f"{one['who']:>8} {one['total']:>7} read {one['read']:>7} written {one['written']:>7} plain {one['plain']:>5} {why or 'grows'} {differs}{' MORE' * one['more']}" for one, why, differs in those)
   def grows(self, _): return self.anew("0 because")
@@ -265,8 +258,3 @@ class Service:
     those, numbers = self.looks(), [int(one) for one in re.findall(r"\d+", words)]
     read, sent, weight = (sum(one[key] for one, *_ in those) for key in ("read", "total", "weight"))
     if words.startswith("read") and read * numbers[1] < numbers[0] * sent or words.startswith("at most") and weight > numbers[0]: return f"{read} of {sent} tokens were read, by weight {weight}:\n{self.told(those)}"
-
-
-if __name__ == "__main__":
-  if sys.argv[2:4] == ["auth", "status"]: print(json.dumps({"loggedIn": False}))
-  else: Claude(pathlib.Path(sys.argv[1]), sys.argv[2:])

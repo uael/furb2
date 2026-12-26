@@ -7,7 +7,7 @@ import hashlib, json, os, pathlib, re, shutil, subprocess, sys, tarfile, urllib.
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 TOOLS = ["kit", "engine", "play", "look"]  # what proves a kit where furb is installed, and each file beside them that one of them imports
 for name in TOOLS: TOOLS += [one for line in re.findall(r"(?m)^ *import (.+)", (ROOT / f"check/{name}.py").read_text()) for one in re.findall(r"\w+", line) if one not in TOOLS and (ROOT / f"check/{one}.py").exists()]
-TEXTS = "crates/furb-agent/text", "crates/furb-agent/interpreter/kernel.py", "crates/furb-client/widgets", "kits", "check/scripted", "check/clock.c", "LICENSE", "LICENSE-KITS", "README.md", *(f"check/{name}.py" for name in TOOLS)
+TEXTS = "crates/furb-agent/text", "crates/furb-agent/interpreter/kernel.py", "crates/furb-client/widgets", "kits", "check/scripted", "check/maker", "check/stories.toml", "check/clock.c", "LICENSE", "LICENSE-KITS", "README.md", *(f"check/{name}.py" for name in TOOLS)
 OTHERS = {  # what no crate names
   "Python, in the interpreter": "https://raw.githubusercontent.com/python/cpython/v%s/LICENSE",
   "wasi-libc, in the interpreter": "https://raw.githubusercontent.com/WebAssembly/wasi-libc/main/LICENSE",

@@ -8,7 +8,7 @@ use toml_edit::{Array, Document, DocumentMut, InlineTable, Item, Table, TableLik
 
 /// The settings of furb itself: the key, its title, its type, its default and words for its values as JSON, and what it does.
 const OWN: [(&str, &str, &str, &str, &str, &str); 8] = [
-  ("model", "Model", "model", "\"\"", "{}", "Which model a new session takes, with its effort, as opus/high. With none it is the one of Claude Code or Codex on this machine"),
+  ("model", "Model", "model", "\"\"", "{}", "Which model a new session takes, with its effort, as opus/high. With none it is the one that Codex or another such program uses here"),
   ("names", "Names for models", "table", "{}", "{}", "Each stands for a model wherever one is named, as cheap = \"haiku\", or for the first one of a list that somebody answers now"),
   ("agents.most", "Agents that work at once", "number", "0", "{\"0\": \"no bound\"}", "One above it waits until another one has its reply. With 0 all work at once"),
   ("agents.limits", "Agents of one model at once", "table", "{}", "{}", "Such as opus = 4, for each model whose name begins so"),

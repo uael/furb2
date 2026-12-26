@@ -356,8 +356,8 @@ impl Site {
     joined.judge(&known);
     joined.wrong.extend(waits);
     let mut counts = Counts { joined, kits, known, broken: BTreeMap::new() };
-    for (name, (line, why)) in counts.clashes(&root) {
-      let place = counts.kits.get(&name).map_or_default(|(folder, _)| folder.join("agent.py"));
+    for (name, (file, line, why)) in counts.clashes(&root) {
+      let place = counts.kits.get(&name).map_or_default(|(folder, _)| folder.join(file));
       counts.joined.wrong.push((place, line, why.clone()));
       counts.broken.insert(name, why);
     }
@@ -508,8 +508,9 @@ impl Site {
   /// Looks at each file that these sessions read from. It says whether one changed since somebody looked at it, and nothing when none did and none is new to it.
   fn changed(&self, infos: &[Info]) -> Option<bool> {
     let mut files: BTreeSet<PathBuf> = infos.iter().chain([&Info::default()]).flat_map(|info| self.files(info)).collect();
-    for (folder, _) in infos.iter().chain([&Info::default()]).flat_map(|info| self.counts(info).kits.into_values()) {
-      files.extend(["kit.toml", "agent.py", "look.py", "window.py"].map(|name| folder.join(name)));
+    for (folder, kit) in infos.iter().chain([&Info::default()]).flat_map(|info| self.counts(info).kits.into_values()) {
+      let maker = kit.get("provider").and_then(|one| one.get("maker")?.as_str());
+      files.extend(["kit.toml", "agent.py", "look.py", "window.py"].into_iter().chain(maker).map(|name| folder.join(name)));
     }
     // A kit that somebody puts there or takes away changes the time of its folder.
     files.insert(self.home.0.join("kits"));
@@ -539,16 +540,15 @@ impl Site {
     named.chain(offers.models.iter().cloned()).collect()
   }
 
-  /// The kit whose program asks what a word means as a model: that model, its folder, the name of the program and the settings that it reads.
-  pub(crate) fn provider(&self, info: &Info, word: &str) -> Result<(String, PathBuf, String, Value)> {
+  /// Who asks what a word means as a model.
+  pub(crate) fn provider(&self, info: &Info, word: &str) -> Result<Asks> {
     let counts = self.counts(info);
     let model = self.offers().named(&counts.joined, word);
-    let fits = counts.kits.iter().filter(|(name, _)| counts.on(name)).filter_map(|(name, (folder, kit))| {
-      let provider = kit.get("provider")?;
-      let long = provider.get("models")?.as_array()?.iter().filter_map(Value::as_str).filter(|one| one.strip_suffix('*').map_or(*one == model, |head| model.starts_with(head))).map(str::len).max()?;
-      Some((long, folder.clone(), provider.get("program")?.as_str()?.to_owned(), counts.joined.kit(name, kit)))
+    let found = counts.answers(&model).and_then(|(name, by)| {
+      let (folder, kit) = counts.kits.get(by)?;
+      Some(Asks { model: model.clone(), name: name.to_owned(), by: by.to_owned(), program: folder.join(kit.get("provider")?.get("program")?.as_str()?), settings: counts.given(by, kit) })
     });
-    fits.max_by_key(|(long, ..)| *long).map(|(_, folder, program, given)| (model.clone(), folder, program, given)).ok_or_else(|| Fault(format!("no kit that is on asks the model {model:?}")))
+    found.ok_or_else(|| Fault(format!("no kit that is on asks the model {model:?}")))
   }
 }
 
@@ -557,6 +557,15 @@ const PYTHON: &str = include_str!("python.sh");
 
 /// The engine as a model reads it, below the folder of furb.
 const ENGINE: &str = "crates/furb-agent/text/engine.min.py";
+
+/// Who asks a model: the kit that answers for it, and the one by whose program and settings it does. That is itself, or the one to which it brings a maker.
+pub(crate) struct Asks {
+  pub(crate) model: String,
+  pub(crate) name: String,
+  pub(crate) by: String,
+  pub(crate) program: PathBuf,
+  pub(crate) settings: Value,
+}
 
 /// What counts for a session.
 pub(crate) struct Counts {
@@ -571,7 +580,7 @@ pub(crate) struct Counts {
 impl Counts {
   /// Each kit that is on and whose code cannot be read, or has a verb of another one, by the line of that verb. All verbs stand beside each other in an agent, so the second one would take
   /// the place of the first. Those of furb go before those of a person, and then the name decides. A verb of the engine is free: each kit around it goes on to the one below.
-  fn clashes(&self, root: &Path) -> BTreeMap<String, (usize, String)> {
+  fn clashes(&self, root: &Path) -> BTreeMap<String, (&'static str, usize, String)> {
     let mut on: Vec<(bool, &String, &PathBuf)> = self.kits.iter().filter(|(name, _)| self.on(name)).map(|(name, (folder, _))| (!folder.starts_with(root), name, folder)).collect();
     on.sort();
     let engine = fs::read_to_string(root.join(ENGINE)).unwrap_or_default();
@@ -585,17 +594,52 @@ impl Counts {
         Ok(None) if bare() => continue,
         none => {
           let why = none.err().map_or_else(|| "is gone".to_owned(), |why| format!("cannot be read: {why}"));
-          broken.insert(name.clone(), (1, format!("the kit {name} is off, since its agent.py {why}. It is on again once that is back")));
+          broken.insert(name.clone(), ("agent.py", 1, format!("the kit {name} is off, since its agent.py {why}. It is on again once that is back")));
           continue;
         }
       };
       let verbs: Vec<(usize, String)> = (1..).zip(code.lines()).filter_map(|(at, line)| Some((at, verb(line).filter(|name| !free.contains(name))?.to_owned()))).collect();
       match verbs.iter().find_map(|(at, verb)| Some((at, verb, taken.get(verb)?))) {
-        Some((at, verb, first)) => drop(broken.insert(name.clone(), (*at, format!("{name}: {verb} is a verb of {first} already. Rename one of them")))),
+        Some((at, verb, first)) => drop(broken.insert(name.clone(), ("agent.py", *at, format!("{name}: {verb} is a verb of {first} already. Rename one of them")))),
         None => taken.extend(verbs.into_iter().map(|(_, verb)| (verb, name))),
       }
     }
+    for (name, _, _, with) in self.brings().filter(|(name, _, _, with)| name != with) {
+      if !self.on(with) || broken.contains_key(with) || self.kits.get(with).is_none_or(|(_, kit)| kit.pointer("/provider/program").is_none()) {
+        broken.insert(name.to_owned(), ("kit.toml", 1, format!("the kit {name} is off, since {with} has to ask for it, and that kit is off or asks no model. It is on again with it")));
+      }
+    }
     broken
+  }
+
+  /// Each kit that is on and answers for models: its name, its folder, what it says, and the kit whose program asks, which is itself or the one to which it brings a maker.
+  fn brings(&self) -> impl Iterator<Item = (&str, &Path, &Value, &str)> {
+    self.kits.iter().filter(|(name, _)| self.on(name)).filter_map(|(name, (folder, kit))| {
+      let by = kit.get("provider")?.get("with").map_or(Some(name.as_str()), Value::as_str)?;
+      Some((name.as_str(), folder.as_path(), kit, by))
+    })
+  }
+
+  /// The kit that is on and answers for a model, by the longest of the names that fit, and the one whose program asks.
+  pub(crate) fn answers(&self, model: &str) -> Option<(&str, &str)> {
+    let fits = self.brings().filter_map(|(name, _, kit, by)| {
+      let long = kit.pointer("/provider/models")?.as_array()?.iter().filter_map(Value::as_str).filter(|one| one.strip_suffix('*').map_or(*one == model, |head| model.starts_with(head))).map(str::len).max()?;
+      Some((long, (name, by)))
+    });
+    fits.max_by_key(|(long, _)| *long).map(|(_, both)| both)
+  }
+
+  /// What a kit reads: its settings, and as `makers` what other kits that are on bring to its program.
+  pub(crate) fn given(&self, name: &str, kit: &Value) -> Value {
+    let makers = self.brings().filter(|(_, _, _, by)| *by == name).filter_map(|(one, folder, kit, _)| {
+      let path = folder.join(kit.pointer("/provider/maker")?.as_str()?);
+      Some(json!({"kit": one, "path": path, "models": kit.pointer("/provider/models"), "settings": self.joined.kit(one, kit)}))
+    });
+    let (makers, mut given) = (makers.collect::<Vec<_>>(), self.joined.kit(name, kit));
+    if let Some(given) = given.as_object_mut().filter(|_| !makers.is_empty()) {
+      given.insert("makers".to_owned(), makers.into());
+    }
+    given
   }
 
   /// Whether a kit is on. Each one that is here is, until he turns it off.
@@ -606,7 +650,7 @@ impl Counts {
   fn load(&self, name: &str, root: &Path) -> Result<Load> {
     let (folder, kit) = self.kits.get(name).ok_or_else(|| Fault(format!("no kit is named {name}")))?;
     let code = fs::read_to_string(folder.join("agent.py")).map_err(Fault::at(folder.join("agent.py")))?;
-    Ok(Load { name: name.to_owned(), code, settings: settings::python(&self.joined.kit(name, kit)), folder: folder.clone(), ours: folder.starts_with(root.join("kits")) })
+    Ok(Load { name: name.to_owned(), code, settings: settings::python(&self.given(name, kit)), folder: folder.clone(), ours: folder.starts_with(root.join("kits")) })
   }
 }
 

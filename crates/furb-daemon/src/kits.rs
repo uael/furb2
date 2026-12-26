@@ -152,7 +152,7 @@ impl Site {
       #[expect(clippy::needless_collect, reason = "all of them run before the first one is waited for")]
       let asked: Vec<_> = counts.kits.iter().filter(|(name, _)| counts.on(name)).filter_map(|(name, (folder, kit))| {
         let program = folder.join(kit.get("provider")?.get("program")?.as_str()?);
-        let given = json!({"settings": counts.joined.kit(name, kit)}).to_string();
+        let given = json!({"settings": counts.given(name, kit)}).to_string();
         Some((name, kit, all.spawn(move || {
           let mut ask = Command::new("python3");
           ask.arg("-B").arg(program).arg("models").envs(self.env(&Info::default())).current_dir(&self.home.0);

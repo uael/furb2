@@ -39,16 +39,16 @@ How a person knows which models there are, how much each reads and which one ans
 |---|---|---|
 | **`ask.py models` gives each model by its name, with `reads`, the tokens that it reads, and `used` of a reply gives `model`, its exact name, and once `was`, when the name stands for another version now** | 88 | The program alone knows its service, and keeps the list, for a day where it has to ask a service for it. With no network the last list stands. |
 | A row of its own for each model in `models()` | 45 | An agent that calls it reads hundreds of rows of OpenRouter. |
-| The list of Anthropic by a request of furb | 0 | The token of a subscription may leave only through Claude Code. So a name such as `opus` stands for the version that its last reply told. |
 
 A program that knows what a person had set elsewhere says it as `first` of what `ask.py models` gives: `design-settings` says when furb asks.
 
 A program says `done` before its own upkeep, so no slow disk or list of models holds back a reply.
 
-The thinking of a reply is bound to the model, to the account and to each byte before it, the system text too. With another one the API drops it and
-tells no error, or answers 400 ([prefix checks](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks)). Open models solved 6 to 23
+The thinking of a reply is bound to each byte before it, the system text too, and to the thought before it. After a changed byte, or with one left out between two, Claude answers 400
+([prefix checks](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking/prefix-checks)), and Claude Code asks again at once with no thought at all, so a past loses them all and nobody hears it.
+What another model or [another account](https://platform.claude.com/docs/en/build-with-claude/preserved-thinking) cannot read the service leaves out by itself, unpaid and with no error, so the past goes along whole. Open models solved 6 to 23
 points fewer tasks without theirs. So after a change of a provider send two asks of one agent to its stand-in and compare the bytes: the second begins
-with the first. For Claude Code `python3 -B .agents/skills/design-providers/wire.py` does that in seconds and for nothing, and `python3 -B kits/models/check.py cache` for each maker. Then look at the cache reads of three live replies in a row, since right answers can miss the whole cache.
+with the first. `python3 -B kits/models/check.py cache` does that for each maker, and for the real Claude Code `wire.py` of https://github.com/uael/furb-subscription, in seconds and for nothing. Then look at the cache reads of three live replies in a row, since right answers can miss the whole cache.
 Make those live replies before you commit, since a stand-in takes what the server refuses: a mark for the cache held in each try, and then stopped real agents within two minutes. Start the program of your tree in an empty folder with an `ask.json`
 of `agent`, `model`, `system`, `history`, `images` and `settings`, the table of the kit in the `furb.toml` of the person with its defaults, and with a `FURB_HOME` of its own. Its texts are real ones, such as skills, with a new number in the system text: Claude stops random words as unsafe, and a text that was sent before is read from the cache.
 

@@ -48,7 +48,7 @@ def lost(last, one):
 
 
 def prices(model):
-  """What a token costs that is new, written into the cache, read from it and answered, against a new one. Those of Claude stand in kits/models/claude.py too."""
+  """What a token costs that is new, written into the cache, read from it and answered, against a new one. Those of Claude stand in the kit that asks it too."""
   if not re.search("claude|opus|sonnet|haiku|fable|mythos", model): return 1, 1, 0.1, 6
   return 1, 1.25, 0.025 if re.search(r"(fable|mythos)-5-[1-9]", model) else 0.05 if re.search(r"(opus|sonnet)-5-[5-9]", model) else 0.1, 5
 

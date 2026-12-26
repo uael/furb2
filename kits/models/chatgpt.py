@@ -170,3 +170,8 @@ def first():
     with open(os.path.join(os.path.expanduser(os.environ.get("CODEX_HOME") or "~/.codex"), "config.toml")) as file: kept = dict(re.findall(r'(?m)^(model|model_reasoning_effort)\s*=\s*"([^"]+)"', file.read().split("\n[")[0]))
   except OSError: return ""
   return "/".join(filter(None, ("codex", kept["model"], kept.get("model_reasoning_effort")))) if kept.get("model") in listed("codex") else ""
+
+
+def cheap(names):
+  prices = listed("codex")
+  return min((name for name in names if name.startswith("codex/")), key=lambda name: (prices.get(name[6:]) or {}).get("price") or [9e9])
