@@ -1057,6 +1057,16 @@ press the past until
 see heard: Hello'''
 
 [past-fits]
+takes-any-form = '''engine real 3 | Whatever form a model gives to what stays of its past, the past is cut at the first answer, and he reads no fault of it
+say Hello
+see heard: Hello
+model answer("keep: reply9 (the clock haiku)" + chr(10) + "The number is 42", [*asks][-1])
+run compact()
+say Again
+see heard: Again
+read The number is 42
+unread is no answer
+holds test -z "$(furb log main --faults)"'''
 first = '''engine count 3 | The first request after a compact holds 90,000 tokens at most, and an agent that passes this while it works is told
 $ uv run -q --no-project -p 3.14 python -B check/year.py 200
 see green past after a compact'''
