@@ -71,7 +71,7 @@ def _(below, q):
   def way(n, o):
     ticked = [icon("ticked" if n in (now_.marks or []) and now_.of == q.key else "unticked")] * several
     head = text(*map(tuple, inline(way_name(o), "bold")), ("  recommended" * (not n and not final), "accent"), lead=[(f"{n + 1}  ", "bold warn" if n == at else "faint"), *ticked], right=[*[(f"  {word_}", "accent", "preview") for word_ in hidden[2:] if n == at], (f"  {o['weight']:g}", "dim")], cut=True)
-    return column(head, box(column(markdown(o["said"], 0, "dim"), **{"most": max(2, room_ - len(those))} if low else {}), edge="none", left=3 + 4 * several) if o.get("said") and (n == at or not few) else None, fill="mark" if n == at else "", on=f"answer {q.key} {n + 1}")
+    return column(head, box(column(markdown(re.sub(r"(?<!`)`([^`\n]+)`(?!`)", r"\1", o["said"]) if n == at else o["said"], 0, "dim"), **{"most": max(2, room_ - len(those))} if low else {}), edge="none", left=3 + 4 * several) if o.get("said") and (n == at or not few) else None, fill="mark" if n == at else "", on=f"answer {q.key} {n + 1}")
   rows = [text((final, "warn"), lead=icon("notice", "warn")) if final else None, *[way(n, o) for n, o in enumerate(those)], text(("or write your own words below", "faint"), left=3) if q.form.get("free") and not low else None]
   if low: return column(*rows)
   image = box(long_(f"shows {q.key} {at}", markdown(shown_, wide * 3 // 5 - 6 if beside_ else wide - 6), max(4, min(me.height // 3, left(one_ if few else those) - 2))), title=(f" {short(way_name(those[at]), 40)} ", "dim"), style="line") if shown_ else None

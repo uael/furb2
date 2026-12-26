@@ -311,14 +311,14 @@ key("f2")(lambda: show_view("Model"))
 
 # What fills the context.
 
-KINDS = {"What people said": "you", "Programs": "keyword", "What came of them": "good", "Files": "number", "Skills": "rose", "furb and its kits": "faint"}
+KINDS = {"What people said": "you", "Programs": "keyword", "Thinking and images": "warn", "What came of them": "good", "Files": "number", "Skills": "rose", "furb and its kits": "faint"}
 def kind_of(name):
   first = name.split(" ")[0]
   if first[:1] == "@" or first in (s["name"] for s in stands.values()): return "What people said"
   return {"program": "Programs", "skill": "Skills"}.get(first) or ("What came of them" if re.fullmatch(r"[a-z_]+\d+", first) else "Files" if "/" in name or re.search(r"\.\w+$", name) else "furb and its kits")
 was_full = types.SimpleNamespace(at=None)
 def filling():
-  """What the model read last, as [its place, its name, its kind, its tokens, its first words], and how much each kind has. What the parts leave of the whole is what stands before them: the engine and the instructions."""
+  """What the model read last, as [its place, its name, its kind, its tokens, its first words], and how much each kind has. Three letters are about a token. What the parts leave of the whole no text shows: what the model thought, and the images."""
   now_ = view.id, view.talk.state.get("used"), view.talk.state.get("read")
   parts, ran_ = [], None
   for n, p in enumerate(given("context", 1 << 30 if now_ == was_full.at else 0) or []):
@@ -326,16 +326,16 @@ def filling():
     name, head = part_named(p["name"], p.get("head", ""))
     if ran_ and p["name"][:11] == "program run": name = f"{ran_[0]} ran"; p = {**p, "size": p["size"] + ran_[1]}
     ran_ = None
-    parts.append([n, name, kind_of(p["name"] if p["name"][:8] == "program " else name), p["size"] / 4, head])
+    parts.append([n, name, kind_of(p["name"] if p["name"][:8] == "program " else name), p["size"] / 3, head])
   if me.linked: was_full.at = now_
   used, told_ = view.talk.state.get("used", 0), sum(p[3] for p in parts)
   if used and told_ > used: parts = [[*p[:3], p[3] * used / told_, p[4]] for p in parts]
   all_ = dict.fromkeys(KINDS, 0)
   for _, _, kind, n, _ in parts: all_[kind] += n
-  all_["furb and its kits"] += max(0, used - told_)
+  all_["Thinking and images"] = max(0, used - told_)
   if cut_ := fresh_cut():
-    parts = [p for p in parts if p[2] in STAYS and p[1] not in ("what holds now", "fault")] + [[-1, "what it kept", "What came of them", len(cut_.more) / 4, short(cut_.more, 120), cut_.more]]
-    all_ = {kind: n if kind in STAYS else 0 for kind, n in all_.items()} | {"What came of them": len(cut_.more) / 4}
+    parts = [p for p in parts if p[2] in STAYS and p[1] not in ("what holds now", "fault")] + [[-1, "what it kept", "What came of them", len(cut_.more) / 3, short(cut_.more, 120), cut_.more]]
+    all_ = {kind: n if kind in STAYS else 0 for kind, n in all_.items()} | {"What came of them": len(cut_.more) / 3}
   return parts, all_
 STAYS = ("What people said", "furb and its kits")
 def fresh_cut():
@@ -362,7 +362,7 @@ def part_named(name, head):
   return (head, "") if re.fullmatch(r"\S*/\S+", head) else ("at the start", head)
 class Context(Sheet):
   kind, empty, opens = "", "Nothing yet: the model reads this at its first reply", -1
-  heads = property(lambda self: 9 if me.height > 34 else 3)
+  heads = property(lambda self: len(KINDS) + 3 if me.height > 34 else 3)
   def head(self):
     s, (parts, all_) = view.talk.state, filling()
     used, whole_, cached = sum(all_.values()), most_(), 0 if fresh_cut() else s.get("cached", 0)
@@ -380,10 +380,10 @@ class Context(Sheet):
       elif x.sort == "talk" and not x.own: late.append((x.who, x.text))
     pasts = [] if self.kind else [item(f"past {row_}", [icon("back"), (f"the past until {clock(at)}", "")], does=[("enter", "go there", lambda row_=row_: jumps(row_))]) for row_, at in s.get("cuts") or []]
     now_ = [self.row(*p) for p in filling()[0] if self.kind in ("", p[2])]
-    next_ = [self.row(f"late {n}", name, kind_of(name), len(said) / 4, short(said, 120), said) for n, (name, said) in enumerate(late) if self.kind in ("", kind_of(name))]
+    next_ = [self.row(f"late {n}", name, kind_of(name), len(said) / 3, short(said, 120), said) for n, (name, said) in enumerate(late) if self.kind in ("", kind_of(name))]
     return [item("", ("Before", "bold")), *pasts] * bool(pasts) + [item("", ("What stays of it" if cut_ else "What the last reply read", "bold"))] * bool(pasts or next_) + now_ + [item("", ("Comes with the next reply", "bold")), *next_] * bool(next_)
   def steps(self):
-    those = ["", *(kind for kind, n in filling()[1].items() if n >= 1)]
+    those = ["", *(kind for kind in KINDS if any(p[2] == kind for p in filling()[0]))]
     self.kind = those[(those.index(self.kind) + 1) % len(those)] if self.kind in those else ""
   def ends(self):
     if self.kind and not self.sought: self.kind = ""
