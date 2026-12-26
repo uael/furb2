@@ -1,11 +1,11 @@
 """hands: what a key, a press or a word of a person does in the window, in a second: the widgets alone in front of a small daemon, with no window, no session and no build.
 
-uv run -q --no-project -p 3.14 python -B check/hands.py [LAW ..]
+uv run -q --no-project -p 3.14 python -B check/hands.py [--once] [LAW ..]    --once plays no planted fault, and says which one lost its place
 
 A law acts as he does, `h.key("ctrl+p")`, `h.types("go")`, `h.press("Send")` for a text that he sees, and looks at `h.page`, `h.draft` and `h.said`. What `h.gives` holds is asked once and kept for its time: after a change of it `h.rests(70)`. It holds on the widgets as they are, and is
 played again with each fault that stands over it, as `@law((FILE, old, new))`: one that is green then proves nothing. A story of check/stories.toml says that the whole furb does a thing, and a law
 here that a key at a wrong moment does no harm. A kit outside plays its own by `hands.prove(LAWS)` in its check.py."""
-import ast, builtins, dis, functools, itertools, json, os, pathlib, re, sys, time, tomllib, types
+import ast, builtins, dis, functools, itertools, json, os, pathlib, re, sys, time, tomllib, traceback, types
 
 ROOT = pathlib.Path(os.environ.get("STILL") or pathlib.Path(__file__).resolve().parents[1])
 WIDGETS = "crates/furb-client/widgets"
@@ -166,7 +166,9 @@ class Hand:
 
 def fault(f, kits, change=()):
   try: f(lambda **how: Hand(change, kits, **how))
-  except AssertionError as why: return str(why) or "it does not hold"
+  except AssertionError as why:
+    at = [one for one in traceback.extract_tb(why.__traceback__) if one.name == f.__name__][-1]
+    return f"{pathlib.Path(at.filename).name}:{at.lineno}: {str(why) or 'it does not hold'}"
 
 def twice():
   """The names that two files of the widgets define, and each constant that stands twice in one: in one space the later one takes the place of the other for all who call it."""
@@ -193,16 +195,16 @@ def unknown():
 
 def prove(laws=LAWS):
   """Plays these laws, or those that the command names, and says of each one that broke what stood there."""
-  asked, begun, bad = [one for one in sys.argv[1:] if one[0] != "-"], time.monotonic(), 0
+  asked, begun, bad, once = [one for one in sys.argv[1:] if one[0] != "-"], time.monotonic(), 0, "--once" in sys.argv
   if both := twice(): sys.exit(f"RED one name for two things: {', '.join(both)}. Whoever calls it gets the later one")
   if at := early(): sys.exit(f"RED what is not there is read all the same at {', '.join(at)}. Write [..] if x else [], in place of [..x[0]..] * bool(x)")
   if lost := unknown(): sys.exit(f"RED nobody gives these names to the file that reads them: {', '.join(lost)}")
   if not (those := [one for one in laws if not asked or one[0].__name__ in asked]): sys.exit(f"no law has the name {asked}: {', '.join(one[0].__name__ for one in laws)}")
   for f, faults, kits in those:
     why = fault(f, kits)
-    blind = [] if why else [one for one in faults if not fault(f, kits, [one])]
+    blind = [] if why else [one for one in faults if (one[1] not in (ROOT / one[0]).read_text() if once else not fault(f, kits, [one]))]
     if why or blind or not faults: bad += 1; print(f"RED {f.__name__} | {f.__doc__}\n{why}" if why else f"BLIND {f.__name__}: it does not see {blind or 'any fault, since none is planted'}")
-  print(f"{len(those)} laws of the hand, each with its planted faults, {bad} red, in {time.monotonic() - begun:.1f} s")
+  print(f"{len(those)} laws of the hand, {'whose faults still have their place' if once else 'each with its planted faults'}, {bad} red, in {time.monotonic() - begun:.1f} s")
   sys.exit(bool(bad))
 
 # What he writes.
