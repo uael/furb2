@@ -272,7 +272,7 @@ def outpaced(hand):
 @law((PARTS, 'paged(show("asks in a row", questions()[0])) if questions() else ""', '""'), (INPUT, '  keys.on = ""\n  if id != view.id: goes_to(id)', "  pass"))
 def in_a_row(hand):
   """While a list has the page a question is one row over it, and a press there brings its card."""
-  h = hand(); h.asks("Which one?", "Postgres", "SQLite"); h.rests(); h.key("f6"); h.rests()
+  h = hand(); h.asks("Which one?", "Postgres", "SQLite"); h.rests(); h.furb.show_view("Context"); h.rests()
   assert "Which one?" in h.page and "SQLite" not in h.page, h.page
   h.press("Which one?"); h.rests(); assert "SQLite" in h.page, h.page
 

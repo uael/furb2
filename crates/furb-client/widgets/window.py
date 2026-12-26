@@ -13,7 +13,7 @@ A fault of a kit shows as one line, and what stood below it stands in. This file
 nothing itself. A kit sees its names alone."""
 import ast, base64, bisect, collections, difflib, functools, inspect, itertools, json, posixpath, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(who="", at="", may="command", people=[], home="", root="", folder="", offset=0, id="", opens="", begins=None, width=80, wide=80, height=24, room=18, now=0.0, due=None, linked=False, why="", since=0.0, began=0.0,
+me = types.SimpleNamespace(heard=0.0, who="", at="", may="command", people=[], broken={}, home="", root="", folder="", offset=0, id="", opens="", begins=None, width=80, wide=80, height=24, room=18, now=0.0, due=None, linked=False, why="", since=0.0, began=0.0,
   near=0.0, drawn=0.0, saved=0.0, told=0.0, focused=True, paper="#16161c", cell=None, releases=False, count=0, late=None, seq=0, did=0.0, dirty=False, acting=False, rests="", rests_at=(0, 0), rows=[0], skip=0, hits=0, laid={}, theme=None,
   status=None, asked="", barred="", accounts=[], settings=[], wrong=[], unkept="", kits={}, notes={}, newer="", own="", waits=None)
 out, made, doors, notices = [], [], {}, []
@@ -412,10 +412,13 @@ def load(name, code, **given):
     for file, said in (code if isinstance(code, dict) else {name: code}).items():
       files.add(file)
       exec(compile(said, file, "exec"), space)
+    me.broken.pop(name, None)
+    is_past(f"window of {name}")
   except Exception as why:
     if name == "furb": raise
     made[:] = was
-    notice(f"window.py of {name} has an error, so it is off until it changes: {fault(why)}", "bad", 30)
+    me.broken[name] = fault(why)
+    notice(f"window.py of {name} has an error, so it is off until it changes: {fault(why)}", "bad", 30, f"window of {name}")
   finally: loading = "furb"
   doors.clear()
   for one_ in sorted(made, key=lambda m: m[0] != "furb"): doors.setdefault(one_[1:3], []).append((one_[0], *one_[3:]))
@@ -507,9 +510,10 @@ def copy(text):
   """Put a text on the clipboard of this person, also over ssh."""
   do("act", {"copy": base64.b64encode(text.encode()).decode()})
   notice(f"copied {len(text):,} character{'s' * (len(text) != 1)}: {short(text[:999].strip().split(chr(10))[0], 40)}", "", 3)
-def notice(said, style="dim", stay=8):
-  """Say something to this person alone, for some seconds."""
-  notices[:] = [n for n in notices if n[0] != said][-3:] + [[said, style, me.now + stay]]
+def notice(said, style="dim", stay=8, of=""):
+  """Say something to this person alone, for some seconds. A newer word of the same cause takes its place, and is_past(of) ends it with its cause."""
+  notices[:] = [n for n in notices if n[0] != said and (not of or n[3] != of)][-3:] + [[said, style, me.now + stay, of]]
+def is_past(of): notices[:] = [n for n in notices if n[3] != of]
 def setting(key_, usual_=None):
   """What a setting is now, or what it is where nobody says one."""
   return next((k["value"] for k in me.settings if k["key"] == key_), usual_)
@@ -1121,7 +1125,10 @@ def hears(said):
     case "grows" if x["in"] in talks: talks[x["in"]].grows(x["name"], x["from"], x["text"], x.get("thinks", False))
     case "sessions": lists(x)
     case "notes": me.notes.update(x | {s.line["name"]: s.line["value"] for s in sent.values() if s.line["do"] == "note"})  # what he wrote here since then is newer
-    case "settings" if x.get("in", "") in ("", view.id): me.settings, me.wrong = x["keys"], x["wrong"]
+    case "settings" if x.get("in", "") in ("", view.id):
+      me.settings, me.wrong = x["keys"], x["wrong"]
+      stands_ = {f"{file}:{line} counts as not there: {why}" for file, line, why in me.wrong}
+      notices[:] = [n for n in notices if n[0] in stands_ or " counts as not there: " not in n[0]]  # he repaired it
     case "people": me.people, me.may = x, next((p["may"] for p in x if p["name"] == me.who), me.may)
     case "accounts":
       me.accounts = x
@@ -1194,7 +1201,7 @@ def receive(kind, *x):
       if me.cuts: notice("the window computed too long and began again, without the views of the kits. /reload brings them back", "warn", 60)
     case ["linked"]: links()
     case ["lost", why]: me.since = me.now if me.linked else me.since; me.linked, me.why = False, why
-    case ["told", said]: me.seq += "grows" not in said; guarded("furb", "a line of the session", hears, said)
+    case ["told", said]: me.heard = me.now; me.seq += "grows" not in said; guarded("furb", "a line of the session", hears, said)
     case ["size", wide, high]: me.wide, me.height = wide, high; me.laid.clear()
     case ["cell", size]: me.cell = size
     case ["laid", those, skip, rows, hits, *room]: me.laid.update(those); me.skip, me.rows, me.hits, me.room = skip, rows, hits, *(room or [me.height - 6])

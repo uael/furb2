@@ -709,6 +709,30 @@ see It went on after
 see What had held it: the network is away
 see Done'''
 
+silent = '''client window 9 | When furb gives no answer, as after a sleep, the window says so in place of what works, its clocks stand, and both go on by themselves
+model await bash("echo one; sleep 60")
+open 100x30
+send Go
+see/20 Running
+$ kill -STOP $(lsof -t "$FURB_HOME/socket")
+window 1
+see/20 furb does not answer
+gone Waiting
+calm/2 Running
+$ kill -CONT $(lsof -t "$FURB_HOME/socket")
+window 1
+gone/20 does not answer
+see Running
+moves/3 Running'''
+repaired = '''client window 5 | A warning goes once its cause is gone, and a newer word on the same file takes its place
+open 100x30
+$ cp $FURB_HOME/furb.toml ../good; printf '\n[kits.choose]\nlead = "20\n' >> $FURB_HOME/furb.toml
+window 1
+see/20 counts as not there
+$ cp ../good $FURB_HOME/furb.toml
+window 1
+gone/20 counts as not there'''
+
 [calls-me]
 elsewhere = '''tui window 9 | When a question waits, or work ends or stands still, and he looks elsewhere, his terminal tells him within a minute
 model pause 1\nawait ask(str, "Which color?", "@people")
