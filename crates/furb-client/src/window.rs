@@ -298,7 +298,11 @@ impl Window<'_> {
       self.goes = Goes::Out(String::new());
       return Ok(());
     };
-    for input in inputs {
+    for (count, input) in inputs.into_iter().enumerate() {
+      // A held key or a flick brings a hundred at once, and each can cost a whole list: a dozen of them share the fuel of one step.
+      if count % 12 == 0 && !events.0.is_empty() {
+        self.step(events, arena)?;
+      }
       match input.what {
         "draws" | "resized" => self.sized()?,
         "turned" => self.face.does(Act::Asks)?,

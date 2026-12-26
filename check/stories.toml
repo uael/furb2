@@ -2163,6 +2163,13 @@ send /quit
 raw \x1b\[\?1049l
 raw \x1b\[\?25h
 raw \x1b\[\?2004l'''
+held = '''tui window 7 | Keys that came at once go in steps of a dozen, so a held one ends no window, whatever each of them costs
+file ../h/kits/tried/kit.toml title = "Tried"\nabout = "A part of the window"\n
+file ../h/kits/tried/window.py times = []\n@key("f9")\ndef slow():\n  """costs much"""\n  for _ in range(2000000): pass\n  times.append(0); notice(f"it went {len(times)} times")\n
+open
+see/20 kits ▾
+key f9 f9 f9 f9 f9 f9 f9 f9 f9 f9 f9 f9 f9 f9 f9 f9 f9 f9 f9 f9 f9 f9 f9 f9 f9 f9 f9 f9 f9 f9
+see/40 it went 30 times'''
 fault = '''tui window 7 | After a kit computed without end the window stands there again by itself, with the draft and all other kits. It says which one is off until he brings it back
 file ../h/kits/tried/kit.toml title = "Tried"\nabout = "A part of the window"\n
 file ../h/kits/tried/window.py @key("f9")\ndef loops():\n  """computes without end"""\n  while True: pass\n@command\ndef tries():\n  """Try it"""\n  notice("it was tried")\n
