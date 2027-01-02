@@ -209,7 +209,7 @@ class World:
     self.url = service(self.at) if service_ not in BROUGHT else ""
     self.puts("tailscale", "#!/bin/sh\ncd %s\n[ $1 = serve ] && { [ -e shut ] && exit 1; echo $$ > shown; exec sleep 99; }\n[ -e late ] && sleep 3\ncat net\n" % self.at)  # off without that file, whatever this machine has
     os.chmod(self.at + "/tailscale", 0o700)
-    self.env = dict(os.environ, PATH=self.at + ":" + os.environ["PATH"], PYTHONPATH=kit, HOME=self.at, FURB_HOME=self.at + "/home", FURB_OPENAI_URL=self.url, FURB_OWNER="@ada")
+    self.env = dict(os.environ, PATH=self.at + ":" + os.environ["PATH"], PYTHONPATH=kit, HOME=self.at, FURB_HOME=self.at + "/home", FURB_OPENAI_URL=self.url, FURB_OWNER="@ada", PYTHONFAULTHANDLER="1")
     self.settings = dict(home(self.at, service_, scripts, self.url), fallback=[], keep=0, quiet=30, stall=600, ports=[])
     for one in self.settings["makers"]: one["path"] = os.path.join(folder or os.path.dirname(one["path"]), os.path.basename(one["path"]))
     self.anew("Go")
@@ -264,7 +264,9 @@ class Reply:
       if self.rows: end = min(end, time.time() + seconds)
       if self.process.poll() and not time.sleep(0.2) and not holds(self):
         with open(self.err) as err: raise RuntimeError("the program broke: " + err.read()[-600:])
-      if time.time() > end: raise AssertionError("it never came: %s" % json.dumps(self.rows)[-900:])
+      if time.time() > end:
+        self.process.send_signal(signal.SIGABRT); self.process.wait(9)  # it says on the way out where each of its threads stood
+        with open(self.err) as err: raise AssertionError("it never came: %s, it stood at %s" % (json.dumps(self.rows)[-300:], re.findall(r'(\w+\.py)", line (\d+) in (\w+)', err.read())[:24]))
       time.sleep(0.02)
     return self
   def comes(self, word): return self.until(lambda one: one.last(word))
