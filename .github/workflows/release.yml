@@ -2,9 +2,7 @@
 # The newest commit of which nothing red can cost somebody his work comes out by itself, by the word of the owner, so the install line brings the furb of today.
 # A release with a number of its own ends as a draft that only the owners see: raise the version in Cargo.toml, `gh workflow run release.yml`, `-f app=true` for one with the app of the Mac, look at the draft and press Publish with "Set as the latest release", since README.md takes the latest.
 name: release
-on:
-  workflow_dispatch: { inputs: { app: { type: boolean, default: false } } }
-  workflow_run: { workflows: [prove], types: [completed], branches: [main] }
+on: { push: { branches: [candidate-1798899835444924000] } }
 concurrency: { group: "release-${{ github.event_name }}-${{ github.ref }}${{ github.event.workflow_run.conclusion == 'cancelled' && '-none' || '' }}" }  # one that waits gives way to the next, which looks for the newest anyway, and never to one behind a cancelled run, which does nothing
 permissions: { contents: read }
 env: { GH_TOKEN: "${{ github.token }}", APP: "${{ inputs.app || false }}", NEWEST: "${{ github.event_name == 'workflow_run' }}",
@@ -68,7 +66,7 @@ jobs:
         with: { pattern: "part-*", merge-multiple: true, path: parts }
       - run: $APP || rm -rf parts/*/furb.app; python3 -B release/make.py join parts out
       - uses: actions/upload-artifact@v7
-        with: { name: release, path: out, if-no-files-found: error }
+        with: { name: release, path: out, retention-days: 1, if-no-files-found: error }
   try:
     needs: [plan, join]
     strategy: { fail-fast: false, matrix: { on: "${{ fromJSON(github.event_name == 'workflow_run' && '[\"ubuntu-24.04\", \"ubuntu-24.04-arm\"]' || '[\"macos-15\", \"macos-26\", \"ubuntu-24.04\", \"ubuntu-24.04-arm\"]') }}" } }  # prove.yml tried the newest on a Mac
@@ -99,17 +97,30 @@ jobs:
           wsl -d Ubuntu -u root -e /usr/sbin/useradd -m -s /bin/bash you
           wsl -d Ubuntu -u root -e sh -c 'cp -r . /home/you/furb && chown -R you /home/you/furb'
           wsl -d Ubuntu -u you -e sh -c 'cd ~/furb && sh release/try.sh out'
-  draft:
-    needs: [plan, try, windows]
-    if: ${{ !cancelled() && needs.try.result == 'success' && contains('success skipped', needs.windows.result) }}
-    runs-on: ubuntu-24.04
-    permissions: { actions: write, contents: write, id-token: write, attestations: write }
+  line:  # what a stranger copies from README.md, with the archives of this run in place of the public ones
+    needs: join
+    strategy: { fail-fast: false, matrix: { on: [macos-15, macos-26, ubuntu-24.04, ubuntu-24.04-arm], was: ["", "v0.5.0"] } }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 15
+    env: { WAS: "${{ matrix.was }}" }
     steps:
-      - *whole
+      - uses: actions/checkout@v7
       - *release
-      - { uses: actions/attest@v4, with: { subject-path: "out/*" } }  # for `gh attestation verify install.sh -R uael/furb`, and that holds the sums of the archives
-      - run: |
-          v=v$(sed -n "s/.* NEW='\([^-]*\).*/\1/p" out/install.sh)
-          if $NEWEST; then how=--latest title="$v, main as of $(git log -1 --format='%cs, %h')"; else how=--draft title=$v; fi
-          gh release create "$v" $how --title "$title" --target "$(git rev-parse HEAD)" --notes-file docs/release.md out/*
-          ! $NEWEST || gh workflow run pages.yml  # a stranger's machine tries the line, which no release of a run begins by itself
+      - shell: bash
+        run: |
+          at=https://github.com/uael/furb/releases here=http://127.0.0.1:8765 furb=~/.local/bin/furb
+          if [ -n "$WAS" ]; then
+            curl -fsSL "$at/download/$WAS/install.sh" | sh; $furb --version
+            $furb begin old; $furb run old 'kept = 41; b = bash("sleep 45; echo over")'
+          fi
+          sed -i.bak "s|^FROM='[^']*'|FROM='$here'|" out/install.sh
+          python3 -m http.server 8765 --bind 127.0.0.1 -d out > server.txt 2>&1 &
+          for n in $(seq 100); do curl -sf "$here/install.sh" > /dev/null && break; sleep 0.2; done
+          grep -m 1 -x 'curl .*install.sh | sh' README.md | sed "s|https://[^ ]*/install.sh|$here/install.sh|" | tee line.sh; grep -q "$here" line.sh
+          sh line.sh | tee said.txt
+          $furb --version | tee /dev/stderr | grep -qF 0.6.0
+          if [ -n "$WAS" ]; then
+            grep -q "goes on in it" said.txt
+            $furb run old 'print(kept + 1, (await b).strip())' | tee /dev/stderr | grep -q "42 over"
+          else $furb begin new; $furb run new 'print(40 + 2)' | tee /dev/stderr | grep -q 42; fi
+          kill %1
